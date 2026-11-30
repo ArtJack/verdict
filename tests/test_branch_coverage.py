@@ -81,3 +81,9 @@ def test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_comma
     (tmp_path / "named").mkdir()
     named = collect(r, qa_with_previous(tmp_path / "named", sha_a), [("suite", suite)], coverage_suite_cmd=CMD)
     assert "suggested_coverage_suite_cmd" not in named["coverage"], "a named command is never second-guessed"
+    (tmp_path / "broken").mkdir()
+    broken = collect(r, qa_with_previous(tmp_path / "broken", sha_a), [("suite", suite)],
+                     coverage_suite_cmd="exit 3")
+    assert broken["coverage"]["status"] == "unavailable"
+    assert "suggested_coverage_suite_cmd" not in broken["coverage"], \
+        "a named command that failed is the profile's to fix, not replaced by a guess"
