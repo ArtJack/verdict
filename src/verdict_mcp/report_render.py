@@ -15,16 +15,16 @@ try:
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
-                                  _measured_lines, _render_calibration, _render_questions,
-                                  _render_read_first, _render_reading_map)
+                                  _measured_lines, _render_calibration, _render_clusters,
+                                  _render_questions, _render_read_first, _render_reading_map)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
-                                 _measured_lines, _render_calibration, _render_questions,
-                                 _render_read_first, _render_reading_map)
+                                 _measured_lines, _render_calibration, _render_clusters,
+                                 _render_questions, _render_read_first, _render_reading_map)
 
 
 # ── the report, rendered ──────────────────────────────────────────────────
@@ -175,6 +175,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
 
     if prose.get("risks"):
         out += ["", "## Risks", "", prose["risks"]]
+    out += _render_clusters(state)
 
     # The gate, the MCP surface and this report must agree on what "REGRESSED
     # first" means. They did not: this module carried its own copy of the sort,

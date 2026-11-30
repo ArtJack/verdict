@@ -71,7 +71,7 @@ try:
     from . import sandbox
     from .project_key import derive_key
     from .state import is_open, load_accepted, load_outcomes, norm_status, project_key_for_root
-    from .state import load_runs
+    from .state import hotspots, load_runs
     from .state import misplaced_root, root_refusal
     from .validate import (inherited_conflicts, known_tests, report_outside_reports,
                            validate_judgment)
@@ -96,7 +96,7 @@ except ImportError:  # bare-script execution
     import sandbox
     from project_key import derive_key
     from state import is_open, load_accepted, load_outcomes, norm_status, project_key_for_root
-    from state import load_runs
+    from state import hotspots, load_runs
     from state import misplaced_root, root_refusal
     from validate import (inherited_conflicts, known_tests, report_outside_reports,
                           validate_judgment)
@@ -636,6 +636,9 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     facts["coverage"] = coverage
     if reading_map:
         facts["reading_map"] = reading_map
+    # Where this record's defects cluster (§8, principle 4), computed, not recalled by the tester.
+    if previous and previous.get("findings"):
+        facts["hotspots"] = hotspots(previous)
     if exercised:
         facts["exercised_by"] = exercised
     # What a person decided since the last run, and what is still waiting for
