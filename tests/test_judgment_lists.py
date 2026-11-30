@@ -80,6 +80,12 @@ def test_attacks_need_a_known_status_and_their_evidence():
     assert "must be an object" in basis_shape({"basis": ["README rule 1"]})[0]
 
 
+def test_finalize_refuses_a_malformed_attacks_list_at_the_judgment():
+    """The judgment's boundary, where its author still stands, not only the merged state."""
+    refused = validate_judgment(judgment(attacks=[attack(status="checked")]))
+    assert any("has status 'checked'" in p for p in refused), refused
+
+
 def test_the_statuses_are_the_ones_the_prompt_teaches():
     assert BASIS_STATUSES == ("finding", "intact", "not_tested", "question")
     assert ATTACK_STATUSES == ("probed", "ruled_out", "not_reached")
