@@ -39,6 +39,7 @@ try:
     from .anchors import refs_in
     from .filed import FINDINGS_DIR, finding_file
     from .judgment_lists import attacks_shape, basis_shape
+    from .report_summary import summary_problems
     from .repro_shape import shape_note
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +47,7 @@ except ImportError:  # bare-script execution
     from anchors import refs_in
     from filed import FINDINGS_DIR, finding_file
     from judgment_lists import attacks_shape, basis_shape
+    from report_summary import summary_problems
     from repro_shape import shape_note
 
 VERDICTS = {"pass", "pass with risks", "blocked", "fail"}
@@ -290,6 +292,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
     elif isinstance(prose, dict) and not isinstance(prose.get("findings", {}), dict):
         bad.append("prose.findings must map a finding id to its narrative, not "
                    f"{type(prose.get('findings')).__name__}")
+    bad += summary_problems(prose)
 
     findings = judgment.get("findings")
     if not isinstance(findings, list):

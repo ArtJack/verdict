@@ -93,6 +93,7 @@
     "Release tests/test_api.py::test_rate_limit_resets from quarantine on 2026-09-20 and run it three times before trusting it"
   ],
   "prose": {
+    "summary": "Fix one thing soon: every third price quote comes out a cent short, and the error grows with each line on a quote (PRICER-F-3, in money.py and report.py). Nothing has to stop a release, because these are quotes, not charges. A test that fails today will show when the fix works. Not checked: the PDF export, which this change does not touch.",
     "scope": "Delta over 9a8f7e6..HEAD (6 commits, 4 files). The range touches money and zones; the PDF path is untouched and unread.",
     "risks": "One open Major on the money path: every third quote is a cent short, and the error compounds per line. Not a blocker — the amounts are quotes, not charges — but a spec question (is half-up the rule?) sits under it.",
     "fix_order": "1. PRICER-F-3 at both sites of its class, with the test that fails today as the guard. 2. Nothing else is open.",

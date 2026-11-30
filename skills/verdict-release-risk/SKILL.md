@@ -56,7 +56,9 @@ is `blocked` — say so and stop.
    `isolation_check`, `release_blockers`, `not_tested` (non-empty on any pass — an empty
    list claims total coverage), `verified_intact`, `next_run_focus`, `flaky_quarantine`
    (every entry with an expiry), `questions` for a person (`question`, `finding`,
-   `context`), and `prose` (`scope`, `risks`, `fix_order`, `notes`).
+   `context`), and `prose` (`summary`, `scope`, `risks`, `fix_order`, `notes`). The report
+   opens with `summary`, for the app's owner: what to fix first, in plain words, with none
+   of the tool's own labels or field names (finalize refuses them there).
 6. **Finalize.** `verdict-finalize --qa-root <root> --judgment <root>/judgment.json`
    validates the judgment and refuses what breaks the contract — fix the judgment, not the
    check — then computes hashes, ages, deltas (`NEW` · `STILL_OPEN` · `RESOLVED` ·

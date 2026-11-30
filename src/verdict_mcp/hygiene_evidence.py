@@ -30,6 +30,9 @@ except ImportError:  # executed as a bare script
 # silence there proves nothing.
 _PARSED_KINDS = frozenset(("debugger_statement", "broad_swallow", "unused_import",
                            "commented_out_code", "todo_comment", "duplicate_function"))
+# A table's row-level security, switched off or never switched on: judged only once every
+# migration was read, so neither resolves on a run that left one unread.
+_RLS_KINDS = frozenset(("open_database_rules", "table_without_rls"))
 _HEX_SHA = re.compile(r"[0-9a-f]{7,64}")
 
 
@@ -115,7 +118,7 @@ class Evidence:
         anything. Past that, a file the parser refused says nothing of the kinds only
         the parser finds."""
         sql = [p for p in paths if p.lower().endswith(".sql")]
-        if kind == "open_database_rules" and sql and not self.rls_judged:
+        if kind in _RLS_KINDS and sql and not self.rls_judged:
             return ("a migration went unread this run, so no table's final row-level-security "
                     "state is known — and a deleted migration is no evidence about one")
         for p in paths:

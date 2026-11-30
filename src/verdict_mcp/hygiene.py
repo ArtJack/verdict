@@ -74,6 +74,7 @@ try:
     from .hygiene_secrets import (_google_keys, _google_sites, _public_env, _public_env_sites,
                                   _secret_file, _secret_file_kind, _secrets)
     from .hygiene_rules import _database_rules, _js_debuggers, _rls_disabled, _rls_source
+    from .hygiene_tables import tables_without_rls
     from .hygiene_lines import (_compose, _env_placeholders, _line_leads,
                                 _paid_api_from_browser, _sql_js)
     from .hygiene_python import _duplicates, _function_bodies, _python, _unimported
@@ -94,6 +95,7 @@ except ImportError:  # executed as a bare script
     from hygiene_secrets import (_google_keys, _google_sites, _public_env, _public_env_sites,
                                  _secret_file, _secret_file_kind, _secrets)
     from hygiene_rules import _database_rules, _js_debuggers, _rls_disabled, _rls_source
+    from hygiene_tables import tables_without_rls
     from hygiene_lines import (_compose, _env_placeholders, _line_leads,
                                _paid_api_from_browser, _sql_js)
     from hygiene_python import _duplicates, _function_bodies, _python, _unimported
@@ -130,7 +132,8 @@ def _cap_rank(rel: str) -> int:
 
 def _found() -> dict:
     return {"items": [], "leads": [], "imported": set(), "bodies": [], "entry": [], "sites": [],
-            "google": [], "events": [], "scanned": [], "checked": [], "parse_failed": []}
+            "google": [], "events": [], "scanned": [], "checked": [], "parse_failed": [],
+            "tables": [], "dynamic": [], "browser": [], "revokes": []}
 
 
 def _merge(into: dict, part: dict) -> None:
@@ -310,6 +313,10 @@ def hygiene_census(repo, filing: str = "on") -> dict:
     leads += _google_keys(found["google"])
     if found["rls_known"]:
         items += _rls_disabled(found["events"])
+    table_items, table_leads, tables = tables_without_rls(found, [f[0] for f in files],
+                                                          found["rls_known"])
+    items += table_items
+    leads += table_leads
     items += _duplicates(found["bodies"])
     leads += _unimported(found["scanned"], found["imported"], "\n".join(found["entry"]))
     # Occurrence numbers follow line order, whatever order the detectors ran in:
@@ -330,6 +337,7 @@ def hygiene_census(repo, filing: str = "on") -> dict:
         "leads": leads[:LEAD_CAP],
         "leads_total": len(leads),
         "reading": hygiene_reading(),
+        "database_tables": tables,
         # Every path that could not be read, uncapped, where scope.failed_paths shows
         # twenty (harness.split_hygiene moves the list to the side file). Nothing in
         # them resolves: the ledger resolves only in scanned_paths.
