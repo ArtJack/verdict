@@ -20,6 +20,7 @@ from pathlib import Path
 try:
     from .gaps import BUDGET_S as GAPS_BUDGET_S, census as gap_census_of
     from . import sandbox
+    from .facts_branches import branch_lines
     from .harness_common import _git, _read_json, _session_identity
     from .facts_suite import _summary_line
     from .facts_reading import (SUBPROCESS_CONTEXT, _test_id_from_context, _tracked_python,
@@ -27,6 +28,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
+    from facts_branches import branch_lines
     from gaps import BUDGET_S as GAPS_BUDGET_S, census as gap_census_of
     from harness_common import _git, _read_json, _session_identity
     from facts_suite import _summary_line
@@ -232,7 +234,10 @@ def _run_coverage(repo: Path, scratch: Path, cmd: str) -> tuple[dict | None, dic
     # file cost this repository its entire diff-coverage measurement — 63%
     # measured at run 5, `unavailable` at run 6 (VERDICT-F-31). A file whose
     # source cannot be read is a file no line can be attributed to anyway.
-    rc.write_text("[run]\ndynamic_context = test_function\nrelative_files = True\n"
+    # `branch` measures arcs as well as lines (ISTQB audit, 2026-11-29: a changed `if` whose
+    # false side no test took read as covered). Set in the child config too, because coverage
+    # refuses to combine branch data with statement-only data.
+    rc.write_text("[run]\ndynamic_context = test_function\nrelative_files = True\nbranch = True\n"
                   f"data_file = {db}\n[report]\nignore_errors = True\n"
                   "[json]\nshow_contexts = True\n", encoding="utf-8")
     # A suite that drives its code through child processes measures none of it:
@@ -249,7 +254,7 @@ def _run_coverage(repo: Path, scratch: Path, cmd: str) -> tuple[dict | None, dic
     # says `subprocess_coverage: none recorded`, which is a gap, not a claim.
     child_rc = scratch / "child.rc"
     child_rc.write_text(f"[run]\ncontext = {SUBPROCESS_CONTEXT}\nparallel = True\n"
-                        "relative_files = True\n", encoding="utf-8")
+                        "relative_files = True\nbranch = True\n", encoding="utf-8")
     extra = {"COVERAGE_RCFILE": str(rc), "COVERAGE_FILE": str(db),
              "COVERAGE_PROCESS_START": str(child_rc)}
     started = time.monotonic()
@@ -374,4 +379,5 @@ def _diff_from_files(files: dict, changed: dict, meta: dict, sha_range: str,
                         for kind, (m, e) in split.items()},
             "percent": (round(100 * total_executed / total_measured) if total_measured else None),
             "per_file": per_file, "tests_touching_diff": sorted(touching)[:50],
-            "unexercised_functions": never_entered[:20]}
+            "unexercised_functions": never_entered[:20],
+            "branches": branch_lines(files, changed)}

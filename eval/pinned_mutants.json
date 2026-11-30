@@ -3799,5 +3799,113 @@
   "path": ".github/directory_branch.py",
   "old": "            \"docs/nightly.md\", \"action.yml\", \"server.json\", \"README-pypi.md\")\n",
   "new": "            \"action.yml\", \"server.json\", \"README-pypi.md\")\n"
+ },
+ {
+  "label": "istqb 1: a basis row left open is refused",
+  "path": "src/verdict_mcp/judgment_lists.py",
+  "old": "        if status not in BASIS_STATUSES:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "istqb 2: a basis row closed as a finding must name it",
+  "path": "src/verdict_mcp/judgment_lists.py",
+  "old": "        elif status == \"finding\" and not _text(row.get(\"finding\")):\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "istqb 3: an attack with an unknown status is refused",
+  "path": "src/verdict_mcp/judgment_lists.py",
+  "old": "        if status not in ATTACK_STATUSES:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "istqb 4: the judgment's basis is checked at finalize (call site)",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "    bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 5: the judgment's attacks are checked at finalize (call site)",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "    bad.extend(attacks_shape(judgment))\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 6: the state's basis is checked at rest (call site)",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "    bad.extend(basis_shape(state))\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 7: basis and attacks never carry into the next run",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "RUN_SCOPED_KEYS = (\"run_label\", \"basis\", \"attacks\")",
+  "new": "RUN_SCOPED_KEYS = (\"run_label\",)"
+ },
+ {
+  "label": "istqb 8: an absent basis renders as not recorded, under its header",
+  "path": "src/verdict_mcp/judgment_lists.py",
+  "old": "        return out + [\"_Not recorded: this run did not list the stated rules it tested against, so \"",
+  "new": "        return [] + [\"_Not recorded: this run did not list the stated rules it tested against, so \""
+ },
+ {
+  "label": "istqb 9: the report renders the test basis (call site)",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "    out += render_basis(state)\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 10: the report renders the attacks beside Not tested (call site)",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "    out += [\"\"] + render_attacks(state)[:-1]   # beside Not tested: what was looked for, by name\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 11: facts hand the record's clusters to the tester",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        facts[\"hotspots\"] = hotspots(previous)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "istqb 12: the report renders the clusters (call site)",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "    out += _render_clusters(state)\n",
+  "new": ""
+ },
+ {
+  "label": "istqb 13: one finding per file is not a cluster",
+  "path": "src/verdict_mcp/report_sections.py",
+  "old": "if h.get(\"findings\", 0) >= 2][:5]",
+  "new": "if h.get(\"findings\", 0) >= 1][:5]"
+ },
+ {
+  "label": "istqb 14: the coverage run measures branches",
+  "path": "src/verdict_mcp/facts_coverage.py",
+  "old": "relative_files = True\\nbranch = True\\n\"\n                  f\"data_file",
+  "new": "relative_files = True\\n\"\n                  f\"data_file"
+ },
+ {
+  "label": "istqb 15: statement-only data reads unmeasured, never zero branches",
+  "path": "src/verdict_mcp/facts_branches.py",
+  "old": "        if not f or (\"executed_branches\" not in f and \"missing_branches\" not in f):\n",
+  "new": "        if not f:\n"
+ },
+ {
+  "label": "istqb 16: only arcs leaving a changed line count",
+  "path": "src/verdict_mcp/facts_branches.py",
+  "old": "if len(a) == 2 and a[0] in lines]\n        miss",
+  "new": "if len(a) == 2]\n        miss"
+ },
+ {
+  "label": "istqb 17: no suggestion unless coverage.py imports in the suite's interpreter",
+  "path": "src/verdict_mcp/facts_branches.py",
+  "old": "        if getattr(proc, \"returncode\", 1) != 0:\n            return None\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "istqb 18: no suggestion beside a command the profile names",
+  "path": "src/verdict_mcp/facts_branches.py",
+  "old": "    if coverage.get(\"status\") == \"unavailable\" and not coverage_suite_cmd:\n",
+  "new": "    if coverage.get(\"status\") == \"unavailable\":\n"
  }
 ]

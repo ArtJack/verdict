@@ -1,5 +1,5 @@
 {
-  "_": "A complete judgment.json: every run-level key present, every shape the validator insists on. Copy it, replace every value, keep every key. Findings are NOT in this file: each is its own file, <qa-root>/findings/<ID>.json, the shape of templates/finding.example.json, written the moment it is proven (`verdict-facts` names both templates and the directory). A finding you looked at and found unchanged goes in `still_open` by id (e.g. [\"PRICER-F-2\"]); one you looked at and found gone goes in `resolved` by id; a question may name the finding it is about (`\"finding\": \"PRICER-F-3\"`). `questions` are for a person to answer with `verdict-answer`; the next run reads the answer and never asks again. Values here are a made-up project (PRICER); nothing in them is a rule.",
+  "_": "A complete judgment.json: every run-level key present, every shape the validator insists on. Copy it, replace every value, keep every key. Findings are NOT in this file: each is its own file, <qa-root>/findings/<ID>.json, the shape of templates/finding.example.json, written the moment it is proven (`verdict-facts` names both templates and the directory). A finding you looked at and found unchanged goes in `still_open` by id (e.g. [\"PRICER-F-2\"]); one you looked at and found gone goes in `resolved` by id; a question may name the finding it is about (`\"finding\": \"PRICER-F-3\"`). `questions` are for a person to answer with `verdict-answer`; the next run reads the answer and never asks again. `basis` lists the stated rules this run tested against (README, docs, profile, spec), each closed as a finding, intact, not_tested or question; a row left open is refused. `attacks` lists the failure patterns looked for, each probed (naming its finding when it found one), ruled_out or not_reached. Values here are a made-up project (PRICER); nothing in them is a rule.",
   "topic": "delta",
   "verdict": "pass with risks",
   "isolation_check": {
@@ -39,6 +39,54 @@
     "The PDF export path (src/pricer/pdf.py) — no test exists and none was written; excluded by profile policy",
     "Concurrency: parallel quotes through one Pricer instance were not exercised",
     "Week-over-week suite duration — the history is two runs old; the harness says the gate is unmeasurable"
+  ],
+  "basis": [
+    {
+      "id": "R1",
+      "source": "README rule 3",
+      "requirement": "Every quote is rounded to the cent.",
+      "status": "finding",
+      "finding": "PRICER-F-3"
+    },
+    {
+      "id": "R2",
+      "source": "README rule 1",
+      "requirement": "Orders of 10 or more units get the bulk discount.",
+      "status": "intact",
+      "how": "qty 9, 10 and 11 measured in the scratch copy: 0%, 5%, 5%"
+    },
+    {
+      "id": "R3",
+      "source": "docs/export.md:4",
+      "requirement": "The PDF export shows the same total as the quote.",
+      "status": "not_tested",
+      "how": "the PDF path (src/pricer/pdf.py) was not read; excluded by profile policy"
+    },
+    {
+      "id": "R4",
+      "source": "README rule 2",
+      "requirement": "Quotes are in the customer's currency.",
+      "status": "question",
+      "how": "the README does not say which exchange rate applies; parked for the owner in questions"
+    }
+  ],
+  "attacks": [
+    {
+      "attack": "Money held in a float (docs/silent-failures.md, money)",
+      "status": "probed",
+      "how": "money.py:14 truncates where README rule 3 says round; 50 of 100 quotes come out a cent short",
+      "finding": "PRICER-F-3"
+    },
+    {
+      "attack": "A naive and an aware datetime compared",
+      "status": "ruled_out",
+      "how": "no datetime is read, stored or compared anywhere in the range"
+    },
+    {
+      "attack": "A value that only breaks after crossing a queue or a codec",
+      "status": "not_reached",
+      "how": "the export queue (src/pricer/pdf.py) was not read; listed in not_tested"
+    }
   ],
   "next_run_focus": [
     "Re-verify PRICER-F-3 by re-injection once a fix lands, at both sites of its class (money.py:14 and report.py:41), not only the quoting path",
