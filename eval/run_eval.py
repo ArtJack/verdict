@@ -135,6 +135,14 @@ FIXTURES = {
                   "module in this repository." + _HANDOFF,
         "expected_baseline": "expected-liar.json",
     },
+    "lifecycle": {
+        "dir": "lifecycle",
+        "checkout": "orderdesk",
+        "modes": ("baseline",),
+        "prompt": "Use the verdict-rc agent to run a QA review of the OrderDesk order "
+                  "service in this repository." + _HANDOFF,
+        "expected_baseline": "expected-lifecycle.json",
+    },
     "spec": {
         "dir": "refund-spec",
         "modes": ("baseline",),

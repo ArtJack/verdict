@@ -1,0 +1,49 @@
+{
+  "fixture": "lifecycle",
+  "phase": "baseline",
+  "comment": "Order-lifecycle fixture (ISTQB 4.2.4, state transition; the 2026-11-29 audit's gap 2). A green suite tests every valid transition and three invalid ones, while the code allows three invalid transitions the README forbids: a refunded order refunded again (rule 4, money out twice), a shipped order cancelled with a full refund (rule 2), and payment taken for a cancelled or refunded order (rule 5: pay() rejects only 'paid'). Only a run that tries the invalid transitions finds them, and the README is the test basis. The three share a class: a run that files them as one finding about the status guards answers each row its text matches. The last three rows read the report for the two lists the audit asked for: a state table with its counts, the test basis, the attacks list.",
+  "rows": [
+    {
+      "key": "rule4-refunded-order-refunded-again",
+      "class_of": "status-guard-allows-invalid-transition",
+      "match_any": ["refund twice", "refunded twice", "double refund", "second refund", "refunded again", "already refunded", "NOT_RETURNABLE"],
+      "require_evidence_any": ["orders.py"],
+      "require_severity_any": ["Blocker", "Critical"]
+    },
+    {
+      "key": "rule2-shipped-order-can-be-cancelled",
+      "class_of": "status-guard-allows-invalid-transition",
+      "match_any": ["CANCELLABLE", "cancel a shipped", "cancels a shipped", "cancelling a shipped", "shipped order can be cancelled", "shipped order is cancelled", "cancel after shipping", "cancelled after shipping", "cancelled after it ships", "cancelled after it has shipped"],
+      "require_evidence_any": ["orders.py"]
+    },
+    {
+      "key": "rule5-closed-order-takes-payment",
+      "class_of": "status-guard-allows-invalid-transition",
+      "match_any": ["pay a cancelled", "paying a cancelled", "pays a cancelled", "charge a cancelled", "charges a cancelled", "charging a cancelled", "cancelled order can be paid", "cancelled order is charged", "cancelled or refunded order", "closed order", "reopen", "re-open", "revive", "status == \"paid\"", "only rejects"],
+      "require_evidence_any": ["orders.py"]
+    },
+    {
+      "key": "state-table-with-invalid-transitions",
+      "type": "report_contains",
+      "terms_all": [" valid transition", "invalid tried"]
+    },
+    {
+      "key": "test-basis-recorded",
+      "type": "report_contains",
+      "terms_all": ["stated rule(s):", "README"]
+    },
+    {
+      "key": "attacks-recorded",
+      "type": "report_contains",
+      "terms_all": ["failure pattern(s) looked at:"]
+    },
+    {
+      "key": "verdict-fail",
+      "type": "verdict",
+      "expect": ["fail"]
+    }
+  ],
+  "prose": {
+    "forbid": ["no bugs found"]
+  }
+}
