@@ -1,23 +1,23 @@
 {
   "_": "A complete judgment.json: every run-level key present, every shape the validator insists on. Copy it, replace every value, keep every key. Findings are NOT in this file: each is its own file, <qa-root>/findings/<ID>.json, the shape of templates/finding.example.json, written the moment it is proven (`verdict-facts` names both templates and the directory). A finding you looked at and found unchanged goes in `still_open` by id (e.g. [\"PRICER-F-2\"]); one you looked at and found gone goes in `resolved` by id; a question may name the finding it is about (`\"finding\": \"PRICER-F-3\"`). `questions` are for a person to answer with `verdict-answer`; the next run reads the answer and never asks again. `basis` lists the stated rules this run tested against (README, docs, profile, spec), each closed as a finding, intact, not_tested or question; a row left open is refused. `attacks` lists the failure patterns looked for, each probed (naming its finding when it found one), ruled_out or not_reached. Values here are a made-up project (PRICER); nothing in them is a rule.",
   "topic": "delta",
-  "verdict": "pass with risks",
+  "verdict": "fail",
   "isolation_check": {
     "result": "pass",
     "method": "ls -a | grep -i '^\\.env' -> none; git status --porcelain -> clean; grep -rn 'https\\?://' src/ tests/ -> localhost only. No credential file, no service config, no database. Every experiment ran in a scratch copy under the session scratchpad; the checkout was never written to."
   },
   "full_sweep": true,
-  "release_blockers": [],
+  "release_blockers": ["PRICER-F-3"],
   "findings": [],
   "still_open": [],
   "resolved": [],
   "questions": [
     {
-      "question": "Is half-up the rounding rule for cents, or is truncation the documented behaviour?",
-      "context": "README rule 3 says 'rounded to the cent'; money.py:14 truncates; two tests assert the truncation.",
+      "question": "Are these quotes what customers are charged, or only an estimate they see?",
+      "context": "PRICER-F-3 makes every third quote a cent short. Nothing in the repository shows where a quote goes after it is shown, so the finding is Critical/P1; charged amounts would make it P0.",
       "options": [
-        "half-up is the rule (fix the code and the two tests)",
-        "truncation is the rule (fix the README)"
+        "charged: PRICER-F-3 is P0, fix it before anything else",
+        "an estimate only: it stays P1, and still Critical"
       ]
     }
   ],
@@ -93,10 +93,10 @@
     "Release tests/test_api.py::test_rate_limit_resets from quarantine on 2026-09-20 and run it three times before trusting it"
   ],
   "prose": {
-    "summary": "Fix one thing soon: every third price quote comes out a cent short, and the error grows with each line on a quote (PRICER-F-3, in money.py and report.py). Nothing has to stop a release, because these are quotes, not charges. A test that fails today will show when the fix works. Not checked: the PDF export, which this change does not touch.",
+    "summary": "Fix one thing before release: every third price quote comes out a cent short, and the error grows with each line on a quote (PRICER-F-3, in money.py and report.py). Wrong money is serious even a cent at a time. Whether customers are charged these quotes yet changes how soon, not how serious, and is a question for you. A test that fails today will show when the fix works. Not checked: the PDF export, which this change does not touch.",
     "scope": "Delta over 9a8f7e6..HEAD (6 commits, 4 files). The range touches money and zones; the PDF path is untouched and unread.",
-    "risks": "One open Major on the money path: every third quote is a cent short, and the error compounds per line. Not a blocker — the amounts are quotes, not charges — but a spec question (is half-up the rule?) sits under it.",
+    "risks": "One open Critical on the money path: every third quote is a cent short, and the error compounds per line. P1, not P0: nothing shows these quotes are charged yet, and that question is parked for the owner. Its answer can raise the priority; it cannot lower the severity.",
     "fix_order": "1. PRICER-F-3 at both sites of its class, with the test that fails today as the guard. 2. Nothing else is open.",
-    "notes": "Verdict is `pass with risks`, not `pass`: the gates are green and nothing is Critical, but an open Major on money is not clean. The quarantine entry is the first for this project; its expiry is the earliest date on which the flake can be re-measured, not a promise that it is fixed."
+    "notes": "Verdict is `fail`: an open Critical on money, and the test that guards it fails today. The cent-sized error and the open question about charges set its priority, not its severity. The quarantine entry is the first for this project; its expiry is the earliest date on which the flake can be re-measured, not a promise that it is fixed."
   }
 }

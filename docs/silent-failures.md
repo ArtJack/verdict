@@ -116,7 +116,8 @@ enough or a division awkward enough to show it.
   `19.99`, a 3-way split, a percentage fee) and compare against `Decimal`. Any divergence
   at the stored precision is proven.
 - **Evidence bar:** the computed value, the `Decimal` value, and where the difference lands
-  (a cent per order is a Major; a cent per line item compounding is more).
+  (once per order, or per line item and compounding). Either is wrong money: `Critical` at
+  any size (§10).
 
 ### 6. Rounding that nobody named
 
