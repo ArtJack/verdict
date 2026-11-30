@@ -40,7 +40,9 @@ except ImportError:  # executed as a bare script
 
 
 # State keys that describe one run and must not be carried into the next one.
-RUN_SCOPED_KEYS = ("run_label",)
+# A run's own label, test basis and attacks list describe that run alone: carried, a
+# sweep's report would show the last model run's requirements and attacks as its own.
+RUN_SCOPED_KEYS = ("run_label", "basis", "attacks")
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
@@ -271,7 +273,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         # nothing intact must not be pushed to invent entries.
         "verified_intact": judgment.get("verified_intact", []),
     }
-    for optional in ("run_label", "next_run_focus", "flaky_quarantine", "coverage"):
+    for optional in ("run_label", "next_run_focus", "flaky_quarantine", "coverage", "basis", "attacks"):
         if judgment.get(optional) is not None:
             state[optional] = judgment[optional]
     if "run_label" not in state and facts.get("run_label"):

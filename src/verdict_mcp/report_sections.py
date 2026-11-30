@@ -12,12 +12,12 @@ from pathlib import Path
 
 try:
     from .anchors import DRIFTED
-    from .state import is_open
+    from .state import hotspots, is_open
     from .harness_common import HYGIENE_LEDGER_FILE
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from anchors import DRIFTED
-    from state import is_open
+    from state import hotspots, is_open
     from harness_common import HYGIENE_LEDGER_FILE
 
 
@@ -277,4 +277,22 @@ def _hygiene_lines(state: dict) -> list[str]:
         out.append(f"- Hygiene findings the judgment named, and ignored: {', '.join(map(str, ids))} — "
                    "the scan's own: each resolves when the scan stops seeing it, never on a "
                    "judgment's word")
+    return out
+
+
+def _render_clusters(state: dict) -> list[str]:
+    """Where the record's defects cluster (§8, principle 4): the files holding two or more of its
+    findings, by severity weight, the open count beside the all-time count, and the runs behind the
+    ranking. Nothing when no file holds two: one finding per file is not a cluster."""
+    hot = hotspots(state)
+    rows = [h for h in hot.get("hotspots") or [] if h.get("findings", 0) >= 2][:5]
+    if not rows:
+        return []
+    runs = hot.get("runs_of_history") or 0
+    out = ["", "## Where defects cluster", "",
+           f"Files holding two or more of this record's {hot.get('findings_total')} findings, by "
+           f"severity weight, over {runs} run(s)"
+           + (": a snapshot, not yet a pattern." if runs < 3 else "."), ""]
+    out += [f"- `{h['path']}`: {h['findings']} finding(s), {h['open']} open, weight {h['weight']}"
+            for h in rows]
     return out

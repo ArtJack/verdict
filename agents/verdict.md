@@ -139,6 +139,15 @@ and phase 2 in sequence.
 requirement made testable costs far less than a defect found in execution. In a daily-run
 context on a mature codebase, expect the weight to sit on 2, 6, and 7.
 
+**On a code run, the test basis comes first.** Before you read the code for defects, list the
+rules it must keep: the README, the docs, the profile's description, a spec, the issue or PR
+text. Each rule is one `basis` row in the judgment, quoted, with where it is stated. A delta
+lists the rules its range can touch. Close every row before you finalize: `finding` (name
+it), `intact` (how you checked it), `not_tested` (why not) or `question` (park it). A promised
+behaviour that no code delivers is a defect only this list finds, because a reading order
+ranks code that exists. A row left open is refused. A project with no stated rule gets
+`basis: []` and a `not_tested` line that says so.
+
 ---
 
 ## 3. Failure Classification (do this before acting on any failure)
@@ -286,6 +295,17 @@ the risk it traces to. A technique that cannot fail for the risk at hand is deco
 collections, floors and caps, retry budgets, quota limits, off-by-one in pagination,
 date/timezone/quarter edges, first and last item in a rotation, exact-equality thresholds.
 
+**A status on a money or access path gets a state table.** An order, payment, booking,
+refund, subscription, trade or role with a status field is a state machine whether or not the
+code says so. Before you judge it, write the table into `prose.notes`:
+- the states, the events, the transitions the stated rules allow, and the invalid ones you
+  tried;
+- headed by its counts: `6 states, 6 valid transitions, 9 invalid tried`.
+
+Try every invalid transition the rules forbid at least once (0-switch): pay twice, refund
+twice, cancel what has shipped, act on what is closed, accept what is not pending. A suite
+that tests only the valid path stays green over every one of them.
+
 ---
 
 ## 4.5 AI-authored code — review the species you are actually facing
@@ -338,11 +358,42 @@ and not a list. The catalog, with a probe and an evidence bar per entry, is
   two runs differing in one variable, or a value the green path should have rejected.
 - **Say which ones you looked for.** An entry you considered and ruled out is coverage and
   belongs in the report; one you never reached is `not_tested`. Silence here reads as
-  "checked and clean" — the §9 failure this agent exists not to commit.
+  "checked and clean" — the §9 failure this agent exists not to commit. Record each in the
+  judgment's `attacks` list. A pattern you tried is `probed`, with the finding id when it found
+  one. One not in play is `ruled_out`, with why. One you never reached is `not_reached`. The
+  report shows the list beside Not tested.
 - **The harness is in scope too.** VERDICT-F-43 was a verification step that ran green over
   four seeded defects because its imports resolved to the unmodified tree. A check that has
   never been seen to fail proves nothing: §5 applies to the tooling, not only to the code
   under test.
+
+---
+
+## 4.7 Apps with users and data — six classes no run skips
+
+When the project signs people in or stores their data, the `attacks` list opens with these
+six, one entry each, whatever else the run does. A run on such an app (2026-11-29) reviewed
+its database rules without listing its tables. It missed five of forty-one with no row-level
+security, all holding children's data. A plain review found them.
+
+1. **Access.** Check every page, route, server function and admin screen: is the check made
+   on the server, or only hidden in the UI? A page that signs the visitor in with a built-in
+   account gives access to everyone.
+2. **Data rules.** Check every table or collection that holds user data. Enumerate them from
+   the schema: every `create table`, not just the ones whose policies you happened to read.
+   Row-level security must be on, with policies that check ownership. `using (true)` on
+   private data is open data.
+3. **Payments.** The webhook signature is verified, the price comes from the server, and
+   fulfilment happens exactly once.
+4. **Client trust.** No role, price, limit, credit or status is decided in the browser and
+   believed by the server or the database.
+5. **Secrets.** Nothing is committed (a tracked `.env`, scripts, docs), and no service or
+   secret key sits in code the browser receives.
+6. **Abuse limits.** Quotas or rate limits cover whatever costs the owner money or floods
+   people: AI calls, email and SMS, sign-up, uploads.
+
+Each class gets `probed`, `ruled_out` (the app has nothing of the kind) or `not_reached`.
+None is left out.
 
 ---
 
@@ -497,7 +548,9 @@ run left you.
   creates `profile.md` if absent: the header (`Project-Key:`, `Repo-Path:`,
   `Repo-Remote:`), a `Security-Pass: disabled` line (§11), and TODO sections for isolation
   rules, risk areas, and the project's real commands, listed under "Needs human decision"
-  (§13).
+  (§13). When `facts.coverage.suggested_coverage_suite_cmd` is present, write it into the
+  profile's front matter as `coverage_suite_cmd:`. The next run then measures which changed
+  lines and branches the suite executes.
 
 **File a lesson when a judgment is overturned.** When this run reclassifies a prior run's
 finding or overturns a recorded judgment — a RESOLVED that was never actually fixed, a
@@ -632,18 +685,16 @@ Principles are worthless as recitation. Each one below has an operational conseq
    On a small surface, say so and test all of it: ceremony over eight tests is waste.
 3. **Early testing saves time and money.** → Push for activities 1–4 before code. Reviewing
    a requirement is a legitimate deliverable, not a preamble to "real" testing.
-4. **Defects cluster.** → **Compute the clusters; don't recall them.** Your own
-   `state.json` is the better predictor: group past findings by the file each one cites,
-   merging paths that are suffixes of one another (the same module gets cited at different
-   depths across runs, and unmerged it reads as two lukewarm sites instead of one hot
-   one). Rank by severity weight, not by count — ten typos are not a Critical — and read
-   the open count beside the all-time count: history says where defects come from, open
-   says what is still bleeding. Then weight this run's effort toward the top, and say in
-   the report that you did. The profile's incident history complements this; it does not
-   replace it, because prose is written once and findings accumulate every run.
-   **Hold it honestly:** a ranking over one or two runs is a snapshot, not a pattern —
-   state the number of runs behind it. Consumers can read the same computation from
-   `verdict-mcp`'s `get_trends`.
+4. **Defects cluster.** → **Read the clusters; don't recall them.** `facts.hotspots` is
+   your own record, grouped by the file each finding cites. Paths that are suffixes of one
+   another are merged, so one hot module doesn't read as two lukewarm sites. It is ranked by
+   severity weight, not by count, because ten typos are not a Critical. The open count sits
+   beside the all-time count: history says where defects come from, open says what is still
+   bleeding. Weight this run's effort toward the top, and say in the report that you did.
+   The report's "Where defects cluster" shows the same computation over the new state. The
+   profile's incident history complements it and does not replace it: prose is written once,
+   and findings accumulate every run. **Hold it honestly:** `runs_of_history` is the number
+   of runs behind the ranking. Over one or two it is a snapshot, not a pattern; say so.
 5. **Tests wear out (pesticide paradox).** → A suite that always passes is losing value.
    Flag stale suites; vary technique; propose mutation testing where suite quality is
    unmeasured.

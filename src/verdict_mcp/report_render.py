@@ -13,19 +13,38 @@ from pathlib import Path
 try:
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
+    from .judgment_lists import render_attacks, render_basis
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
-                                  _measured_lines, _render_calibration, _render_questions,
-                                  _render_read_first, _render_reading_map)
+                                  _measured_lines, _render_calibration, _render_clusters,
+                                  _render_questions, _render_read_first, _render_reading_map)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
+    from judgment_lists import render_attacks, render_basis
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
-                                 _measured_lines, _render_calibration, _render_questions,
-                                 _render_read_first, _render_reading_map)
+                                 _measured_lines, _render_calibration, _render_clusters,
+                                 _render_questions, _render_read_first, _render_reading_map)
 
 
 # ── the report, rendered ──────────────────────────────────────────────────
+
+
+def _branch_lines(br: dict) -> list[str]:
+    """The branches leaving the changed lines (facts_branches): taken over total, and the arcs no
+    test took. Unmeasured is said, never shown as zero."""
+    if br.get("status") == "unmeasured":
+        return [f"Branch coverage: **unmeasured** — {br.get('reason', '')}"]
+    if br.get("status") != "measured":
+        return []
+    if not br.get("changed_branches"):
+        return ["Branch coverage: no branch leaves a changed line"]
+    out = [f"Branch coverage: {br['changed_branches_taken']}/{br['changed_branches']} branches "
+           f"leaving changed lines taken ({br.get('percent')}%)"]
+    for path, pb in (br.get("per_file") or {}).items():
+        if pb.get("not_taken"):
+            out.append(f"  - {path}: never taken {', '.join(pb['not_taken'])}")
+    return out
 
 
 def render_report(state: dict, prose: dict | None = None) -> str:
@@ -166,13 +185,18 @@ def render_report(state: dict, prose: dict | None = None) -> str:
                     out.append(f"  - {path}: unexercised lines {rng}"
                                + (f" — functions never entered: {fns}" if fns else "")
                                + (f" ({pf['note']})" if pf.get("note") else ""))
+            out += _branch_lines(cov.get("branches") or {})
         else:
             out.append("Diff coverage: no .py lines changed in the range")
     elif cov.get("status") == "unavailable":
         out.append(f"Diff coverage: **unmeasurable** — {cov.get('reason', '')}")
+        if cov.get("suggested_coverage_suite_cmd"):
+            out.append("  - coverage.py imports in the suite's interpreter: `coverage_suite_cmd: "
+                       f"{cov['suggested_coverage_suite_cmd']}` in the profile measures it next run")
 
     if prose.get("risks"):
         out += ["", "## Risks", "", prose["risks"]]
+    out += _render_clusters(state)
 
     # The gate, the MCP surface and this report must agree on what "REGRESSED
     # first" means. They did not: this module carried its own copy of the sort,
@@ -254,12 +278,14 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         out += ["## Verified intact", "",
                 "\n".join(f"- {v}" for v in vi), ""]
     out += _render_questions(state)
+    out += render_basis(state)
     out += _render_read_first(state)
     out += _render_reading_map(state)
     out += ["## Not tested", ""]
     nt = state.get("not_tested") or []
     out.append("\n".join(f"- {n}" for n in nt) if nt else
                "_Nothing listed — which is itself a reporting failure if the surface was not covered._")
+    out += [""] + render_attacks(state)[:-1]   # beside Not tested: what was looked for, by name
     if prose.get("fix_order"):
         out += ["", "## Fix order", "", prose["fix_order"]]
     if state.get("next_run_focus"):
