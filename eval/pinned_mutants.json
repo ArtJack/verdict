@@ -1901,7 +1901,7 @@
  {
   "label": "0.91.0 H20 lifecycle: an RLS switch resolves while a migration went unread",
   "path": "src/verdict_mcp/hygiene_evidence.py",
-  "old": "        if kind == \"open_database_rules\" and sql and not self.rls_judged:\n",
+  "old": "        if kind in _RLS_KINDS and sql and not self.rls_judged:\n",
   "new": "        if False:\n"
  },
  {
@@ -3907,5 +3907,203 @@
   "path": "src/verdict_mcp/facts_branches.py",
   "old": "    if coverage.get(\"status\") == \"unavailable\" and not coverage_suite_cmd:\n",
   "new": "    if coverage.get(\"status\") == \"unavailable\":\n"
+ },
+ {
+  "label": "rls tables 1: a public table no migration switches on is never filed",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "            items.append(_item(\"table_without_rls\", 1, rel, line, text, WHY_FILED))\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "rls tables 2: a temporary table is filed",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        if not m.group(\"temp\"):\n",
+  "new": "        if True:\n"
+ },
+ {
+  "label": "rls tables 3: a dropped table is still filed",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "            live.pop(table, None)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "rls tables 4: a created table and a switched one are named by different rules",
+  "path": "src/verdict_mcp/hygiene_rules.py",
+  "old": "        tables = table_events(rel, text, lambda pos: _line_at(starts, pos), lines, _table)\n",
+  "new": "        tables = table_events(rel, text, lambda pos: _line_at(starts, pos), lines, str.lower)\n"
+ },
+ {
+  "label": "rls tables 5: a table in another schema is filed",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        if states[table] != \"never\" or any(\".\" in n for n in names):\n",
+  "new": "        if states[table] != \"never\":\n"
+ },
+ {
+  "label": "rls tables 6: a switch built at run time is judged anyway",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    if found[\"dynamic\"]:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "rls tables 7: a table revoked from the browser roles is still filed",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        if sign and not ((names | {\"*\"}) & revoked):\n",
+  "new": "        if sign:\n"
+ },
+ {
+  "label": "rls tables 8: a revoke from any role makes the table a lead",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        if not _BROWSER_ROLES.search(m.group(\"roles\")):\n            continue\n",
+  "new": "        if False:\n            continue\n"
+ },
+ {
+  "label": "rls tables 9: every app counts as reached from the browser",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        return f\"{what} ({rel}:{line})\"\n    return None\n",
+  "new": "        return f\"{what} ({rel}:{line})\"\n    return \"always\"\n"
+ },
+ {
+  "label": "rls tables 10: a package.json that depends on Supabase is never read (call site)",
+  "path": "src/verdict_mcp/hygiene_rules.py",
+  "old": "    elif low == \"package.json\":\n        found[\"browser\"] += browser_package(rel, lines)\n",
+  "new": "    elif False:\n        pass\n"
+ },
+ {
+  "label": "rls tables 11: the SQL's browser roles are never read",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    sign = _BROWSER_SQL.search(code)\n",
+  "new": "    sign = None\n"
+ },
+ {
+  "label": "rls tables 12: a supabase/ folder is no sign",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        if \"supabase\" in rel.lower().split(\"/\")[:-1]:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "rls tables 13: a table is filed while a migration went unread",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    if not rls_known:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "rls tables 14: a lead where nothing relies on row-level security",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        elif sign or relied_on:\n",
+  "new": "        elif True:\n"
+ },
+ {
+  "label": "rls tables 15: the census never files a table (call site)",
+  "path": "src/verdict_mcp/hygiene.py",
+  "old": "    items += table_items\n",
+  "new": "    pass\n"
+ },
+ {
+  "label": "rls tables 16: the table list never reaches facts.json",
+  "path": "src/verdict_mcp/hygiene.py",
+  "old": "        \"database_tables\": tables,\n",
+  "new": ""
+ },
+ {
+  "label": "rls tables 17: a table finding resolves while a migration went unread",
+  "path": "src/verdict_mcp/hygiene_evidence.py",
+  "old": "_RLS_KINDS = frozenset((\"open_database_rules\", \"table_without_rls\"))\n",
+  "new": "_RLS_KINDS = frozenset((\"open_database_rules\",))\n"
+ },
+ {
+  "label": "rls tables 18: the table list in facts.json is uncapped",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    out[\"tables\"] = rows[:TABLE_CAP]\n",
+  "new": "    out[\"tables\"] = rows\n"
+ },
+ {
+  "label": "rls tables 19: a drop names only its first table",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    return [name_of(n) for n in names.split(\",\") if n.strip()]\n",
+  "new": "    return [name_of(names.split(\",\")[0])]\n"
+ },
+ {
+  "label": "owner summary 1: the tool's own words pass in the owner's summary",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    words = tool_words(summary)\n",
+  "new": "    words = []\n"
+ },
+ {
+  "label": "owner summary 2: a summary of any length passes",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    if len(summary) > SUMMARY_MAX_CHARS:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "owner summary 3: an empty summary passes",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    if not summary.strip():\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "owner summary 4: a run that wrote no summary leaves the place blank",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    out += [summary.strip() if isinstance(summary, str) and summary.strip() else NOT_WRITTEN, \"\"]\n",
+  "new": "    out += [summary.strip() if isinstance(summary, str) and summary.strip() else \"\", \"\"]\n"
+ },
+ {
+  "label": "owner summary 5: the verdict is never said in plain words",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    if plain:\n        out += [plain, \"\"]\n",
+  "new": "    pass\n"
+ },
+ {
+  "label": "owner summary 6: the report never renders the summary (call site)",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "    out += render_summary(state, prose)   # for the owner, before any of the record\n",
+  "new": ""
+ },
+ {
+  "label": "owner summary 7: finalize never checks the summary (call site)",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "    bad += summary_problems(prose)\n",
+  "new": ""
+ },
+ {
+  "label": "owner summary 8: a summary that is not a string passes",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    if not isinstance(summary, str):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "owner summary 9: plain lower-case words read as the tool's labels",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "                     r\"|REGRESSED|RESOLVED|P[0-4])\\b\")\n",
+  "new": "                     r\"|REGRESSED|RESOLVED|P[0-4])\\b\", re.IGNORECASE)\n"
+ },
+ {
+  "label": "rls tables 20: a renamed table stays under its old name",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "            if table in live:\n                live[to] = live.pop(table)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "rls tables 21: a switch under a table's other name is not counted",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        names = aliases.get(t, {t})\n",
+  "new": "        names = {t}\n"
+ },
+ {
+  "label": "rls tables 22: words inside a quoted string create a table",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    code = _blank_strings(text)\n",
+  "new": "    code = text\n"
+ },
+ {
+  "label": "rls tables 23: statements on one line count out of order",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    for pos, table, action, to in sorted(made, key=lambda e: e[0]):\n",
+  "new": "    for pos, table, action, to in made:\n"
+ },
+ {
+  "label": "rls tables 24: a table moved to another schema keeps its public name",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        renames.append((old, name_of(f'{m.group(\"schema\")}.{old.rsplit(\".\", 1)[-1]}')))\n",
+  "new": "        renames.append((old, old))\n"
  }
 ]

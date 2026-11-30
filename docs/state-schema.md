@@ -345,6 +345,57 @@ tests' last lines. The census reads the coverage JSON with contexts; on a very l
 render can exceed the harness's 300 s and the census reports itself unavailable. Survivors lead `read_first`. A lead for
 where to read, never a finding: an equivalent mutant survives too.
 
+## Tables without row-level security — `facts.json` → `hygiene.database_tables` (0.96.0)
+
+On 2026-11-29 a run on an app built with an AI tool read the database policies that exist
+and missed five of forty-one tables that had none. The hygiene scan now reads every
+`create table` and `drop table` in the committed SQL and lists the tables that exist once
+every migration has run. It uses the same files and rules as the row-level-security
+switches: seeds, down migrations, down sections and comments are left out.
+
+The block's fields:
+- `status`: `measured`, `unjudged` (with `reason`) or `none`.
+- `count`.
+- `rls_on`, `rls_off` and `rls_never`, when measured.
+- `browser_key_reaches_it`: what says the app's browser key reaches the database, or
+  `null`.
+- `tables`: up to 100 rows of `{table, at, rls}`, with `truncated` past that. `rls` is
+  `on` or `off` by the table's last switch, and `never` when no migration names it in one.
+
+A table counts as covered if any migration enables it, whatever order the files sort in.
+
+**What gets filed.** A public-schema table that never gets row-level security is filed as
+`table_without_rls` (tier 1, Critical, no model in the loop) when the repository shows
+that the browser's key reaches the database. Any one of these signs counts:
+- a `supabase/` folder;
+- a `package.json` that depends on `@supabase/…`;
+- SQL that names `anon`, `authenticated` or `auth.uid()`.
+
+Some cases give a lead, `table_without_rls_unconfirmed`, never a finding:
+- the SQL revokes that table from the browser's roles;
+- there is no sign, but the project switches row-level security on for other tables.
+
+**When nothing is judged.** The status is `unjudged` and nothing is filed when:
+- a migration went unread;
+- row-level security is switched on by a statement built at run time
+  (`execute format('alter table %I …')`).
+
+Such a finding resolves only on a run that read every migration.
+
+## The owner's summary — `prose.summary` (0.96.0)
+
+The report opens with `## In short`, before the scope. It holds one sentence that states
+the verdict in plain words, rendered by the harness, then the judgment's `prose.summary`:
+what to fix first, for an owner who is not a tester. The summary is optional, so older
+judgments still merge, and a run that wrote none says so in its place. Finalize refuses a
+summary that:
+- is not a string, or is empty;
+- runs past 1,500 characters;
+- uses the tool's own words: the classification and delta labels, `P0`–`P4`, field names
+  such as `verification_test`, `verdict-*` commands, the state files, or `pass with risks`.
+
+Finding ids, paths and the project's own variable names are allowed.
+
 ## The version actually installed — `facts.json` → `code_census.dependencies` (0.94.0)
 
 A finding about a library's behaviour is worth exactly as much as the version it was checked

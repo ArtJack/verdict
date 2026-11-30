@@ -14,6 +14,7 @@ try:
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
+    from .report_summary import render_summary
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
                                   _render_questions, _render_read_first, _render_reading_map)
@@ -22,6 +23,7 @@ except ImportError:  # executed as a bare script
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
+    from report_summary import render_summary
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
                                  _render_questions, _render_read_first, _render_reading_map)
@@ -70,6 +72,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         detail = rule.get("reason") or ", ".join(rule.get("raised_by") or [])
         out += [f"> Set by the harness ({rule.get('rule')}): the judgment said "
                 f"`{rule.get('was')}`; {detail}.", ""]
+    out += render_summary(state, prose)   # for the owner, before any of the record
 
     out += ["## Scope", "",
             f"- Range: `{last.get('sha_range') or last.get('git_sha') or 'n/a'}`"

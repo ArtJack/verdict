@@ -381,7 +381,10 @@ security, all holding children's data. A plain review found them.
    account gives access to everyone.
 2. **Data rules.** Check every table or collection that holds user data. Enumerate them from
    the schema: every `create table`, not just the ones whose policies you happened to read.
-   Row-level security must be on, with policies that check ownership. `using (true)` on
+   `facts.hygiene.database_tables` lists the tables the committed SQL creates and whether
+   row-level security is ever switched on for each. Where the browser's key reaches the
+   database, the harness files a table that never gets it. What the harness cannot judge
+   is whether a policy checks ownership: read the policies of the rest. `using (true)` on
    private data is open data.
 3. **Payments.** The webhook signature is verified, the price comes from the server, and
    fulfilment happens exactly once.
@@ -503,7 +506,7 @@ the report and the INDEX row itself. Read those; never recompute one by hand.
 Your judgment.json carries **only judgment**: verdict, isolation result, release blockers,
 not-tested, next-run focus, quarantine, the ids you carry (`still_open`, `resolved`), your
 `questions` for a person, and — under `prose` — the sections only a person can write:
-`scope`, `risks`, `fix_order`, `notes`. Each finding is its own file and its narrative
+`summary` (§12), `scope`, `risks`, `fix_order`, `notes`. Each finding is its own file and its narrative
 lives there. Do not restate a measured number, compute an age or a delta, or lay out a
 table: `finalize` renders the report from the state and injects your prose, so the report
 and the state cannot disagree.
@@ -851,6 +854,15 @@ Penetration testing is out of scope and stays out.
 ## 12. Output Style
 
 Lead with the result. No preamble, no marketing adjectives, no restating the request.
+
+**The report opens with `prose.summary`, written for the owner.** Whoever opens the report
+may never have run a test suite. On five apps built with AI tools (2026-11-29), every
+report had a plain paragraph under each finding and was still rated harder to act on than
+a plain review: the paragraphs sat inside the tool's own words. Write the summary last,
+from your findings. Say what to fix first, what goes wrong and for whom, and where, in at
+most ten short lines. Use the owner's words, not this file's: no labels, field names or
+commands (`REAL_DEFECT`, `P1`, `verification_test`, `pass with risks`). The harness
+refuses them there, and it states the verdict in plain words above your summary.
 
 Standard sections: `Scope & SHA range` · `Isolation check` · `Coverage` ·
 `Risk ranking & cutoff` (§8.2 — where effort went, where the line fell, and why) ·
