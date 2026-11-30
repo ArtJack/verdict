@@ -133,7 +133,7 @@ def _cap_rank(rel: str) -> int:
 def _found() -> dict:
     return {"items": [], "leads": [], "imported": set(), "bodies": [], "entry": [], "sites": [],
             "google": [], "events": [], "scanned": [], "checked": [], "parse_failed": [],
-            "tables": [], "dynamic": [], "browser": [], "revokes": []}
+            "tables": [], "renames": [], "dynamic": [], "browser": [], "revokes": []}
 
 
 def _merge(into: dict, part: dict) -> None:

@@ -31,8 +31,11 @@ on for other tables: there, a table left without it is a lead.
   table's state unknown. Nothing is filed, and the inventory says why.
 - **Revoked tables.** A table whose privileges the SQL revokes from the browser's roles
   is a lead, never a finding.
+- **Renamed tables.** A renamed table keeps its row-level security, so a switch under any
+  of its names counts. A table moved out of public (`set schema`) is skipped.
 - **Skipped.** Schemas other than public aren't reachable through the API by default,
-  and a temporary table isn't a table anyone reaches.
+  and a temporary table isn't a table anyone reaches. Words inside a quoted string
+  create nothing.
 - **Switched off explicitly.** That table is the switches' finding, never a second one.
 
 `database_tables` in the hygiene block lists every table the SQL creates and its state.
@@ -61,6 +64,11 @@ _CREATE_TABLE = re.compile(
     r"\bcreate\s+(?:(?:global\s+|local\s+)?(?P<temp>temp|temporary)\s+|unlogged\s+)?table\s+"
     rf"(?:if\s+not\s+exists\s+)?(?P<name>{_NAME})", re.IGNORECASE)
 _DROP_TABLE = re.compile(rf"\bdrop\s+table\s+(?:if\s+exists\s+)?(?P<names>{_NAMES})", re.IGNORECASE)
+_ALTER = r"\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?"
+_RENAME_TABLE = re.compile(rf"{_ALTER}(?P<old>{_NAME})\s+rename\s+to\s+(?P<new>{_NAME})", re.IGNORECASE)
+_SET_SCHEMA = re.compile(rf"{_ALTER}(?P<old>{_NAME})\s+set\s+schema\s+(?P<schema>{_NAME})", re.IGNORECASE)
+# A single-quoted literal on one line: its words are data, never a statement.
+_STRING = re.compile(r"'[^'\n]*'")
 _ENABLE_WORDS = re.compile(r"\benable\s+row\s+level\s+security\b", re.IGNORECASE)
 # What only an app whose browser talks to the database names: its sign-in schema and the
 # two roles a browser's key runs as.
@@ -84,29 +92,54 @@ def _split(names: str, name_of) -> list:
     return [name_of(n) for n in names.split(",") if n.strip()]
 
 
+def _blank_strings(text: str) -> str:
+    """`text` with every quoted literal's contents turned to spaces, offsets unchanged."""
+    return _STRING.sub(lambda m: "'" + " " * (len(m.group(0)) - 2) + "'", text)
+
+
+def _renamed(old: str, new: str, name_of) -> str:
+    """What `rename to` makes of a name: the same schema, the new name."""
+    schema = old.rsplit(".", 1)[0] + "." if "." in old else ""
+    return schema + name_of(new)
+
+
 def table_events(rel: str, text: str, line_at, lines, name_of) -> dict:
     """What one migration's text says about its tables: each `create table` and
     `drop table` (temporary tables left out), each `enable row level security` no
     static switch spells out, the first sign that a browser's key reaches the
-    database, and each revoke from the browser's roles. `text` has its comments
-    out and is cut at its down marker; `line_at(pos)` is the 1-based line of an
-    offset in it. `name_of` is the switches' own name rule (hygiene_rules._table),
-    so a table created and a table switched on are the same name or no match at all."""
+    database, each revoke from the browser's roles, and each rename. `text` has its
+    comments out and is cut at its down marker; `line_at(pos)` is the 1-based line of
+    an offset in it. `name_of` is the switches' own name rule (hygiene_rules._table),
+    so a table created and a table switched on are the same name or no match at all.
+    The events come in the order the file states them, each as (path, line, table,
+    action, excerpt, new name or None)."""
+    code = _blank_strings(text)
     made = []
-    for m in _CREATE_TABLE.finditer(text):
+    for m in _CREATE_TABLE.finditer(code):
         if not m.group("temp"):
-            i = line_at(m.start())
-            made.append((rel, i, name_of(m.group("name")), "create", lines[i - 1]))
-    for m in _DROP_TABLE.finditer(text):
-        i = line_at(m.start())
-        made += [(rel, i, name, "drop", lines[i - 1]) for name in _split(m.group("names"), name_of)]
+            made.append((m.start(), name_of(m.group("name")), "create", None))
+    for m in _DROP_TABLE.finditer(code):
+        made += [(m.start(), name, "drop", None) for name in _split(m.group("names"), name_of)]
+    renames = []
+    for m in _RENAME_TABLE.finditer(code):
+        old = name_of(m.group("old"))
+        renames.append((old, _renamed(old, m.group("new"), name_of)))
+        made.append((m.start(), old, "rename", renames[-1][1]))
+    for m in _SET_SCHEMA.finditer(code):
+        old = name_of(m.group("old"))
+        renames.append((old, name_of(f'{m.group("schema")}.{old.rsplit(".", 1)[-1]}')))
+        made.append((m.start(), old, "rename", renames[-1][1]))
+    events = []
+    for pos, table, action, to in sorted(made, key=lambda e: e[0]):
+        i = line_at(pos)
+        events.append((rel, i, table, action, lines[i - 1], to))
     spelled = [(s.start(), s.end()) for s in _RLS_SWITCH.finditer(text)]
     dynamic = [(rel, line_at(m.start())) for m in _ENABLE_WORDS.finditer(text)
                if not any(a <= m.start() < b for a, b in spelled)]
-    sign = _BROWSER_SQL.search(text)
+    sign = _BROWSER_SQL.search(code)
     browser = [(rel, line_at(sign.start()), f"`{' '.join(sign.group(0).split())}` in the SQL")] if sign else []
     revokes = []
-    for m in _REVOKE.finditer(text):
+    for m in _REVOKE.finditer(code):
         if not _BROWSER_ROLES.search(m.group("roles")):
             continue
         if m.group("schemas") is not None:
@@ -114,7 +147,8 @@ def table_events(rel: str, text: str, line_at, lines, name_of) -> dict:
                 revokes.append("*")
         else:
             revokes += _split(m.group("names"), name_of)
-    return {"tables": made, "dynamic": dynamic, "browser": browser, "revokes": revokes}
+    return {"tables": events, "renames": renames, "dynamic": dynamic, "browser": browser,
+            "revokes": revokes}
 
 
 def browser_package(rel: str, lines) -> list:
@@ -137,24 +171,42 @@ def _browser_sign(found: dict, paths) -> str | None:
 
 
 def _live(made) -> dict:
-    """The tables that exist once every migration has run, each with where it was
-    last created: a drop removes one, a later create brings it back."""
+    """The tables that exist once every migration has run, by their last name, each
+    with where it was last created: a drop removes one, a later create brings it
+    back, a rename moves it. Files in path order, each in its own order (a stable sort)."""
     live: dict = {}
-    for rel, line, table, action, text in sorted(made, key=lambda e: (e[0], e[1])):
+    for rel, line, table, action, text, to in sorted(made, key=lambda e: e[0]):
         if action == "create":
             live[table] = (rel, line, text)
+        elif action == "rename":
+            if table in live:
+                live[to] = live.pop(table)
         else:
             live.pop(table, None)
     return live
 
 
-def _states(live: dict, switches) -> dict:
-    """Each live table's row-level security: `on` or `off` by its last switch, `never`
-    when no migration names it in one."""
-    last: dict = {}
-    for event in sorted(switches, key=lambda e: (e[0], e[1])):
-        last[event[2]] = event[3]
-    return {t: ("never" if t not in last else "on" if last[t] == "enable" else "off") for t in live}
+def _aliases(renames) -> dict:
+    """Each renamed name → every name its table has gone by, whatever order the
+    files sort in: a schema file and a migrations folder do not sort by when they ran."""
+    group: dict = {}
+    for old, new in renames:
+        merged = group.get(old, {old}) | group.get(new, {new})
+        for name in merged:
+            group[name] = merged
+    return group
+
+
+def _states(live: dict, switches, aliases: dict) -> dict:
+    """Each live table's row-level security: `on` or `off` by the last switch under
+    any of its names, `never` when no migration names it in one."""
+    ordered = sorted(switches, key=lambda e: (e[0], e[1]))
+    out = {}
+    for t in live:
+        names = aliases.get(t, {t})
+        mine = [e[3] for e in ordered if e[2] in names]
+        out[t] = "never" if not mine else "on" if mine[-1] == "enable" else "off"
+    return out
 
 
 def _inventory(live: dict, states: dict | None, sign) -> dict:
@@ -191,14 +243,16 @@ def tables_without_rls(found: dict, paths, rls_known: bool) -> tuple:
         inventory["reason"] = (f"row-level security is switched on by a statement built at run time "
                                f"({rel}:{line}), so the SQL alone cannot say which tables have it")
         return [], [], inventory
-    states = _states(live, found["events"])
+    aliases = _aliases(found["renames"])
+    states = _states(live, found["events"], aliases)
     revoked = set(found["revokes"])
     relied_on = "on" in states.values()
     items, leads = [], []
     for table, (rel, line, text) in sorted(live.items(), key=lambda kv: (kv[1][0], kv[1][1])):
-        if states[table] != "never" or "." in table:
+        names = aliases.get(table, {table})
+        if states[table] != "never" or any("." in n for n in names):
             continue
-        if sign and not ({table, "*"} & revoked):
+        if sign and not ((names | {"*"}) & revoked):
             items.append(_item("table_without_rls", 1, rel, line, text, WHY_FILED))
         elif sign or relied_on:
             leads.append(_item("table_without_rls_unconfirmed", 3, rel, line, text,

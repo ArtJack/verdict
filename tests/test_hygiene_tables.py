@@ -116,6 +116,43 @@ def test_a_dropped_table_is_gone_and_one_created_again_starts_without(tmp_path):
     assert filed(out) == [("supabase/migrations/001.sql", 3)]
 
 
+def test_a_renamed_table_keeps_its_switches_under_any_of_its_names(tmp_path):
+    out = hygiene_census(make_repo(tmp_path, {
+        "supabase/migrations/001.sql": 'create table "Stats"(id int);\ncreate table drafts(id int);\n',
+        "supabase/migrations/002.sql": ("alter table drafts rename to posts;\n"
+                                        "alter table posts enable row level security;\n"),
+        "supabase/migrations/003.sql": "alter table if exists stats rename to scores;\n"}))
+    assert states(out) == {"posts": "on", "scores": "never"}
+    assert filed(out) == [("supabase/migrations/001.sql", 1)], "scores, created as Stats"
+    before = hygiene_census(make_repo(apart(tmp_path, "before"), {"supabase/migrations/001.sql": (
+        "create table a(id int);\nalter table a enable row level security;\nalter table a rename to b;\n")}))
+    assert states(before) == {"b": "on"} and filed(before) == [], "the switch travels with the table"
+
+
+def test_a_table_moved_out_of_public_is_never_filed(tmp_path):
+    out = hygiene_census(make_repo(tmp_path, {"supabase/migrations/001.sql": (
+        "create table secrets(id int);\nalter table public.secrets set schema private;\n"
+        "create table notes(id int);\n")}))
+    assert states(out) == {"notes": "never", "private.secrets": "never"}
+    assert filed(out) == [("supabase/migrations/001.sql", 3)]
+
+
+def test_words_inside_a_quoted_string_create_nothing_and_sign_nothing(tmp_path):
+    out = hygiene_census(make_repo(tmp_path, {"supabase/migrations/001.sql": (
+        "create table docs(id int, body text);\nalter table docs enable row level security;\n"
+        "insert into docs(body) values ('first create table entries, then drop table docs');\n")}))
+    assert states(out) == {"docs": "on"} and filed(out) == []
+    plain = hygiene_census(make_repo(apart(tmp_path, "plain"), {"db/001.sql": (
+        "create table notes(id int);\ncomment on table notes is 'read by authenticated users only';\n")}))
+    assert plain["database_tables"]["browser_key_reaches_it"] is None and filed(plain) == []
+
+
+def test_statements_on_one_line_count_in_the_order_they_are_written(tmp_path):
+    out = hygiene_census(make_repo(tmp_path, {"supabase/migrations/001.sql":
+                                              "drop table if exists again; create table again(id int);\n"}))
+    assert states(out) == {"again": "never"} and filed(out) == [("supabase/migrations/001.sql", 1)]
+
+
 def test_temporary_tables_and_other_schemas_are_never_filed(tmp_path):
     out = hygiene_census(make_repo(tmp_path, {"supabase/migrations/001.sql": (
         "create temporary table scratch(x int);\ncreate global temp table g(x int);\n"

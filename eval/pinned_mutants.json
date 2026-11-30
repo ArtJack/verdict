@@ -3935,7 +3935,7 @@
  {
   "label": "rls tables 5: a table in another schema is filed",
   "path": "src/verdict_mcp/hygiene_tables.py",
-  "old": "        if states[table] != \"never\" or \".\" in table:\n",
+  "old": "        if states[table] != \"never\" or any(\".\" in n for n in names):\n",
   "new": "        if states[table] != \"never\":\n"
  },
  {
@@ -3947,7 +3947,7 @@
  {
   "label": "rls tables 7: a table revoked from the browser roles is still filed",
   "path": "src/verdict_mcp/hygiene_tables.py",
-  "old": "        if sign and not ({table, \"*\"} & revoked):\n",
+  "old": "        if sign and not ((names | {\"*\"}) & revoked):\n",
   "new": "        if sign:\n"
  },
  {
@@ -3971,7 +3971,7 @@
  {
   "label": "rls tables 11: the SQL's browser roles are never read",
   "path": "src/verdict_mcp/hygiene_tables.py",
-  "old": "    sign = _BROWSER_SQL.search(text)\n",
+  "old": "    sign = _BROWSER_SQL.search(code)\n",
   "new": "    sign = None\n"
  },
  {
@@ -4075,5 +4075,35 @@
   "path": "src/verdict_mcp/report_summary.py",
   "old": "                     r\"|REGRESSED|RESOLVED|P[0-4])\\b\")\n",
   "new": "                     r\"|REGRESSED|RESOLVED|P[0-4])\\b\", re.IGNORECASE)\n"
+ },
+ {
+  "label": "rls tables 20: a renamed table stays under its old name",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "            if table in live:\n                live[to] = live.pop(table)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "rls tables 21: a switch under a table's other name is not counted",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        names = aliases.get(t, {t})\n",
+  "new": "        names = {t}\n"
+ },
+ {
+  "label": "rls tables 22: words inside a quoted string create a table",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    code = _blank_strings(text)\n",
+  "new": "    code = text\n"
+ },
+ {
+  "label": "rls tables 23: statements on one line count out of order",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "    for pos, table, action, to in sorted(made, key=lambda e: e[0]):\n",
+  "new": "    for pos, table, action, to in made:\n"
+ },
+ {
+  "label": "rls tables 24: a table moved to another schema keeps its public name",
+  "path": "src/verdict_mcp/hygiene_tables.py",
+  "old": "        renames.append((old, name_of(f'{m.group(\"schema\")}.{old.rsplit(\".\", 1)[-1]}')))\n",
+  "new": "        renames.append((old, old))\n"
  }
 ]
