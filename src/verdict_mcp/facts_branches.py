@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import re
-import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -28,7 +27,9 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
 
-_PYTEST = re.compile(r"^(?P<py>\S*python[\w.]*)\s+-m\s+pytest(?P<rest>(?:\s.*)?)$")
+# The interpreter bare or double-quoted: a Windows profile quotes `"C:\...\python.exe"`, and a path
+# with a space has to be quoted anywhere.
+_PYTEST = re.compile(r'^(?P<py>"[^"]*python[\w.]*"|\S*python[\w.]*)\s+-m\s+pytest(?P<rest>(?:\s.*)?)$')
 IMPORT_TIMEOUT_S = 30
 
 
@@ -86,7 +87,9 @@ def suggested_coverage_cmd(repo: Path, gates) -> str | None:
         m = _PYTEST.match(str(cmd).strip())
         if not m:
             continue
-        probe = f"{m.group('py')} -c {shlex.quote('import coverage')}"
+        # Double quotes: the gate runs under `sh` on POSIX and `cmd.exe` on Windows, and only these
+        # quote in both (shlex's single quotes reached Windows' Python as code; CI, 2026-11-29).
+        probe = f'{m.group("py")} -c "import coverage"'
         try:
             proc = sandbox.run(probe, cwd=str(repo), shell=True, writable=[repo], timeout=IMPORT_TIMEOUT_S)
         except (OSError, subprocess.TimeoutExpired):

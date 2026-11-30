@@ -59,6 +59,12 @@ def test_a_pytest_suite_whose_interpreter_has_coverage_gets_a_suggestion(tmp_pat
     assert suggested_coverage_cmd(tmp_path, gates) == f"{sys.executable} -m coverage run -m pytest -q"
 
 
+def test_a_quoted_interpreter_keeps_its_quotes_in_the_suggestion(tmp_path):
+    """How a Windows profile spells its interpreter, and any path with a space in it."""
+    gates = [("suite", f'"{sys.executable}" -m pytest -q')]
+    assert suggested_coverage_cmd(tmp_path, gates) == f'"{sys.executable}" -m coverage run -m pytest -q'
+
+
 def test_no_suggestion_for_another_runner_or_an_interpreter_without_coverage(tmp_path):
     assert suggested_coverage_cmd(tmp_path, [("suite", "make test")]) is None
     assert suggested_coverage_cmd(tmp_path, []) is None
