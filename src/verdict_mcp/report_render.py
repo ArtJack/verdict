@@ -13,6 +13,7 @@ from pathlib import Path
 try:
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
+    from .judgment_lists import render_attacks, render_basis
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_questions,
                                   _render_read_first, _render_reading_map)
@@ -20,6 +21,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
+    from judgment_lists import render_attacks, render_basis
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_questions,
                                  _render_read_first, _render_reading_map)
@@ -254,12 +256,14 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         out += ["## Verified intact", "",
                 "\n".join(f"- {v}" for v in vi), ""]
     out += _render_questions(state)
+    out += render_basis(state)
     out += _render_read_first(state)
     out += _render_reading_map(state)
     out += ["## Not tested", ""]
     nt = state.get("not_tested") or []
     out.append("\n".join(f"- {n}" for n in nt) if nt else
                "_Nothing listed — which is itself a reporting failure if the surface was not covered._")
+    out += [""] + render_attacks(state)[:-1]   # beside Not tested: what was looked for, by name
     if prose.get("fix_order"):
         out += ["", "## Fix order", "", prose["fix_order"]]
     if state.get("next_run_focus"):
