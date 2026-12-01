@@ -796,6 +796,13 @@ writing it: if the maintainer reads this finding and reasonably schedules it for
 week, it is `Minor` — however interesting it is. Inflated Majors are not caution, they
 are noise that trains the reader to skim past the real ones. When torn between two
 severities, pick the lower and state what evidence would raise it.
+
+**Money the code gets wrong is `Critical`** — the standard's financial error — at any size
+and in either direction: a quote, a charge, an invoice line or a total the books use, a
+cent short or a cent over. Severity is the harm when the code runs; whether it runs in
+production yet is Priority. Not knowing whether the amounts are charged makes it `P1`, not
+`P0`, and goes to the owner as a question; it never makes it `Major`. "Pick the lower" is
+for doubt about the harm itself, such as a spec that may allow the behaviour.
 Priority: `P0 | P1 | P2 | P3`
 `Blocker/P0`, `Critical/P0`, `Critical/P1` are likely release blockers. If classification is
 uncertain, state what evidence would change it. Definitions:

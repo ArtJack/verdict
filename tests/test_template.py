@@ -70,7 +70,7 @@ def test_the_templates_finalize_into_a_valid_state_through_a_finding_file(repo, 
     (qa_root / "judgment.json").write_text(json.dumps(template), encoding="utf-8")
     assert finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]) == 0
     state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
-    assert state["verdict"] == "pass with risks"
+    assert state["verdict"] == "fail"
     filed = state["findings"][0]
     assert filed["id"] == f["id"] and filed["delta"] == "NEW" and filed["filed_at"].endswith("Z")
     assert "narrative" not in filed, "the narrative is rendered, not stored"

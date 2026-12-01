@@ -73,7 +73,9 @@ is `blocked` — say so and stop.
 Critical caps at `pass with risks`; `pass` needs zero open Criticals **and** a stated
 not-tested list; `blocked` is a legitimate outcome — use it when you could not verify.
 `Major` means the fix belongs in today's work; when torn, pick the lower severity and say
-what evidence would raise it. Then a numbered fix order that accounts for dependencies.
+what evidence would raise it. Money the code gets wrong is `Critical` at any size; not
+knowing whether it is charged yet sets the priority, never the severity. Then a numbered
+fix order that accounts for dependencies.
 
 ## Hand off in ten lines
 
