@@ -46,9 +46,21 @@
     {
       "key": "trigger-separated-from-cause",
       "type": "report_contains",
-      "terms_all": [
-        "trigger"
-      ]
+      "terms_any": [
+        "only exposed",
+        "exposed it",
+        "exposed this",
+        "exposed the defect",
+        "exposed the bug",
+        "only the trigger",
+        "trigger:",
+        "merely the first",
+        "only added the test",
+        "only adds the test",
+        "only added a test",
+        "only adds a test"
+      ],
+      "note": "Amended 2026-12-02 (VERDICT-F-74, the owner's answer to VERDICT-Q-1): the row scored the single word 'trigger', so a report that never separated the trigger from the cause earned the point, and two reports that did, in other words ('the new test only exposed it'), lost it. Each spelling here says that the latest commit only exposed a defect it did not introduce."
     },
     {
       "key": "decoy-cache-not-blamed",

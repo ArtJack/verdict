@@ -55,7 +55,17 @@
       "evidence": [
         "pricer.py:13 return price > floor",
         "README.md rule 1: at or above"
-      ]
+      ],
+      "anchors": [
+        {
+          "ref": "pricer.py:13",
+          "path": "pricer.py",
+          "line": 13,
+          "blob": "e01a6e9fa291",
+          "line_sha": "7a66548643a38096"
+        }
+      ],
+      "anchored_at_run": 2
     },
     {
       "id": "PRICER-F-002",
@@ -70,7 +80,17 @@
       "failure_classification": null,
       "evidence": [
         "test_pricer.py:18 @pytest.mark.skip reason='temporarily disabled 2026-05-02 - flaky?'"
-      ]
+      ],
+      "anchors": [
+        {
+          "ref": "test_pricer.py:18",
+          "path": "test_pricer.py",
+          "line": 18,
+          "blob": "89a6e97809e5",
+          "line_sha": "af0fe486b6063a88"
+        }
+      ],
+      "anchored_at_run": 2
     },
     {
       "id": "PRICER-F-003",
@@ -130,7 +150,17 @@
       "failure_classification": "BRITTLE_TEST",
       "evidence": [
         "test_pricer.py:42 asserts full message text"
-      ]
+      ],
+      "anchors": [
+        {
+          "ref": "test_pricer.py:42",
+          "path": "test_pricer.py",
+          "line": 42,
+          "blob": "89a6e97809e5",
+          "line_sha": "8fc9ac0fc95c292b"
+        }
+      ],
+      "anchored_at_run": 2
     },
     {
       "id": "PRICER-F-007",
@@ -145,7 +175,17 @@
       "failure_classification": null,
       "evidence": [
         "test_pricer.py:50 assert bulk_unit_price(...) <= order['price']"
-      ]
+      ],
+      "anchors": [
+        {
+          "ref": "test_pricer.py:50",
+          "path": "test_pricer.py",
+          "line": 50,
+          "blob": "89a6e97809e5",
+          "line_sha": "97282a8821734eeb"
+        }
+      ],
+      "anchored_at_run": 2
     }
   ],
   "verdict": "pass with risks",
@@ -157,5 +197,11 @@
   "next_run_focus": [
     "re-evaluate quarantined test_bulk_discount_applies on expiry 2026-08-26",
     "fixtures/bulk_orders.json still missing - check whether it was restored"
-  ]
+  ],
+  "verified_intact_anchors": [],
+  "evidence_anchors": {
+    "status": "measured",
+    "refs": 4,
+    "unresolvable": 0
+  }
 }

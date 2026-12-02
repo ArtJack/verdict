@@ -121,6 +121,7 @@ try:
     from .local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                 resolve_range, set_aside_text, written_verdict)
     from .local_refuted import Refuter
+    from .local_owner_summary import owner_summary
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -165,6 +166,7 @@ except ImportError:  # executed as a bare script
     from local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                resolve_range, set_aside_text, written_verdict)
     from local_refuted import Refuter
+    from local_owner_summary import owner_summary
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -561,6 +563,11 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         not_tested.append(CARRIED_BLOCKED)
     not_tested.extend(browser_not_tested(site_pass))
     site_scope, site_notes = browser_prose(site_pass, site_resolved)
+    # The owner's summary (`## In short`), from what this run measured; None when it would
+    # break the summary rule, and the report then says it was not written.
+    summary = owner_summary(facts, [f for f in filed if f not in refiled], refiled,
+                            carried_records, len(resolved_ids), examined, budget.skipped,
+                            cold_lines)
 
     judgment = {
         "topic": "local-delta" if previous else "local",
@@ -586,6 +593,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                          if carried_blocked else "")
                       + site_notes + closed_text(closed) + leads_text(leads)
                       + set_aside_text(set_aside)),
+            **({"summary": summary} if summary else {}),
         },
         "isolation_check": {"result": "pass",
                             "method": ("measured before the gates: no plaintext .env file at "

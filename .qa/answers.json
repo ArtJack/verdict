@@ -1,0 +1,15 @@
+{
+ "schema_version": 1,
+ "answers": {
+  "VERDICT-Q-1": {
+   "by": "ArtJack",
+   "on": "2026-12-02",
+   "answer": "Fix the row (owner, 2026-12-02: \"Fix what need to fix and improve what needs to improve\"). The trigger row in eval/expected-cause.json now scores the separation, twelve spellings of \"the latest commit only exposed a defect it did not introduce\", not the word; tests/test_cause_trigger_row.py pins it and refuses any key row that scores one bare word. Over the twelve kept cause reports: old row 10/12, new row 12/12."
+  },
+  "VERDICT-Q-3": {
+   "by": "ArtJack",
+   "on": "2026-12-02",
+   "answer": "Use a suite-level check (owner, 2026-12-02: \"Fix what need to fix and improve what needs to improve\"). Isolation item 1 in .qa/profile.md now rests on the box: pass when facts.sandbox.box is sandbox-exec and the suite gate is green, unmeasured otherwise. The client-name grep, which matched local_model.py, browser_server.py and backfill.py on every run, is gone."
+  }
+ }
+}

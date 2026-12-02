@@ -93,3 +93,24 @@ def test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_comma
     assert broken["coverage"]["status"] == "unavailable"
     assert "suggested_coverage_suite_cmd" not in broken["coverage"], \
         "a named command that failed is the profile's to fix, not replaced by a guess"
+
+
+def test_a_probe_that_cannot_start_means_no_suggestion_never_a_guess(tmp_path):
+    """The probe runs in the checkout; when it cannot even start (here the checkout is
+    gone, so the working directory is), the answer is no suggestion."""
+    gates = [("suite", f"{sys.executable} -m pytest -q")]
+    assert suggested_coverage_cmd(tmp_path / "gone", gates) is None
+
+
+def test_branch_coverage_says_nothing_it_did_not_measure_and_names_only_files_with_untaken_arcs():
+    base = {"status": "measured", "changed_lines": 2, "changed_lines_executed": 2, "changed_files": 2}
+    for branches in ({"status": "error"}, {}):
+        report = render_report({"coverage": {**base, "branches": branches}, "not_tested": ["x"]})
+        assert "Branch coverage" not in report, branches
+    br = {"status": "measured", "changed_branches": 4, "changed_branches_taken": 3, "percent": 75,
+          "per_file": {"a.py": {"branches": 2, "taken": 2, "not_taken": []},
+                       "b.py": {"branches": 2, "taken": 1, "not_taken": ["3->5"]}}}
+    report = render_report({"coverage": {**base, "branches": br}, "not_tested": ["x"]})
+    assert "Branch coverage: 3/4 branches leaving changed lines taken (75%)" in report
+    assert "b.py: never taken 3->5" in report and "a.py: never taken" not in report
+

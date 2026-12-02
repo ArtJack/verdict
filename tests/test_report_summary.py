@@ -103,3 +103,12 @@ def test_finalize_renders_the_judgments_summary_at_the_top(tmp_path):
     done = run(repo, qa, prose={"summary": PLAIN})
     text = report(qa, done)
     assert text.index("## In short") < text.index(PLAIN) < text.index("## Scope")
+
+
+def test_verdict_s_own_finding_ids_are_not_the_tool_s_commands():
+    """`verdict-[a-z]+`, case-insensitive, read VERDICT-F-74 as `verdict-f`: every summary
+    that named one of this repository's findings was refused (found 2026-12-02 by the local
+    tier's own summary, which names the findings it carries)."""
+    from verdict_mcp.report_summary import tool_words
+    assert tool_words("Fix VERDICT-F-74 first, then answer VERDICT-Q-1.") == []
+    assert tool_words("run verdict-answer, then Verdict-Gate") == ["verdict-answer", "Verdict-Gate"]
