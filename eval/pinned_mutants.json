@@ -4105,5 +4105,11 @@
   "path": "src/verdict_mcp/hygiene_tables.py",
   "old": "        renames.append((old, name_of(f'{m.group(\"schema\")}.{old.rsplit(\".\", 1)[-1]}')))\n",
   "new": "        renames.append((old, old))\n"
+ },
+ {
+  "label": "test code ran 1: a test file's line that ran counts as run",
+  "path": "src/verdict_mcp/facts_coverage.py",
+  "old": "        if is_test_file(path):\n            executed = set(ran)\n",
+  "new": "        if False:\n            executed = set(ran)\n"
  }
 ]

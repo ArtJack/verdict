@@ -174,9 +174,9 @@ def render_report(state: dict, prose: dict | None = None) -> str:
                     + f" · test code {tests_.get('changed_lines_executed', 0)}/"
                     f"{tests_.get('changed_lines', 0)}"
                     + (f" ({tests_['percent']}%)" if tests_.get("percent") is not None else "")
-                    + " — read production first; a test file's fixtures and `def` lines "
-                      "never carry a test context, so the blended number moves with the "
-                      "shape of the diff")
+                    + " — read production first; a test file's line counts when the suite "
+                      "ran it at all, since its fixtures and `def` lines never carry a test's "
+                      "context")
             if cov.get("changed_lines_executed_in_subprocess"):
                 out.append(f"  - {cov['changed_lines_executed_in_subprocess']} of them only in a "
                            "subprocess the suite spawned — measured, but no test to name")
