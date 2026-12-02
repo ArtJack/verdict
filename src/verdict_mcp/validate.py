@@ -38,12 +38,16 @@ try:
     from . import clock
     from .anchors import refs_in
     from .filed import FINDINGS_DIR, finding_file
+    from .judgment_lists import attacks_shape, basis_shape
+    from .report_summary import summary_problems
     from .repro_shape import shape_note
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from anchors import refs_in
     from filed import FINDINGS_DIR, finding_file
+    from judgment_lists import attacks_shape, basis_shape
+    from report_summary import summary_problems
     from repro_shape import shape_note
 
 VERDICTS = {"pass", "pass with risks", "blocked", "fail"}
@@ -260,6 +264,8 @@ def validate_judgment(judgment, previous=None, known_tests=None):
         bad.append("verified_intact must be a list of checked-and-held invariants, "
                    "each carrying its evidence like any finding would")
     bad.extend(_not_tested_shape(judgment))
+    bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here
+    bad.extend(attacks_shape(judgment))
     # A hygiene finding is the scan's, filed and resolved by verdict-finalize alone: a
     # judgment that marks one as its own is claiming a measurement it did not make. The
     # refusal names it and invites no copy — a copy is the duplicate being refused.
@@ -286,6 +292,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
     elif isinstance(prose, dict) and not isinstance(prose.get("findings", {}), dict):
         bad.append("prose.findings must map a finding id to its narrative, not "
                    f"{type(prose.get('findings')).__name__}")
+    bad += summary_problems(prose)
 
     findings = judgment.get("findings")
     if not isinstance(findings, list):
@@ -520,6 +527,8 @@ def _list_shape(state) -> list:
     if "verified_intact" in state and not isinstance(state["verified_intact"], list):
         bad.append("verified_intact must be a list")
     bad.extend(_not_tested_shape(state))
+    bad.extend(basis_shape(state))
+    bad.extend(attacks_shape(state))
     return bad
 
 

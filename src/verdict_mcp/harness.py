@@ -63,6 +63,7 @@ try:
     from .focus import risk_focus
     from .replay import adopt_backfill, load_backfill, measure_findings, without_repro
     from .escalate import not_tested_line as escalation_not_tested
+    from .facts_branches import with_suggestion
     from .reports import read_report
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
                           repro_rule_from, risk_class_from, risk_paths_from,
@@ -71,7 +72,7 @@ try:
     from . import sandbox
     from .project_key import derive_key
     from .state import is_open, load_accepted, load_outcomes, norm_status, project_key_for_root
-    from .state import load_runs
+    from .state import hotspots, load_runs
     from .state import misplaced_root, root_refusal
     from .validate import (inherited_conflicts, known_tests, report_outside_reports,
                            validate_judgment)
@@ -88,6 +89,7 @@ except ImportError:  # bare-script execution
     from focus import risk_focus
     from replay import adopt_backfill, load_backfill, measure_findings, without_repro
     from escalate import not_tested_line as escalation_not_tested
+    from facts_branches import with_suggestion
     from reports import read_report
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
                          repro_rule_from, risk_paths_from, assertion_gaps_from,
@@ -96,7 +98,7 @@ except ImportError:  # bare-script execution
     import sandbox
     from project_key import derive_key
     from state import is_open, load_accepted, load_outcomes, norm_status, project_key_for_root
-    from state import load_runs
+    from state import hotspots, load_runs
     from state import misplaced_root, root_refusal
     from validate import (inherited_conflicts, known_tests, report_outside_reports,
                           validate_judgment)
@@ -633,9 +635,13 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
     _put(facts, assertion_gaps=gaps)
-    facts["coverage"] = coverage
+    # A command for a profile that names none; the agent writes it into the profile on a baseline (§6).
+    facts["coverage"] = with_suggestion(coverage, coverage_suite_cmd, repo, gates)
     if reading_map:
         facts["reading_map"] = reading_map
+    # Where this record's defects cluster (§8, principle 4), computed, not recalled by the tester.
+    if previous and previous.get("findings"):
+        facts["hotspots"] = hotspots(previous)
     if exercised:
         facts["exercised_by"] = exercised
     # What a person decided since the last run, and what is still waiting for

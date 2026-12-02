@@ -33,6 +33,7 @@ SEVERITY = {
     "secret_file_tracked": "Critical",
     "public_env_secret": "Critical",
     "open_database_rules": "Critical",
+    "table_without_rls": "Critical",
     "debugger_statement": "Minor",
 }
 TITLE = {
@@ -40,6 +41,7 @@ TITLE = {
     "secret_file_tracked": "A secrets file is committed to the repository",
     "public_env_secret": "A secret is exposed through a client-side environment variable",
     "open_database_rules": "Database access rules let anyone read or write",
+    "table_without_rls": "A table has no row-level security: anyone with the app's browser key can read and change it",
     "debugger_statement": "A debugger statement is left in shipped code",
 }
 TIER2_KINDS = ("broad_swallow", "unused_import", "oversized_file", "todo_comment",
@@ -49,7 +51,8 @@ _LEAD_ORDER = {k: n for n, k in enumerate((
     "sql_from_string", "ai_key_in_browser", "paid_api_from_browser", "google_api_key",
     "placeholder_security_default", "forwarded_header_trust", "wildcard_cors",
     "raw_html_injection", "shell_or_eval", "tls_verify_off", "public_env_key_name",
-    "public_database_rule", "rls_policy_using_true", "compose_db_port_published",
+    "public_database_rule", "rls_policy_using_true", "table_without_rls_unconfirmed",
+    "compose_db_port_published",
     "compose_default_password", "env_file_committed", "module_never_imported"))}
 
 _TEST_DIRS = {"test", "tests", "__tests__", "spec", "specs", "fixtures", "__fixtures__",

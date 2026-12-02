@@ -19,6 +19,7 @@ try:
     from .hygiene_paths import is_test_path
     from .hygiene_scrub import _item
     from .hygiene_secrets import _uncomment
+    from .hygiene_tables import browser_package, table_events
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from hygiene_const import LONG_LINE
@@ -28,6 +29,7 @@ except ImportError:  # executed as a bare script
     from hygiene_paths import is_test_path
     from hygiene_scrub import _item
     from hygiene_secrets import _uncomment
+    from hygiene_tables import browser_package, table_events
 
 
 def _line_starts(text: str) -> list:
@@ -44,6 +46,8 @@ def _database_rules(rel, low, suffix, lines, found):
         _realtime_rules(rel, lines, found)
     elif low.endswith(".rules"):
         _allow_rules(rel, low, lines, found)
+    elif low == "package.json":
+        found["browser"] += browser_package(rel, lines)
     elif suffix == ".sql" and not _DOWN_MIGRATION.search(rel.lower()):
         _sql(rel, lines, found)
 
@@ -111,15 +115,19 @@ def _sql(rel, lines, found):
     up = next((lines[:n] for n, ln in enumerate(lines) if _DOWN_SECTION.match(ln)), lines)
     text = "\n".join(_uncomment(up, _SQL_TOKENS))
     starts = _line_starts(text)
-    events = []
+    events, tables = [], {}
     if not _seed(rel):
         for m in _RLS_SWITCH.finditer(text):
             i = _line_at(starts, m.start())
             events.append((rel, i, _table(m.group(1)), m.group(2).lower(), lines[i - 1]))
+        # The tables it creates and drops, for the tables no switch names (hygiene_tables).
+        tables = table_events(rel, text, lambda pos: _line_at(starts, pos), lines, _table)
     leads = [_item("rls_policy_using_true", 3, rel, i, lines[i - 1],
                    "a row-level-security policy that lets every row through — check it is meant to be public")
              for i in sorted({_line_at(starts, m.start()) for m in _RLS_OPEN_POLICY.finditer(text)})]
     found["events"] += events   # whole or not at all: a file that fails leaves none half-told
+    for key, value in tables.items():
+        found[key] += value
     found["leads"] += leads
 
 

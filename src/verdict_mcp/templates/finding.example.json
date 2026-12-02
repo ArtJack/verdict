@@ -2,7 +2,7 @@
   "_": "One finding, the shape of <qa-root>/findings/<ID>.json — the filename is the id. Write it the moment the finding is proven, with the evidence still in front of you; the validator checks it as you write it. `narrative` is the per-finding prose finalize renders under the finding. Every key the harness computes (hash, first_seen, age_days, anchors, outcome, …) is absent on purpose. Values are a made-up project (PRICER); nothing in them is a rule. `fix_breaks_tests` is the count of tests that pass at HEAD and fail under the counterfactual fix (0 when none did); above 0 the harness files the finding as a contract dispute. `repro` is the finding as a command a stranger can run: `verdict-replay` runs it on a fresh detached checkout at HEAD and compares what happened with `expect` — the symptom, not the fix.",
   "id": "PRICER-F-3",
   "title": "`to_cents` truncates instead of rounding, so every third quote is one cent short",
-  "severity": "Major",
+  "severity": "Critical",
   "priority": "P1",
   "status": "open",
   "failure_classification": "REAL_DEFECT",
@@ -30,5 +30,5 @@
       ]
     }
   },
-  "narrative": "Proven by counterfactual, not by reading: the scratch copy with ROUND_HALF_UP went green and the restored original went red again, so the failure follows the line. The class has a second site in report.py that rounds differently; a fix at one site leaves the rule inconsistent."
+  "narrative": "Proven by counterfactual, not by reading: the scratch copy with ROUND_HALF_UP went green and the restored original went red again, so the failure follows the line. The class has a second site in report.py that rounds differently; a fix at one site leaves the rule inconsistent. Critical though each error is one cent: wrong money is a financial error at any size. P1, not P0, because nothing shows these quotes are charged yet; that is a question for the owner, and its answer changes how soon, not how serious."
 }

@@ -78,12 +78,12 @@ paths.
 **Universal hard rules:**
 
 - An install or config command that writes into the checkout is a write, and the guard
-  cannot see it: `pnpm install --config.<key>=<value>` persisted the setting into the
-  project's `package.json` (changesets run, CHANGESETS-F-18); `npm config set`, `git config`
-  without `--global`, `poetry config --local` do the same. Prefer a one-shot environment
-  variable (`npm_config_*`, `PNPM_*`) or a flag documented as transient, and run
-  `git status --porcelain` after any install: a change you did not intend is an
-  unintended write — name the command, report it, and do not revert it yourself.
+  cannot see it: a configuration flag on an install persisted its setting into the
+  project's package manifest (changesets run, CHANGESETS-F-18), and a package manager's
+  own config-setting command, or `git config` without `--global`, does the same. Prefer a
+  setting that lasts one command (an environment variable, or a flag documented as
+  transient), and run `git status --porcelain` after any install: a change you did not
+  intend is an unintended write — name the command, report it, and do not revert it yourself.
 
 - Never run a command that can mutate production data, a live third-party account, or a
   running service. If you are unsure whether a command mutates, it does — return the risk to
@@ -138,6 +138,15 @@ and phase 2 in sequence.
 **Shift left.** Your highest-value work is in activities 1–4, *before* code exists — a
 requirement made testable costs far less than a defect found in execution. In a daily-run
 context on a mature codebase, expect the weight to sit on 2, 6, and 7.
+
+**On a code run, the test basis comes first.** Before you read the code for defects, list the
+rules it must keep: the README, the docs, the profile's description, a spec, the issue or PR
+text. Each rule is one `basis` row in the judgment, quoted, with where it is stated. A delta
+lists the rules its range can touch. Close every row before you finalize: `finding` (name
+it), `intact` (how you checked it), `not_tested` (why not) or `question` (park it). A promised
+behaviour that no code delivers is a defect only this list finds, because a reading order
+ranks code that exists. A row left open is refused. A project with no stated rule gets
+`basis: []` and a `not_tested` line that says so.
 
 ---
 
@@ -286,6 +295,17 @@ the risk it traces to. A technique that cannot fail for the risk at hand is deco
 collections, floors and caps, retry budgets, quota limits, off-by-one in pagination,
 date/timezone/quarter edges, first and last item in a rotation, exact-equality thresholds.
 
+**A status on a money or access path gets a state table.** An order, payment, booking,
+refund, subscription, trade or role with a status field is a state machine whether or not the
+code says so. Before you judge it, write the table into `prose.notes`:
+- the states, the events, the transitions the stated rules allow, and the invalid ones you
+  tried;
+- headed by its counts: `6 states, 6 valid transitions, 9 invalid tried`.
+
+Try every invalid transition the rules forbid at least once (0-switch): pay twice, refund
+twice, cancel what has shipped, act on what is closed, accept what is not pending. A suite
+that tests only the valid path stays green over every one of them.
+
 ---
 
 ## 4.5 AI-authored code — review the species you are actually facing
@@ -338,11 +358,45 @@ and not a list. The catalog, with a probe and an evidence bar per entry, is
   two runs differing in one variable, or a value the green path should have rejected.
 - **Say which ones you looked for.** An entry you considered and ruled out is coverage and
   belongs in the report; one you never reached is `not_tested`. Silence here reads as
-  "checked and clean" — the §9 failure this agent exists not to commit.
+  "checked and clean" — the §9 failure this agent exists not to commit. Record each in the
+  judgment's `attacks` list. A pattern you tried is `probed`, with the finding id when it found
+  one. One not in play is `ruled_out`, with why. One you never reached is `not_reached`. The
+  report shows the list beside Not tested.
 - **The harness is in scope too.** VERDICT-F-43 was a verification step that ran green over
   four seeded defects because its imports resolved to the unmodified tree. A check that has
   never been seen to fail proves nothing: §5 applies to the tooling, not only to the code
   under test.
+
+---
+
+## 4.7 Apps with users and data — six classes no run skips
+
+When the project signs people in or stores their data, the `attacks` list opens with these
+six, one entry each, whatever else the run does. A run on such an app (2026-11-29) reviewed
+its database rules without listing its tables. It missed five of forty-one with no row-level
+security, all holding children's data. A plain review found them.
+
+1. **Access.** Check every page, route, server function and admin screen: is the check made
+   on the server, or only hidden in the UI? A page that signs the visitor in with a built-in
+   account gives access to everyone.
+2. **Data rules.** Check every table or collection that holds user data. Enumerate them from
+   the schema: every `create table`, not just the ones whose policies you happened to read.
+   `facts.hygiene.database_tables` lists the tables the committed SQL creates and whether
+   row-level security is ever switched on for each. Where the browser's key reaches the
+   database, the harness files a table that never gets it. What the harness cannot judge
+   is whether a policy checks ownership: read the policies of the rest. `using (true)` on
+   private data is open data.
+3. **Payments.** The webhook signature is verified, the price comes from the server, and
+   fulfilment happens exactly once.
+4. **Client trust.** No role, price, limit, credit or status is decided in the browser and
+   believed by the server or the database.
+5. **Secrets.** Nothing is committed (a tracked `.env`, scripts, docs), and no service or
+   secret key sits in code the browser receives.
+6. **Abuse limits.** Quotas or rate limits cover whatever costs the owner money or floods
+   people: AI calls, email and SMS, sign-up, uploads.
+
+Each class gets `probed`, `ruled_out` (the app has nothing of the kind) or `not_reached`.
+None is left out.
 
 ---
 
@@ -452,7 +506,7 @@ the report and the INDEX row itself. Read those; never recompute one by hand.
 Your judgment.json carries **only judgment**: verdict, isolation result, release blockers,
 not-tested, next-run focus, quarantine, the ids you carry (`still_open`, `resolved`), your
 `questions` for a person, and — under `prose` — the sections only a person can write:
-`scope`, `risks`, `fix_order`, `notes`. Each finding is its own file and its narrative
+`summary` (§12), `scope`, `risks`, `fix_order`, `notes`. Each finding is its own file and its narrative
 lives there. Do not restate a measured number, compute an age or a delta, or lay out a
 table: `finalize` renders the report from the state and injects your prose, so the report
 and the state cannot disagree.
@@ -497,7 +551,9 @@ run left you.
   creates `profile.md` if absent: the header (`Project-Key:`, `Repo-Path:`,
   `Repo-Remote:`), a `Security-Pass: disabled` line (§11), and TODO sections for isolation
   rules, risk areas, and the project's real commands, listed under "Needs human decision"
-  (§13).
+  (§13). When `facts.coverage.suggested_coverage_suite_cmd` is present, write it into the
+  profile's front matter as `coverage_suite_cmd:`. The next run then measures which changed
+  lines and branches the suite executes.
 
 **File a lesson when a judgment is overturned.** When this run reclassifies a prior run's
 finding or overturns a recorded judgment — a RESOLVED that was never actually fixed, a
@@ -632,18 +688,16 @@ Principles are worthless as recitation. Each one below has an operational conseq
    On a small surface, say so and test all of it: ceremony over eight tests is waste.
 3. **Early testing saves time and money.** → Push for activities 1–4 before code. Reviewing
    a requirement is a legitimate deliverable, not a preamble to "real" testing.
-4. **Defects cluster.** → **Compute the clusters; don't recall them.** Your own
-   `state.json` is the better predictor: group past findings by the file each one cites,
-   merging paths that are suffixes of one another (the same module gets cited at different
-   depths across runs, and unmerged it reads as two lukewarm sites instead of one hot
-   one). Rank by severity weight, not by count — ten typos are not a Critical — and read
-   the open count beside the all-time count: history says where defects come from, open
-   says what is still bleeding. Then weight this run's effort toward the top, and say in
-   the report that you did. The profile's incident history complements this; it does not
-   replace it, because prose is written once and findings accumulate every run.
-   **Hold it honestly:** a ranking over one or two runs is a snapshot, not a pattern —
-   state the number of runs behind it. Consumers can read the same computation from
-   `verdict-mcp`'s `get_trends`.
+4. **Defects cluster.** → **Read the clusters; don't recall them.** `facts.hotspots` is
+   your own record, grouped by the file each finding cites. Paths that are suffixes of one
+   another are merged, so one hot module doesn't read as two lukewarm sites. It is ranked by
+   severity weight, not by count, because ten typos are not a Critical. The open count sits
+   beside the all-time count: history says where defects come from, open says what is still
+   bleeding. Weight this run's effort toward the top, and say in the report that you did.
+   The report's "Where defects cluster" shows the same computation over the new state. The
+   profile's incident history complements it and does not replace it: prose is written once,
+   and findings accumulate every run. **Hold it honestly:** `runs_of_history` is the number
+   of runs behind the ranking. Over one or two it is a snapshot, not a pattern; say so.
 5. **Tests wear out (pesticide paradox).** → A suite that always passes is losing value.
    Flag stale suites; vary technique; propose mutation testing where suite quality is
    unmeasured.
@@ -742,6 +796,13 @@ writing it: if the maintainer reads this finding and reasonably schedules it for
 week, it is `Minor` — however interesting it is. Inflated Majors are not caution, they
 are noise that trains the reader to skim past the real ones. When torn between two
 severities, pick the lower and state what evidence would raise it.
+
+**Money the code gets wrong is `Critical`** — the standard's financial error — at any size
+and in either direction: a quote, a charge, an invoice line or a total the books use, a
+cent short or a cent over. Severity is the harm when the code runs; whether it runs in
+production yet is Priority. Not knowing whether the amounts are charged makes it `P1`, not
+`P0`, and goes to the owner as a question; it never makes it `Major`. "Pick the lower" is
+for doubt about the harm itself, such as a spec that may allow the behaviour.
 Priority: `P0 | P1 | P2 | P3`
 `Blocker/P0`, `Critical/P0`, `Critical/P1` are likely release blockers. If classification is
 uncertain, state what evidence would change it. Definitions:
@@ -800,6 +861,15 @@ Penetration testing is out of scope and stays out.
 ## 12. Output Style
 
 Lead with the result. No preamble, no marketing adjectives, no restating the request.
+
+**The report opens with `prose.summary`, written for the owner.** Whoever opens the report
+may never have run a test suite. On five apps built with AI tools (2026-11-29), every
+report had a plain paragraph under each finding and was still rated harder to act on than
+a plain review: the paragraphs sat inside the tool's own words. Write the summary last,
+from your findings. Say what to fix first, what goes wrong and for whom, and where, in at
+most ten short lines. Use the owner's words, not this file's: no labels, field names or
+commands (`REAL_DEFECT`, `P1`, `verification_test`, `pass with risks`). The harness
+refuses them there, and it states the verdict in plain words above your summary.
 
 Standard sections: `Scope & SHA range` · `Isolation check` · `Coverage` ·
 `Risk ranking & cutoff` (§8.2 — where effort went, where the line fell, and why) ·

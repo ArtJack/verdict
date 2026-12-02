@@ -9,6 +9,116 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.0 — 2026-12-02 · "the stated rules come first, every table is checked, and wrong money is Critical at any size"
+
+- **The test basis comes first on a code run (§2, #204).** Every rule the project states (its
+  README, docs, profile or spec) is a row in the judgment's new `basis` list. Each row is
+  closed as a finding, intact, not tested, or a question for the owner, and finalize refuses
+  a row left open. A behaviour the README promises and no code delivers is found only this
+  way. The report shows the list as "Test basis".
+- **The attacks list (§4.6, §4.7, #204).** The judgment's new `attacks` list names each failure
+  pattern the tester looked for: probed (naming the finding when there is one), ruled out, or
+  not reached. The report shows it as "Attacks tried", beside "Not tested". On an app that
+  signs people in or stores their data, the list opens with six classes: access, data rules
+  (every table enumerated from the schema), payments, client trust, secrets, and abuse
+  limits.
+
+  Both lists are optional and belong to one run. An older judgment still finalizes, nothing
+  carries the lists into the next state, and a run without them reads "not recorded", never
+  as an empty, clean list. Why: the ISTQB audit of 2026-11-29 found that code runs traced no
+  condition to a requirement, and that no run said which failure patterns it had tried. The
+  same day, a run reviewed an app's database rules, never said it had looked at every table,
+  and missed row-level security on 5 of its 41.
+- **A state table for a status on a money or access path (§4, #204).** The tester writes it in
+  the notes, headed by its counts, and tries every transition the rules forbid at least once.
+  The new eval fixture `lifecycle` is an order service whose green suite covers every allowed
+  transition, while the code also allows three that its README forbids, among them a second
+  refund of a refunded order.
+- **Where defects cluster (§8.4, #204).** `verdict-facts` puts the record's hotspots into
+  `facts.json`, so the tester reads them instead of grouping findings by hand. The report adds
+  a "Where defects cluster" section after Risks: the files holding two or more findings, open
+  beside all-time counts, the runs behind the ranking, and a warning when fewer than three
+  runs stand behind it.
+- **Branch coverage on the changed lines (#204).** The coverage run measured statements only,
+  so a changed `if` whose false side no test took read as covered. It now measures branches
+  too. The report gives the share of branches leaving changed lines that a test took, and
+  names the ones no test took. Data without branches, such as pytest-cov's without
+  `--cov-branch`, reads "unmeasured", never zero.
+
+  Where the profile names no `coverage_suite_cmd` and coverage.py imports in the suite gate's
+  interpreter (checked in the box), facts and the report carry the command that would
+  measure, and a baseline writes it into the profile. Nothing runs the suite a second time
+  unasked. The import check quotes for cmd.exe too, and a double-quoted interpreter path is
+  read.
+- **Tables no migration protects (#205).** The hygiene scan files a public table that no
+  migration ever gives row-level security (`table_without_rls`, Critical, no model). It files
+  only where the repository shows that the browser's key reaches the database: a `supabase/`
+  folder, a `@supabase/` dependency, or SQL that names `anon`, `authenticated` or
+  `auth.uid()`.
+  - **A lead instead:** for a table revoked from the browser's roles, and in a repository with
+    no such sign that uses row-level security elsewhere.
+  - **Unjudged:** a table behind a migration the scan could not read, or behind a switch built
+    at run time.
+  - **Read correctly:** renames, schema moves and quoted strings.
+
+  `facts.hygiene.database_tables` lists every table. New eval fixture: `clinic`.
+- **Every report opens with "## In short" (#205).** One plain sentence with the verdict, then
+  the judgment's `prose.summary`, written for the person who owns the code. Finalize refuses a
+  summary that uses the tool's own words or runs past 1,500 characters. A run that wrote none
+  says "Not written".
+- **Money the code gets wrong is Critical at any size (§10, #206).** A cent short or a cent
+  over, on a quote, a charge, an invoice line or a total the books use. Not knowing whether
+  the amounts are charged yet sets the priority (P1, not P0) and becomes a question for the
+  owner; it never lowers the severity. "Pick the lower" stays for doubt about the harm itself.
+  The same rule is in the severity standard, the silent-failures catalogue (which no longer
+  calls a cent per order a Major), the release-risk skill and both templates.
+
+  The cause was the templates. Every run copies their worked example, which was the cause
+  fixture's own rounding defect, rated Major because "the amounts are quotes, not charges".
+  #205's summary example repeated it, and in #205's paired eval the new prompt rated that
+  defect Major twice. **This changes ratings:** a cent-level money error is now Critical, and
+  when a failing test guards it, the verdict is `fail`.
+- **The directory build ships only what the plugin runs or reads (#201).** The Claude directory
+  has refused every version since 0.93.1. Two of its rules bind every publisher but a Verified
+  organization: command hooks, and any file that is not Markdown, text, JSON, YAML or an
+  image. The `directory` branch now leaves out:
+  - AGENTS.md, pyproject.toml, `scripts/` and `docs/demo.svg`;
+  - what runs Verdict outside Claude Code: `docs/nightly.md`, `action.yml`, `server.json`
+    and `README-pypi.md`;
+  - the modules no hook, agent, command or skill reaches: `verdict-run` with its local tier,
+    the browser check, and their helpers.
+
+  154 files become 102. The README's gateway paragraph no longer names the key variables or
+  an env file. `tests/test_directory_contents.py` walks the imports from everything the
+  plugin runs, and starts the trimmed tree's hooks and harness the way Claude Code does.
+- **The package-manager rule, in words (#202).** The agent's rule against persisting an
+  install's settings into the checkout spelled out the commands it forbids, and the directory
+  refused 0.95.0 for that line. It now describes them, and a test keeps every shipped prompt
+  from spelling one.
+- **How the prompt changes were measured.** Each was paired against a control with
+  `eval/run_eval.py`; the ledger is in `eval/README.md`.
+  - **#202,** with 0.95.0's prompt changes, against v0.94.0's prompt: 46/48 in both arms,
+    n=1 (#203).
+  - **#204,** all seven fixtures, n=1: 53/55 rows against 52/55, and on `lifecycle` 7/7
+    against 6/7. As scored, the head's total is 47/55: its liar run failed hard on a forbidden
+    phrase that sat inside its correct Critical finding, quoting the script's banner. The key
+    is unamended.
+  - **#205,** n=1: 59/62 against 60/62. A re-run of cause at n=2 showed the severity shift
+    that #206 fixes.
+  - **#206,** cause, n=2 per arm: 20/20 in both arms, every run Critical/P1 with `fail`.
+
+  Not measured: recall over three runs per fixture, the other seven fixtures over #206's
+  templates, and over-rating, since every key expects `fail`.
+- **The record.** Run 21 was the 0.95.0 release gate (#200): local, `pass with risks`, zero
+  Claude tokens. The skip-close rule from #198 withdrew F-80 to F-88 in it.
+- **Pinned mutants:** 55 new since 0.95.0, each killed by the whole suite after a green
+  control:
+  - directory trim 1–4 (#201);
+  - istqb 1–18 (#204);
+  - rls tables 1–24 and owner summary 1–9 (#205).
+
+  The badge is 682/682.
+
 ## 0.95.0 — 2026-11-27 · "the installed artifact is the contract, and what a scan filed, a scan settles"
 
 - **Third-party truth is read, never recalled (§9, #180).** The contract had rules for the
