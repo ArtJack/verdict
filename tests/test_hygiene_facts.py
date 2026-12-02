@@ -73,8 +73,8 @@ def test_a_setting_it_cannot_read_leaves_filing_on_and_says_so(tmp_path, measure
 JUNK = {"svc/app.py": ("import os\n# TODO: remove\n\ndef f():\n    try:\n        return 1\n"
                        "    except Exception:\n        pass\n"),
         "web/app.js": "function f(){\n  debugger;\n}\n"}
-KEPT = ["counts_by_kind", "filing", "items", "leads", "leads_total", "reading", "scope", "status",
-        "tier2_count", "tier2_file"]
+KEPT = ["counts_by_kind", "database_tables", "filing", "items", "leads", "leads_total", "reading",
+        "scope", "status", "tier2_count", "tier2_file"]
 
 
 def split_run(tmp_path):

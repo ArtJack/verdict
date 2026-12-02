@@ -9,6 +9,461 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.0 — 2026-12-02 · "the stated rules come first, every table is checked, and wrong money is Critical at any size"
+
+- **The test basis comes first on a code run (§2, #204).** Every rule the project states (its
+  README, docs, profile or spec) is a row in the judgment's new `basis` list. Each row is
+  closed as a finding, intact, not tested, or a question for the owner, and finalize refuses
+  a row left open. A behaviour the README promises and no code delivers is found only this
+  way. The report shows the list as "Test basis".
+- **The attacks list (§4.6, §4.7, #204).** The judgment's new `attacks` list names each failure
+  pattern the tester looked for: probed (naming the finding when there is one), ruled out, or
+  not reached. The report shows it as "Attacks tried", beside "Not tested". On an app that
+  signs people in or stores their data, the list opens with six classes: access, data rules
+  (every table enumerated from the schema), payments, client trust, secrets, and abuse
+  limits.
+
+  Both lists are optional and belong to one run. An older judgment still finalizes, nothing
+  carries the lists into the next state, and a run without them reads "not recorded", never
+  as an empty, clean list. Why: the ISTQB audit of 2026-11-29 found that code runs traced no
+  condition to a requirement, and that no run said which failure patterns it had tried. The
+  same day, a run reviewed an app's database rules, never said it had looked at every table,
+  and missed row-level security on 5 of its 41.
+- **A state table for a status on a money or access path (§4, #204).** The tester writes it in
+  the notes, headed by its counts, and tries every transition the rules forbid at least once.
+  The new eval fixture `lifecycle` is an order service whose green suite covers every allowed
+  transition, while the code also allows three that its README forbids, among them a second
+  refund of a refunded order.
+- **Where defects cluster (§8.4, #204).** `verdict-facts` puts the record's hotspots into
+  `facts.json`, so the tester reads them instead of grouping findings by hand. The report adds
+  a "Where defects cluster" section after Risks: the files holding two or more findings, open
+  beside all-time counts, the runs behind the ranking, and a warning when fewer than three
+  runs stand behind it.
+- **Branch coverage on the changed lines (#204).** The coverage run measured statements only,
+  so a changed `if` whose false side no test took read as covered. It now measures branches
+  too. The report gives the share of branches leaving changed lines that a test took, and
+  names the ones no test took. Data without branches, such as pytest-cov's without
+  `--cov-branch`, reads "unmeasured", never zero.
+
+  Where the profile names no `coverage_suite_cmd` and coverage.py imports in the suite gate's
+  interpreter (checked in the box), facts and the report carry the command that would
+  measure, and a baseline writes it into the profile. Nothing runs the suite a second time
+  unasked. The import check quotes for cmd.exe too, and a double-quoted interpreter path is
+  read.
+- **Tables no migration protects (#205).** The hygiene scan files a public table that no
+  migration ever gives row-level security (`table_without_rls`, Critical, no model). It files
+  only where the repository shows that the browser's key reaches the database: a `supabase/`
+  folder, a `@supabase/` dependency, or SQL that names `anon`, `authenticated` or
+  `auth.uid()`.
+  - **A lead instead:** for a table revoked from the browser's roles, and in a repository with
+    no such sign that uses row-level security elsewhere.
+  - **Unjudged:** a table behind a migration the scan could not read, or behind a switch built
+    at run time.
+  - **Read correctly:** renames, schema moves and quoted strings.
+
+  `facts.hygiene.database_tables` lists every table. New eval fixture: `clinic`.
+- **Every report opens with "## In short" (#205).** One plain sentence with the verdict, then
+  the judgment's `prose.summary`, written for the person who owns the code. Finalize refuses a
+  summary that uses the tool's own words or runs past 1,500 characters. A run that wrote none
+  says "Not written".
+- **Money the code gets wrong is Critical at any size (§10, #206).** A cent short or a cent
+  over, on a quote, a charge, an invoice line or a total the books use. Not knowing whether
+  the amounts are charged yet sets the priority (P1, not P0) and becomes a question for the
+  owner; it never lowers the severity. "Pick the lower" stays for doubt about the harm itself.
+  The same rule is in the severity standard, the silent-failures catalogue (which no longer
+  calls a cent per order a Major), the release-risk skill and both templates.
+
+  The cause was the templates. Every run copies their worked example, which was the cause
+  fixture's own rounding defect, rated Major because "the amounts are quotes, not charges".
+  #205's summary example repeated it, and in #205's paired eval the new prompt rated that
+  defect Major twice. **This changes ratings:** a cent-level money error is now Critical, and
+  when a failing test guards it, the verdict is `fail`.
+- **The directory build ships only what the plugin runs or reads (#201).** The Claude directory
+  has refused every version since 0.93.1. Two of its rules bind every publisher but a Verified
+  organization: command hooks, and any file that is not Markdown, text, JSON, YAML or an
+  image. The `directory` branch now leaves out:
+  - AGENTS.md, pyproject.toml, `scripts/` and `docs/demo.svg`;
+  - what runs Verdict outside Claude Code: `docs/nightly.md`, `action.yml`, `server.json`
+    and `README-pypi.md`;
+  - the modules no hook, agent, command or skill reaches: `verdict-run` with its local tier,
+    the browser check, and their helpers.
+
+  154 files become 102. The README's gateway paragraph no longer names the key variables or
+  an env file. `tests/test_directory_contents.py` walks the imports from everything the
+  plugin runs, and starts the trimmed tree's hooks and harness the way Claude Code does.
+- **The package-manager rule, in words (#202).** The agent's rule against persisting an
+  install's settings into the checkout spelled out the commands it forbids, and the directory
+  refused 0.95.0 for that line. It now describes them, and a test keeps every shipped prompt
+  from spelling one.
+- **How the prompt changes were measured.** Each was paired against a control with
+  `eval/run_eval.py`; the ledger is in `eval/README.md`.
+  - **#202,** with 0.95.0's prompt changes, against v0.94.0's prompt: 46/48 in both arms,
+    n=1 (#203).
+  - **#204,** all seven fixtures, n=1: 53/55 rows against 52/55, and on `lifecycle` 7/7
+    against 6/7. As scored, the head's total is 47/55: its liar run failed hard on a forbidden
+    phrase that sat inside its correct Critical finding, quoting the script's banner. The key
+    is unamended.
+  - **#205,** n=1: 59/62 against 60/62. A re-run of cause at n=2 showed the severity shift
+    that #206 fixes.
+  - **#206,** cause, n=2 per arm: 20/20 in both arms, every run Critical/P1 with `fail`.
+
+  Not measured: recall over three runs per fixture, the other seven fixtures over #206's
+  templates, and over-rating, since every key expects `fail`.
+- **The record.** Run 21 was the 0.95.0 release gate (#200): local, `pass with risks`, zero
+  Claude tokens. The skip-close rule from #198 withdrew F-80 to F-88 in it.
+- **Pinned mutants:** 55 new since 0.95.0, each killed by the whole suite after a green
+  control:
+  - directory trim 1–4 (#201);
+  - istqb 1–18 (#204);
+  - rls tables 1–24 and owner summary 1–9 (#205).
+
+  The badge is 682/682.
+
+## 0.95.0 — 2026-11-27 · "the installed artifact is the contract, and what a scan filed, a scan settles"
+
+- **Third-party truth is read, never recalled (§9, #180).** The contract had rules for the
+  project's own idiom and for absent tools, and none for the tester's memory of a library
+  API. So a finding could rest on a recollection of a framework's behaviour, from a training
+  set that does not know which version this project pinned. Such a finding now cites the
+  installed artifact at file:line (`site-packages/<pkg>`, `node_modules/<pkg>`, the version
+  the lockfile pins). Where the artifact cannot be read, the finding is a `hypothesis` and
+  names the contract it assumes.
+- **`code_census.dependencies` makes that rule checkable (#180).** For every third-party
+  import in the range it gives the distribution, the version installed and the path to open:
+  - Python from `*.dist-info` and `top_level.txt`, so `import yaml` is PyYAML;
+  - Node lazily, from `node_modules/<spec>/package.json`, scope included and `..` refused.
+
+  Nothing is imported. `unresolved` is the honest answer where there is no environment to
+  read, and it caps a finding about that contract at `hypothesis`.
+- **What is not a package is not counted, in either census (#180).** Each of these read as a
+  dependency until this release:
+  - **Node's own modules** (`fs`, `node:path`, `bun:test`);
+  - **a bundler's aliases** (`@/lib/utils`, `~/x`, `#internal`);
+  - **the names a `tsconfig.json` or `jsconfig.json` gives the project's own files**: its
+    `paths` patterns and what sits under its `baseUrl`. They are read from the config
+    nearest each importing file, as tsc reads them: comments and trailing commas allowed,
+    relative `extends` followed, and a config's own `paths` replacing the one it extends. A
+    config that cannot be read is named in `alias_configs_unreadable`, and its names stay
+    unresolved.
+
+  Also in the imports census:
+  - a scoped dependency is compared whole (`@scope/thing`), where before every scoped
+    dependency read as undeclared;
+  - Python's stdlib names a Python import only, so a JavaScript `queue` is no longer taken
+    for stdlib.
+
+  A bundler's own aliases in code (Vite's `resolve.alias`, webpack's) are not read.
+- **The defects every gate passes (§4.6, `docs/silent-failures.md`, #180).** The catalogue
+  has 14 entries in 7 sections, and one membership test: an entry compiles, lints clean,
+  passes the suite and fails in production. Each entry names why it stays green, a check, a
+  probe and an evidence bar. The probe makes it a finding; the shape alone is a lead. Three
+  entries cite this repository's own record (F-43, F-55, F-79). The pull request shipped
+  entry 13 inside itself: a `skipif(os.geteuid() == 0)` that fails the module's collection on
+  Windows, where `os.geteuid` does not exist. A test now holds that line for `tests/` and
+  `src/`.
+- **The local tier settles what its skip scan filed (#198).** A scan's finding has no test
+  that flips from failing to passing, and that flip was the only thing that closed a finding
+  on the local tier. So Verdict's own record carried F-80 to F-88 through runs 17 to 20,
+  although #154 had corrected the scan that filed them. Each prior finding is now judged on
+  what this run measured at the lines it cites:
+  - **Found again:** carried, as before.
+  - **Withdrawn (refuted):** every cited file was read, nothing is filed there, and every
+    cited line is unchanged or moved.
+  - **Withdrawn, outside the suite:** the test-id ledger was measured this run, no gate
+    failed, the suite collects nothing under the file's top-level directory, and every cited
+    line is a decorator.
+  - **Resolved (outcome unknown):** a cited line changed, or every cited file is gone.
+
+  Anything less leaves the finding where it was. Replayed on Verdict's record, the rule
+  withdraws exactly F-80 to F-88 and leaves F-74 open.
+- **The skip scan sees a bare marker (#198).** A bare `@pytest.mark.skip` or `@unittest.skip`
+  was never filed, because the pattern required a parenthesis. A `skipif` with no condition
+  was read as a guard, though pytest skips it unconditionally: a bare `@pytest.mark.skipif`,
+  `skipif()` or `skipif(reason="…")`. The comment beside a bare marker is its reason, so a
+  dated note counts as an expiry. One test runs pytest on the fixture, so the expected
+  outcomes are pytest's own.
+- **A marker inside a string literal is a fixture's text, not a skip.** The scan reads a test
+  file as text, and a test of a skip scanner keeps markers in triple-quoted strings. The first
+  release gate for this version filed the new skip-marker test's own fixture three times, so
+  the scan now asks Python's tokenizer which lines a multi-line string covers, f-strings
+  included. A file the tokenizer cannot read hides nothing: its markers are read as written.
+- **The local tier sets aside claims a fact of the run already answers (#194).** Three deep
+  local runs on a .NET and React product made 200 claims. Of the 89 checked by reading, 66
+  were false or described the design, and two kinds were the commonest:
+  - a compile error in code that a passing gate compiled (`dotnet build`, `tsc`, `go build`,
+    `cargo`, Gradle and Maven, `swift build`, `dart analyze`);
+  - a C# null dereference of a member the project declares non-null under
+    `<Nullable>enable</Nullable>`.
+
+  A set-aside claim is not filed and is not a lead. It is written to `facts.json` → `set_aside`
+  with the gate or the declaration that answers it, listed in the report and counted in the
+  summary. Measured over the three runs: 19 of 200 claims set aside, every one false on
+  reading, and none of the 4 real claims among them.
+- **A program the box cannot start is said the way subprocess says it (#195).** When
+  `sandbox-exec` could not exec the program (a `python` that is not on PATH, a relative
+  `.venv/bin/python` a fresh tree never has), it exited 71. The replay read that as the
+  repro's own exit, "not reproduced". `verdict-finalize` then refused a proven Major,
+  `verdict-facts` stamped `last_verified_at` on a measurement that never ran, and backfill
+  dropped a draft. That line now becomes the `OSError` subprocess raises outside the box, and
+  the replay says "could not run".
+- **`{tmp}` for a repro that needs a folder (#196).** An empty directory of the repro's own,
+  beside `{repo}` and `{qa_root}`, inside the sandbox's writable area and removed with the
+  checkout. The finding hook now says, as the finding is written, when an open finding's
+  repro will not replay unattended, instead of the replay record saying so after the run.
+- **The tester's Bash runs bash, not the login zsh (#196).** zsh reads a word that starts with
+  `=` as a command lookup, so `cat a; echo =====; cat b` stopped at the separator. Measured: 51
+  of 3,660 Bash calls in 287 headless runs were cut short that way. `verdict-run` sets
+  `CLAUDE_CODE_SHELL` to bash and prints which. An operator's own setting is kept.
+- **Two prompt changes ship without their paid eval.** §9 and §4.6 (#180) and the `{tmp}`
+  sentence (#196) change `agents/verdict.md`. This repository's rule is that every prompt
+  change is measured against a control with `eval/run_eval.py` before it ships. These two
+  were released on the maintainer's decision of 2026-11-27, with no eval run, so what they
+  do to recall and honesty is not measured.
+- **The record.** Run 19 was the 0.94.0 release gate (#193). Run 20 refreshed the record
+  before the self-gate's 240-hour limit (#197). Both were local, `pass with risks`, and used
+  zero Claude tokens.
+- **Pinned mutants:** 56 new since 0.94.0, each killed by the whole suite after a green
+  control:
+  - refuted 1–11 (#194);
+  - the Bash shell and the repro shape, 4 (#196);
+  - skip close 1–11 and skip marker 1–6 (#198);
+  - skip strings 1–4;
+  - census js 1–6 and census alias 1–14 (#180).
+
+  5 were re-anchored on code that moved. The badge is 627/627.
+
+## 0.94.0 — 2026-11-20 · "the project's code runs in a box, and the local tier reads every language"
+
+- **Every command the harness runs from the project runs in a box (`sandbox.py`).** That
+  covers:
+  - the gates and the test-id collection;
+  - one-test fix verification;
+  - the coverage run and its render;
+  - the census's mutants;
+  - a tester's or a model's repro;
+  - the local tier's probes, flake re-runs and its `<runner> run python` question.
+
+  On macOS the box is `/usr/bin/sandbox-exec`:
+  - no network but loopback (none at all for a model-written repro), and no DNS;
+  - writes only to the checkout, a private temp dir and uv cache, and what `sandbox_write:`
+    adds. Never to the checkout's `.git`, `.claude` or `.mcp.json`, or to the QA root;
+  - no reads of the owner's credential stores, the caller's Claude login, or other projects'
+    QA records. The credential stores are denied again after every read-back;
+  - a 4 GiB file-size ceiling;
+  - the whole process group killed when the run returns, with its output written to files, so
+    a daemon holding a pipe cannot hold the harness.
+
+  Everywhere, the environment is built from an allowlist.
+
+  Measured 2026-11-03 before it, under `verdict-paid`, these commands ran with:
+  - `ANTHROPIC_API_KEY` in their environment;
+  - the network open;
+  - every file the owner can read within reach.
+
+  The class had been fixed twice before, for one caller each: the local tier's probes (O-S-1,
+  2026-10-02) and backfill's repros (0.92.0).
+- **What the box does not close, said.** On macOS a process can read the start-up environment
+  of any process of the same user (`sysctl(KERN_PROCARGS2)`, measured). No sandbox rule tried
+  stops it. So `verdict-run` now starts premeasure with no credential in its environment. A key
+  the Claude CLI itself is started with stays readable from inside the box, which only denies
+  it the network. SECURITY.md and the README say so.
+- **The profile decides, and a floor outranks it.**
+  - `sandbox:` is `auto` (unset), `required` or `off`. Under `required`, where there is no box
+    nothing runs.
+  - `sandbox_network:` names the gates that keep the network.
+  - `sandbox_write:` adds writable paths, and one that reaches a credential store is ignored.
+  - `test_env:` names the variables a suite needs, and never a credential-like one.
+
+  `verdict-run --sandbox auto|required` sets the floor for every process it starts
+  (`VERDICT_SANDBOX`). The floor is pinned to the profile's own setting before the tester
+  starts, so an edited `profile.md` changes nothing mid-run. Under a `required` floor, a
+  profile's loosening keys are ignored. A value the profile cannot read keeps the box on.
+  `facts.json` → `sandbox` says what boxed the run.
+- **Package caches, found by running real projects' gates in the box before the release.**
+  - **npm gets a cache of its own, as uv already did.** `npm ci` writes each download to
+    `~/.npm` before unpacking it, and that was a write outside the box: EPERM, so an install
+    that needed one package not already cached failed, with network or without, and every gate
+    after it read red. An `npm ci` gate takes `sandbox_network:`; `sandbox_write: ~/.npm`
+    opens the shared cache.
+  - **A `uvx` gate runs when the profile says so.** `uvx --offline` needs uv's shared cache
+    and tool folder: `sandbox_write: ~/.cache/uv, ~/.local/share/uv/tools`. Even then it
+    failed, because uv keeps an empty `.git` file in its cache and the box read it as a
+    checkout to keep read-only. A checkout is now a `.git` directory, or a regular file that
+    starts with `gitdir: `. A `.git` that is neither, such as a named pipe boxed code left
+    behind, is never opened.
+- **The tester's own Bash runs in Claude Code's sandbox.** `verdict-run` passes `--settings`:
+  - `network.strictAllowlist` with no domains;
+  - every variable named like a credential, or whose value carries one, denied;
+  - the credential stores and every `.env` under `~/.config` unreadable;
+  - writes to the checkout, the QA root and the repository's git directory;
+  - the harness commands excluded. They box the project's code themselves, and macOS will not
+    stack two sandboxes: `sandbox-exec` inside one exits 71. A harness that finds itself
+    inside one anyway leans on it only when `verdict-run` set it up (`VERDICT_OUTER_BOX`).
+
+  Measured with a headless session launched as `verdict-paid` launches one. Before, its Bash
+  saw the key and the network. After, it saw neither, and `verdict-gate` still ran outside.
+  Without `strictAllowlist`, bypass mode let an unlisted host through.
+- **A checkout's own Claude Code configuration.** A session started with
+  `--setting-sources project,local` ran a tracked `.claude/settings.json` SessionStart hook
+  before the tester's first turn, outside the sandbox, and the hook saw `ANTHROPIC_API_KEY`
+  (measured). Dropping `project` also drops the provisioned agent (measured).
+  - Under `required`, `verdict-run` refuses a checkout with anything under `.claude` that
+    `provision` did not write. That holds tracked or not, `.CLAUDE` included, and a symlink is
+    never followed. The check fails closed when git or the disk cannot be read, and reads
+    again after premeasure.
+  - Under `auto` it names what the repository tracks there.
+- **The harness's own git** runs no hook and no fsmonitor a repository names
+  (`GIT_CONFIG_*`).
+- **Found by an independent review of this release before it shipped**, each now a test or a
+  pinned mutant:
+  - a boxed gate planting a git hook and `.claude` settings that ran outside the box;
+  - the start-up environment above;
+  - a shipped `profile.md` turning the box off;
+  - a writable `~` reopening `~/.ssh`;
+  - `.CLAUDE` and a symlinked `.claude` passing the check;
+  - `uv run` gates failing in the box, until each run got its own uv cache;
+  - the model-written repro still on the older profile.
+- **Output reads as `text=True` read it.** A run's output goes to files, so it is decoded in
+  the locale's encoding with universal newlines. The first push failed on Windows CI: a
+  repro's `stdout_contains "[]\nFalse"` against `[]\r\nFalse`, and an em dash as cp1252
+  0x97 read as UTF-8.
+- **What the box costs on a real suite: nothing measurable.** The same `verdict-facts` on a
+  money project's checkout (origin/main `cf2f893d`), boxed and under `sandbox: off`:
+
+  | | boxed | `sandbox: off` |
+  |---|---|---|
+  | Suite: 5,578 passed, 1 skipped, 3 xfailed | 229.6 s | 232.3 s |
+  | Type ratchet: `OK: 64 errors in 34 files`, warm cache, alternating | 6.1–6.3 s | 6.0–6.3 s |
+  | Test ids | 5,581 | 5,581 |
+
+  Measured on the first cut; the later fixes add read and write denies and the process-group
+  kill.
+- **The measured mistake, pinned.** `(allow network* (local ip "localhost:*"))` let a TCP
+  connection to 1.1.1.1 through. Loopback is now allowed only on the remote end of an
+  outbound connection, and for bind and inbound on the local end.
+- Pinned mutants:
+  - 25 new: box 1–9, call site 1–4, runner 1–5, profile 2–4, floor 1–2, git 1,
+    backfill 3;
+  - 3 re-anchored on the code that moved: H8 F-50, 0.91.2 profile 1, backfill 2;
+  - 28 of 28 killed; badge 552/552.
+
+**Merged after the box, and released with it.**
+
+- **`verdict-local` reads every language a project is written in (#181, #182).** It read
+  Python only. A range that changed TypeScript or C# had its gates run and no code read, and
+  the run ended `blocked`: "this engine read no code at all".
+  - The readers use the standard library only, with no parser dependency:
+    - `braces.py`: C#, TypeScript, JavaScript, Java, Kotlin, Scala, Groovy, Go, Rust, Swift,
+      Dart, C, C++, PHP and Solidity, one bounded question per function;
+    - `ends.py`: Ruby, Elixir and Lua, with a Rails `before_action` or a Phoenix `plug` kept
+      beside the method it guards;
+    - `regions.py`: Vue, Svelte, Astro, HTML and Razor, scripts by their own reader and
+      templates as templates;
+    - SQL, shell, PowerShell, Perl, Haskell and the template languages (Blade, ERB, Jinja,
+      Twig, Liquid, Handlebars) as excerpts of the changed lines.
+  - A run with no range reads tracked source in every language: code before excerpts and
+    templates, and money, sign-in and input paths first.
+  - Measured over the last 60 commits of five private repositories: 87–94% of the changed
+    TypeScript and JavaScript lines and 69% of the C# fall inside a question. What is left is
+    declarations, imports and types.
+  - **Read is not run.** Counterfactuals run in Python only, so a reading in another language
+    stays a lead, and the run is held at `pass with risks` (`READ_NOT_RUN`).
+    `needs_claude.non_python_diff` now means that nothing in the range is readable.
+- **Tests a suite will not run, in every framework (#182):** `it.skip`, `xit`, `@Disabled`,
+  `[Fact(Skip=)]`, `t.Skip`, `#[ignore]`, `markTestSkipped`, `XCTSkip`, `@tag :skip` and more.
+  A committed `it.only`, `fit` or `fdescribe` is filed like a skip with no expiry.
+- **A question carries what its function reaches one step outside itself (#184).** For code in
+  any language but Python, below the function and labelled as reference:
+  - the functions it calls that its own file defines, and in TypeScript and JavaScript also the
+    ones it imports from the repository;
+  - the module state it touches;
+  - the types it names.
+
+  Asked both ways about a Next.js site's code, six times each on the local tier's model: false
+  readings fell from 20 of 54 to 13 of 54, and true readings held level. Python's questions are
+  unchanged.
+- **Node's own test runner and `unittest` are read.** Every gate that ran `node --test` or
+  `python -m unittest` recorded `counts_unparsed`: 45 and 16 gate runs in one machine's records.
+  - **What that cost.** With no measured test count, the local tier said `blocked` on every
+    such project. The count-drop gate and the id set-diff could not fire, and a model run was
+    asked for a suite that had already answered.
+  - **Both of Node's reporters are read,** TAP (`# tests 6`) and spec (`ℹ tests 6`). A
+    cancelled test counts as an error.
+  - **`unittest` is read from `Ran 7 tests` and `FAILED (…)`.** `expected failures=` is not
+    read as `failures=`.
+  - **A runner that prints a total but no pass count gets `passed` from the total:**
+    surefire, gotestsum, PHPUnit, RSpec and `unittest`. Before, a suite of twelve with two
+    pending read as "all 2 collected tests were skipped", and a passing test re-run to verify a
+    fix read as `error`.
+- **`verdict-browse`: a website checked in real Chrome, GET only, with no model (#188).**
+  - **Ten deterministic checks** run in the installed Google Chrome through Playwright, an
+    optional extra (`pip install 'verdict-qa-mcp[browser]'`): `autofill-trap`, `phone-width`,
+    `long-input`, `ios-zoom`, `hidden-at-load`, `focus-visible`, `keyboard`, `get-form`,
+    `social-image` and `links`.
+  - **The profile's `site:` block** runs them after `verdict-local`'s gates.
+  - **Each finding is a measurement,** filed `proven`, and resolved only when every page it was
+    filed on is measured again and the check finds nothing.
+  - **Safe on a live site.** Every request but GET, HEAD and OPTIONS, and every request to
+    another origin, is aborted in the browser. Links that read like actions are never
+    requested. `robots.txt` is honoured for a remote site, and a bot wall stops the pass.
+- **Every git call reads the repository it names (#190).** With `GIT_DIR` exported, in a git
+  hook or by hand, a run on repository B derived repository A's key and read and wrote A's
+  state, and `verdict-accept` signed as A's user. `GIT_INDEX_FILE`, `GIT_WORK_TREE`,
+  `GIT_OBJECT_DIRECTORY` and `GIT_ALTERNATE_OBJECT_DIRECTORIES` each misdirected a read on
+  their own. All 29 git calls in 18 modules now run without the seven repository variables,
+  and a test fails any git call in the package that passes them through.
+- **The four largest modules split by feature, as pure moves (#187, #189).**
+  - Since 0.93.1: `harness.py` 4,311 → 1,173 lines, `small.py` 3,034 → 758, `runner.py`
+    1,545 → 563, `hygiene.py` 2,216 → 357.
+  - One move per commit, each checked byte-identical, merged with merge commits so `git blame`
+    follows the code. No behaviour change.
+- **CI and the Action.**
+  - CodeQL, OpenSSF Scorecard and every action pinned by its commit (#174).
+  - Dependabot groups, with two majors held, and a manual release from a tag that cannot
+    publish (#176, #178).
+  - The structure check from the build standard reports on every pull request (#185).
+  - `uses: ArtJack/verdict@v0` moves to this release, and the Action now runs
+    `actions/github-script` 9, which needs Actions runner 2.327.1 or newer. Only self-hosted
+    runners can be older.
+- **Verdict's own suite passes in its box.** Run as its own release gate in the box, three tests
+  failed there and nowhere else. Two looked up a missing project in the developer's real
+  `~/.claude/verdict`, which the box denies; one checked a prompt for the word "verdict" with the
+  box's temp dir in it. Each now keeps to its own temp dir.
+- Pinned mutants: 8 new for the browser pass, 6 for the runner counts and 5 for the package
+  caches, each killed by the whole suite; P15, P40 and "local 2" re-anchored; badge 571/571.
+
+## 0.93.1 — 2026-10-30 · "what a team commits is the record"
+
+- **The local tier no longer writes its gateway's address into the record.** `verdict-local` put the
+  gateway's host in `last_run.local`, finalize copied it into `state.json`, and the report's Judge
+  line printed it. In team mode both are committed with the code, so every local run committed the
+  address, and the whole base URL when it parsed to no hostname. Now the host goes only to the bill
+  (`usage.jsonl`), as a bare hostname, never the URL around it. A facts.json written by 0.90.10 or
+  earlier has its host taken out, and billed, before the state is composed. The Judge line prints no
+  host, even from a state written before. A team record written by an earlier local run still
+  carries `last_run.local.host`; delete that key by hand. The signed chain row does not carry it.
+  This repository's own run-16 state and report no longer name it.
+- **Team mode keeps the bill and one run's scratch out of git.** The `.qa/.gitignore` that
+  `/verdict:baseline team` writes now lists `usage.jsonl` and `findings.prev/` beside the per-run
+  intermediates. `usage.jsonl` is each machine's spend and, for the local tier, the gateway it
+  called; nothing reads it back. A `.qa/` made by an earlier version needs both lines added by hand.
+- **The Stop hook keeps its own record of what it said.** `stop_hook_active` says a Stop hook
+  blocked, not which one, so another plugin's continuation silenced every check. The hook now
+  records what it said per session and QA root, says a hand-written state once per session, and
+  keeps the old rule wherever no record can be kept.
+- **Six new hygiene leads, tier 3:**
+  - `sql_from_string`: a value spliced into SQL. DDL identifiers, bound parameters, constants,
+    casts and tagged templates are not leads.
+  - `jwt_unverified`
+  - `ai_key_in_browser`
+  - `paid_api_from_browser`
+  - `compose_db_port_published`
+  - `compose_default_password`
+
+  Found by comparing this scan with another author's MIT plugins (haraldalder-vibemogger's
+  vibe-audit). Each was re-measured here; none of their code was copied.
+- Pinned mutants: 26 new (22 for the Stop hook and the leads, "gateway host 1–4"); badge 527/527.
+
 ## 0.93.0 — 2026-10-23 · "the cheap run is a normal run, capped"
 
 - **`verdict-run --lite`: the cheap asked run.** A normal asked run (the tester, `verdict-facts` before

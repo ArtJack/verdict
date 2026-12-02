@@ -26,7 +26,6 @@ import argparse
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -36,11 +35,17 @@ from pathlib import Path
 
 try:
     from . import clock
+    from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
+    from .gitenv import git_env
+    from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import sandbox as box
     from state import is_open, load_state, repo_for_root
+    from gitenv import git_env
+    from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
 ORIGINAL_ENV = "VERDICT_REPLAY_ORIGINAL"
@@ -120,9 +125,6 @@ TAIL = 1200
 # reach live accounts and money; with no network they reach neither. Where no sandbox exists,
 # such a repro is not run at all.
 MODEL_WRITTEN = "backfill"
-SANDBOX_PROFILE = ('(version 1)(allow default)(deny network*)(deny file-write* (subpath "/"))'
-                   '(allow file-write* (subpath "{writable}") (literal "/dev/null") '
-                   '(literal "/dev/stdout") (literal "/dev/stderr") (literal "/dev/tty"))')
 
 
 BACKFILL_FILE = "backfill.jsonl"
@@ -168,11 +170,20 @@ def model_written(repro) -> bool:
 
 
 def sandbox_prefix(writable: Path) -> list | None:
-    """The argv prefix that runs a command with no network and writes only under `writable`,
-    or None where this machine has no such sandbox (macOS's sandbox-exec is the one used)."""
-    if sys.platform != "darwin" or not shutil.which("sandbox-exec"):
+    """The argv prefix that runs a model-written command in the box, or None where this machine
+    has no sandbox.
+
+    The box is `sandbox.profile`, the same SBPL every run of the project's code gets (0.94.0),
+    minus loopback: no network at all. Writes go only under `writable`, never into a checkout's
+    `.git` or `.claude`. The owner's credential stores cannot be read; the QA root is read
+    back in."""
+    if not box.available():
         return None
-    return ["sandbox-exec", "-p", SANDBOX_PROFILE.format(writable=str(Path(writable).resolve()))]
+    qa_root = box.current().qa_root
+    return [box.SANDBOX_EXEC, "-p",
+            box.profile([writable], loopback=False, guarded=box._checkouts([writable]),
+                        read_back=[qa_root] if qa_root else [],
+                        no_write=[qa_root] if qa_root else [])]
 
 
 def repro_of(finding: dict) -> dict | None:
@@ -231,13 +242,13 @@ def _fresh_checkout(repo: Path, ref: str = "HEAD") -> tuple[Path | None, str, st
     base = Path(tempfile.mkdtemp(prefix="verdict-replay-")).resolve()   # git reports resolved paths
     scratch = base / "tree"
     head = subprocess.run(["git", "-C", str(repo), "rev-parse", "--verify", f"{ref}^{{commit}}"],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=git_env())
     if head.returncode != 0:
         shutil.rmtree(base, ignore_errors=True)
         return None, "", (f"not a git repository: {repo}" if ref == "HEAD"
                           else f"commit {ref[:12]} is not in this repository")
     proc = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(scratch),
-                           head.stdout.strip()], capture_output=True, text=True)
+                           head.stdout.strip()], capture_output=True, text=True, env=git_env())
     if proc.returncode != 0:
         shutil.rmtree(base, ignore_errors=True)
         return None, head.stdout.strip(), f"git worktree add failed: {proc.stderr.strip()[:200]}"
@@ -250,7 +261,7 @@ def _remove_checkout(repo: Path, scratch: Path | None) -> None:
     if scratch is None:
         return
     proc = subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(scratch)],
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, env=git_env())
     if scratch.parent.name.startswith("verdict-replay-"):   # only the directory this module made
         shutil.rmtree(scratch.parent, ignore_errors=True)
     if proc.returncode != 0 or scratch.exists():
@@ -316,101 +327,6 @@ def _rewrite_paths(command: str, repo: Path, scratch: Path) -> str:
     return command
 
 
-# What the harness runs without a person: an interpreter on a script in the QA root or the
-# fresh tree, a `-c` string, or pytest — argv, never a shell. `verdict-facts` and
-# `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the
-# tester's own commands, so a pipeline, a redirection or an arbitrary program is not theirs
-# to run; `verdict-replay`, typed by a person who can read it first (`--show`), runs anything.
-_ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_INTERPRETER = re.compile(r"^(?:python(?:\d+(?:\.\d+)?)?|pypy\d*(?:\.\d+)?|pytest)$")
-_MODULES = ("pytest", "unittest", "doctest")
-_REFUSED_ENV = ("LD_", "DYLD_")
-_SHELL_OPERATORS = (";", "&", "|", "<", ">", "`", "$(", "\n")
-
-
-def _outside_quotes(command: str) -> str:
-    """The command with every quoted span blanked — what a shell would read as operators."""
-    out, quote, i = [], None, 0
-    while i < len(command):
-        c = command[i]
-        if quote:
-            if c == "\\" and quote == '"' and i + 1 < len(command):
-                out.append("  ")
-                i += 2
-                continue
-            if c == quote:
-                quote = None
-            out.append(" ")
-        elif c in "'\"":
-            quote = c
-            out.append(" ")
-        elif c == "\\" and os.name != "nt" and i + 1 < len(command):
-            out.append("  ")
-            i += 2
-            continue
-        else:
-            out.append(c)
-        i += 1
-    return "".join(out)
-
-
-def _split(command: str) -> list[str]:
-    if os.name != "nt":
-        return shlex.split(command)
-    words = shlex.split(command, posix=False)          # a Windows path's backslashes stay
-    return [w[1:-1] if len(w) >= 2 and w[0] == w[-1] and w[0] in "'\"" else w for w in words]
-
-
-def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
-    """(argv, env, problem): the command as argv when its shape is one the harness runs
-    unattended, else (None, {}, why)."""
-    bare = _outside_quotes(command)
-    for op in _SHELL_OPERATORS:
-        if op in bare:
-            shown = "a newline" if op == "\n" else f"`{op}`"
-            return None, {}, f"the command uses {shown}, a shell operator"
-    try:
-        words = _split(command)
-    except ValueError as exc:
-        return None, {}, f"the command cannot be split into words ({exc})"
-    env: dict = {}
-    if len(words) > 1 and Path(words[0]).name == "env" and not words[1].startswith("-"):
-        # `env A=1 python x.py` says what `A=1 python x.py` says; a tester writes it that way often
-        # (2026-10-18: a proven Major's repro went unreplayed over the word). `env -i` is not that.
-        words = words[1:]
-    while words and _ENV_ASSIGN.match(words[0]):
-        name, _, value = words.pop(0).partition("=")
-        if name.startswith(_REFUSED_ENV):
-            return None, {}, f"the command sets {name}"
-        env[name] = value
-    if not words:
-        return None, {}, "the command names no program"
-    prog = Path(words[0]).name.lower()
-    prog = prog[:-4] if prog.endswith(".exe") else prog
-    if not _INTERPRETER.match(prog):
-        return None, {}, f"`{Path(words[0]).name}` is not python or pytest"
-    if prog == "pytest":
-        return words, env, ""
-    i = 1
-    while i < len(words) and words[i].startswith("-") and words[i] not in ("-c", "-m"):
-        i += 2 if words[i] in ("-W", "-X") else 1
-    if i >= len(words):
-        return None, {}, "python with no script, `-c` or `-m` reads its program from stdin"
-    if words[i] == "-c":
-        return words, env, ""
-    if words[i] == "-m":
-        module = words[i + 1] if i + 1 < len(words) else ""
-        if module not in _MODULES:
-            return None, {}, f"`-m {module}` is not one of {', '.join(_MODULES)}"
-        return words, env, ""
-    script = Path(words[i])
-    script = (script if script.is_absolute() else Path(cwd) / script).resolve()
-    roots = [Path(qa_root).resolve(), Path(scratch).resolve()]
-    if not any(script == r or r in script.parents for r in roots):
-        return None, {}, f"the script {words[i]} is outside the QA root and the fresh checkout"
-    return words, env, ""
-
-
 def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout: int,
                unattended: bool = False, sandbox=sandbox_prefix) -> dict:
     r = repro_of(finding)
@@ -420,6 +336,9 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                 "checks": ["no structured repro (`repro.command`) on the finding"]}
     command = _rewrite_paths(str(r["command"]), repo, scratch)
     command = command.replace("{repo}", str(scratch)).replace("{qa_root}", str(qa_root))
+    if TMP in command:
+        # Beside the fresh tree, so it goes when the checkout does; one per repro.
+        command = command.replace(TMP, tempfile.mkdtemp(prefix="repro-", dir=scratch.parent))
     cwd, problem = _cwd_for(r.get("cwd"), scratch, qa_root)
     if cwd is None:
         return {"id": str(finding.get("id")), "command": command, "cwd": str(r.get("cwd")),
@@ -446,30 +365,37 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                                "on a script in the QA root or the fresh tree, a `-c` string, or "
                                "pytest; `verdict-replay` runs any command when a person asks"])
             return row
-    env = dict(os.environ)
-    own_path = own_env.pop("PYTHONPATH", "")
-    env.update(own_env)
-    env["PYTHONPATH"] = os.pathsep.join(
+    extra = dict(own_env)
+    own_path = extra.pop("PYTHONPATH", "")
+    extra["PYTHONPATH"] = os.pathsep.join(
         [str(_guard_dir(scratch.parent)), str(scratch / "src"), str(scratch)]
         + ([own_path] if own_path else [])
         + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
-    env[ORIGINAL_ENV] = os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)]))
-    env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env["GIT_NO_LAZY_FETCH"] = "1"
-    if wrap:
-        # A scrubbed environment as well: nothing the caller's shell holds (a token, a password,
-        # a gateway key) is there for a script a model wrote to read or print, and `~` is the
-        # checkout's own scratch, not the owner's home.
-        tmp = scratch.parent / "tmp"
-        tmp.mkdir(exist_ok=True)
-        keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE",
-                ORIGINAL_ENV, *own_env)
-        env = {k: v for k, v in env.items() if k in keep}
-        env.update(TMPDIR=str(tmp), HOME=str(tmp))
-        argv = [*wrap, *argv]
+    extra[ORIGINAL_ENV] = os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)]))
+    extra["PYTHONDONTWRITEBYTECODE"] = "1"
+    extra["GIT_NO_LAZY_FETCH"] = "1"
     try:
-        proc = subprocess.run(argv, shell=not unattended, cwd=str(cwd), env=env,
-                              capture_output=True, text=True, errors="replace", timeout=timeout)
+        if wrap:
+            # A scrubbed environment as well: nothing the caller's shell holds (a token, a
+            # password, a gateway key) is there for a script a model wrote to read or print,
+            # and `~` is the checkout's own scratch, not the owner's home.
+            tmp = scratch.parent / "tmp"
+            tmp.mkdir(exist_ok=True)
+            keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH",
+                    "PYTHONDONTWRITEBYTECODE", ORIGINAL_ENV, *own_env)
+            env = {k: v for k, v in {**os.environ, **extra}.items() if k in keep}
+            env.update(TMPDIR=str(tmp), HOME=str(tmp))
+            # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).
+            proc = box._call([*wrap, *argv], shell=not unattended, cwd=str(cwd), env=env,
+                             text=True, errors="replace", timeout=timeout)
+            failed = box.exec_failure(proc, argv[0])   # could not start: never its own exit
+            if failed:
+                raise failed
+        else:
+            # A tester's repro runs the project's code: the box every target run gets
+            # (`sandbox.py`). Its fresh tree's parent holds the checkout, the guard and tmp.
+            proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],
+                           extra_env=extra, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         row.update(result="could not run", exit=None, checks=[f"timed out after {timeout}s"],
                    output_tail="")
@@ -616,6 +542,8 @@ def main(argv=None) -> int:
         print("verdict-replay: the QA root names no repository (team mode needs <repo>/.qa; "
               "solo mode needs Repo-Path in profile.md)", file=sys.stderr)
         return 2
+    # A person's replay runs the project's code too: the box the profile sets (`sandbox.py`).
+    box.configure(box.from_profile(qa_root))
     wanted = {i for i in args.ids}
     findings = [f for f in state.get("findings") or []
                 if (str(f.get("id")) in wanted if wanted else (wants_replay(f) or replayable(f)))]

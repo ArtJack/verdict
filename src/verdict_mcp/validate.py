@@ -38,11 +38,17 @@ try:
     from . import clock
     from .anchors import refs_in
     from .filed import FINDINGS_DIR, finding_file
+    from .judgment_lists import attacks_shape, basis_shape
+    from .report_summary import summary_problems
+    from .repro_shape import shape_note
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from anchors import refs_in
     from filed import FINDINGS_DIR, finding_file
+    from judgment_lists import attacks_shape, basis_shape
+    from report_summary import summary_problems
+    from repro_shape import shape_note
 
 VERDICTS = {"pass", "pass with risks", "blocked", "fail"}
 # `sweep` is the model-free run: HEAD moved, nothing any finding cites
@@ -258,6 +264,8 @@ def validate_judgment(judgment, previous=None, known_tests=None):
         bad.append("verified_intact must be a list of checked-and-held invariants, "
                    "each carrying its evidence like any finding would")
     bad.extend(_not_tested_shape(judgment))
+    bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here
+    bad.extend(attacks_shape(judgment))
     # A hygiene finding is the scan's, filed and resolved by verdict-finalize alone: a
     # judgment that marks one as its own is claiming a measurement it did not make. The
     # refusal names it and invites no copy — a copy is the duplicate being refused.
@@ -284,6 +292,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
     elif isinstance(prose, dict) and not isinstance(prose.get("findings", {}), dict):
         bad.append("prose.findings must map a finding id to its narrative, not "
                    f"{type(prose.get('findings')).__name__}")
+    bad += summary_problems(prose)
 
     findings = judgment.get("findings")
     if not isinstance(findings, list):
@@ -518,6 +527,8 @@ def _list_shape(state) -> list:
     if "verified_intact" in state and not isinstance(state["verified_intact"], list):
         bad.append("verified_intact must be a list")
     bad.extend(_not_tested_shape(state))
+    bad.extend(basis_shape(state))
+    bad.extend(attacks_shape(state))
     return bad
 
 
@@ -925,13 +936,26 @@ def _hook_finding(path: Path, qa_root: Path, fid: str) -> int:
     if str(data.get("id") or "") != fid:
         bad.append(f"{where} carries id {data.get('id')!r}, but the filename says {fid!r} — "
                    "one finding, one file, one id")
+    # Advice, not a violation: a repro the harness will not replay is still a command a person
+    # can run, and a project that is not Python may have no other shape to offer.
+    note = shape_note(data, qa_root, _checkout_of(qa_root)) if _is_open(data) else ""
     if not bad:
+        if note:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                     "additionalContext": f"verdict-validate: {note}"}}))
         return 0
     sys.stderr.write(
         "verdict-validate: the finding you just wrote violates the contract "
         f"({len(bad)} problem(s)) — fix this file now, while the evidence is in front of "
-        "you:\n  " + "\n  ".join(bad) + "\n")
+        "you:\n  " + "\n  ".join(bad) + "\n" + (f"Also: {note}\n" if note else ""))
     return 2
+
+
+def _checkout_of(qa_root: Path):
+    """The checkout this run measured, as `verdict-facts` recorded it, or None."""
+    facts, _ = _load(qa_root / "facts.json") if (qa_root / "facts.json").is_file() else ({}, None)
+    repo = (facts or {}).get("repo") if isinstance(facts, dict) else None
+    return repo if isinstance(repo, str) and repo else None
 
 
 def main(argv=None) -> int:

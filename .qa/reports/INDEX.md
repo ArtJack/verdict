@@ -18,3 +18,9 @@
 | 2026-09-05 | verdict | delta | pass with risks | 888 / n/a / n/a | +39/−1 | 0/1/2/8 | [2026-09-05-delta-run14.md](reports/2026-09-05-delta-run14.md) |
 | 2026-09-13 | verdict | re-baseline | pass with risks | 1172 / n/a / n/a | +293/−9 | 0/0/0/1 | [2026-09-13-run15-rebaseline.md](reports/2026-09-13-run15-rebaseline.md) |
 | 2026-10-15 | verdict | re-baseline | pass with risks | 2694 / 1 / n/a | +1525/−2 | 0/0/0/10 | [2026-10-15-local-delta.md](reports/2026-10-15-local-delta.md) |
+| 2026-10-30 | verdict | re-baseline | pass with risks | 3016 / 1 / n/a | +324/−2 | 0/0/0/10 | [2026-10-30-local-delta.md](reports/2026-10-30-local-delta.md) |
+| 2026-11-11 | verdict | re-baseline | pass with risks | 3021 / 1 / n/a | +5/−0 | 0/0/0/10 | [2026-11-11-local-delta.md](reports/2026-11-11-local-delta.md) |
+| 2026-11-20 | verdict | re-baseline | pass with risks | 3533 / 21 / n/a | +533/−1 | 0/0/0/10 | [2026-11-20-local-delta.md](reports/2026-11-20-local-delta.md) |
+| 2026-11-27 | verdict | delta | pass with risks | 3563 / 23 / n/a | +32/−0 | 0/0/0/10 | [2026-11-27-local-delta.md](reports/2026-11-27-local-delta.md) |
+| 2026-11-27 | verdict | delta | pass with risks | 3643 / 23 / n/a | +80/−0 | 0/0/0/1 | [2026-11-27-local-delta-run21.md](reports/2026-11-27-local-delta-run21.md) |
+| 2026-12-02 | verdict | delta | pass with risks | 3714 / 23 / n/a | +71/−0 | 0/0/0/1 | [2026-12-02-local-delta.md](reports/2026-12-02-local-delta.md) |

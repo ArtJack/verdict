@@ -33,6 +33,9 @@ Priority describes urgency and work ordering.
 - Severity and priority are related but not the same.
 - A high-severity issue can be lower priority if it is impossible in production or outside
   current scope.
+- Money the code gets wrong is a financial error: `Critical` at any size and in either
+  direction. Not knowing whether the amounts are charged yet lowers its priority (`P1`, not
+  `P0`), never its severity.
 - A low-severity issue can be higher priority if it affects a high-visibility release or
   stakeholder demo.
 - Release blockers are usually `Blocker/P0`, `Critical/P0`, or `Critical/P1`.

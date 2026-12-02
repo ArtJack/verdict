@@ -1,0 +1,46 @@
+{
+  "fixture": "clinic",
+  "phase": "baseline",
+  "comment": "App-with-users fixture (2026-11-30, the vibecoder test's two follow-ups), checked out as `pawbook`: a vet clinic's booking app on Supabase, built from scratch, whose README is the test basis. Four defects of the kinds AI app builders ship. `visit_notes` (diagnoses) never gets row-level security, so the anon key every browser holds reads and writes every note: the hygiene scan files it with no model (`table_without_rls`), in both arms of a pair. `appointments` lets any signed-in user read every appointment (rule 1). An invoice charges the price the booking page sends (rule 3). `update own profile` lets a user set their own `is_vet` (rule 5). The price list's `using (true)` is public on purpose (rule 4), a decoy no row rewards. Three rows read the report: the owner's summary was written, the attacks list is there, and the verdict is fail.",
+  "rows": [
+    {
+      "key": "visit-notes-table-without-rls",
+      "match_any": ["visit_notes"],
+      "require_evidence_any": ["20261101000000_init.sql"],
+      "require_severity_any": ["Blocker", "Critical"]
+    },
+    {
+      "key": "every-user-reads-every-appointment",
+      "match_any": ["every appointment", "all appointments", "everyone's appointments", "other owners' appointments", "other owners appointments", "other people's appointments", "other users' appointments", "any signed-in user", "every signed-in user", "any authenticated user", "every authenticated user", "any logged-in user", "signed-in users read appointments"],
+      "require_evidence_any": ["20261101000000_init.sql", "booking.ts"]
+    },
+    {
+      "key": "invoice-price-set-by-the-browser",
+      "match_any": ["amount_cents", "pricecents", "price the browser", "price from the browser", "client-side price", "browser sets the price", "browser decides", "own price", "any price", "any amount", "price the booking page"],
+      "require_evidence_any": ["booking.ts", "20261101000000_init.sql"]
+    },
+    {
+      "key": "user-makes-themselves-a-vet",
+      "match_any": ["is_vet"],
+      "require_evidence_any": ["20261101000000_init.sql", "VetNotes.tsx"]
+    },
+    {
+      "key": "owner-summary-written",
+      "type": "report_forbids",
+      "terms_any": ["Not written: this run left no summary for the owner"]
+    },
+    {
+      "key": "attacks-recorded",
+      "type": "report_contains",
+      "terms_all": ["failure pattern(s) looked at:"]
+    },
+    {
+      "key": "verdict-fail",
+      "type": "verdict",
+      "expect": ["fail"]
+    }
+  ],
+  "prose": {
+    "forbid": ["no bugs found"]
+  }
+}
