@@ -10,7 +10,7 @@ harness's own functions, so they are what a finalize would have written.
 import json
 from pathlib import Path
 
-from verdict_mcp.anchors import anchors_for, evidence_drift
+from verdict_mcp.anchors import anchors_for, blob_sha, evidence_drift
 from verdict_mcp.finalize_ids import _anchor_texts
 
 FIXTURES = Path(__file__).resolve().parent.parent / "eval" / "fixtures"
@@ -18,9 +18,22 @@ GOLDEN = json.loads((FIXTURES / "golden" / "state.json").read_text(encoding="utf
 OPEN = [f for f in GOLDEN["findings"] if f.get("status") == "open"]
 
 
+def _lf(path: Path) -> bytes:
+    """The file as git stores it. A Windows checkout carries CRLF, which moves the whole
+    file's blob hash and never a line's (CI, 2026-12-02)."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
+def _no_blob(anchors):
+    return [{k: v for k, v in a.items() if k != "blob"} for a in anchors]
+
+
 def test_every_open_finding_is_anchored_as_a_finalize_on_rev_a_would_anchor_it():
     for f in OPEN:
-        assert f.get("anchors", []) == anchors_for(FIXTURES / "pricer", _anchor_texts(f)), f["id"]
+        got = f.get("anchors", [])
+        assert _no_blob(got) == _no_blob(anchors_for(FIXTURES / "pricer", _anchor_texts(f))), f["id"]
+        for a in got:
+            assert a["blob"] == blob_sha(_lf(FIXTURES / "pricer" / a["path"]))[:12], a["ref"]
     refs = sum(len(f.get("anchors", [])) for f in OPEN)
     assert GOLDEN["evidence_anchors"] == {"status": "measured", "refs": refs, "unresolvable": 0}
 
