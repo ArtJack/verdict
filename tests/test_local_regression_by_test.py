@@ -47,7 +47,9 @@ def _back_to_red(tmp_path):
         "severity": "Major", "priority": "P1", "status": "resolved",
         "failure_classification": "REAL_DEFECT", "confidence": "proven",
         "evidence": ["cited.py:3 — `return weight * 2`; fixed, test_rate green"]}])
-    (repo / "cited.py").write_text(CITED.replace("weight * 2", "weight * 5"), encoding="utf-8")
+    # A new size, not only new text: written in the second the setup compiled it, a same-size
+    # file keeps its stale bytecode and the old code runs (ubuntu 3.10 CI, 2026-12-02).
+    (repo / "cited.py").write_text(CITED.replace("weight * 2", "weight * 25"), encoding="utf-8")
     git(repo, "commit", "-qam", "the rate changes")
     return repo, qa
 
@@ -55,7 +57,7 @@ def _back_to_red(tmp_path):
 def test_a_resolved_finding_whose_test_fails_again_is_regressed_under_its_own_id(tmp_path):
     repo, qa = _back_to_red(tmp_path)
     classified = {"classification": "REAL_DEFECT", "severity": "Major",
-                  "title": "rate returns five times the weight", "mechanism": "rate multiplies by five"}
+                  "title": "rate returns 25 times the weight", "mechanism": "rate multiplies by 25"}
     delta(repo, qa, ScriptedModel([classified]))
     state = state_of(qa)
     back = [f for f in state["findings"] if f["id"] == "PROJ-F-1"]
