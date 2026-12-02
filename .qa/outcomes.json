@@ -1,12 +1,12 @@
 {
   "chain": {
-    "last_link": "883ad1cd20e48c8c8e8ea2aeaf100b7237436e59cdfbb75412e3b5cb8dc9332e",
+    "last_link": "4862921092d6d7c52c747db12ca425818f48e812bc68108260b6d023d253014b",
     "since_run": 8
   },
   "findings": {
     "01176523": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "01176523",
       "id": "VERDICT-F-88",
@@ -68,7 +68,7 @@
     },
     "0ead4dd8": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "0ead4dd8",
       "id": "VERDICT-F-83",
@@ -78,7 +78,7 @@
     },
     "1009c259": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-09-01",
       "hash": "1009c259",
       "id": "VERDICT-F-21",
@@ -366,7 +366,7 @@
     },
     "76642dcd": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "76642dcd",
       "id": "VERDICT-F-87",
@@ -509,7 +509,7 @@
     },
     "960c0897": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "960c0897",
       "id": "VERDICT-F-86",
@@ -610,7 +610,7 @@
     },
     "b0bafd7b": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "b0bafd7b",
       "id": "VERDICT-F-81",
@@ -734,7 +734,7 @@
     },
     "cbfe1481": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "cbfe1481",
       "id": "VERDICT-F-84",
@@ -753,7 +753,7 @@
     },
     "d08cec10": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "d08cec10",
       "id": "VERDICT-F-85",
@@ -795,7 +795,7 @@
     },
     "d73f1257": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "d73f1257",
       "id": "VERDICT-F-80",
@@ -930,7 +930,7 @@
     },
     "f99ce8b7": {
       "confidence": "proven",
-      "decided_on": "2026-11-27",
+      "decided_on": "2026-12-02",
       "first_seen": "2026-10-15",
       "hash": "f99ce8b7",
       "id": "VERDICT-F-82",
