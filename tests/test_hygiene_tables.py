@@ -96,6 +96,9 @@ def test_a_revoke_from_the_browser_roles_makes_the_table_a_lead(tmp_path):
     other = hygiene_census(make_repo(apart(tmp_path, "staff"), {"supabase/migrations/001.sql": (
         "create table audit(id int);\nrevoke all on table audit from staff;\n")}))
     assert filed(other) == [("supabase/migrations/001.sql", 1)], "only the browser's roles count"
+    private = hygiene_census(make_repo(apart(tmp_path, "private"), {"supabase/migrations/001.sql": (
+        "create table audit(id int);\nrevoke all on all tables in schema private from anon;\n")}))
+    assert filed(private) == [("supabase/migrations/001.sql", 1)], "another schema's revoke is not public's"
 
 
 # ── certain, or not filed ─────────────────────────────────────────────────
@@ -127,6 +130,10 @@ def test_a_renamed_table_keeps_its_switches_under_any_of_its_names(tmp_path):
     before = hygiene_census(make_repo(apart(tmp_path, "before"), {"supabase/migrations/001.sql": (
         "create table a(id int);\nalter table a enable row level security;\nalter table a rename to b;\n")}))
     assert states(before) == {"b": "on"} and filed(before) == [], "the switch travels with the table"
+    unknown = hygiene_census(make_repo(apart(tmp_path, "unknown"), {"supabase/migrations/001.sql": (
+        "alter table never_made rename to ghost;\ncreate table real_one(id int);\n")}))
+    assert states(unknown) == {"real_one": "never"}, "renaming a table no file creates makes none"
+    assert filed(unknown) == [("supabase/migrations/001.sql", 2)]
 
 
 def test_a_table_moved_out_of_public_is_never_filed(tmp_path):

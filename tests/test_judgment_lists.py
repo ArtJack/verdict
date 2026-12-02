@@ -76,6 +76,12 @@ def test_attacks_need_a_known_status_and_their_evidence():
     assert "without `how`" in attacks_shape({"attacks": [attack(how="")]})[0]
     assert "no `attack`" in attacks_shape({"attacks": [attack(attack=" ")]})[0]
     assert attacks_shape({"attacks": "all of them"})[0].startswith("attacks must be a list")
+
+
+def test_an_attack_that_is_not_an_object_is_refused_and_the_rest_still_checked():
+    bad = attacks_shape({"attacks": ["sql injection", attack(status="checked")]})
+    assert bad[0] == "attacks[0] must be an object {attack, status, how, finding?}, not str"
+    assert len(bad) == 2 and "has status 'checked'" in bad[1], "the next entry is still read"
     assert basis_shape({"basis": {"R1": "x"}})[0].startswith("basis must be a list")
     assert "must be an object" in basis_shape({"basis": ["README rule 1"]})[0]
 
