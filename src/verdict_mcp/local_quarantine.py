@@ -6,6 +6,7 @@ is byte-identical to what it was there, and small.py imports back what its calle
 """
 from __future__ import annotations
 
+import re
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -114,6 +115,32 @@ def failure_on_record(previous: dict | None, test_id: str) -> dict | None:
         if any(str(e).startswith(sentence) for e in f.get("evidence") or []):
             return f
     return None
+
+
+def resolved_by_test(previous: dict | None, test_id: str) -> tuple:
+    """The resolved finding this failing test belongs to, and how the link was made, or
+    (None, None).
+
+    A resolved finding whose own test fails again is back, measured by the suite, not read
+    by a model: its `verification_test` is this test, or its evidence names the test's
+    function (`test_round_cents_half_up green`). Without this, the failure was classified
+    and filed under a fresh id, and the identity rule could not tie two titles worded
+    apart, so a regression read as news: the seeded delta's rounding defect, every local
+    run until 2026-12-02. Open and accepted findings are `failure_on_record`'s. A name of
+    fewer than eight characters is matched only through `verification_test`, where it is
+    exact."""
+    name = test_id.split("::")[-1].split("[")[0]
+    for f in (previous or {}).get("findings") or []:
+        if not isinstance(f, dict) or not f.get("id") or norm_status(f.get("status")) != "resolved":
+            continue
+        vt = str(f.get("verification_test") or "")
+        if vt and (vt == test_id or (vt.split("::")[-1] == name and "::" not in vt)):
+            return f, f"its verification test {test_id} fails at HEAD again"
+        if len(name) >= 8 and any(
+                re.search(rf"(?<![\w.]){re.escape(name)}(?!\w)", str(e))
+                for e in f.get("evidence") or []):
+            return f, f"its evidence names `{name}`, and {test_id} fails at HEAD again"
+    return None, None
 
 
 def released_ids(previous: dict | None, released: list) -> list:
