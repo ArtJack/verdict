@@ -43,7 +43,9 @@ _TOOL_WORDS = re.compile(
     r"\b(?:verification_test|coverage_suite_cmd|not_tested|still_open|next_run_focus|release_blockers"
     r"|verified_intact|failure_classification|root_cause|fix_verified|run_type|isolation_check"
     r"|full_sweep|assertion_gaps|read_first|evidence_drift|pass with risks)\b"
-    r"|\bverdict-[a-z]+\b|\b(?:judgment|state|facts)\.json\b", re.IGNORECASE)
+    r"|\bverdict-[a-z]{2,}\b|\b(?:judgment|state|facts)\.json\b", re.IGNORECASE)
+# `{2,}`: the commands (verdict-answer, verdict-gate) and not Verdict's own finding and question
+# ids, which read `VERDICT-F-74` and `VERDICT-Q-1` and are what an owner of this repository fixes.
 
 
 def tool_words(text: str) -> list:

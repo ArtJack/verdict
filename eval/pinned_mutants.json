@@ -3173,8 +3173,8 @@
  {
   "label": "gateway host 4: the Judge line prints the host an older state kept",
   "path": "src/verdict_mcp/report_sections.py",
-  "old": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n",
-  "new": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
+  "old": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n",
+  "new": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
  },
  {
   "label": "0.94.0 box 1: target code gets the caller's whole environment again",
@@ -4105,5 +4105,23 @@
   "path": "src/verdict_mcp/hygiene_tables.py",
   "old": "        renames.append((old, name_of(f'{m.group(\"schema\")}.{old.rsplit(\".\", 1)[-1]}')))\n",
   "new": "        renames.append((old, old))\n"
+ },
+ {
+  "label": "owner summary 10: Verdict's own finding ids read as the tool's commands",
+  "path": "src/verdict_mcp/report_summary.py",
+  "old": "    r\"|\\bverdict-[a-z]{2,}\\b|\\b(?:judgment|state|facts)\\.json\\b\", re.IGNORECASE)\n",
+  "new": "    r\"|\\bverdict-[a-z]+\\b|\\b(?:judgment|state|facts)\\.json\\b\", re.IGNORECASE)\n"
+ },
+ {
+  "label": "local summary 1: a summary that breaks the rule is written anyway",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "    if summary_problems({\"summary\": text}):\n        return None\n",
+  "new": "    if False:\n        return None\n"
+ },
+ {
+  "label": "local summary 2: the local run's judgment carries no summary",
+  "path": "src/verdict_mcp/small.py",
+  "old": "            **({\"summary\": summary} if summary else {}),\n",
+  "new": "            **{},\n"
  }
 ]
