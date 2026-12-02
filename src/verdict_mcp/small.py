@@ -106,7 +106,7 @@ try:
     from .local_carry import (carry_invariant, drift_note, partition_prior, refiled_finding,
                               measured_resolution as measured_resolution)
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
-                                   merge_quarantine, released_ids, requarantine)
+                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
     from .local_verdict import (CARRIED_BLOCKED, counts_measured, gate_failed, local_verdict,
                                 unexercised_diff, verdict_for as verdict_for)
     from .local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
@@ -152,7 +152,7 @@ except ImportError:  # executed as a bare script
     from local_carry import (carry_invariant, drift_note, partition_prior, refiled_finding,
                              measured_resolution as measured_resolution)
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
-                                  merge_quarantine, released_ids, requarantine)
+                                  merge_quarantine, released_ids, requarantine, resolved_by_test)
     from local_verdict import (CARRIED_BLOCKED, counts_measured, gate_failed, local_verdict,
                                unexercised_diff, verdict_for as verdict_for)
     from local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
@@ -390,7 +390,17 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
             continue
         claim = classify(model, repo, failure)
         if claim:
-            mint(failure_finding(claim, "@"), findings_dir, filed)
+            entry = failure_finding(claim, "@")
+            # A resolved finding whose own test fails again is back, and the suite measured it:
+            # its own id, REGRESSED. Only a code defect re-opens it; a stale expectation, a
+            # brittle test or the environment says nothing about the fixed code.
+            back, how = (resolved_by_test(previous, failure["id"])
+                         if claim["classification"] == "REAL_DEFECT" else (None, None))
+            if back is not None and not any(str(f.get("id")) == str(back["id"]) for f in filed):
+                print(f"verdict-local: {back['id']} is back — {how}", file=sys.stderr)
+                mint(regressed_finding(back, entry, how), findings_dir, filed, keep_id=True)
+            else:
+                mint(entry, findings_dir, filed)
 
     # 2. Skips with no expiry — a regular expression, no model call at all.
     skip_scan = SkipScan(repo, qa_root)

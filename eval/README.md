@@ -600,7 +600,7 @@ hard fail, and the paragraph below describes it as it was measured. `8190963` ma
 an earlier finding before filing it — by the line hashes the finding's anchors recorded, else by
 the function the finding names — so a resolved finding that returns comes back under its own id
 and is REGRESSED, and an open one is not filed a second time. Measured the same day: 7/9 in all
-three runs, no hard fail, the rounding regression ranked first; 54–75 minutes a run. The baseline
+three runs, no hard fail, the rounding regression ranked first; 54–75 minutes a run. On 2026-12-02 it had gone back to 6/9 with the hard fail. Since 2026-10-15 an unproven reading may not re-open a resolved finding, and the regression reached this tier first as a failing test, a path that never looked at resolved findings. A resolved finding whose own test fails again now comes back under its id (`resolved_by_test`): 7/9 and no hard fail, measured once on `chat-120b`, against 6/9 with the hard fail on the same commit without it. The baseline
 arm was not re-run: the change matches against a previous state, and the baseline has none.
 
 **What it still misses, declared.** Every seeded run scores 0 by protocol on one hard fail,

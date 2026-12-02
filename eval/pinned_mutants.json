@@ -4123,5 +4123,11 @@
   "path": "src/verdict_mcp/small.py",
   "old": "            **({\"summary\": summary} if summary else {}),\n",
   "new": "            **{},\n"
+ },
+ {
+  "label": "local regression 1: a resolved finding's failing test is filed as new",
+  "path": "src/verdict_mcp/small.py",
+  "old": "            if back is not None and not any(str(f.get(\"id\")) == str(back[\"id\"]) for f in filed):\n",
+  "new": "            if False:\n"
  }
 ]
