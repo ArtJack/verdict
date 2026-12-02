@@ -4123,5 +4123,11 @@
   "path": "src/verdict_mcp/small.py",
   "old": "            **({\"summary\": summary} if summary else {}),\n",
   "new": "            **{},\n"
+ },
+ {
+  "label": "test code ran 1: a test file's line that ran counts as run",
+  "path": "src/verdict_mcp/facts_coverage.py",
+  "old": "        if is_test_file(path):\n            executed = set(ran)\n",
+  "new": "        if False:\n            executed = set(ran)\n"
  }
 ]
