@@ -3,36 +3,100 @@
  "model": "chat-120b",
  "leads": [
   {
-   "path": "src/verdict_mcp/census_aliases.py",
-   "line": 90,
-   "function": "_inside",
-   "title": "_inside treats repository root as inside, violating strict containment",
+   "path": "eval/fixtures/lifecycle/commits/01/orders.py",
+   "line": 68,
+   "function": "cancel",
+   "title": "Cancel may trigger negative payout when over\u2011refunded, causing incorrect ledger debit",
+   "severity": "Critical",
+   "why": "probe_unsafe: argument 1 is not a literal (m.Order(id=1, status='open', paid_cents=0, refunded_cents=10)"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/orders.py",
+   "line": 79,
+   "function": "refund",
+   "title": "Refund always pays full amount, causing over\u2011payment on repeated calls",
+   "severity": "Critical",
+   "why": "probe_unsafe: argument 1 is not a literal (m.Order(id=1, paid_cents=1000, status='completed', refunded_)"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/orders.py",
+   "line": 38,
+   "function": "charge",
+   "title": "Charge method accepts negative cents, permitting invalid charge entries",
+   "severity": "Major",
+   "why": "probe_unsafe: calls m.Order().charge, not a function of m"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/test_orders.py",
+   "line": 11,
+   "function": "test_full_lifecycle_charges_once",
+   "title": "Order charges are recorded in dollars instead of cents, leading to underbilling",
+   "severity": "Critical",
+   "why": "probe failed on the original: SyntaxError: invalid syntax"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/test_orders.py",
+   "line": 30,
+   "function": "test_cancel_paid_order_refunds_in_full",
+   "title": "Cancel refunds recorded in wrong ledger attribute causing missing entries in ledger.paid_out",
+   "severity": "Major",
+   "why": "probe failed on the original: SyntaxError: invalid syntax"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/test_orders.py",
+   "line": 39,
+   "function": "test_return_after_delivery_refunds_what_was_paid",
+   "title": "Refund amount recorded as float dollars instead of integer cents, breaking ledger verification",
+   "severity": "Critical",
+   "why": "the line to flip (22) is outside test_return_after_delivery_refunds_what_was_paid"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/test_orders.py",
+   "line": 52,
+   "function": "test_cannot_ship_an_unpaid_order",
+   "title": "orders.ship raises ValueError instead of OrderError for unpaid orders",
+   "severity": "Major",
+   "why": "the proof budget was spent"
+  },
+  {
+   "path": "eval/fixtures/lifecycle/commits/01/test_orders.py",
+   "line": 59,
+   "function": "test_cannot_return_an_undelivered_order",
+   "title": "refund() does not check delivery status, allowing refunds on undelivered orders",
+   "severity": "Major",
+   "why": "the proof budget was spent"
+  },
+  {
+   "path": "src/verdict_mcp/facts_branches.py",
+   "line": 95,
+   "function": "suggested_coverage_cmd",
+   "title": "Early return on probe failure stops evaluation of remaining gates",
+   "severity": "Major",
+   "why": "the proof budget was spent"
+  },
+  {
+   "path": "tests/test_branch_coverage.py",
+   "line": 35,
+   "function": "test_statement_only_data_reads_unmeasured_never_zero",
+   "title": "Branch coverage incorrectly reported as measured when only statement-only data reads exist",
+   "severity": "Major",
+   "why": "the proof budget was spent"
+  },
+  {
+   "path": "tests/test_branch_coverage.py",
+   "line": 43,
+   "function": "test_an_arc_that_leaves_the_function_is_named_exit",
+   "title": "Missing branch destination -1 not converted to 'exit' in branch coverage output",
    "severity": "Minor",
-   "why": "probe_unsafe: argument 1 is not a literal (m.Path('.'))"
+   "why": "the proof budget was spent"
   },
   {
-   "path": "src/verdict_mcp/census_aliases.py",
-   "line": 127,
-   "function": "_under",
-   "title": "_under incorrectly treats the repository root as a valid subpath",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
-  },
-  {
-   "path": "src/verdict_mcp/census_aliases.py",
-   "line": 172,
-   "function": "_options",
-   "title": "`paths` option incorrectly converted to list of keys, dropping pattern mappings",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
-  },
-  {
-   "path": "src/verdict_mcp/local_skip_close.py",
-   "line": 195,
-   "function": "close_by_scan",
-   "title": "eligible set mixes int and string IDs causing missed closures",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "path": "tests/test_branch_coverage.py",
+   "line": 48,
+   "function": "test_arcs_from_unchanged_lines_are_not_the_change_s",
+   "title": "branch_lines returns numeric percent instead of None when total branches are zero",
+   "severity": "Minor",
+   "why": "the proof budget was spent"
   }
  ]
 }
