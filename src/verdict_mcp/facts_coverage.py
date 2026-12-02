@@ -336,7 +336,15 @@ def _diff_from_files(files: dict, changed: dict, meta: dict, sha_range: str,
         # context and proves nothing about the function it defines; counting it
         # let a brand-new, never-called function read as partly exercised and
         # kept the zero-exercised refusal from ever firing.
-        executed = {ln for ln in ran if any(c for c in ctx.get(str(ln), []))}
+        # Test code is the other way round. Its imports, its `def test_*` lines
+        # and its fixtures' bodies never carry a test's context (F-44), so the
+        # rule charged every new test with lines that had run. A test file's line
+        # counts when the suite ran it at all; a test file nothing collected
+        # still has no executed lines, and stays unexercised.
+        if is_test_file(path):
+            executed = set(ran)
+        else:
+            executed = {ln for ln in ran if any(c for c in ctx.get(str(ln), []))}
         # A child process the suite spawned carries its own static context, so
         # its lines are non-empty above and count. Which of them ONLY a child
         # reached is worth saying: they have no test to name.

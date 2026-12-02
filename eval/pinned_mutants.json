@@ -4125,6 +4125,12 @@
   "new": "            **{},\n"
  },
  {
+  "label": "test code ran 1: a test file's line that ran counts as run",
+  "path": "src/verdict_mcp/facts_coverage.py",
+  "old": "        if is_test_file(path):\n            executed = set(ran)\n",
+  "new": "        if False:\n            executed = set(ran)\n"
+ },
+ {
   "label": "local regression 1: a resolved finding's failing test is filed as new",
   "path": "src/verdict_mcp/small.py",
   "old": "            if back is not None and not any(str(f.get(\"id\")) == str(back[\"id\"]) for f in filed):\n",
