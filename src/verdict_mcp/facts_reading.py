@@ -34,6 +34,9 @@ def is_test_file(path: str) -> bool:
     Blended, the percent then moves with the test/production composition of the
     diff rather than with coverage — 91% to 78% across two runs of this
     repository while production coverage rose from 97% to 100% (VERDICT-F-44).
+    Since 2026-12-02 a test file's line counts as executed when the suite ran it
+    at all (`facts_coverage`), so the tax is gone from every count, not only from
+    the production number.
     """
     return bool(_TEST_FILE.search(str(path).replace("\\", "/")))
 

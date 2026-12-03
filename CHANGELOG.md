@@ -9,6 +9,82 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.1 — 2026-12-02 · "the nightly says it in plain words, and a regression that comes back as a red test is a regression"
+
+- **A local run writes the owner's summary (#214).** Since 0.96.0 every report opens with
+  `## In short`, and every local report said "Not written" there. `local_owner_summary.py`
+  writes one from what the run measured:
+  - the project's checks, a red one first, then the counts;
+  - what it filed, the most serious first, three findings named;
+  - earlier findings filed again because their code changed, those still open, and those
+    it closed;
+  - what it did not read: functions left at the cap, changed lines no test ran.
+
+  It meets the rule a tester's summary meets. A finding title in the tool's own words is
+  left out, and a summary that would still break the rule is not written, so it never
+  costs a run its state.
+- **Verdict's own finding ids are not the tool's commands (#214).** The summary rule read
+  `verdict-[a-z]+`, without regard to case, as one of the tool's commands, so
+  `VERDICT-F-74` matched as `verdict-f`. Any summary that named one of this repository's
+  findings was refused, a tester's as well. A command name now has two letters or more:
+  `verdict-answer` and `verdict-gate` still count, `VERDICT-F-74` and `VERDICT-Q-1` do not.
+- **A resolved finding whose own test fails again comes back REGRESSED (#216).** Since
+  2026-10-15 an unproven reading may not re-open a resolved finding. So a regression that
+  reached the local tier as a failing test was classified and filed under a new id: the
+  failing-test path never looked at resolved findings, and the identity rule could not
+  tie two titles worded apart. On the seeded pricer delta the tier scored 6/9 with the
+  `regressed_not_first` hard fail, so 0, while the eval README still said 7/9.
+
+  A failing test is a measurement, not a reading. When the test is a resolved finding's
+  `verification_test`, or one its evidence names (the whole name, eight characters or
+  more), and the failure classifies as a code defect, the finding comes back under its own
+  id, REGRESSED. A stale expectation, a brittle test or the environment never re-opens
+  fixed code. Measured on `chat-120b`: 6/9 with the hard fail on main before the change,
+  7/9 with none on the branch that made it.
+- **A test file's line counts as run when the suite ran it at all (#215).** A test file's
+  imports, its `def test_*` lines and its fixtures' bodies never carry a test's context
+  (F-44), so every new test was charged with lines that had run. F-44 had split the
+  report's percentage. The charge stayed in the per-file lists and in the local tier's
+  "needs a model run" count: on the 0.96.0 release gate, about 135 of its 278 lines.
+  Production code keeps the strict rule, and a test file nothing collected still reads
+  never run.
+- **The cause key scores the separation, not the word (#211, VERDICT-F-74).** Its
+  `trigger-separated-from-cause` row scored the single word "trigger". It erred both ways:
+  on 2026-11-30 both arms of a re-run said "the new test only exposed it" and lost the
+  point. It now takes twelve spellings of the separation. Over the twelve cause reports
+  the evals kept, the old row scores 10/12 and the new one 12/12. **An eval methodology
+  change:** cause scores before this release were taken with the old row. A test keeps
+  every answer key from scoring a report on one bare word.
+- **The isolation check rests on the box (#211, VERDICT-Q-3).** This repository's profile
+  grepped the source for network client names, and the product's own clients matched on
+  every run. It now passes when the suite gate ran in `sandbox-exec` and is green, and
+  reads unmeasured anywhere else. Both answers were the maintainer's, written with
+  `verdict-answer`; VERDICT-Q-2 stays parked.
+- **The golden run-2 record carries evidence anchors (#213).** The record the seeded
+  delta plants predates 0.83.0, so every seeded run read evidence drift as unavailable.
+  A tester told to defer to that fact re-filed every finding, and `still-open-by-id` went
+  unearned in every pair since 2026-09-07. With anchors, rev-B reads: PRICER-F-001
+  unchanged, F-002 and F-006 moved, F-007 changed. The local tier now re-files F-007,
+  whose cited assertion rev-B rewrote, where before it carried it over changed code.
+  Whether the agent now carries by id is not yet measured.
+- **Tests for what 0.96.0's new code left untested (#212):** the five production lines
+  and five branches the 0.96.0 release gate listed.
+- **The weekly eval run is gone (#170).** The repository holds no API key, so from the
+  2026-10-02 audit on, the scheduled run failed every Monday in a second and measured
+  nothing. Manual dispatch stays.
+- **Actions:** setup-uv 10.4.0, codeql-action 4.39.5, scorecard-action 2.6.0, all pinned
+  by commit (#207).
+- **The record and the ledger.** Run 22 was the 0.96.0 release gate (#209): local,
+  `pass with risks`, zero Claude tokens. The 0.96.0 eval, v0.96.0's prompt paired with
+  v0.95.0's on all eight fixtures, scored 61/62 against 60/62 (#210).
+- **Pinned mutants:** 5 new since 0.96.0, each killed by the whole suite after a green
+  control:
+  - test code ran 1 (#215);
+  - owner summary 10, and local summary 1–2 (#214);
+  - local regression 1 (#216).
+
+  The badge is 687/687.
+
 ## 0.96.0 — 2026-12-02 · "the stated rules come first, every table is checked, and wrong money is Critical at any size"
 
 - **The test basis comes first on a code run (§2, #204).** Every rule the project states (its
