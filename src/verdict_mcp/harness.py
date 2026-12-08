@@ -101,7 +101,7 @@ except ImportError:  # bare-script execution
 # below and for callers that import these names from harness.
 try:
     from .harness_common import _git, _read_json, _resolve_root, _session_identity
-    from .gates_run import run_gates
+    from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing)
     from .facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
@@ -131,7 +131,7 @@ try:
     from .report_render import render_report
 except ImportError:  # executed as a bare script
     from harness_common import _git, _read_json, _resolve_root, _session_identity
-    from gates_run import run_gates
+    from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing)
     from facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
@@ -632,6 +632,9 @@ def facts_main(argv=None) -> int:
     ap.add_argument("--reuse-max-age-min", type=float, default=90.0)
     ap.add_argument("--no-profile", action="store_true",
                     help="ignore the profile's front-matter block (explicit --gate only)")
+    ap.add_argument("--gates-only", action="store_true",
+                    help="run the gates alone and print their results; write nothing in the QA "
+                         "root (what verdict-run re-checks on a night whose HEAD has not moved)")
     args = ap.parse_args(argv)
 
     gates = []
@@ -700,6 +703,11 @@ def facts_main(argv=None) -> int:
         if overridden:
             profile_notes.append(
                 "gates overridden on the command line: " + ", ".join(sorted(overridden)))
+
+    if args.gates_only:
+        print(json.dumps(gates_only(repo, qa_root, gates, config, profile_notes,
+                                    _git(["rev-parse", "HEAD"], repo)), indent=2))
+        return 0
 
     # Reuse, not resume. A model's judgment cannot be continued from the
     # middle, but the gates it was about to judge can be spared a second run —

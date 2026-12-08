@@ -2315,7 +2315,7 @@
  {
   "label": "0.90.10 news 7: a night that ran nothing repeats the last run's news",
   "path": "src/verdict_mcp/runner.py",
-  "old": "            print(\"verdict-run: no news — HEAD unchanged, nothing ran\")",
+  "old": "            print(f\"verdict-run: no news — HEAD unchanged, {said}\")",
   "new": "            print(f\"verdict-run: {news_line(result)}\")"
  },
  {
@@ -4135,5 +4135,53 @@
   "path": "src/verdict_mcp/small.py",
   "old": "            if back is not None and not any(str(f.get(\"id\")) == str(back[\"id\"]) for f in filed):\n",
   "new": "            if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 1: a gate that turned red on an unchanged head reads as unchanged",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if now.get(\"result\") != \"pass\" and _bad(before) != _bad(now):\n"
+ },
+ {
+  "label": "0.96.2 recheck 2: a red gate that fails differently reads as unchanged",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if before.get(\"result\") != now.get(\"result\"):\n"
+ },
+ {
+  "label": "0.96.2 recheck 3: a gate that changed on an unchanged head still repeats the standing verdict",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "            reason = reason if repeat else None\n",
+  "new": "            reason = reason\n"
+ },
+ {
+  "label": "0.96.2 recheck 4: an unchanged sweep night runs no gate",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "        if reason and args.skip_unless_drift:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 5: a re-check that could not run reads as one that held",
+  "path": "src/verdict_mcp/runner_recheck.py",
+  "old": "    if differences is None:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 6: --gates-only stakes a run marker and writes facts in the QA root",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if args.gates_only:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 7: a verdict a red gate shaped is carried past the night the gate turns green",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "        if g.get(\"result\") == \"pass\" and isinstance(before, dict) \\\n                and before.get(\"result\") not in (None, \"pass\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 banner 1: a gate that did not pass is not named in the session banner",
+  "path": "hooks/report_open_findings.py",
+  "old": "        if red:\n",
+  "new": "        if False:\n"
  }
 ]

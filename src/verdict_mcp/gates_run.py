@@ -1,7 +1,8 @@
 """Running a project's gates: the commands its profile names, each in the box, read for counts.
 
 Split out of harness.py (`collect`) as a pure move, so that a night on an unchanged head can
-re-run the gates alone with the code every run measures with.
+re-run the gates alone with the code every run measures with (`gates_only`,
+`verdict-facts --gates-only`).
 """
 from __future__ import annotations
 
@@ -12,13 +13,16 @@ import time
 from pathlib import Path
 
 try:
-    from . import sandbox
+    from . import clock, sandbox
     from .facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from .profile import sandbox_from
     from .reports import read_report
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import clock
     import sandbox
     from facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from profile import sandbox_from
     from reports import read_report
 
 
@@ -76,3 +80,15 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
     if reports_dir is not None:
         shutil.rmtree(reports_dir, ignore_errors=True)
     return gate_results, report_ids
+
+
+def gates_only(repo: Path, qa_root: Path, gates: list[tuple[str, str]], config: dict,
+               notes: list, head: str | None) -> dict:
+    """The gates alone, in the box the profile sets, and nothing written in the QA root: no
+    run marker, no facts.json, no finding moved aside. What a night on an unchanged head
+    measures before it repeats a standing verdict (`runner_recheck.py`)."""
+    sandbox.configure(sandbox.policy_from(sandbox_from(config, notes), qa_root, notes))
+    results, _ = run_gates(repo, gates)
+    return {"git_sha": head, "measured_at": clock.stamp(), "gates": results,
+            "sandbox": sandbox.current().as_fact(),
+            **({"profile_notes": list(notes)} if notes else {})}

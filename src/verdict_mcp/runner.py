@@ -97,6 +97,7 @@ try:
                                local_endpoint, measure_first, run_local,
                                premeasure as premeasure)
     from .runner_escalate import asked_preflight, escalate_preflight, start_escalation
+    from .runner_recheck import settle
 except ImportError:  # executed as a bare script
     from runner_stream import _run_streaming
     from runner_limits import (final_stop, flag_refused, resolve_cap, seconds_until_reset,
@@ -117,6 +118,7 @@ except ImportError:  # executed as a bare script
     from runner_local import (PREMEASURED_ENV as PREMEASURED_ENV, clear_marker, local_endpoint,
                               measure_first, run_local, premeasure as premeasure)
     from runner_escalate import asked_preflight, escalate_preflight, start_escalation
+    from runner_recheck import settle
 
 
 def _head_sha(repo):
@@ -353,6 +355,12 @@ def main(argv=None) -> int:
 
     if args.skip_unchanged or args.skip_unless_drift:
         reason = _unchanged_reason(qa_root, repo)
+        said = "nothing ran"
+        if reason and args.skip_unless_drift:
+            # The sweep measures every moved HEAD; an unchanged one gets its gates run again
+            # before the standing verdict is repeated (runner_recheck.py).
+            repeat, said = settle(repo, qa_root, before)
+            reason = reason if repeat else None
         if reason:
             print(f"verdict-run: skip — {reason}", file=sys.stderr)
             # max_age deliberately None here: the verdict still describes HEAD
@@ -362,7 +370,7 @@ def main(argv=None) -> int:
                               require_harness=args.require_harness)
             print(f"verdict-run: verdict {result.get('verdict')!r} → exit "
                   f"{result['exit_code']} ({result['reason']})", file=sys.stderr)
-            print("verdict-run: no news — HEAD unchanged, nothing ran")
+            print(f"verdict-run: no news — HEAD unchanged, {said}")
             return result["exit_code"]
 
     alive, detail = True, ""

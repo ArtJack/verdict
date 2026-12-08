@@ -1016,14 +1016,22 @@ run's sha re-gates the standing verdict. The other half is HEAD moved by a commi
 touched nothing any finding cites. The runner asks the harness: it runs `verdict-facts`
 itself and sweeps only when **every** condition holds — `evidence_drift` measured and empty;
 no changed file in the range is cited by an open or accepted finding or a verified-intact
-anchor; every gate passed with parsed counts and nothing `executed_nothing`; the test-id set
-measured and unchanged; no quarantine due; no incomplete previous run; no changed line that
-zero tests executed. Then it finalizes a synthetic judgment — the previous verdict, blockers,
+anchor; every gate passed with parsed counts and nothing `executed_nothing`, and none of them
+had failed in the run before (0.96.2: a `fail` a red gate shaped is judged again the night
+the gate turns green, not carried); the test-id set measured and unchanged; no quarantine
+due; no incomplete previous run; no changed line that zero tests executed. Then it finalizes a synthetic judgment — the previous verdict, blockers,
 focus and quarantine, every open finding carried by `still_open`, an isolation check that
 says no agent ran, a `not_tested` that says what a sweep does not do — with `--sweep`, which
 sets `run_type: sweep` and `last_run.model: none`. The run number advances, the report and
 the INDEX row are written, the history row is signed. Any condition failing prints why and
 runs the model; the suite then runs once more inside the agent's own `verdict-facts`.
+
+On an unchanged HEAD the sweep re-runs the gates first (0.96.2): `verdict-facts --gates-only`
+prints `{git_sha, measured_at, gates, sandbox}` — each gate as `gates` records it, measured in
+the box the profile sets — and writes nothing in the QA root. The standing verdict is repeated
+only when every gate ends as `gates` records it: the same `result`, and for a gate that did not
+pass the same sum of `failed` and `errors`. Any difference runs the night as a moved HEAD would.
+Nothing records the re-check in `state.json`; the night's log line says what it measured.
 
 The synthetic judgment carries `verified_intact` forward rather than emptying it (0.90.0): a
 sweep that wrote `[]` silently deleted the list the *next* sweep is built to guard, which is
