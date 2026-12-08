@@ -1242,6 +1242,20 @@ def test_the_engine_keeps_the_sweep_attempts_measurement_and_its_test_delta(tmp_
     assert "+1 / −0" in report
 
 
+def test_a_night_on_reused_facts_names_its_judge(tmp_path, monkeypatch):
+    """Every verdict-run → local night was recorded as `model: null`, and its report said the
+    judge was `?`: the facts came from the sweep attempt, which names no model (Sales run 75,
+    2026-12-05; second-brain; ifta-agent)."""
+    monkeypatch.delenv("VERDICT_MODEL", raising=False)
+    repo, qa = _sweep_attempt_then_new_test(tmp_path)
+    assert "model" not in json.loads((qa / "facts.json").read_text(encoding="utf-8"))["last_run"]
+    delta(repo, qa, ScriptedModel(name="chat-120b"), reuse_facts=True)
+    state = state_of(qa)
+    assert state["last_run"]["model"] == "local:chat-120b"
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "model `local:chat-120b`" in report and "model `?`" not in report
+
+
 def test_facts_for_another_commit_are_measured_again(tmp_path):
     repo, qa = _sweep_attempt_then_new_test(tmp_path)
     (repo / "other.py").write_text("def other(x):\n    return x + 1\n", encoding="utf-8")

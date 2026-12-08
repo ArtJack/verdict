@@ -250,6 +250,10 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     print(f"verdict-local: measuring {repo} · gate {name}", file=sys.stderr)
     facts = measure(repo, qa_root, gates, config, sha_range, profile_notes,
                     reuse=reuse_facts)
+    # The judge is this engine, whoever took the measurement. Facts reused from verdict-run's
+    # sweep attempt named no model, so every verdict-run → local night was recorded as
+    # `model: null` and its report said the judge was `?` (Sales, second-brain, ifta-agent).
+    facts.setdefault("last_run", {})["model"] = f"local:{model.name}"
     (qa_root / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
 
     measured_range = (facts.get("last_run") or {}).get("sha_range")
