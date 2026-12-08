@@ -78,7 +78,8 @@ except ImportError:  # bare-script execution
 # below and for callers that import these names from runner.
 try:
     from .runner_stream import _run_streaming
-    from .runner_limits import (final_stop, flag_refused, resolve_cap, seconds_until_reset,
+    from .runner_limits import (final_stop, refusal, resolve_cap, seconds_until_reset,
+                                flag_refused as flag_refused,
                                 limit_kind as limit_kind, limit_line as limit_line)
     from .runner_env import (BG_WAIT_ENV, GAPS_DEFAULT_ENV, child_env, passthrough_names,
                              pin_model_aliases, read_env_file, session_env, tester_shell,
@@ -98,9 +99,11 @@ try:
                                premeasure as premeasure)
     from .runner_escalate import asked_preflight, escalate_preflight, start_escalation
     from .runner_recheck import settle
+    from .runner_bill import session_flags, settle_bill
 except ImportError:  # executed as a bare script
     from runner_stream import _run_streaming
-    from runner_limits import (final_stop, flag_refused, resolve_cap, seconds_until_reset,
+    from runner_limits import (final_stop, refusal, resolve_cap, seconds_until_reset,
+                               flag_refused as flag_refused,
                                limit_kind as limit_kind, limit_line as limit_line)
     from runner_env import (BG_WAIT_ENV, GAPS_DEFAULT_ENV, child_env, passthrough_names,
                             pin_model_aliases, read_env_file, session_env, tester_shell,
@@ -119,6 +122,7 @@ except ImportError:  # executed as a bare script
                               measure_first, run_local, premeasure as premeasure)
     from runner_escalate import asked_preflight, escalate_preflight, start_escalation
     from runner_recheck import settle
+    from runner_bill import session_flags, settle_bill
 
 
 def _head_sha(repo):
@@ -499,11 +503,16 @@ def main(argv=None) -> int:
     box = tester_sandbox(repo, qa_root, env, box_mode)
 
     packet = ""
+    # Every session this invocation launches, by the id it was given: the bill is read from
+    # their transcripts once they are over, because verdict-finalize, inside the tester's
+    # sandbox, cannot read them (runner_bill.py, sb 261).
+    sessions: list = []
 
-    def launch(tester):
+    def launch(tester, named=True):
         text = tester_prompt(prompt, told, tester, packet,
                              budget_line(cap, args.calls or (escalate.CALLS_DEFAULT if args.lite else None)))
         return [args.claude_cmd, "-p", text, "--model", args.model, *tester,
+                *session_flags(passthrough, sessions, named),
                 "--setting-sources", "project,local", *strict, *mcp, *box, *budget, *passthrough]
 
     if not args.no_premeasure and not measure_first(repo, qa_root, env, args.sha_range,
@@ -512,17 +521,15 @@ def main(argv=None) -> int:
     packet, refused = start_escalation(repo, qa_root, args, env, base_url, token, cap)
     if refused is not None:
         return refused
-    cmd = launch(tester)
+    named = True
     attempt = 0
     while attempt < 2:
         attempt += 1
+        # A fresh id for every launch: an id names one session, and a retry is another one.
+        cmd = launch(tester, named)
         rc, output = _run_streaming(cmd, repo, env, args.timeout_s)
-        if rc and tester and flag_refused(output):
-            print("verdict-run: this claude CLI does not know --agent/--effort — the tester is "
-                  "asked for in the prompt instead (update Claude Code to run it as the session)",
-                  file=sys.stderr)
-            tester = []
-            cmd = launch(tester)
+        if dropped := refusal(rc, output, tester, named):
+            tester, named = dropped
             attempt -= 1
             continue
         if rc is None:
@@ -554,6 +561,7 @@ def main(argv=None) -> int:
             continue
         break
 
+    settle_bill(qa_root, before, sessions, env.get("CLAUDE_CONFIG_DIR"))
     result = evaluate(project, args.fail_on, args.max_age_hours, before + 1,
                       require_harness=args.require_harness,
                       max_commits_behind=args.max_commits_behind)

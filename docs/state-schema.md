@@ -720,6 +720,18 @@ be read — outside Claude Code, another machine, a cleaned home — gets `usage
 note: **unknown, not zero.** The figure stops at `verdict-finalize`, so the closing handoff
 is not in it; `eval/usage_census.py` reads whole transcripts when the total matters.
 
+A headless run that `verdict-run` launched fills that unknown itself (0.96.2). The tester's
+sandbox refuses every read of `CLAUDE_CONFIG_DIR`, where the login and the transcripts both
+live, and a harness the tester calls by its path or behind a pipe runs inside it: second-brain
+run 16, a paid Opus gate, was recorded as `usage: null`. So `verdict-run` launches each
+session with `--session-id <a fresh id>` and, once the sessions are over, reads every
+transcript of those ids — the main thread's and each subagent's, the closing handoff included
+— and writes the sum into the latest row the run left unknown, with `sessions`, `files`,
+`source: whole-session` and a note that says so. An attempt that wrote no state is in the sum:
+it was paid for. A row the run measured itself is never touched. An operator's own
+`--session-id`, `--resume`, `--continue` or `--fork-session` after `--` leaves the session
+unnamed, and so does a CLI that does not know the flag.
+
 It is a file beside the state and **not** a key on the signed row, for the reason
 `gate_durations` is kept out of the chain body: signing telemetry would make every state
 written before it existed re-derive to a different row. One field does move into the state:

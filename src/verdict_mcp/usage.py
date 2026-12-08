@@ -174,7 +174,8 @@ def _the_runs_transcript(files: list[Path], fingerprint: str | None) -> tuple:
 
 
 def run_usage(session_id: str | None, *, since: str | None = None,
-              fingerprint: str | None = None, config_dir=None) -> dict | None:
+              fingerprint: str | None = None, config_dir=None,
+              whole_session: bool = False) -> dict | None:
     """What this run has spent so far, or None when that cannot be known — outside
     Claude Code, on another machine, under a cleaned home. Never raises: a bill that
     cannot be read must not cost the run its state.
@@ -182,30 +183,39 @@ def run_usage(session_id: str | None, *, since: str | None = None,
     `since` is the run marker's `started_utc`; requests stamped before it belong to
     whatever the session was doing earlier. What is *not* in the figure is everything
     after `verdict-finalize` returns — the closing handoff — so it reads a turn or
-    two under the transcript's final total. `eval/usage_census.py` reads that total."""
+    two under the transcript's final total. `eval/usage_census.py` reads that total.
+
+    `whole_session` sums every transcript of the session — the main thread's and each
+    subagent's — for a reader that launched the session for this run alone and reads it
+    once it is over (`verdict-run`, `runner_bill.py`): every request in it is the run's."""
     try:
-        path, source = _the_runs_transcript(session_transcripts(session_id, config_dir),
-                                            fingerprint)
-        if path is None:
+        files = session_transcripts(session_id, config_dir)
+        if whole_session:
+            paths, source = files, "whole-session"
+        else:
+            path, source = _the_runs_transcript(files, fingerprint)
+            paths = [path] if path is not None else []
+        if not paths:
             return None
         began = _when(since) if since else None
         by_request: dict[str, tuple] = {}
-        with path.open(encoding="utf-8", errors="replace") as handle:
-            for line in handle:
-                try:
-                    record = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if not isinstance(record, dict) or record.get("type") != "assistant":
-                    continue
-                stamp = _when(record.get("timestamp"))
-                if began and stamp and stamp < began:
-                    continue
-                message = record.get("message") or {}
-                usage = message.get("usage")
-                request = record.get("requestId") or record.get("uuid")
-                if isinstance(usage, dict) and request:
-                    by_request[request] = (usage, message.get("model"), stamp)
+        for path in paths:
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                for line in handle:
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(record, dict) or record.get("type") != "assistant":
+                        continue
+                    stamp = _when(record.get("timestamp"))
+                    if began and stamp and stamp < began:
+                        continue
+                    message = record.get("message") or {}
+                    usage = message.get("usage")
+                    request = record.get("requestId") or record.get("uuid")
+                    if isinstance(usage, dict) and request:
+                        by_request[request] = (usage, message.get("model"), stamp)
         if not by_request:
             return None
         out = {k: 0 for k in FIELDS}
@@ -220,7 +230,9 @@ def run_usage(session_id: str | None, *, since: str | None = None,
                 out[k] += int(usage.get(k) or 0)
         out.update(requests=len(by_request), models=dict(models),
                    model=models.most_common(1)[0][0] if models else None,
-                   source=source, transcript=path.name)
+                   source=source, transcript=paths[0].name)
+        if whole_session:
+            out["files"] = len(paths)
         if stamps:
             out["model_wall_s"] = int((max(stamps) - min(stamps)).total_seconds())
         return out
