@@ -188,7 +188,7 @@ def test_a_paid_runs_bill_reaches_the_record_when_finalize_could_not_read_it(tmp
     env.update(VERDICT_HOME=str(tmp_path / "home"), CLAUDE_CONFIG_DIR=str(tmp_path / "config"))
     proc = subprocess.run([sys.executable, str(RUNNER), "--repo", str(repo), "--claude-cmd", str(stub),
                            "--model", "opus", "--", "--max-budget-usd", "5"],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, encoding="utf-8", env=env)
     assert proc.returncode == 0, proc.stdout + proc.stderr
     (row,) = _rows(tmp_path / "home" / "widget")
     assert row["usage"]["requests"] == 2 and row["usage"]["output_tokens"] == 4000, row
