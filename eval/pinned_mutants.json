@@ -1330,7 +1330,7 @@
  },
  {
   "label": "0.86.0 N7 facts: a gate's report is read but its counts are ignored",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "            if report.get(\"status\") == \"measured\":\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n",
   "new": "            if False:\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n"
  },
@@ -1342,7 +1342,7 @@
  },
  {
   "label": "0.86.0 N9 facts: {report} is not rendered, so the gate never writes the file",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "            rendered = command.replace(\"{report}\", str(report_path))\n",
   "new": "            rendered = command\n"
  },
@@ -2182,7 +2182,7 @@
  },
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "                       else \"unavailable\" if not_run else \"fail\"),\n",
   "new": "                       else \"fail\"),\n"
  },
@@ -3202,7 +3202,7 @@
  },
  {
   "label": "0.94.0 call site 1: a gate runs outside the box",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "        proc = sandbox.run(rendered, cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
   "new": "        proc = _run(rendered, cwd=repo, shell=True)\n"
  },

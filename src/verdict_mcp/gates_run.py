@@ -1,0 +1,78 @@
+"""Running a project's gates: the commands its profile names, each in the box, read for counts.
+
+Split out of harness.py (`collect`) as a pure move, so that a night on an unchanged head can
+re-run the gates alone with the code every run measures with.
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+try:
+    from . import sandbox
+    from .facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from .reports import read_report
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sandbox
+    from facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from reports import read_report
+
+
+def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
+    """Each gate's result, keyed by name, and the test ids the first report-writing gate listed."""
+    gate_results = {}
+    report_ids: list = []
+    # A gate that writes a report file (`{report}` in its command) is read
+    # from the file: exact counts, per-test durations, failures with their
+    # messages, the ids. The summary-line dialects are the fallback — a
+    # dialect is a guess, and vitest's and jest's counted the file line.
+    reports_dir = (Path(tempfile.mkdtemp(prefix="verdict-reports-"))
+                   if any("{report}" in c for _, c in gates) else None)
+    for name, command in gates:
+        report_path = None
+        rendered = command
+        if reports_dir is not None and "{report}" in command:
+            report_path = reports_dir / f"{name}.report"
+            rendered = command.replace("{report}", str(report_path))
+        started = time.monotonic()
+        # A gate is the project's own command: target code, run in the box (`sandbox.py`).
+        # A gate the profile names under `sandbox_network:` keeps the network, nothing else.
+        proc = sandbox.run(rendered, cwd=repo, shell=True,
+                           writable=[repo, *([reports_dir] if reports_dir else [])],
+                           network=name in sandbox.current().network_gates)
+        duration = round(time.monotonic() - started, 2)
+        output = proc.stdout + proc.stderr
+        counts, dialect = _counts(output)
+        report = None
+        if report_path is not None:
+            report, ids = read_report(report_path)
+            if report.get("status") == "measured":
+                counts, dialect = dict(report["counts"]), f"report/{report['format']}"
+                if ids and not report_ids:
+                    report_ids = ids
+        not_run = cannot_start(proc.returncode, output)
+        gate_results[name] = {
+            "command": command,
+            "exit_code": proc.returncode,
+            "result": ("pass" if proc.returncode == 0
+                       else "unavailable" if not_run else "fail"),
+            **({"unavailable": (f"the command could not start (exit {proc.returncode}) — "
+                                "the environment is missing something it needs, so nothing "
+                                "this gate checks was measured; it is not a test failure")}
+               if not_run else {}),
+            "duration_s": duration,
+            "summary": _summary_line(output),
+            **({"counts": counts, "counts_dialect": dialect} if counts else
+               {"counts_unparsed": "no recognised runner summary — the count-drop gate "
+                                   "and the id set-diff cannot fire for this gate"}),
+            **({"executed_nothing": nothing_ran} if (nothing_ran := executed_nothing(counts))
+               else {}),
+            **({"report": report} if report is not None else {}),
+        }
+    if reports_dir is not None:
+        shutil.rmtree(reports_dir, ignore_errors=True)
+    return gate_results, report_ids

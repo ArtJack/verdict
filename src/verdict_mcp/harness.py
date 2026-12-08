@@ -46,10 +46,7 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -64,7 +61,6 @@ try:
     from .replay import adopt_backfill, load_backfill, measure_findings, without_repro
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
-    from .reports import read_report
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
                           repro_rule_from, risk_class_from, risk_paths_from,
                           assertion_gaps_from, sandbox_from)
@@ -90,7 +86,6 @@ except ImportError:  # bare-script execution
     from replay import adopt_backfill, load_backfill, measure_findings, without_repro
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
-    from reports import read_report
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
                          repro_rule_from, risk_paths_from, assertion_gaps_from,
                          risk_class_from, sandbox_from)
@@ -106,8 +101,9 @@ except ImportError:  # bare-script execution
 # below and for callers that import these names from harness.
 try:
     from .harness_common import _git, _read_json, _resolve_root, _session_identity
-    from .facts_suite import (_counts, _summary_line, cannot_start, duration_regressed,
-                              executed_nothing)
+    from .gates_run import run_gates
+    from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
+                              executed_nothing as executed_nothing)
     from .facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
                                _run_test as _run_test, _scratch_checkout as _scratch_checkout,
                                cited_tests as cited_tests, resolve_test_id as resolve_test_id,
@@ -135,8 +131,9 @@ try:
     from .report_render import render_report
 except ImportError:  # executed as a bare script
     from harness_common import _git, _read_json, _resolve_root, _session_identity
-    from facts_suite import (_counts, _summary_line, cannot_start, duration_regressed,
-                             executed_nothing)
+    from gates_run import run_gates
+    from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
+                             executed_nothing as executed_nothing)
     from facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
                               _run_test as _run_test, _scratch_checkout as _scratch_checkout,
                               cited_tests as cited_tests, resolve_test_id as resolve_test_id,
@@ -367,57 +364,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         elif (files_changed or 0) > RE_BASELINE_FILES or (lines_changed or 0) > RE_BASELINE_LINES:
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
-    gate_results = {}
-    report_ids: list = []
-    # A gate that writes a report file (`{report}` in its command) is read
-    # from the file: exact counts, per-test durations, failures with their
-    # messages, the ids. The summary-line dialects are the fallback — a
-    # dialect is a guess, and vitest's and jest's counted the file line.
-    reports_dir = (Path(tempfile.mkdtemp(prefix="verdict-reports-"))
-                   if any("{report}" in c for _, c in gates) else None)
-    for name, command in gates:
-        report_path = None
-        rendered = command
-        if reports_dir is not None and "{report}" in command:
-            report_path = reports_dir / f"{name}.report"
-            rendered = command.replace("{report}", str(report_path))
-        started = time.monotonic()
-        # A gate is the project's own command: target code, run in the box (`sandbox.py`).
-        # A gate the profile names under `sandbox_network:` keeps the network, nothing else.
-        proc = sandbox.run(rendered, cwd=repo, shell=True,
-                           writable=[repo, *([reports_dir] if reports_dir else [])],
-                           network=name in sandbox.current().network_gates)
-        duration = round(time.monotonic() - started, 2)
-        output = proc.stdout + proc.stderr
-        counts, dialect = _counts(output)
-        report = None
-        if report_path is not None:
-            report, ids = read_report(report_path)
-            if report.get("status") == "measured":
-                counts, dialect = dict(report["counts"]), f"report/{report['format']}"
-                if ids and not report_ids:
-                    report_ids = ids
-        not_run = cannot_start(proc.returncode, output)
-        gate_results[name] = {
-            "command": command,
-            "exit_code": proc.returncode,
-            "result": ("pass" if proc.returncode == 0
-                       else "unavailable" if not_run else "fail"),
-            **({"unavailable": (f"the command could not start (exit {proc.returncode}) — "
-                                "the environment is missing something it needs, so nothing "
-                                "this gate checks was measured; it is not a test failure")}
-               if not_run else {}),
-            "duration_s": duration,
-            "summary": _summary_line(output),
-            **({"counts": counts, "counts_dialect": dialect} if counts else
-               {"counts_unparsed": "no recognised runner summary — the count-drop gate "
-                                   "and the id set-diff cannot fire for this gate"}),
-            **({"executed_nothing": nothing_ran} if (nothing_ran := executed_nothing(counts))
-               else {}),
-            **({"report": report} if report is not None else {}),
-        }
-    if reports_dir is not None:
-        shutil.rmtree(reports_dir, ignore_errors=True)
+    gate_results, report_ids = run_gates(repo, gates)
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
