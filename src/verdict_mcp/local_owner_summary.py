@@ -14,6 +14,7 @@ never costs a run its state.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -26,6 +27,31 @@ except ImportError:  # executed as a bare script
 SEVERITIES = ("Blocker", "Critical", "Major", "Minor", "Trivial")
 TITLE_CHARS = 110
 NAMED = 3
+
+# A status the tester wrote into a title — "STILL OPEN, RE-ANCHORED:", "NEW (#366):",
+# "STANDING, TWELFTH CONSECUTIVE UNCHANGED READING:". The record carries the delta, and the
+# owner's sentence already says "new" or "still open"; quoted, the label pushed the defect out
+# of the cut (Sales, 2026-12-05). Every capitalised label before a colon in the records on
+# 2026-12-08 was such a status, none an acronym naming the subject.
+_STATUS_LABEL = re.compile(r"^[A-Z][A-Z0-9 ,'#/&+.\-]*(?:\([^)]*\))?\s*:\s+(?=\S)")
+# Words a cut title must not end on: the phrase would stop halfway ("is still unbooked — the…").
+_DANGLING = frozenset(("a", "an", "the", "and", "or", "but", "to", "of", "by", "in", "on", "at",
+                       "for", "from", "with", "as", "is", "are", "was", "were", "be", "that",
+                       "which", "its", "their", "still", "not", "no"))
+_SEPARATORS = " ,;:—–-("
+
+
+def _plain_title(title) -> str:
+    """The defect as the title says it: one status label off the front, and a long title cut
+    at a word, never on a separator or a word that leaves the phrase hanging."""
+    text = _STATUS_LABEL.sub("", " ".join(str(title or "").split()), count=1)
+    if len(text) <= TITLE_CHARS:
+        return text
+    words = text[:TITLE_CHARS].rsplit(" ", 1)[0].split(" ")
+    while len(words) > 1 and (words[-1].lower().strip(_SEPARATORS) in _DANGLING
+                              or not words[-1].strip(_SEPARATORS)):
+        words.pop()
+    return " ".join(words).rstrip(_SEPARATORS) + "…"
 
 
 def _count(n: int, one: str, many: str) -> str:
@@ -55,11 +81,10 @@ def _named(findings: list) -> str:
     ordered = sorted(findings, key=lambda f: rank.get(str(f.get("severity")), len(rank)))
     out = []
     for f in ordered[:NAMED]:
-        title = " ".join(str(f.get("title") or "").split())
+        title = _plain_title(f.get("title"))
         head = f"{f.get('id')} ({f.get('severity') or 'unrated'})"
         if title and not tool_words(title):
-            cut = title if len(title) <= TITLE_CHARS else title[:TITLE_CHARS].rsplit(" ", 1)[0] + "…"
-            head += f": {cut}"
+            head += f": {title}"
         out.append(head)
     rest = len(ordered) - len(out)
     return "; ".join(out) + (f"; and {rest} more" if rest > 0 else "")
