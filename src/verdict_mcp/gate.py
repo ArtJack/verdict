@@ -361,12 +361,28 @@ def _replay_overlay(out, qa_root) -> None:
                          if f.get("replay") and not f["replay"].get("isolated", True)],
         "unreplayed_proven": [str(f.get("id")) for f in rows
                               if wants_replay(f) and f.get("confidence") == "proven"
-                              and "replay" not in f],
+                              and _replay_result(f.get("replay")) not in _REPLAY_RESULTS],
     }
 
 
+def _replay_result(replay) -> str | None:
+    """What a finding's replay measured at HEAD. A sidecar row says `result`; finalize's own
+    stamp on the finding says `at_head`, and the stamp is all a row of state carries when no
+    sidecar row was written for it — the replay step was refused or ran out of budget, or no
+    checkout could be made (`unavailable`)."""
+    if not isinstance(replay, dict):
+        return None
+    return replay.get("result") or replay.get("at_head")
+
+
 def _replay_mark(replay: dict) -> str:
-    return _REPLAY_MARK[replay["result"]] + ("" if replay.get("isolated", True) else ", NOT isolated")
+    """The mark on a finding's row. Read `result` alone, a stamp with no sidecar row behind it
+    took the text output down with `KeyError: 'result'` (second-brain run 16, 2026-11-21, sb 261):
+    the record was there, `--format json` read it, the default format could not."""
+    result = _replay_result(replay)
+    mark = _REPLAY_MARK.get(result) or ("? not measured" if result in (None, "unavailable")
+                                        else f"? {result}")
+    return mark + ("" if replay.get("isolated", True) else ", NOT isolated")
 
 
 def _tracker_overlay(out, qa_root) -> None:

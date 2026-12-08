@@ -439,6 +439,31 @@ def test_a_record_nobody_replayed_shows_nothing(tmp_path):
     assert "replay" not in _fmt_text(r, 10) and "Replay" not in _fmt_comment(r, 10)
 
 
+def test_a_finding_that_carries_only_finalizes_stamp_still_renders(tmp_path):
+    """sb 261 (second-brain run 16, 2026-11-21): the replay step was refused, no sidecar row was
+    written, and each finding kept only finalize's stamp — `at_head`, no `result`. The default
+    text output died on `KeyError: 'result'`; `--format json` read the same record."""
+    repo = _repo(tmp_path)
+    _state(repo, [
+        _finding("PRICER-F-3", TRUNCATES, replay={"command": ASSERT_CMD, "at_head": "unavailable",
+                                                   "at_previous": None, "previous_sha": None}),
+        _finding("PRICER-F-4", TRUNCATES, replay={"command": ASSERT_CMD, "at_head": "reproduced"}),
+        _finding("PRICER-F-5", TRUNCATES, replay={"command": ASSERT_CMD}),
+    ])
+    r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
+    text, comment = _fmt_text(r, 10), _fmt_comment(r, 10)
+    assert "finding PRICER-F-3 · replay ? not measured" in text
+    assert "finding PRICER-F-4 · replay ✓ reproduced" in text
+    assert "finding PRICER-F-5 · replay ? not measured" in text
+    assert "| finding PRICER-F-3 · replay ? not measured |" in comment
+    # With a ledger beside it, a stamp that measured nothing is not a replay either.
+    (repo / ".qa" / "replays.jsonl").write_text(
+        json.dumps({"id": "PRICER-F-9", "result": "reproduced"}) + "\n", encoding="utf-8")
+    r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
+    assert r["replays"]["unreplayed_proven"] == ["PRICER-F-3", "PRICER-F-5"]
+    assert "finding PRICER-F-4 · replay ✓ reproduced" in _fmt_text(r, 10)
+
+
 def test_an_unreadable_ledger_line_is_skipped(tmp_path):
     repo = _repo(tmp_path)
     (repo / ".qa" / "replays.jsonl").write_text(
