@@ -503,6 +503,35 @@ def test_finalize_keeps_repro_on_the_finding_and_names_the_proven_findings_witho
     assert "W-F-3" not in err.split("no structured repro")[1].splitlines()[0]
 
 
+def test_a_finding_carried_by_id_keeps_its_repro_and_its_fix_count(repo, qa_root, capsys):
+    """sb 260 (2026-11-20): a carry by id rebuilt the finding from a field list with no
+    `repro`. Every sweep and every local night names each open id in `still_open`, so the
+    first such night took the block out of state.json, and no later night could replay it."""
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+    filed = {"id": "W-F-1", "title": "off-by-one at line 42", "severity": "Major",
+             "priority": "P1", "status": "open", "failure_classification": "REAL_DEFECT",
+             "confidence": "proven", "evidence": ["a.py:1 the guard"], "fix_breaks_tests": 0,
+             "repro": {"command": "python -c \"import a; assert a.x == 2, a.x\"",
+                       "expect": {"exit": 1, "stderr_contains": "AssertionError: 1"}}}
+    second = dict(filed, id="W-F-2", title="a second defect in a.py")
+    for j in (judgment(findings=[filed, second]),
+              judgment(findings=[], still_open=["W-F-1", "W-F-2"]),
+              judgment(findings=[], still_open=["W-F-1"], resolved=["W-F-2"])):
+        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+        (qa_root / "judgment.json").write_text(json.dumps(j), encoding="utf-8")
+        rc = finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")])
+        assert rc == 0, capsys.readouterr().err
+        by_id = {f["id"]: f for f in json.loads(
+            (qa_root / "state.json").read_text(encoding="utf-8"))["findings"]}
+        for fid in ("W-F-1", "W-F-2"):
+            assert by_id[fid]["repro"] == filed["repro"], (fid, j)
+            assert by_id[fid]["fix_breaks_tests"] == 0, (fid, j)
+    assert by_id["W-F-1"]["re_reported"] == "still_open"
+    assert by_id["W-F-2"]["status"] == "open" and "resolution_refused" in by_id["W-F-2"], \
+        "the kept repro still reproduces, so a resolution by id is refused: the measurement " \
+        "the dropped block made impossible"
+
+
 # ── inside the run (0.91.0): facts measures, finalize decides ─────────────
 
 def _two_commits(repo):

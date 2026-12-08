@@ -4183,5 +4183,23 @@
   "path": "hooks/report_open_findings.py",
   "old": "        if red:\n",
   "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 carry 1: a finding carried by id loses its repro block",
+  "path": "src/verdict_mcp/report_names.py",
+  "old": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\",\n                     \"fix_breaks_tests\")\n",
+  "new": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\",\n                     \"fix_breaks_tests\")\n"
+ },
+ {
+  "label": "0.96.2 carry 2: a finding carried by id loses its fix_breaks_tests count",
+  "path": "src/verdict_mcp/report_names.py",
+  "old": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\",\n                     \"fix_breaks_tests\")\n",
+  "new": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\")\n"
+ },
+ {
+  "label": "0.96.2 carry 3: a finding the local tier re-files loses its repro block",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "                 \"root_cause\", \"repro\", \"fix_breaks_tests\")\n",
+  "new": "                 \"root_cause\", \"fix_breaks_tests\")\n"
  }
 ]

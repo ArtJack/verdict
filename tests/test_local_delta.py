@@ -115,6 +115,21 @@ def delta(repo, qa, model=None, **over):
 
 # ── the three places a prior finding may go ───────────────────────────────────
 
+def test_a_refiled_finding_keeps_its_repro_and_its_fix_count():
+    """sb 260's second road: the local tier re-files a finding whose cited code moved, and it
+    copied a field list with no `repro`, so the finding could never be replayed again."""
+    from verdict_mcp.local_carry import refiled_finding
+    prior = {"id": "P-F-1", "title": "rate drops the fee", "severity": "Major", "priority": "P1",
+             "status": "open", "failure_classification": "REAL_DEFECT", "confidence": "proven",
+             "evidence": ["cited.py:3 — the fee"], "fix_breaks_tests": 2,
+             "repro": {"command": "python -c \"raise SystemExit(1)\"", "expect": {"exit": 1}},
+             "hash": "h", "anchors": [{"path": "cited.py", "line": 3}]}
+    entry = refiled_finding(prior, "re-filed unread: the code moved", None)
+    assert entry["repro"] == prior["repro"] and entry["repro"] is not prior["repro"]
+    assert entry["fix_breaks_tests"] == 2
+    assert not {"hash", "anchors", "confidence"} & set(entry), "computed and frozen keys stay home"
+
+
 def test_a_drifted_finding_is_refiled_and_never_left_silent(tmp_path):
     """The exact case that cost the Sales key ten findings: the cited line moves,
     `still_open` over it is refused by the harness, and silence resolves it. The

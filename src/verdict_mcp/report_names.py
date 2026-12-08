@@ -72,8 +72,13 @@ def _report_name(qa_root: Path, stamp: str, topic: str, run_number) -> str:
 # What a re-report by id carries from the previous state: the finding as its
 # author last wrote it. Never the computed fields, never a fix claim — a
 # resolution by id is "gone, not verified" unless the harness measures it.
+# `repro` and `fix_breaks_tests` are the author's too, and were left off: every sweep
+# and every local night names each open id in `still_open`, so the first such night took
+# the repro out of state.json and no later night could replay the finding (sb 260,
+# 2026-11-20), and a contract dispute lost the count that files it as one.
 _RE_REPORT_FIELDS = ("id", "title", "severity", "priority", "failure_classification",
-                     "confidence", "evidence", "verification_test", "root_cause")
+                     "confidence", "evidence", "verification_test", "root_cause", "repro",
+                     "fix_breaks_tests")
 
 
 def _lift_narratives(judgment: dict) -> None:

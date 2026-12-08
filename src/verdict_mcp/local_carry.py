@@ -30,8 +30,10 @@ except ImportError:  # executed as a bare script
 # before anything is finalized.
 
 
+# `repro` and `fix_breaks_tests` are the tester's too: without them a re-filed finding could
+# never be replayed again, and a contract dispute lost the count that files it as one (sb 260).
 _CARRY_FIELDS = ("id", "title", "severity", "priority", "failure_classification",
-                 "root_cause")
+                 "root_cause", "repro", "fix_breaks_tests")
 
 
 def drift_of(facts: dict, fid: str) -> tuple:
