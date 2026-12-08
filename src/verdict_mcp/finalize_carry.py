@@ -90,6 +90,8 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
     entry["replay"] = rec
     if rec.get("at_head") in ("reproduced", "not reproduced") and measured_at:
         entry["last_verified_at"] = measured_at
+    if entry.get("delta") == "WITHDRAWN" or norm_status(entry.get("status")) == "withdrawn":
+        return               # the tester's own correction: the measurement is kept, not obeyed
     if rec.get("isolated") is False:
         return                                   # the fresh tree may not be what ran
     resolving = entry.get("delta") == "RESOLVED"

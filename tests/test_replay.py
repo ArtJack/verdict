@@ -675,6 +675,27 @@ def test_a_finding_resolved_by_silence_is_settled_by_measurement_not_by_absence(
     assert "resolved by measurement" in f["carried_forward"]
 
 
+def test_a_withdrawn_finding_stays_withdrawn_whatever_its_repro_says(repo, qa_root, capsys):
+    """sb 266 (Sales PR 499's SALES-F-1, 2026-11-29): a judgment withdrew a finding with
+    `status: withdrawn` and no delta. It was read as still open, and its repro — which had
+    stopped reproducing — resolved it as a verified fix: "never real" recorded as "confirmed"."""
+    sha1, sha2 = _two_commits(repo)
+    git(["checkout", "-q", sha1], repo)
+    _baseline_with_defect(repo, qa_root, capsys)
+    git(["checkout", "-q", sha2], repo)
+    facts = _facts(repo, qa_root)
+    assert facts["replay"]["W-F-1"]["at_head"] == "not reproduced"
+    _finding_file(qa_root, "W-F-1", status="withdrawn",
+                  evidence=["a.py:1 — `x = 1` is the documented default; the finding misread it"])
+    rc, state = _finalize(qa_root, judgment(findings=[]))
+    assert rc == 0, capsys.readouterr().err
+    (f,) = state["findings"]
+    assert f["status"] == "withdrawn" and f["delta"] == "WITHDRAWN"
+    assert f["outcome"] == "refuted"
+    assert not {"fix_verified", "resolved_by", "fixed_at"} & set(f), f
+    assert f["replay"]["at_head"] == "not reproduced", "the measurement is kept on the record"
+
+
 def test_a_finding_carried_still_open_is_resolved_when_its_repro_stops_reproducing(repo, qa_root, capsys):
     """The fix landed in a file the finding does not cite, so the carry is accepted — and the
     measurement, not the carry, decides."""
