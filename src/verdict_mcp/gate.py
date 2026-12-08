@@ -34,6 +34,8 @@ and deliberately silent when the distance cannot be measured — a gate that
 fails on a shallow clone is a gate people route around.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
