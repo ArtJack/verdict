@@ -1,0 +1,19 @@
+{
+ "id": "VERDICT-F-89",
+ "title": "Function _qa_root_for ignores 'repo' argument, producing identical QA roots for different repos",
+ "severity": "Major",
+ "priority": "P1",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "COUNTERFACTUAL (both runs in the scratch copy at /var/folders/95/670m4j2n4738g9pq1tq1mq8c0000gn/T/verdict-cf-ne9rsyw7/tree, PYTHONDONTWRITEBYTECODE=1, __pycache__ swept, import verified inside the scratch, environment allowlisted): `m._qa_root_for('proj', 'repo')` returns \"PosixPath('/Users/artjack/.claude/verdict/proj')\" at HEAD; with src/verdict_mcp/runner.py:203 changed from `return state_home() / project       # first run: the agent will create it` to `return state_home() / project / repo  # first run: the agent will create it` it returns \"PosixPath('/Users/artjack/.claude/verdict/proj/repo')\". the value follows the line: flipping it changed the result.",
+  "src/verdict_mcp/runner.py:199 \u2014 read against the function's own contract",
+  "excerpt:\ndef _qa_root_for(project, repo) -> Path:\n    root = resolve_root(project)\n    if root is not None:\n        return root\n    return state_home() / project       # first run: the agent will create it"
+ ],
+ "root_cause": {
+  "mechanism": "The function is meant to determine a QA root using both 'project' and 'repo', but it completely ignores the 'repo' argument, returning a path based solely on 'project'.",
+  "origin": "not investigated in local mode"
+ },
+ "narrative": "The function is meant to determine a QA root using both 'project' and 'repo', but it completely ignores the 'repo' argument, returning a path based solely on 'project'. Callers receive the same QA root path regardless of the repository, causing data overlap and incorrect test isolation Proven by counterfactual, not by reading: the value follows the line."
+}
