@@ -127,6 +127,7 @@ SECRET_REGEXES = (r"/\.config/.*\.env$", r"/\.config/[^/]*\.env\..*$")
 # What git and Claude Code run later, outside any box, from inside a checkout.
 GUARDED_NAMES = (".git", ".claude", ".mcp.json")
 FILE_SIZE_LIMIT = 4 * 1024 ** 3     # 4 GiB: far above a test artefact, far below a full disk
+OPEN_FILES_FLOOR = 4096             # launchd's 256 failed a real suite (`_raise_open_files`)
 DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/dtracehelper")
 # The harness's own git, made deaf to what a repository's `.git/config` asks it to run.
 GIT_DEFENCES = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"))
@@ -390,8 +391,27 @@ def profile(writable, *, network: bool = False, loopback: bool = True, read_back
     return "".join(rules)
 
 
+def _raise_open_files():
+    """Lift the soft open-files limit to OPEN_FILES_FLOOR: raised, never lowered, never past
+    the hard limit, in every mode, `sandbox: off` included.
+
+    launchd starts an agent at 256 (`launchctl limit maxfiles`), a terminal at about a million,
+    and second-brain's suite needs more than 256: from 2026-11-16 to 2026-12-09 its nightly
+    recorded `OSError: [Errno 24] Too many open files` as 1 failed and 22 errors on code that
+    passes from a terminal, and run 19 was a false `fail`. The gate measured the scheduler."""
+    try:
+        import resource
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        want = OPEN_FILES_FLOOR if hard == resource.RLIM_INFINITY else min(OPEN_FILES_FLOOR, hard)
+        if soft != resource.RLIM_INFINITY and soft < want:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+    except (ImportError, ValueError, OSError):
+        pass
+
+
 def _limit():
-    """Run in the child before exec: the file-size ceiling and no core files."""
+    """Run in the child before exec: enough open files, the file-size ceiling, no core files."""
+    _raise_open_files()
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_FSIZE, (FILE_SIZE_LIMIT, FILE_SIZE_LIMIT))
@@ -544,7 +564,9 @@ def run(cmd, *, cwd, shell: bool = False, writable=(), guarded=None, extra_env: 
         if extra_env:
             env.update({k: str(v) for k, v in extra_env.items() if v is not None})
         proc = subprocess.run(cmd, cwd=cwd, shell=shell, env=env, timeout=timeout,
-                              capture_output=True, text=text, **kwargs)
+                              capture_output=True, text=text,
+                              **({"preexec_fn": _raise_open_files} if os.name == "posix" else {}),
+                              **kwargs)
         proc.sandbox = "off"
         return proc
     box = available()
