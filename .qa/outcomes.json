@@ -1,12 +1,12 @@
 {
   "chain": {
-    "last_link": "d19ee6d1d27214f4bbb4969a65cdc67ab1810eaa689bd404c579a9577ec67b90",
+    "last_link": "60298aea45ca6feb8ab6649cc8de4d00af71246cb7f13f78416e4ca04bdffb55",
     "since_run": 8
   },
   "findings": {
     "01176523": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "01176523",
       "id": "VERDICT-F-88",
@@ -68,7 +68,7 @@
     },
     "0ead4dd8": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "0ead4dd8",
       "id": "VERDICT-F-83",
@@ -78,7 +78,7 @@
     },
     "1009c259": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-09-01",
       "hash": "1009c259",
       "id": "VERDICT-F-21",
@@ -366,7 +366,7 @@
     },
     "76642dcd": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "76642dcd",
       "id": "VERDICT-F-87",
@@ -509,13 +509,22 @@
     },
     "960c0897": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "960c0897",
       "id": "VERDICT-F-86",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
       "severity": "Minor"
+    },
+    "9c1c143f": {
+      "confidence": "proven",
+      "first_seen": "2026-12-09",
+      "hash": "9c1c143f",
+      "id": "VERDICT-F-89",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Major"
     },
     "9dbe59d5": {
       "confidence": "proven",
@@ -610,7 +619,7 @@
     },
     "b0bafd7b": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "b0bafd7b",
       "id": "VERDICT-F-81",
@@ -734,7 +743,7 @@
     },
     "cbfe1481": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "cbfe1481",
       "id": "VERDICT-F-84",
@@ -753,7 +762,7 @@
     },
     "d08cec10": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "d08cec10",
       "id": "VERDICT-F-85",
@@ -795,7 +804,7 @@
     },
     "d73f1257": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "d73f1257",
       "id": "VERDICT-F-80",
@@ -930,7 +939,7 @@
     },
     "f99ce8b7": {
       "confidence": "proven",
-      "decided_on": "2026-12-02",
+      "decided_on": "2026-12-09",
       "first_seen": "2026-10-15",
       "hash": "f99ce8b7",
       "id": "VERDICT-F-82",

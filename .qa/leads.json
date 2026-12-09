@@ -3,50 +3,50 @@
  "model": "chat-120b",
  "leads": [
   {
-   "path": "src/verdict_mcp/facts_coverage.py",
-   "line": 93,
-   "function": "_render_cmd",
-   "title": "Fallback command omits interpreter prefix, breaking docstring guarantee",
-   "severity": "Major",
-   "why": "probe_unsafe: argument 2 is not a literal (m.Path('out.json'))"
-  },
-  {
-   "path": "src/verdict_mcp/facts_coverage.py",
-   "line": 113,
-   "function": "measure_diff_coverage",
-   "title": "measure_diff_coverage returns full coverage instead of intersecting with diff",
-   "severity": "Major",
-   "why": "probe_unsafe: argument 1 is not a literal (m.Path('.'))"
-  },
-  {
-   "path": "src/verdict_mcp/facts_coverage.py",
-   "line": 145,
-   "function": "measure_coverage",
-   "title": "Unpacked None meta causes TypeError when _run_coverage returns (None, None)",
-   "severity": "Blocker",
-   "why": "probe_unsafe: not a call (Subscript)"
-  },
-  {
-   "path": "src/verdict_mcp/facts_coverage.py",
-   "line": 203,
-   "function": "_coverage_with_gaps",
-   "title": "Zero 'budget_s' value overridden by default due to use of 'or' operator",
+   "path": "src/verdict_mcp/runner.py",
+   "line": 513,
+   "function": "launch",
+   "title": "Zero call limit ignored in launch() due to falsy `or` check",
    "severity": "Major",
    "why": "the model did not answer with JSON"
   },
   {
-   "path": "src/verdict_mcp/facts_coverage.py",
-   "line": 207,
-   "function": "census",
-   "title": "Budget calculation truncates elapsed time, allowing up to 1\u202fs over\u2011allocation of the 9\u2011minute window",
-   "severity": "Minor",
+   "path": "src/verdict_mcp/runner_bill.py",
+   "line": 81,
+   "function": "_unknown_row",
+   "title": "Comparison uses '>' instead of '<' causing later runs to be selected as 'above' the given run",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "hooks/report_open_findings.py",
+   "line": 82,
+   "function": "_has_tests",
+   "title": "UnicodeDecodeError propagates from pyproject.toml read, breaking cheap test detection",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "hooks/report_open_findings.py",
+   "line": 296,
+   "function": "_say_json",
+   "title": "Swallowed stdout reconfigure errors can cause UnicodeEncodeError, breaking UTF\u20118 JSON guarantee",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "src/verdict_mcp/finalize_carry.py",
+   "line": 95,
+   "function": "_apply_replay",
+   "title": "Missing early return for absent isolated flag causes non\u2011silence handling",
+   "severity": "Major",
    "why": "the proof budget was spent"
   },
   {
-   "path": "src/verdict_mcp/facts_reading.py",
-   "line": 107,
-   "function": "reading_map_from",
-   "title": "Modules with unknown coverage sorted after fully covered ones, breaking lowest\u2011coverage ranking",
+   "path": "src/verdict_mcp/finalize_carry.py",
+   "line": 292,
+   "function": "_fold_accepted",
+   "title": "Falsy ID (e.g., 0) is treated as missing in ledger lookup",
    "severity": "Major",
    "why": "the proof budget was spent"
   }
