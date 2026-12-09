@@ -44,7 +44,34 @@ def test_new_problems_come_most_serious_first_and_the_rest_are_counted():
 
 def test_red_checks_come_first():
     text = owner_summary(RED, [], [], [], 0, read=3, skipped=0, cold_lines=0)
-    assert text.startswith("The project's own checks failed (suite): 6,360 passed, 8 failed. Fix that first.")
+    assert text.startswith("The project's own checks failed (suite). Fix that first.")
+
+
+# second-brain's night of 2026-12-09, as its record holds it after the fix: two counting gates.
+RED_NIGHT = {"gates": {
+    "suite": {"result": "fail", "counts": {"passed": 529, "failed": 1, "errors": 22},
+              "failures": {"tests": ["tests/test_store.py::test_upsert"], "tests_total": 23,
+                           "errors": [{"error": "OSError: [Errno 24] Too many open files: '…'",
+                                       "count": 23}]}},
+    "web": {"result": "pass", "counts": {"collected": 40, "passed": 40}}},
+    "tests": {"passed": 569, "failed": 1, "errors": 22, "collected": 592}}
+
+
+def test_a_red_gate_says_its_own_counts_its_errors_and_why():
+    """The sentence of 2026-12-09 was "(suite): 40 passed, 1 failed": the web gate's passes,
+    and not a word of the 22 errors or of what they were."""
+    text = owner_summary(RED_NIGHT, [], [], [], 0, read=0, skipped=0, cold_lines=0)
+    assert text.startswith("The project's own checks failed (suite: 529 passed, 1 failed, "
+                           "22 errors), most often with OSError: [Errno 24] Too many open "
+                           "files: '…'. Fix that first.")
+    assert "569" not in text and "40 passed" not in text
+    assert summary_problems({"summary": text}) == []
+
+
+def test_one_error_is_singular():
+    night = {"gates": {"suite": {"result": "fail", "counts": {"passed": 3, "errors": 1}}}}
+    text = owner_summary(night, [], [], [], 0, read=0, skipped=0, cold_lines=0)
+    assert text.startswith("The project's own checks failed (suite: 3 passed, 1 error).")
 
 
 def test_no_counts_and_no_code_read_are_said_not_dressed_up():
