@@ -115,6 +115,21 @@ def delta(repo, qa, model=None, **over):
 
 # ── the three places a prior finding may go ───────────────────────────────────
 
+def test_a_refiled_finding_keeps_its_repro_and_its_fix_count():
+    """sb 260's second road: the local tier re-files a finding whose cited code moved, and it
+    copied a field list with no `repro`, so the finding could never be replayed again."""
+    from verdict_mcp.local_carry import refiled_finding
+    prior = {"id": "P-F-1", "title": "rate drops the fee", "severity": "Major", "priority": "P1",
+             "status": "open", "failure_classification": "REAL_DEFECT", "confidence": "proven",
+             "evidence": ["cited.py:3 — the fee"], "fix_breaks_tests": 2,
+             "repro": {"command": "python -c \"raise SystemExit(1)\"", "expect": {"exit": 1}},
+             "hash": "h", "anchors": [{"path": "cited.py", "line": 3}]}
+    entry = refiled_finding(prior, "re-filed unread: the code moved", None)
+    assert entry["repro"] == prior["repro"] and entry["repro"] is not prior["repro"]
+    assert entry["fix_breaks_tests"] == 2
+    assert not {"hash", "anchors", "confidence"} & set(entry), "computed and frozen keys stay home"
+
+
 def test_a_drifted_finding_is_refiled_and_never_left_silent(tmp_path):
     """The exact case that cost the Sales key ten findings: the cited line moves,
     `still_open` over it is refused by the harness, and silence resolves it. The
@@ -1225,6 +1240,20 @@ def test_the_engine_keeps_the_sweep_attempts_measurement_and_its_test_delta(tmp_
     assert "reused" in facts and facts["last_run"]["engine"] == "verdict-local"
     report = (qa / state_of(qa)["last_run"]["report"]).read_text(encoding="utf-8")
     assert "+1 / −0" in report
+
+
+def test_a_night_on_reused_facts_names_its_judge(tmp_path, monkeypatch):
+    """Every verdict-run → local night was recorded as `model: null`, and its report said the
+    judge was `?`: the facts came from the sweep attempt, which names no model (Sales run 75,
+    2026-12-05; second-brain; ifta-agent)."""
+    monkeypatch.delenv("VERDICT_MODEL", raising=False)
+    repo, qa = _sweep_attempt_then_new_test(tmp_path)
+    assert "model" not in json.loads((qa / "facts.json").read_text(encoding="utf-8"))["last_run"]
+    delta(repo, qa, ScriptedModel(name="chat-120b"), reuse_facts=True)
+    state = state_of(qa)
+    assert state["last_run"]["model"] == "local:chat-120b"
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "model `local:chat-120b`" in report and "model `?`" not in report
 
 
 def test_facts_for_another_commit_are_measured_again(tmp_path):

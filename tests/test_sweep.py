@@ -113,12 +113,84 @@ def test_a_commit_that_touches_a_cited_file_runs_the_model_and_says_why(tmp_path
 
 
 def test_the_unchanged_head_path_still_applies(tmp_path):
+    """HEAD unchanged, and the gates, run again, end as run 1 recorded: the standing verdict
+    is repeated, and nothing in the QA root is written."""
     repo, home, qa = project(tmp_path)
+    record = {p.relative_to(qa): p.read_bytes() for p in qa.rglob("*") if p.is_file()}
     proc, model_ran = run(tmp_path, repo, home, "--skip-unless-drift")
     assert not model_ran and "HEAD unchanged since run 1" in proc.stderr
     assert state_of(qa)["run_number"] == 1
-    assert "verdict-run: no news — HEAD unchanged, nothing ran" in proc.stdout, \
-        "a night that ran nothing does not repeat the last run's news"
+    assert "verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 1 " \
+           "recorded (suite pass)" in proc.stdout, \
+        "a night that judged nothing does not repeat the last run's news"
+    assert "news — HEAD unchanged since" not in proc.stdout
+    assert {p.relative_to(qa): p.read_bytes() for p in qa.rglob("*") if p.is_file()} == record, \
+        "the re-check measures; it writes no marker, no facts and moves no finding aside"
+
+
+def test_plain_skip_unchanged_runs_nothing_as_before(tmp_path):
+    """Only a sweep night re-runs the gates: a bare --skip-unchanged costs what it always did."""
+    repo, home, qa = project(tmp_path)
+    proc, model_ran = run(tmp_path, repo, home, "--skip-unchanged")
+    assert not model_ran and proc.returncode == 0, proc.stderr
+    assert "verdict-run: no news — HEAD unchanged, nothing ran" in proc.stdout
+
+
+def test_a_gate_that_breaks_on_an_unchanged_head_is_news_and_runs_the_night(tmp_path):
+    """The time bomb: no commit, and the suite no longer passes (2026-12-05..07, three nights
+    of "nothing ran" on three projects). The night says what changed and runs as a moved HEAD
+    would; under --on-drift none that is a refused sweep, exit 5, nothing written."""
+    repo, home, qa = project(tmp_path)
+    (repo / "test_a.py").write_bytes(b"def test_a():\n    assert False, 'the date passed'\n")
+    proc, model_ran = run(tmp_path, repo, home, "--on-drift", "none")
+    assert not model_ran, proc.stderr
+    assert "verdict-run: news — HEAD unchanged since run 1, and gate suite: pass → " \
+           "fail (1 failed)" in proc.stdout, proc.stdout + proc.stderr
+    assert "verdict-run: skip —" not in proc.stderr
+    assert "gate suite failed" in proc.stderr, "the night ran the sweep, which the red gate refused"
+    assert proc.returncode == 5, proc.stdout + proc.stderr
+    assert state_of(qa)["run_number"] == 1
+
+
+def test_a_night_that_cannot_re_run_the_gates_says_so(tmp_path):
+    """A profile that names no gate leaves nothing to run again: the verdict is repeated and
+    the line says it was not measured, not that it held."""
+    repo, home, qa = project(tmp_path)
+    (qa / "profile.md").write_text("# QA Profile — proj\n\nProject-Key: proj\n", encoding="utf-8")
+    proc, model_ran = run(tmp_path, repo, home, "--skip-unless-drift")
+    assert not model_ran and state_of(qa)["run_number"] == 1
+    assert "verdict-run: no news — HEAD unchanged, the gates were NOT run again (the profile " \
+           "names no gate, so there was nothing to run again): the standing verdict is " \
+           "repeated unmeasured" in proc.stdout, proc.stdout + proc.stderr
+
+
+def test_gates_only_measures_the_gates_and_writes_nothing(tmp_path, capsys):
+    repo, home, qa = project(tmp_path)
+    capsys.readouterr()
+    record = {p.relative_to(qa): p.read_bytes() for p in qa.rglob("*") if p.is_file()}
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa), "--gates-only"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["git_sha"] == git(repo, "rev-parse", "HEAD")
+    assert out["gates"]["suite"]["result"] == "pass"
+    assert out["gates"]["suite"]["counts"]["passed"] == 1
+    assert {p.relative_to(qa): p.read_bytes() for p in qa.rglob("*") if p.is_file()} == record
+
+
+def test_a_gate_that_did_not_pass_and_passes_now_blocks_the_sweep():
+    """A `fail` a red suite shaped is not carried past the night the suite turns green."""
+    today = date(2026, 12, 8)
+    facts = {"evidence_drift": {"status": "measured", "summary": {}},
+             "gates": {"suite": {"result": "pass", "counts": {"passed": 3}}},
+             "test_ids": {"status": "measured", "added_count": 0, "removed_count": 0}}
+    red_then = {"run_number": 17, "gates": {"suite": {"result": "fail", "counts": {"failed": 1}}}}
+    assert sweep_blockers(facts, red_then, [], today) == \
+        ["gate suite did not pass in run 17 and passes now"]
+    gone_then = {"run_number": 4, "gates": {"suite": {"result": "unavailable", "exit_code": 127}}}
+    assert sweep_blockers(facts, gone_then, [], today) == \
+        ["gate suite did not pass in run 4 and passes now"]
+    green_then = {"run_number": 17, "gates": {"suite": {"result": "pass"}}}
+    assert sweep_blockers(facts, green_then, [], today) == []
+    assert sweep_blockers(facts, {"run_number": 17}, [], today) == []
 
 
 # ── the tier below the sweep: --on-drift ──────────────────────────────────

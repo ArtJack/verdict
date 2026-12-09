@@ -103,7 +103,15 @@ def sweep_blockers(facts: dict, previous: dict, changed, today) -> list[str]:
     gates = facts.get("gates") or {}
     if not gates:
         why.append("no gate ran")
+    recorded = previous.get("gates") if isinstance(previous.get("gates"), dict) else {}
     for name, g in gates.items():
+        # A verdict a red gate shaped is not carried past the night it turns green: the sweep
+        # would repeat a `fail` whose cause it had just measured gone.
+        before = recorded.get(name)
+        if g.get("result") == "pass" and isinstance(before, dict) \
+                and before.get("result") not in (None, "pass"):
+            why.append(f"gate {name} did not pass in run {previous.get('run_number')} and "
+                       "passes now")
         if g.get("result") == "unavailable":
             why.append(f"gate {name} could not start (exit {g.get('exit_code')})")
         elif g.get("result") != "pass":

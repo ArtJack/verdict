@@ -1330,7 +1330,7 @@
  },
  {
   "label": "0.86.0 N7 facts: a gate's report is read but its counts are ignored",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "            if report.get(\"status\") == \"measured\":\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n",
   "new": "            if False:\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n"
  },
@@ -1342,7 +1342,7 @@
  },
  {
   "label": "0.86.0 N9 facts: {report} is not rendered, so the gate never writes the file",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "            rendered = command.replace(\"{report}\", str(report_path))\n",
   "new": "            rendered = command\n"
  },
@@ -1493,8 +1493,8 @@
  {
   "label": "0.89.0 Q10 usage: requests from before the run began are billed to it",
   "path": "src/verdict_mcp/usage.py",
-  "old": "                if began and stamp and stamp < began:\n                    continue",
-  "new": "                if began and stamp and stamp < began and False:\n                    continue"
+  "old": "                    if began and stamp and stamp < began:\n                        continue",
+  "new": "                    if began and stamp and stamp < began and False:\n                        continue"
  },
  {
   "label": "0.89.0 Q11 usage: the fingerprint is ignored, so another agent's transcript is billed as this run",
@@ -2182,7 +2182,7 @@
  },
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "                       else \"unavailable\" if not_run else \"fail\"),\n",
   "new": "                       else \"fail\"),\n"
  },
@@ -2231,8 +2231,8 @@
  {
   "label": "0.90.8 agent launch 5: any unknown option reads as the agent flag refused",
   "path": "src/verdict_mcp/runner_limits.py",
-  "old": "r\"error: unknown option '--(?:agent|effort)'\"",
-  "new": "r\"error: unknown option '\""
+  "old": "r\"error: unknown option '--(agent|effort|session-id)'\"",
+  "new": "r\"error: unknown option '--([^']*)'\""
  },
  {
   "label": "0.90.8 agent launch 6: the session that is the tester is told to go and find one",
@@ -2315,7 +2315,7 @@
  {
   "label": "0.90.10 news 7: a night that ran nothing repeats the last run's news",
   "path": "src/verdict_mcp/runner.py",
-  "old": "            print(\"verdict-run: no news — HEAD unchanged, nothing ran\")",
+  "old": "            print(f\"verdict-run: no news — HEAD unchanged, {said}\")",
   "new": "            print(f\"verdict-run: {news_line(result)}\")"
  },
  {
@@ -3202,7 +3202,7 @@
  },
  {
   "label": "0.94.0 call site 1: a gate runs outside the box",
-  "path": "src/verdict_mcp/harness.py",
+  "path": "src/verdict_mcp/gates_run.py",
   "old": "        proc = sandbox.run(rendered, cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
   "new": "        proc = _run(rendered, cwd=repo, shell=True)\n"
  },
@@ -4135,5 +4135,167 @@
   "path": "src/verdict_mcp/small.py",
   "old": "            if back is not None and not any(str(f.get(\"id\")) == str(back[\"id\"]) for f in filed):\n",
   "new": "            if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 1: a gate that turned red on an unchanged head reads as unchanged",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if now.get(\"result\") != \"pass\" and _bad(before) != _bad(now):\n"
+ },
+ {
+  "label": "0.96.2 recheck 2: a red gate that fails differently reads as unchanged",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if before.get(\"result\") != now.get(\"result\"):\n"
+ },
+ {
+  "label": "0.96.2 recheck 3: a gate that changed on an unchanged head still repeats the standing verdict",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "            reason = reason if repeat else None\n",
+  "new": "            reason = reason\n"
+ },
+ {
+  "label": "0.96.2 recheck 4: an unchanged sweep night runs no gate",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "        if reason and args.skip_unless_drift:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 5: a re-check that could not run reads as one that held",
+  "path": "src/verdict_mcp/runner_recheck.py",
+  "old": "    if differences is None:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 6: --gates-only stakes a run marker and writes facts in the QA root",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if args.gates_only:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.2 recheck 7: a verdict a red gate shaped is carried past the night the gate turns green",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "        if g.get(\"result\") == \"pass\" and isinstance(before, dict) \\\n                and before.get(\"result\") not in (None, \"pass\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 banner 1: a gate that did not pass is not named in the session banner",
+  "path": "hooks/report_open_findings.py",
+  "old": "        if red:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.2 carry 1: a finding carried by id loses its repro block",
+  "path": "src/verdict_mcp/report_names.py",
+  "old": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\",\n                     \"fix_breaks_tests\")\n",
+  "new": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\",\n                     \"fix_breaks_tests\")\n"
+ },
+ {
+  "label": "0.96.2 carry 2: a finding carried by id loses its fix_breaks_tests count",
+  "path": "src/verdict_mcp/report_names.py",
+  "old": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\",\n                     \"fix_breaks_tests\")\n",
+  "new": "                     \"confidence\", \"evidence\", \"verification_test\", \"root_cause\", \"repro\")\n"
+ },
+ {
+  "label": "0.96.2 carry 3: a finding the local tier re-files loses its repro block",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "                 \"root_cause\", \"repro\", \"fix_breaks_tests\")\n",
+  "new": "                 \"root_cause\", \"fix_breaks_tests\")\n"
+ },
+ {
+  "label": "0.96.2 replay 1: a finding that carries only finalize's stamp shows no reading of it",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    return replay.get(\"result\") or replay.get(\"at_head\")\n",
+  "new": "    return replay.get(\"result\")\n"
+ },
+ {
+  "label": "0.96.2 replay 2: a stamp that measured nothing takes the text output down again",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    mark = _REPLAY_MARK.get(result) or (\"? not measured\" if result in (None, \"unavailable\")\n",
+  "new": "    mark = _REPLAY_MARK[result] or (\"? not measured\" if result in (None, \"unavailable\")\n"
+ },
+ {
+  "label": "0.96.2 replay 3: a stamp that measured nothing counts as a replay",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "                              and _replay_result(f.get(\"replay\")) not in _REPLAY_RESULTS],\n",
+  "new": "                              and \"replay\" not in f],\n"
+ },
+ {
+  "label": "0.96.2 withdrawn 1: a judgment's status: withdrawn is read as a finding still open",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        if entry.get(\"delta\") == \"WITHDRAWN\" or status == \"withdrawn\":\n",
+  "new": "        if entry.get(\"delta\") == \"WITHDRAWN\":\n"
+ },
+ {
+  "label": "0.96.2 withdrawn 2: a withdrawal by status keeps the delta merge computed",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            entry[\"status\"] = status = \"withdrawn\"\n            entry[\"delta\"] = \"WITHDRAWN\"\n",
+  "new": "            entry[\"status\"] = status = \"withdrawn\"\n"
+ },
+ {
+  "label": "0.96.2 withdrawn 3: a replay resolves a withdrawn finding as a verified fix",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if entry.get(\"delta\") == \"WITHDRAWN\" or norm_status(entry.get(\"status\")) == \"withdrawn\":\n        return               # the tester's own correction: the measurement is kept, not obeyed\n",
+  "new": "    if False:\n        return               # the tester's own correction: the measurement is kept, not obeyed\n"
+ },
+ {
+  "label": "0.96.2 bill 1: verdict-run never reads the sessions it launched",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    settle_bill(qa_root, before, sessions, env.get(\"CLAUDE_CONFIG_DIR\"))\n",
+  "new": "    settle_bill(qa_root, before, [], env.get(\"CLAUDE_CONFIG_DIR\"))\n"
+ },
+ {
+  "label": "0.96.2 bill 2: a row the run measured itself is overwritten",
+  "path": "src/verdict_mcp/runner_bill.py",
+  "old": "                and row.get(\"usage\") is None and not row.get(\"engine\")\n",
+  "new": "                and not row.get(\"engine\")\n"
+ },
+ {
+  "label": "0.96.2 bill 3: the whole-session bill leaves the subagents out",
+  "path": "src/verdict_mcp/usage.py",
+  "old": "            paths, source = files, \"whole-session\"\n",
+  "new": "            paths, source = files[:1], \"whole-session\"\n"
+ },
+ {
+  "label": "0.96.2 bill 4: an attempt that wrote no state is left out of the bill",
+  "path": "src/verdict_mcp/runner_bill.py",
+  "old": "                bill, read = _sum(bill, measured), read + 1\n",
+  "new": "                bill, read = measured, read + 1\n"
+ },
+ {
+  "label": "0.96.2 bill 5: a CLI that refuses --session-id is launched with it again",
+  "path": "src/verdict_mcp/runner_limits.py",
+  "old": "    if refused == \"session-id\" and named:\n",
+  "new": "    if refused == \"session-id\" and not named:\n"
+ },
+ {
+  "label": "0.96.2 bill 6: an operator's own session flag gets a second session id beside it",
+  "path": "src/verdict_mcp/runner_bill.py",
+  "old": "            return None\n    return str(uuid.uuid4())\n",
+  "new": "            pass\n    return str(uuid.uuid4())\n"
+ },
+ {
+  "label": "0.96.2 judge 1: a night on reused facts is recorded with no model",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    facts.setdefault(\"last_run\", {})[\"model\"] = f\"local:{model.name}\"\n",
+  "new": "    facts.setdefault(\"last_run\", {})\n"
+ },
+ {
+  "label": "0.96.2 summary 1: the owner's summary quotes the tester's status label",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "    text = _STATUS_LABEL.sub(\"\", \" \".join(str(title or \"\").split()), count=1)\n",
+  "new": "    text = \" \".join(str(title or \"\").split())\n"
+ },
+ {
+  "label": "0.96.2 summary 2: a cut title ends on a word that leaves the phrase hanging",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "        words.pop()\n",
+  "new": "        break\n"
+ },
+ {
+  "label": "0.96.2 summary 3: a cut title ends on a separator",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "    return \" \".join(words).rstrip(_SEPARATORS) + \"…\"\n",
+  "new": "    return \" \".join(words) + \"…\"\n"
  }
 ]

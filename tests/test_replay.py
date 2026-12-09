@@ -439,6 +439,31 @@ def test_a_record_nobody_replayed_shows_nothing(tmp_path):
     assert "replay" not in _fmt_text(r, 10) and "Replay" not in _fmt_comment(r, 10)
 
 
+def test_a_finding_that_carries_only_finalizes_stamp_still_renders(tmp_path):
+    """sb 261 (second-brain run 16, 2026-11-21): the replay step was refused, no sidecar row was
+    written, and each finding kept only finalize's stamp — `at_head`, no `result`. The default
+    text output died on `KeyError: 'result'`; `--format json` read the same record."""
+    repo = _repo(tmp_path)
+    _state(repo, [
+        _finding("PRICER-F-3", TRUNCATES, replay={"command": ASSERT_CMD, "at_head": "unavailable",
+                                                   "at_previous": None, "previous_sha": None}),
+        _finding("PRICER-F-4", TRUNCATES, replay={"command": ASSERT_CMD, "at_head": "reproduced"}),
+        _finding("PRICER-F-5", TRUNCATES, replay={"command": ASSERT_CMD}),
+    ])
+    r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
+    text, comment = _fmt_text(r, 10), _fmt_comment(r, 10)
+    assert "finding PRICER-F-3 · replay ? not measured" in text
+    assert "finding PRICER-F-4 · replay ✓ reproduced" in text
+    assert "finding PRICER-F-5 · replay ? not measured" in text
+    assert "| finding PRICER-F-3 · replay ? not measured |" in comment
+    # With a ledger beside it, a stamp that measured nothing is not a replay either.
+    (repo / ".qa" / "replays.jsonl").write_text(
+        json.dumps({"id": "PRICER-F-9", "result": "reproduced"}) + "\n", encoding="utf-8")
+    r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
+    assert r["replays"]["unreplayed_proven"] == ["PRICER-F-3", "PRICER-F-5"]
+    assert "finding PRICER-F-4 · replay ✓ reproduced" in _fmt_text(r, 10)
+
+
 def test_an_unreadable_ledger_line_is_skipped(tmp_path):
     repo = _repo(tmp_path)
     (repo / ".qa" / "replays.jsonl").write_text(
@@ -501,6 +526,35 @@ def test_finalize_keeps_repro_on_the_finding_and_names_the_proven_findings_witho
     assert by_id["W-F-1"]["repro"] == with_block["repro"], "the block rides into the state verdict-replay reads"
     assert "no structured repro on 1 proven Major+ finding(s): W-F-2" in err
     assert "W-F-3" not in err.split("no structured repro")[1].splitlines()[0]
+
+
+def test_a_finding_carried_by_id_keeps_its_repro_and_its_fix_count(repo, qa_root, capsys):
+    """sb 260 (2026-11-20): a carry by id rebuilt the finding from a field list with no
+    `repro`. Every sweep and every local night names each open id in `still_open`, so the
+    first such night took the block out of state.json, and no later night could replay it."""
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+    filed = {"id": "W-F-1", "title": "off-by-one at line 42", "severity": "Major",
+             "priority": "P1", "status": "open", "failure_classification": "REAL_DEFECT",
+             "confidence": "proven", "evidence": ["a.py:1 the guard"], "fix_breaks_tests": 0,
+             "repro": {"command": "python -c \"import a; assert a.x == 2, a.x\"",
+                       "expect": {"exit": 1, "stderr_contains": "AssertionError: 1"}}}
+    second = dict(filed, id="W-F-2", title="a second defect in a.py")
+    for j in (judgment(findings=[filed, second]),
+              judgment(findings=[], still_open=["W-F-1", "W-F-2"]),
+              judgment(findings=[], still_open=["W-F-1"], resolved=["W-F-2"])):
+        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+        (qa_root / "judgment.json").write_text(json.dumps(j), encoding="utf-8")
+        rc = finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")])
+        assert rc == 0, capsys.readouterr().err
+        by_id = {f["id"]: f for f in json.loads(
+            (qa_root / "state.json").read_text(encoding="utf-8"))["findings"]}
+        for fid in ("W-F-1", "W-F-2"):
+            assert by_id[fid]["repro"] == filed["repro"], (fid, j)
+            assert by_id[fid]["fix_breaks_tests"] == 0, (fid, j)
+    assert by_id["W-F-1"]["re_reported"] == "still_open"
+    assert by_id["W-F-2"]["status"] == "open" and "resolution_refused" in by_id["W-F-2"], \
+        "the kept repro still reproduces, so a resolution by id is refused: the measurement " \
+        "the dropped block made impossible"
 
 
 # ── inside the run (0.91.0): facts measures, finalize decides ─────────────
@@ -619,6 +673,27 @@ def test_a_finding_resolved_by_silence_is_settled_by_measurement_not_by_absence(
     (f,) = state["findings"]
     _assert_resolved_by_measurement(f, sha1)
     assert "resolved by measurement" in f["carried_forward"]
+
+
+def test_a_withdrawn_finding_stays_withdrawn_whatever_its_repro_says(repo, qa_root, capsys):
+    """sb 266 (Sales PR 499's SALES-F-1, 2026-11-29): a judgment withdrew a finding with
+    `status: withdrawn` and no delta. It was read as still open, and its repro — which had
+    stopped reproducing — resolved it as a verified fix: "never real" recorded as "confirmed"."""
+    sha1, sha2 = _two_commits(repo)
+    git(["checkout", "-q", sha1], repo)
+    _baseline_with_defect(repo, qa_root, capsys)
+    git(["checkout", "-q", sha2], repo)
+    facts = _facts(repo, qa_root)
+    assert facts["replay"]["W-F-1"]["at_head"] == "not reproduced"
+    _finding_file(qa_root, "W-F-1", status="withdrawn",
+                  evidence=["a.py:1 — `x = 1` is the documented default; the finding misread it"])
+    rc, state = _finalize(qa_root, judgment(findings=[]))
+    assert rc == 0, capsys.readouterr().err
+    (f,) = state["findings"]
+    assert f["status"] == "withdrawn" and f["delta"] == "WITHDRAWN"
+    assert f["outcome"] == "refuted"
+    assert not {"fix_verified", "resolved_by", "fixed_at"} & set(f), f
+    assert f["replay"]["at_head"] == "not reproduced", "the measurement is kept on the record"
 
 
 def test_a_finding_carried_still_open_is_resolved_when_its_repro_stops_reproducing(repo, qa_root, capsys):

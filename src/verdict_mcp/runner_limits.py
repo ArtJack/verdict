@@ -19,7 +19,7 @@ except ImportError:  # executed as a bare script
     import escalate
 
 
-_FLAG_REFUSED = re.compile(r"error: unknown option '--(?:agent|effort)'")
+_FLAG_REFUSED = re.compile(r"error: unknown option '--(agent|effort|session-id)'")
 
 
 _BUDGET_STOP = re.compile(r"Exceeded USD budget|error_max_budget_usd")
@@ -47,6 +47,30 @@ def flag_refused(output) -> bool:
     """An older claude CLI refuses an option it does not know before it calls any model
     (`error: unknown option '--agent'`, exit 1): nothing was spent, and it is no attempt."""
     return bool(_FLAG_REFUSED.search(output or ""))
+
+
+def refused_flag(output) -> str | None:
+    """Which of the runner's own options the CLI refused — `agent`, `effort` or `session-id` —
+    or None. `--session-id` is older than `--agent`, so a CLI that refuses it is older still."""
+    found = _FLAG_REFUSED.search(output or "")
+    return found.group(1) if found else None
+
+
+def refusal(rc, output, tester: list, named: bool) -> tuple | None:
+    """A launch the CLI refused for one of the runner's own options → (tester, named) for the
+    next launch, the reason said on stderr; None when nothing of ours was refused, and then the
+    launch was an attempt like any other."""
+    refused = refused_flag(output) if rc else None
+    if refused == "session-id" and named:
+        print("verdict-run: this claude CLI does not know --session-id — the session runs "
+              "unnamed, and its bill is only what verdict-finalize can read", file=sys.stderr)
+        return tester, False
+    if refused in ("agent", "effort") and tester:
+        print("verdict-run: this claude CLI does not know --agent/--effort — the tester is "
+              "asked for in the prompt instead (update Claude Code to run it as the session)",
+              file=sys.stderr)
+        return [], named
+    return None
 
 
 def limit_kind(output: str) -> str | None:

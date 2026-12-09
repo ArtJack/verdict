@@ -86,6 +86,25 @@ def test_the_blocker_comes_first_and_the_counts_follow(tmp_path, repo):
     assert "re-check the signer" in out
 
 
+def test_a_gate_that_did_not_pass_leads_with_its_own_summary(tmp_path, repo):
+    """second-brain's record on 2026-12-07: verdict `fail`, no blocker, and a suite with 1
+    failed and 22 errors that the banner never mentioned."""
+    gates = {"suite": {"result": "fail", "exit_code": 1,
+                       "summary": "1 failed, 529 passed, 1 warning, 22 errors in 5.45s",
+                       "counts": {"passed": 529, "failed": 1, "errors": 22}},
+             "web": {"result": "pass", "exit_code": 0, "summary": "40 passed"},
+             "lint": {"result": "unavailable", "exit_code": 127,
+                      "summary": "\x1b[31mruff: command not found\x1b[39m"}}
+    lines = fire(repo, home=plant(tmp_path, gates=gates, release_blockers=[])).stdout.splitlines()
+    assert lines[1] == ("Run 4: 2 gates did not pass — lint: could not start (exit 127) — "
+                        "ruff: command not found; suite: 1 failed, 529 passed, 1 warning, "
+                        "22 errors in 5.45s"), lines
+    one = fire(repo, home=plant(tmp_path, gates={"suite": gates["suite"]})).stdout.splitlines()
+    assert one[1].startswith("Run 4: a gate did not pass — suite: 1 failed"), one
+    assert "release blocker" in one[2], "the blockers follow the gate"
+    assert "did not pass" not in fire(repo, home=plant(tmp_path, gates={"web": gates["web"]})).stdout
+
+
 def test_a_finding_already_named_as_a_blocker_is_not_repeated(tmp_path, repo):
     """A session opener that says the same thing twice is one nobody finishes."""
     out = fire(repo, home=plant(tmp_path)).stdout

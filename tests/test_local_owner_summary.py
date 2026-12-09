@@ -7,7 +7,7 @@ it its state: a summary that would break the summary rule is not written.
 
 import json
 
-from verdict_mcp.local_owner_summary import owner_summary
+from verdict_mcp.local_owner_summary import TITLE_CHARS, _plain_title, owner_summary
 from verdict_mcp.report_summary import SUMMARY_MAX_CHARS, summary_problems
 
 from test_local_delta import delta, git, project, state_of
@@ -66,6 +66,40 @@ def test_a_title_in_the_tool_s_own_words_is_left_out_and_the_id_kept():
                          read=1, skipped=0, cold_lines=0)
     assert "P-F-1 (Major)." in text and "STILL_OPEN" not in text
     assert summary_problems({"summary": text}) == []
+
+
+def test_a_status_the_tester_wrote_into_a_title_is_left_out():
+    """Sales, 2026-12-05: the owner's first paragraph quoted "STILL OPEN, RE-ANCHORED: …" and
+    "STANDING, TWELFTH CONSECUTIVE UNCHANGED READING: …", and the label pushed the defect out of
+    the cut. The sentence already says "still open"; the record carries the delta."""
+    carried = [
+        finding("S-F-136", "Critical", "STILL OPEN, RE-ANCHORED: the crosslist guard still decides oversell risk"),
+        finding("S-F-161", "Major", "NEW (#366): the stock gate states a rule the code does not implement"),
+        finding("S-F-96", "Major", "STANDING, TWELFTH CONSECUTIVE UNCHANGED READING: the paid sale is unbooked"),
+    ]
+    text = owner_summary(GREEN, [], [], carried, 0, read=1, skipped=0, cold_lines=0)
+    assert ("Still open from before: S-F-136 (Critical): the crosslist guard still decides oversell "
+            "risk; S-F-161 (Major): the stock gate states a rule the code does not implement; "
+            "S-F-96 (Major): the paid sale is unbooked.") in text
+    assert summary_problems({"summary": text}) == []
+
+
+def test_a_title_that_opens_on_an_acronym_or_a_mixed_label_keeps_it():
+    assert _plain_title("JSON payload drops the cents: 1.005 becomes 1.00") == \
+        "JSON payload drops the cents: 1.005 becomes 1.00"
+    assert _plain_title("NARROWED Major -> Minor: the cap holds") == "NARROWED Major -> Minor: the cap holds"
+    assert _plain_title("NEW:") == "NEW:", "a label with nothing after it is all the title there is"
+
+
+def test_a_long_title_is_cut_on_a_whole_phrase():
+    lead = "the sale " * 10
+    assert len(lead) == 90 and TITLE_CHARS == 110
+    # The old cut ended "…is unbooked — the…" and "…in pricing; the…".
+    assert _plain_title(lead + "is unbooked — the remedy shipped on main has never been run") == \
+        lead + "is unbooked…"
+    assert _plain_title(lead + "in pricing; the cents are dropped when the total is rounded") == \
+        lead + "in pricing…"
+    assert _plain_title("x" * 200) == "x" * TITLE_CHARS + "…", "one long word is cut where it must be"
 
 
 def test_a_summary_that_would_break_the_rule_is_not_written_rather_than_refused():

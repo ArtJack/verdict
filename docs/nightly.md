@@ -169,7 +169,8 @@ deserves a person. `verdict-run` and `verdict-gate` say it in one line (0.90.10)
 ```text
 verdict-run: no news — the verdict stands at 'fail' · waiting on a person: F-144 (Critical/P1) (SALES-Q-14) · blockers: F-096 (Critical/P1)
 verdict-run: news — 1 new at Major or worse: SALES-F-170 (Critical, NEW)
-verdict-run: no news — HEAD unchanged, nothing ran
+verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 75 recorded (suite fail (1 failed) · types pass)
+verdict-run: news — HEAD unchanged since run 17, and gate suite: pass → fail (1 failed)
 ```
 
 News is a verdict that moved against the run before it, or a finding at Major or worse that
@@ -266,7 +267,19 @@ test-id set is unchanged and no quarantine is due, the runner finalizes a **swee
 previous verdict carried by id, `run_type: sweep`, `last_run.model: none`, the run number
 advanced so the gate's freshness reads true — and spends nothing. Any condition failing is
 printed as the reason, and the model runs as usual. The conditions are the harness's own
-measurements (`docs/state-schema.md`, "The model-free night").
+measurements (`docs/state-schema.md`, "The model-free night"). One of them looks back: a
+gate that did not pass in the last run and passes now blocks the sweep, so a `fail` a red
+suite shaped is judged again rather than carried (0.96.2).
+
+On a night whose HEAD has **not** moved, the sweep re-runs the profile's gates before it
+repeats the standing verdict (0.96.2; `verdict-facts --gates-only`, which writes nothing in
+the QA root). The exact-sha skip ran nothing, so it could not see what changes without a
+commit: a test that fails after a date, an expiring fixture, a dependency resolved afresh.
+When every gate ends as the record says — the same result, and for a red gate the same
+number of failed and erroring tests — the verdict is repeated, and the `no news` line names
+the gates it measured. Any difference is printed as `news —` and the night runs the way a
+moved HEAD does. A profile that names no gate leaves nothing to run again, and the line says
+the verdict was repeated unmeasured. A bare `--skip-unchanged` still runs nothing.
 
 ```
 verdict-run myapp --skip-unless-drift --max-age-hours 26 --fail-on risks
@@ -289,7 +302,8 @@ order:
 
 | Condition, all harness-measured | What runs | State written | Exit |
 |---|---|---|---|
-| HEAD unchanged, no quarantine due | nothing; the standing verdict is re-gated | none | the gate's |
+| HEAD unchanged, no quarantine due, every gate ends as recorded | the profile's gates, then the standing verdict is re-gated | none | the gate's |
+| HEAD unchanged, a gate does not end as recorded | as for a moved HEAD, below; a `news —` line names the gate | as below | as below |
 | HEAD moved, nothing a finding cites | the model-free sweep | run advances, `model: none` | the gate's |
 | the sweep is blocked, the gateway answers | `verdict-local --delta` | `last_run.engine: verdict-local` and its counters | the gate's |
 | the sweep is blocked, the gateway is down | nothing at all | none | 5, loud |
