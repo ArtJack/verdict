@@ -212,6 +212,36 @@ def executed_nothing(counts: dict) -> str | None:
     return None
 
 
+_PARTS = ("passed", "failed", "skipped", "errors", "xfailed")
+
+
+def total_counts(gate_results: dict) -> dict:
+    """The run's one `tests` block: every counting gate's numbers, added up.
+
+    These used to be merged with `dict.update`, so with two counting gates the last one's
+    numbers stood for the project. second-brain has pytest (552 tests) and vitest (40): its
+    record said "passed 40, collected 40" from 2026-10-17 on, and on a red night it put the web
+    gate's 40 passes beside the Python suite's 1 failure and 22 errors. Each gate's own counts
+    stay in `gates.<name>.counts`; `duration_s` is the counting gates' time together."""
+    total: dict = {}
+    duration = 0.0
+    for gate in gate_results.values():
+        counts = gate.get("counts") or {}
+        if not counts:
+            continue
+        # A runner that reports its own total is more trustworthy than our arithmetic over its
+        # parts: several report both, and they disagree when a test errors during collection.
+        collected = counts.get("collected") or sum(v for k, v in counts.items() if k in _PARTS)
+        for key, value in counts.items():
+            if key != "collected" and isinstance(value, (int, float)):
+                total[key] = total.get(key, 0) + value
+        total["collected"] = total.get("collected", 0) + collected
+        duration += gate.get("duration_s") or 0
+    if total:
+        total["duration_s"] = round(duration, 2)
+    return total
+
+
 # Runners that print a total and what did not pass, but never a pass count. The passes are
 # what the total leaves. Without them a suite of twelve with two pending read as "all 2
 # collected tests were skipped", and a passing test re-run to verify a fix read as an error.

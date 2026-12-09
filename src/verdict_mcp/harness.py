@@ -103,7 +103,7 @@ try:
     from .harness_common import _git, _read_json, _resolve_root, _session_identity
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
-                              executed_nothing as executed_nothing)
+                              executed_nothing as executed_nothing, total_counts)
     from .facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
                                _run_test as _run_test, _scratch_checkout as _scratch_checkout,
                                cited_tests as cited_tests, resolve_test_id as resolve_test_id,
@@ -133,7 +133,7 @@ except ImportError:  # executed as a bare script
     from harness_common import _git, _read_json, _resolve_root, _session_identity
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
-                             executed_nothing as executed_nothing)
+                             executed_nothing as executed_nothing, total_counts)
     from facts_verify import (verify_findings, _drop_bytecode as _drop_bytecode,
                               _run_test as _run_test, _scratch_checkout as _scratch_checkout,
                               cited_tests as cited_tests, resolve_test_id as resolve_test_id,
@@ -458,19 +458,9 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
                            "lost, not merely unreported",
             }
 
-    tests = {}
-    for gate in gate_results.values():
-        tests.update(gate.get("counts", {}))
-        if "duration_s" not in tests and gate.get("counts"):
-            tests["duration_s"] = gate["duration_s"]
+    tests = total_counts(gate_results)
     if tests:
-        # A runner that reports its own total is more trustworthy than our
-        # arithmetic over its parts — several report both, and they disagree
-        # when a test errors during collection.
-        collected = tests.get("collected") or sum(
-            v for k, v in tests.items()
-            if k in ("passed", "failed", "skipped", "errors", "xfailed"))
-        facts["tests"] = {**tests, "collected": collected}
+        facts["tests"] = tests
 
     ids_from_report = None
     if not test_ids_cmd and report_ids:
