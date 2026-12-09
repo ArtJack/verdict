@@ -263,17 +263,22 @@ def capped_failure(severity: str) -> str:
 
 def finding_of(claim: dict, ident: str, chunk_source: str, proof: dict | None = None) -> dict:
     """A claim becomes a finding file — `confidence: hypothesis` unless `proof` is a
-    counterfactual that ran: the cited line changed in a scratch copy, the expression
-    re-run, and the value followed the line. A model's reading alone is never `proven`;
+    counterfactual that ran and proved it: the expression breaks a rule the file states at
+    HEAD and keeps it with the cited line changed (`local_oracle.py`). A value that merely
+    follows the line is not enough since 0.96.3. A model's reading alone is never `proven`;
     a small-model run that claimed it would be exactly the flattery this project exists
     to reject. (Until 0.90.9 this said every finding here was a hypothesis, which stopped
     being true when probes arrived, and a 120B reader filed the stale sentence as a
     Critical defect in the 0.90.9 release gate.)"""
     excerpt = "\n".join(chunk_source.splitlines()[:6])
     proven = bool(proof and proof.get("status") == "proven")
+    # The line mattered when it was flipped; that the value at HEAD is wrong was not shown.
+    moved = bool(proof and proof.get("status") == "unconfirmed")
     evidence = [
         f"{claim['path']}:{claim['line']} — read against the function's own contract"
-        + ("" if proven else "; not executed, not counterfactually tested"),
+        + ("" if proven else
+           "; executed, but the defect is not proven" if moved else
+           "; not executed, not counterfactually tested"),
         f"excerpt:\n{excerpt}",
     ]
     if proven:
@@ -281,20 +286,31 @@ def finding_of(claim: dict, ident: str, chunk_source: str, proof: dict | None = 
             f"COUNTERFACTUAL (both runs in the scratch copy at "
             f"{proof.get('scratch') or 'a temporary directory'}, PYTHONDONTWRITEBYTECODE=1, "
             f"__pycache__ swept, import verified inside the scratch, environment "
-            f"allowlisted): `{proof['expression']}` returns {proof['before']!r} at HEAD; with "
-            f"{claim['path']}:{proof['line']} changed from `{proof['was']}` to "
-            f"`{proof['now']}` it returns {proof['after']!r}. {proof['reason']}."))
+            f"allowlisted): the file states \"{proof.get('rule', '')}\", and a separate "
+            f"question that saw only that rule, the signature and the call says "
+            f"`{proof['expression']}` must return {proof.get('expected')!r}. It returns "
+            f"{proof['before']!r} at HEAD; with {claim['path']}:{proof['line']} changed from "
+            f"`{proof['was']}` to `{proof['now']}` it returns {proof['after']!r}. "
+            f"{proof['reason']}."))
     elif proof:
         # A probe that was refused or could not run is on the record beside the claim it
         # failed to prove — what was asked to run, where, and why it did not (audit
         # 2026-10-02, O-S-1 (5)). The citation stays the first line.
         text = f"`{proof['expression']}`" if proof.get("expression") else "(no expression)"
+        values = (f"returns {proof.get('before')!r} at HEAD and {proof.get('after')!r} with "
+                  f"line {proof.get('line')} changed; " if moved else "")
         evidence.append(
-            f"PROBE {text} — {proof.get('status')}: {proof.get('reason')}; "
+            f"PROBE {text} — {proof.get('status')}: {proof.get('reason')}; {values}"
             + (f"ran in {proof['scratch']}" if proof.get("scratch") else "nothing ran"))
     narrative = f"{claim['mechanism']} {claim['impact']}".strip()
-    narrative += (" Proven by counterfactual, not by reading: the value follows the line."
+    narrative += (" Proven by counterfactual, not by reading: HEAD breaks the rule the file "
+                  "states, and the changed line keeps it."
                   if proven else
+                  f" Filed by `verdict-local` from a bounded reading of this function "
+                  f"alone. A probe showed the line matters, not that the value at HEAD is "
+                  f"wrong, so its severity is held at {UNPROVEN_CEILING} however bad it "
+                  f"reads. Confirm before acting."
+                  if moved else
                   f" Filed by `verdict-local` from a bounded reading of this function "
                   f"alone, with no execution behind it — so its severity is held at "
                   f"{UNPROVEN_CEILING} however bad it reads. Confirm before acting.")

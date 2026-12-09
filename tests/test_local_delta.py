@@ -762,9 +762,13 @@ REAL = {"is_real": True, "severity": "Major", "title": "rate doubles instead of 
         "impact": "every quote is a third too low"}
 
 
-# The counterfactual that proves CLAIM: rate(2) is 4 before the flip and 6 after it.
+# The counterfactual that proves CLAIM: rate(2) is 4 before the flip and 6 after it, the file
+# states the rule (`STATED`), and the judge reading only that rule says 6.
 PROOF = {"expression": "m.rate(2)", "actual": 4, "expected": 6,
-         "fix_line": 3, "fix_replacement": "    return weight * 3"}
+         "fix_line": 3, "fix_replacement": "    return weight * 3",
+         "rule": "rate is three times the weight"}
+JUDGE = {"settled": True, "value": 6}
+STATED = "\n# touched: rate is three times the weight\n"
 
 
 def test_a_resolved_finding_that_comes_back_is_regressed_not_new(tmp_path):
@@ -777,10 +781,10 @@ def test_a_resolved_finding_that_comes_back_is_regressed_not_new(tmp_path):
         "failure_classification": "REAL_DEFECT", "confidence": "proven",
         "evidence": ["cited.py:3 — `return weight * 2`"]}])
     (repo / "other.py").write_text("def other(x):\n    return x + 0\n", encoding="utf-8")
-    (repo / "cited.py").write_text(CITED + "\n# touched\n", encoding="utf-8")
+    (repo / "cited.py").write_text(CITED + STATED, encoding="utf-8")
     git(repo, "commit", "-qam", "the fix is reverted along with a touch")
 
-    delta(repo, qa, ScriptedModel([CLAIM, REAL, PROOF]), prove=True)
+    delta(repo, qa, ScriptedModel([CLAIM, REAL, PROOF, JUDGE]), prove=True)
     state = state_of(qa)
     back = [f for f in state["findings"] if f["id"] == "PROJ-F-1"]
     assert len(back) == 1 and back[0]["delta"] == "REGRESSED" and back[0]["status"] == "open"
@@ -1052,7 +1056,9 @@ def test_a_counterfactual_proves_a_packaged_file_through_the_projects_root(tmp_p
 
     chunk = next(c for c in small.chunks_of(repo, "core/src/shop/cli.py") if c.name == "width")
     model = ScriptedModel([{"expression": "m.width()", "fix_line": 6,
-                            "fix_replacement": "    return WIDTH * 2"}])
+                            "fix_replacement": "    return WIDTH * 2",
+                            "rule": "Twice the label width."},
+                           {"settled": True, "value": 8}])
     proof = small.counterfactual(model, repo, chunk,
                                  {"mechanism": "returns the width, not twice it", "line": 6},
                                  sys.executable)
