@@ -238,6 +238,74 @@ def test_the_verdict_never_improves_on_its_own():
     assert small.local_verdict("pass", [], [{"severity": "Critical"}], True) == "pass with risks"
 
 
+def test_only_a_fail_that_red_gates_alone_made_stands_at_its_green_verdict():
+    """`standing_verdict`: what a local run starts from."""
+    from verdict_mcp.local_verdict import standing_verdict
+    assert standing_verdict(None) is None, "no state is a baseline"
+    assert standing_verdict({"verdict": None}) == "blocked", "a state with no verdict is unknown"
+    assert standing_verdict({"verdict": "pass with risks"}) == "pass with risks"
+    assert standing_verdict({"verdict": "fail"}) == "fail", "a judged fail stays"
+    red = {"verdict": "fail", "last_run": {"local": {"verdict_if_green": "pass with risks"}}}
+    assert standing_verdict(red) == "pass with risks"
+    assert standing_verdict({"verdict": "fail",
+                             "last_run": {"local": {"verdict_if_green": "fail"}}}) == "fail"
+    assert standing_verdict({"verdict": "pass with risks",
+                             "last_run": {"local": {"verdict_if_green": "pass"}}}) \
+        == "pass with risks", "only a fail is ever lifted"
+
+
+def _red_suite(repo, red: bool):
+    if red:
+        (repo / "test_red.py").write_text("def test_red():\n    assert False\n",
+                                          encoding="utf-8")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", "a red test")
+    else:
+        git(repo, "rm", "-q", "test_red.py")
+        git(repo, "commit", "-qm", "the red test goes")
+
+
+def test_a_fail_that_red_gates_alone_made_lifts_when_they_pass_again(tmp_path):
+    """second-brain, 2026-12-09: run 19 went red under launchd's 256 open files on an unchanged
+    HEAD, run 20 measured the same suite green, and the record stayed `fail` until a paid
+    run. A red gate is a measurement; the next measurement may take it back."""
+    repo, qa = project(tmp_path)
+    assert state_of(qa)["verdict"] == "pass with risks"
+
+    _red_suite(repo, True)
+    assert delta(repo, qa) == 0
+    state = state_of(qa)
+    assert state["verdict"] == "fail", "red suite, red verdict"
+    assert state["last_run"]["local"]["verdict_if_green"] == "pass with risks"
+
+    git(repo, "commit", "-q", "--allow-empty", "-m", "a second red night")
+    assert delta(repo, qa) == 0
+    state = state_of(qa)
+    assert state["verdict"] == "fail"
+    assert state["last_run"]["local"]["verdict_if_green"] == "pass with risks", \
+        "a second red night keeps what the verdict was before the gates went red"
+
+    _red_suite(repo, False)
+    assert delta(repo, qa) == 0
+    state = state_of(qa)
+    assert state["verdict"] == "pass with risks", "the gates pass again, and so does the fail"
+    assert "verdict_if_green" not in state["last_run"]["local"]
+    assert [f["id"] for f in state["findings"] if f.get("status") == "open"] == ["PROJ-F-1"]
+
+
+def test_a_fail_judgment_gave_is_not_lifted_by_green_gates(tmp_path):
+    repo, qa = project(tmp_path, judgment_extra={"verdict": "fail",
+                                                 "release_blockers": ["PROJ-F-1"]})
+    _red_suite(repo, True)
+    assert delta(repo, qa) == 0
+    assert state_of(qa)["verdict"] == "fail"
+    assert "verdict_if_green" not in state_of(qa)["last_run"]["local"], \
+        "with green gates it would still be the judged fail"
+    _red_suite(repo, False)
+    assert delta(repo, qa) == 0
+    assert state_of(qa)["verdict"] == "fail"
+
+
 def test_a_standing_blocked_verdict_is_never_improved_by_a_local_run():
     """`blocked` is the harder half of the same rule, and the more expensive one
     to get wrong: the gate turns exit 3 into exit 0. `blocked` means a previous
