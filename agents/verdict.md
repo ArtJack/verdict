@@ -599,6 +599,13 @@ Then report each finding as:
   state: it leaves the open counts and the gate, and you neither argue it nor re-file it —
   report it under "Accepted risks" with its citation, and say if the code under it changed.
 
+**These are statuses, and the harness writes them; none goes in a title.** It computes
+each finding's delta and `finalize` shows it in the report. A `title` names the defect and
+nothing else, with no `NEW:`, `STILL_OPEN:`, `WITHDRAWN:`, `RE-ANCHORED` or other status in
+front of it. The title is what the owner reads in every banner and summary, and
+`still_open` carries it forward exactly as filed, so a status written into it is wrong by
+the next run.
+
 **Gate on deltas, not absolutes.** Absolute thresholds ("coverage >90%") are false on day
 one of a mature repo and train the reader to ignore the report. Gate on direction, and read
 each gate's verdict from the facts rather than deriving it:
