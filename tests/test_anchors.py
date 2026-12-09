@@ -13,7 +13,8 @@ import subprocess
 
 from conftest import git, judgment
 from verdict_mcp import anchors
-from verdict_mcp.harness import collect, merge, next_finding_id, render_report, write_state
+from verdict_mcp.harness import (collect, facts_main, merge, next_finding_id, render_report,
+                                 write_state)
 from verdict_mcp.state import outcome_row
 from verdict_mcp.validate import validate_judgment
 
@@ -111,6 +112,43 @@ def test_anchors_are_carried_while_the_evidence_is_the_text_they_were_taken_from
 
 # ── drift at the next facts ────────────────────────────────────────────────
 
+def test_the_ids_still_open_can_carry_are_named_when_facts_end(repo, qa_root, capsys):
+    """Every paired eval since 2026-09: drift said PRICER-F-001 `unchanged`, and every run
+    re-filed all eight findings instead of carrying one by id. The ids `still_open` can carry
+    are in the summary and said on the way out of verdict-facts. One whose cited code moved is
+    still carryable; one whose code changed is not, because `still_open` would be refused."""
+    three_lines(repo)
+    finalize(repo, qa_root, judgment(findings=[
+        finding(), finding(id="W-F-2", title="the cap is wrong",
+                           evidence=["a.py:3 — `z = 3` is the cap"])]))
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+    err = capsys.readouterr().err
+    assert ("verdict-facts: 2 open finding(s) cite code that has not changed since their "
+            "evidence was written: W-F-1, W-F-2 (evidence_drift.summary.carryable)") in err
+    assert "goes in judgment.json's `still_open` by id" in err
+
+    # A line above moves W-F-1; W-F-2's own line changes.
+    (repo / "a.py").write_bytes("w = 0\nx = 1\ny = 2\nz = 4\n".encode("utf-8"))
+    facts = collect(repo, qa_root, [])
+    drift = facts["evidence_drift"]
+    assert (drift["findings"]["W-F-1"]["drift"], drift["findings"]["W-F-2"]["drift"]) \
+        == ("moved", "changed")
+    assert drift["summary"]["carryable"] == ["W-F-1"]
+    line = anchors.carry_line(facts)
+    assert line.startswith("verdict-facts: 1 open finding(s)") and "W-F-2" not in line
+
+
+def test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried():
+    assert anchors.carry_line({}) is None
+    assert anchors.carry_line({"evidence_drift": {"status": "unavailable"}}) is None
+    assert anchors.carry_line({"evidence_drift": {"status": "measured",
+                                                  "summary": {"carryable": []}}}) is None
+    many = {"evidence_drift": {"status": "measured", "summary": {
+        "carryable": [f"P-F-{i}" for i in range(1, 26)]}}}
+    line = anchors.carry_line(many)
+    assert "25 open finding(s)" in line and "P-F-20 and 5 more" in line
+    assert "P-F-21" not in line
+
 def test_the_next_facts_say_where_the_cited_code_went(repo, qa_root):
     three_lines(repo)
     finalize(repo, qa_root, judgment(findings=[finding()], verified_intact=["a.py:3 holds"]))
@@ -121,7 +159,7 @@ def test_the_next_facts_say_where_the_cited_code_went(repo, qa_root):
     assert drift["findings"]["W-F-1"] == {"drift": "unchanged",
                                           "refs": [{"ref": "a.py:2", "status": "unchanged"}]}
     assert drift["summary"] == {"drifted_findings": [], "drifted_accepted": [],
-                                "drifted_intact": []}
+                                "drifted_intact": [], "carryable": ["W-F-1"]}
 
     # a line inserted above: moved, and the harness says to where (L3)
     (repo / "a.py").write_bytes(("w = 0\n" + THREE).encode("utf-8"))

@@ -487,6 +487,9 @@ that are open in the previous state, and the word is not yours where the harness
 better: `facts.evidence_drift` says whether each finding's cited lines are still where its
 evidence says, and a `still_open` over code that `changed` or went `missing` is refused —
 write the file with fresh evidence, or resolve it. Carry by id only what you looked at.
+`verdict-facts` ends by naming the ids you can carry (`evidence_drift.summary.carryable`:
+the cited code has not changed); one of them filed again with the same finding retyped is
+still the old finding, so check it and name it in `still_open`.
 
 **The commands come from the profile, not from you.** `profile.md` carries a front-matter
 block naming this project's real gates, and `verdict-facts` reads it — so you do not

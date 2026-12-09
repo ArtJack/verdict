@@ -4297,5 +4297,35 @@
   "path": "src/verdict_mcp/local_owner_summary.py",
   "old": "    return \" \".join(words).rstrip(_SEPARATORS) + \"…\"\n",
   "new": "    return \" \".join(words) + \"…\"\n"
+ },
+ {
+  "label": "0.96.3 carry 1: a moved finding is not offered for still_open",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "CARRYABLE = (\"unchanged\", \"moved\")\n",
+  "new": "CARRYABLE = (\"unchanged\",)\n"
+ },
+ {
+  "label": "0.96.3 carry 2: a changed finding is offered for still_open",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "            \"carryable\": [k for k, v in findings.items() if v[\"drift\"] in CARRYABLE],\n",
+  "new": "            \"carryable\": list(findings),\n"
+ },
+ {
+  "label": "0.96.3 carry 3: verdict-facts ends without naming the carryable ids",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    carry = carry_line(facts)\n",
+  "new": "    carry = None\n"
+ },
+ {
+  "label": "0.96.3 carry 4: the line names every id however many",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "    shown = \", \".join(ids[:CARRY_SHOWN])\n",
+  "new": "    shown = \", \".join(ids)\n"
+ },
+ {
+  "label": "0.96.3 carry 5: an unmeasured drift still prints a carry line",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "    if not isinstance(drift, dict) or drift.get(\"status\") != \"measured\":\n",
+  "new": "    if not isinstance(drift, dict):\n"
  }
 ]
