@@ -4297,5 +4297,95 @@
   "path": "src/verdict_mcp/local_owner_summary.py",
   "old": "    return \" \".join(words).rstrip(_SEPARATORS) + \"…\"\n",
   "new": "    return \" \".join(words) + \"…\"\n"
+ },
+ {
+  "label": "0.96.3 limits 1: a gate's child keeps launchd's open-files limit",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "    _raise_open_files()\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 limits 2: `sandbox: off` keeps launchd's open-files limit",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                              **({\"preexec_fn\": _raise_open_files} if os.name == \"posix\" else {}),\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 counts 1: a later gate's count replaces an earlier one's",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "                total[key] = total.get(key, 0) + value\n",
+  "new": "                total[key] = value\n"
+ },
+ {
+  "label": "0.96.3 counts 2: the harness merges the gates' counts with update again",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    tests = total_counts(gate_results)\n",
+  "new": "    tests = {k: v for g in gate_results.values() for k, v in (g.get(\"counts\") or {}).items()}\n"
+ },
+ {
+  "label": "0.96.3 failures 1: a red gate keeps no failures",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "               and (found := failures(output, repo)) else {}),\n",
+  "new": "               and (found := None) else {}),\n"
+ },
+ {
+  "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
+  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.3 failures 3: the home directory reaches the record",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        text = text.replace(home, \"~\")\n",
+  "new": "        text = text\n"
+ },
+ {
+  "label": "0.96.3 failures 4: an address reaches the record",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:MAX_CHARS]\n",
+  "new": "    return _scrub(text)[:MAX_CHARS]\n"
+ },
+ {
+  "label": "0.96.3 failures 5: the report lists no failures",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "        red = failure_lines(gates)\n",
+  "new": "        red = []\n"
+ },
+ {
+  "label": "0.96.3 summary 1: a red gate borrows the run's counts",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "        named = \"; \".join(f\"{name}: {own}\" if (own := _said(g.get(\"counts\"))) else name\n",
+  "new": "        named = \"; \".join(f\"{name}: {own}\" if (own := _said(facts.get(\"tests\"))) else name\n"
+ },
+ {
+  "label": "0.96.3 summary 2: errors go unsaid",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "                                          (\"errors\", \"error\", \"errors\"),\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 verdict 1: a fail red gates alone made stays",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_green in LIFTABLE:\n            return if_green\n",
+  "new": "        if if_green in LIFTABLE:\n            pass\n"
+ },
+ {
+  "label": "0.96.3 verdict 2: the verdict with green gates is not recorded",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        **({\"verdict_if_green\": if_green} if if_green in LIFTABLE else {}),\n",
+  "new": "        **({}),\n"
+ },
+ {
+  "label": "0.96.3 verdict 3: a judged fail is lifted too",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\")\n",
+  "new": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\", \"fail\")\n"
+ },
+ {
+  "label": "0.96.3 runner 1: a local night names opus as its model",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    print(f\"verdict-run: project {project!r} · repo {repo} · {judge} · \"\n",
+  "new": "    print(f\"verdict-run: project {project!r} · repo {repo} · model {args.model} · \"\n"
  }
 ]
