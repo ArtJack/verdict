@@ -9,6 +9,73 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.2 — 2026-12-09 · "an unchanged night still runs its gates, a carried finding keeps its proof, and a paid run's bill is counted"
+
+- **A night on an unchanged HEAD runs the gates again (#219).** A `--skip-unless-drift`
+  night whose HEAD had not moved repeated the standing verdict and ran nothing. A gate that
+  broke between nights (a dependency, the environment, a fixture's date) went unseen until
+  the code changed. Such a night now re-runs the profile's gates with
+  `verdict-facts --gates-only`, which writes nothing, and compares them with the record:
+  - the same results: "no news", as before, but measured;
+  - a gate that broke: the night runs;
+  - gates that could not run again: the line says so.
+
+  A gate that did not pass in the last run and passes now blocks the model-free sweep, so a
+  state that turned green again is read by a run that looks.
+- **A gate that did not pass leads the session banner (#219).** A `fail` whose only cause
+  was a red suite named no blocker and no finding, so the banner never said why. It now
+  opens with `Run N: a gate did not pass — …`, naming up to three gates, before the
+  findings.
+- **A finding carried by id keeps its repro block and its `fix_breaks_tests` count (#219).**
+  `still_open`, `resolved` and the local tier's re-filing rebuilt a carried finding from
+  field lists that held neither. So the first sweep or local night after a run stripped
+  every repro it carried. Findings that predate repro blocks (0.91.1) never had one.
+- **`verdict-gate` reads a finding that carries only finalize's replay stamp (#219).** With
+  no `replays.jsonl` row behind the stamp, because the replay step was refused, the default
+  text output died on `KeyError: 'result'`. The mark now reads the stamp's `at_head`. A
+  stamp that measured nothing shows "? not measured" and counts as unreplayed.
+- **A withdrawn finding stays withdrawn (#219).** A judgment's `status: withdrawn` without
+  `delta: WITHDRAWN` was read as a finding still open. When its repro then stopped
+  reproducing, finalize resolved it as a verified fix: outcome `confirmed`, for a finding
+  the tester had said was never real. `merge` now reads either spelling. A replay keeps its
+  measurement on a withdrawn finding and does not act on it.
+- **A paid run's bill reaches the record (#219).** The tester's sandbox denies every read
+  of `CLAUDE_CONFIG_DIR`, so a finalize the tester ran by path could not read its
+  transcript. An Opus gate of about $3.64 was recorded as `usage: null`.
+  - `verdict-run` now launches each session with `--session-id` and a fresh id per
+    attempt.
+  - Once the sessions end, it sums every transcript of those ids, main thread and
+    subagents, into the row the run left unknown.
+  - A lost attempt is counted. A row the run measured itself is never touched.
+  - Session flags an operator passes after `--`, or a CLI that refuses `--session-id`,
+    leave the session unnamed, as before.
+- **A local night on reused facts names its judge (#219).** Facts reused from the sweep
+  attempt name no model, so every such night recorded `last_run.model: null` and its
+  report said "model `?`". It now writes `local:<alias>`.
+- **The local summary leaves a tester's status label out of a title (#219).** A report
+  quoted titles such as "STILL OPEN, RE-ANCHORED: …" and cut them at "— the…".
+  - One all-capitals label before a colon is now left out. Every such label in the records
+    was a status note.
+  - A long title is cut back past separators and dangling connector words.
+  - The tester still writes the labels. Stopping that is a prompt change, and it waits for
+    an eval.
+- **The gate loop has its own module (#219).** It moved from `harness.collect` to
+  `gates_run.py`, as a pure move in its own commit, so the gates-only re-check shares it.
+- **No prompt changes.** `agents/verdict.md` and the templates are as 0.96.1 shipped them.
+- **The record.** Run 23 was the 0.96.1 release gate (#218): local, `pass with risks`, zero
+  Claude tokens.
+- **Pinned mutants:** 27 new since 0.96.1, each killed by the whole suite after a green
+  control:
+  - recheck 1–7 and banner 1;
+  - carry 1–3;
+  - replay 1–3 and withdrawn 1–3;
+  - bill 1–6;
+  - judge 1 and summary 1–3.
+
+  Seven older rules moved with their code and were measured again, all killed: news 7,
+  Q10 usage and agent launch 5 were re-anchored, and N7, N9, gate start 1 and call site 1
+  moved with the gate loop. The badge is 714/714.
+
 ## 0.96.1 — 2026-12-02 · "the nightly says it in plain words, and a regression that comes back as a red test is a regression"
 
 - **A local run writes the owner's summary (#214).** Since 0.96.0 every report opens with

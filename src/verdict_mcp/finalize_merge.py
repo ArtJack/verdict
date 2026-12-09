@@ -106,12 +106,17 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             entry["age_days"] = 0
         status = norm_status(entry.get("status", "open")) or "open"
         entry["status"] = status
-        if entry.get("delta") == "WITHDRAWN":
+        if entry.get("delta") == "WITHDRAWN" or status == "withdrawn":
             # The tester's own correction; the delta is never overwritten, and
             # the status follows from it — a finding that was never real cannot
             # also be open, and left to drift it would keep counting toward
-            # blockers it has already been retracted from.
+            # blockers it has already been retracted from. A judgment may say it
+            # either way: `status: withdrawn` alone was read as a finding still
+            # open (STILL_OPEN), and a repro that had stopped reproducing then
+            # resolved it as a verified fix — "never real" recorded as "confirmed"
+            # (Sales PR 499's SALES-F-1, 2026-11-29; sb 266).
             entry["status"] = status = "withdrawn"
+            entry["delta"] = "WITHDRAWN"
         elif prior is None:
             entry["delta"] = "NEW"
         elif status == "resolved":

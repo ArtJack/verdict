@@ -145,6 +145,7 @@ def main() -> int:
                            order_findings, resolve_root)
         from state import home as state_home
         from project_key import derive_key
+        from gate_outcome import failing
     except Exception:
         return _silent()
 
@@ -211,6 +212,15 @@ def main() -> int:
             # blind spot — and it stayed silent under `unknown` (VERDICT-F-18).
             lines.append("Measured on a commit this repository does not contain — "
                          "this verdict describes code this checkout never had.")
+        # A gate that did not pass leads what follows. A `fail` whose only cause is a red
+        # suite names no blocker and no finding, so the banner said nothing about why
+        # (second-brain's record on 2026-12-07: verdict fail, suite 1 failed and 22 errors).
+        red = failing(state.get("gates") or {})
+        if red:
+            lines.append(f"Run {state.get('run_number')}: "
+                         + ("a gate did not pass — " if len(red) == 1
+                            else f"{len(red)} gates did not pass — ")
+                         + "; ".join(red[:3]) + ("; …" if len(red) > 3 else ""))
         # Ids already named as blockers are not repeated below: a session opener
         # that says the same thing twice is one nobody finishes reading.
         named = set()
