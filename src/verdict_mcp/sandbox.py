@@ -405,8 +405,10 @@ def _raise_open_files():
         want = OPEN_FILES_FLOOR if hard == resource.RLIM_INFINITY else min(OPEN_FILES_FLOOR, hard)
         if soft != resource.RLIM_INFINITY and soft < want:
             resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
-    except (ImportError, ValueError, OSError):
-        pass
+    except (ImportError, ValueError, OSError) as exc:
+        # In the child before exec, its stderr already the gate's: this line is in the gate's
+        # output, so a suite that then runs out of files says why in the record.
+        os.write(2, f"verdict: the open-files limit was not raised ({exc})\n".encode())
 
 
 def _limit():

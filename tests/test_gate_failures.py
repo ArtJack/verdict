@@ -32,6 +32,7 @@ E       OSError: [Errno 24] Too many open files: '/private/var/folders/x/T/pytes
 =================================== FAILURES ===================================
 ___________________________________ test_ask ___________________________________
 E       ConnectionError: gateway at http://100.64.1.7:4000 refused key sk-ant-api03-{"A1b2" * 12}
+E       ImportError: cannot import name rate from cost ({HOME}/.venv/lib/cost.py)
 =========================== short test summary info ============================
 ERROR tests/test_store.py::test_upsert_keeps - OSError: [E...
 ERROR tests/test_ingest.py::test_reingest - OSError: [E...
@@ -45,10 +46,13 @@ def test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned():
     assert found["tests"] == ["tests/test_store.py::test_upsert_keeps",
                               "tests/test_ingest.py::test_reingest", "tests/test_server.py::test_ask"]
     assert found["tests_total"] == 3
-    first, second = found["errors"][:2]
+    first, *rest = found["errors"]
     assert first == {"error": "OSError: [Errno 24] Too many open files: '…'", "count": 2}, \
         "two errors that differ only in the file they could not open are one error, in full"
-    assert second["count"] == 1 and second["error"].startswith("ConnectionError: gateway at ")
+    said = {row["error"] for row in rest}
+    assert "ImportError: cannot import name rate from cost (~/.venv/lib/cost.py)" in said, \
+        "a path outside quotes keeps its shape, with the home directory as ~"
+    assert any(e.startswith("ConnectionError: gateway at http://<address>:4000") for e in said)
     held = json.dumps(found)
     for leak in ("100.64.1.7", "A1b2A1b2", HOME, "qa-nightly"):
         assert leak not in held, f"the record a team commits would hold {leak!r}"
