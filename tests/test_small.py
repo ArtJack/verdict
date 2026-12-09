@@ -13,7 +13,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
-from verdict_mcp import small  # noqa: E402
+from verdict_mcp import local_env, small  # noqa: E402
 from verdict_mcp.validate import validate_finding  # noqa: E402
 
 MODULE = '''"""A module."""
@@ -219,7 +219,8 @@ def test_the_console_script_is_declared():
 def test_the_judgment_says_what_local_mode_did_not_do():
     source = (REPO / "src" / "verdict_mcp" / "small.py").read_text(encoding="utf-8")
     assert '"not_tested"' in source
-    assert "no origin was traced" in source, \
+    lines = (REPO / "src" / "verdict_mcp" / "local_summary.py").read_text(encoding="utf-8")
+    assert "no origin was traced" in lines, \
         "a pass must always name what was not tested; local mode tests almost nothing"
 
 
@@ -278,7 +279,7 @@ def test_the_verdict_is_arithmetic_over_the_findings():
 
 
 def test_ids_from_a_report_use_the_harnesss_own_parser():
-    source = (REPO / "src" / "verdict_mcp" / "small.py").read_text(encoding="utf-8")
+    source = (REPO / "src" / "verdict_mcp" / "local_suite.py").read_text(encoding="utf-8")
     assert "read_report(path)" in source, \
         "a second parser gave a second id shape, and every rerun looked unstable"
 
@@ -409,9 +410,14 @@ def test_a_probe_the_model_malformed_is_refused_and_says_why(tmp_path):
 
 
 def test_the_interpreter_comes_from_the_projects_own_gate():
+    """Until 2026-10-02 this test pinned `npm test` → `sys.executable`: a gate with no
+    Python in it imported the project with Verdict's own interpreter, and every probe's
+    `ModuleNotFoundError` was reported as the model's failure to prove (audit O-D-11).
+    Rewritten to pin the new rule: no interpreter in the gate means none, and the caller
+    says proving is off."""
     assert small.interpreter_of("PYTHONDONTWRITEBYTECODE=1 /x/.venv/bin/python -m pytest") \
         == "/x/.venv/bin/python"
-    assert small.interpreter_of("npm test") == sys.executable
+    assert small.interpreter_of("npm test") is None
 
 
 def test_severity_from_reading_is_capped_until_something_is_executed():
@@ -427,6 +433,25 @@ def test_severity_from_reading_is_capped_until_something_is_executed():
     proven = small.finding_of(claim, "P-F-2", "def f(): pass", proof)
     assert proven["severity"] == "Critical" and proven["priority"] == "P1"
     assert small.capped("Trivial", False) == "Minor" and small.capped("Trivial", True) == "Trivial"
+
+
+def test_a_failing_test_the_model_calls_a_blocker_is_held_at_major():
+    """Measured 2026-10-14 on the pricer baseline with a 120B model: one run in three filed a
+    stale test expectation as a Blocker from the failure text alone, and every filed Blocker
+    joins `release_blockers`. The failure is measured; the model's reading of it is not."""
+    claim = {"id": "tests/test_p.py::test_fee", "path": "tests/test_p.py",
+             "classification": "REAL_DEFECT", "title": "fee is wrong",
+             "mechanism": "the fee is applied twice", "message": "assert 88.0 == 90.0",
+             "excerpt": ""}
+    for said in ("Blocker", "Critical"):
+        f = small.failure_finding(dict(claim, severity=said), "P-F-1")
+        assert f["severity"] == "Major" and f["priority"] == "P1"
+        assert f["confidence"] == "hypothesis"
+        assert f"The model said {said}; unproven, it is held at Major." in f["narrative"]
+    for said in ("Major", "Minor", "Trivial"):
+        f = small.failure_finding(dict(claim, severity=said), "P-F-2")
+        assert f["severity"] == said and "held at" not in f["narrative"]
+    assert small.capped_failure("nonsense") == "Major"
 
 
 def test_the_probe_asks_for_only_what_the_harness_cannot_measure():
@@ -451,3 +476,117 @@ def test_a_probe_that_copies_the_example_instead_of_calling_the_function_is_refu
         repo, chunk, {"mechanism": "wrong", "line": 2}, sys.executable)
     assert proof["status"] == "unavailable" and "does not call real" in proof["reason"]
     assert "some_function" not in small.PROBE_Q, "no copyable placeholder in the schema"
+
+
+# ── the skip scan reads collected tests, and a conditional skip is a guard ────
+
+def test_a_conditional_pytest_skip_call_is_a_guard_not_a_graveyard(tmp_path):
+    """`if not shutil.which("tar"): pytest.skip(...)` is `skipif` written as a call. The
+    2026-10-15 trace counted seven on Verdict's own suite, filed as abandoned every run."""
+    (tmp_path / "test_x.py").write_text(
+        "import shutil, pytest\n"
+        "def test_tar():\n"
+        "    if not shutil.which('tar'):\n"
+        "        pytest.skip('no GNU tar here')\n"
+        "    assert True\n"
+        "def test_net():\n"
+        "    try:\n"
+        "        import socket\n"
+        "    except ImportError:\n"
+        "        pytest.skip('needs sockets')\n"
+        "def test_abandoned():\n"
+        "    pytest.skip('temporarily disabled 2026-05-02 - flaky?')\n"
+        "pytest.skip('whole module parked', allow_module_level=True)\n", encoding="utf-8")
+    reasons = " ".join(f["reason"] for f in small.skips_without_expiry(tmp_path, ["test_x.py"]))
+    assert "no GNU tar" not in reasons and "needs sockets" not in reasons
+    assert "temporarily disabled" in reasons, "an unconditional call at the top of a test"
+    assert "whole module parked" in reasons, "an unconditional module-level call"
+
+
+def test_the_skip_scan_reads_the_files_the_suite_collects(tmp_path):
+    """A test-looking file pytest never collects — an eval fixture, a vendored suite — is
+    not a quarantine. Verdict's own release gates filed one for weeks."""
+    repo, qa = tmp_path / "repo", tmp_path / "qa"
+    (repo / "tests").mkdir(parents=True); (repo / "eval" / "fixtures").mkdir(parents=True); qa.mkdir()
+    (repo / "tests" / "test_real.py").write_text("def test_a(): pass\n", encoding="utf-8")
+    (repo / "eval" / "fixtures" / "test_fixture.py").write_text("def test_b(): pass\n", encoding="utf-8")
+    assert small.collected_test_files(repo, qa) is None, "no ledger: nothing to read"
+    assert small.skip_scan_files(repo, qa) == ["eval/fixtures/test_fixture.py", "tests/test_real.py"]
+    (qa / "test-ids.txt").write_text("tests/test_real.py::test_a\ntests/gone.py::test_z\n", encoding="utf-8")
+    assert small.collected_test_files(repo, qa) == ["tests/test_real.py"], "the ledger, minus files that are gone"
+    assert small.skip_scan_files(repo, qa) == ["tests/test_real.py"]
+    (qa / "test-ids.txt").write_text("suite.spec.ts > adds\n", encoding="utf-8")
+    assert small.collected_test_files(repo, qa) is None, "ids without a path are no ledger of files"
+
+
+# ── assertion-gap survivors steer the local reader (0.91.1) ───────────────
+
+GAPS = {"assertion_gaps": {"survived": [
+    {"path": "shop/pay.py", "function": "Provider.charge", "line": 12, "operator": "condition",
+     "before": "if self._capture:", "after": "if not (self._capture):", "tests": ["t::a"]}]}}
+
+
+def test_files_and_functions_holding_a_survivor_are_read_first(tmp_path):
+    (tmp_path / "shop").mkdir()
+    (tmp_path / "shop" / "pay.py").write_text(
+        "class Provider:\n    def refund(self):\n        return 1\n\n    def charge(self):\n        return 2\n",
+        encoding="utf-8")
+    (tmp_path / "shop" / "util.py").write_text("def f():\n    return 0\n", encoding="utf-8")
+    facts = dict(GAPS, reading_map={"lowest": [{"path": "shop/util.py"}, {"path": "shop/pay.py"}]})
+    assert small.candidates(facts, tmp_path)[:2] == ["shop/pay.py", "shop/util.py"]
+    assert small.delta_candidates(facts, tmp_path, ["shop/util.py", "shop/pay.py"])[0] == "shop/pay.py"
+    names = [c.name for c in small.ordered_chunks(tmp_path, "shop/pay.py", None, small.gap_functions(facts))]
+    assert names[0] == "charge" and "refund" in names
+
+
+def test_the_survivor_reaches_the_first_question_as_a_hint():
+    model = FakeModel([{"verdict": "matches", "line": None, "mechanism": "fine"}])
+    hint = small.gap_hint(small.gap_functions(GAPS)["shop/pay.py"]["charge"])
+    small.examine(model, _chunk(), hint)
+    assert "line 12 `if self._capture:` -> `if not (self._capture):`" in model.asked[0]
+    assert "nothing the suite asserts depends on those lines" in model.asked[0]
+    small.examine(model, _chunk())
+    assert "mutation test" not in model.asked[1], "no census, no hint"
+
+
+
+def test_not_tested_names_the_survivor_functions_no_question_reached():
+    class M:
+        name, answered, unanswered, errors = "chat-120b", 3, 0, 0
+
+    class B:
+        stopped, skipped = None, 0
+
+    lines = small.not_tested_lines(M(), ["shop/pay.py"], 1, [], [], [], True, B(), [], False,
+                                   unread_survivors=[("shop/pay.py", "charge")])
+    assert "shop/pay.py::charge — an assertion-gap survivor this run did not read" in lines
+
+
+
+def test_the_local_engine_runs_the_census_its_profile_asks_for(tmp_path, monkeypatch):
+    """2026-10-17: a local run whose profile said `assertion_gaps: on` carried no census — this
+    engine collects its own facts and never passed the setting on (the class this function's
+    docstring records twice before: 0.88.0's commands, 0.91.0's `hygiene:`)."""
+    import subprocess as sp
+    repo = tmp_path / "r"
+    repo.mkdir()
+    sp.run(["git", "init", "-qb", "main"], cwd=repo, check=True)
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    sp.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], cwd=repo, check=True)
+    sp.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "a"], cwd=repo, check=True)
+    qa = tmp_path / "qa"
+    qa.mkdir()
+    seen = {}
+
+    def fake_collect(*a, **kw):
+        seen.update(kw)
+        return {"last_run": {}}
+
+    monkeypatch.setattr(local_env, "collect", fake_collect)
+    config = {"assertion_gaps": "on", "test_one_cmd": "pytest {id}", "risk_paths": "shop/*",
+              "coverage_suite_cmd": "python -m coverage run -m pytest"}
+    small.measure(repo, qa, [], config, None, [])
+    assert seen["assertion_gaps"] == {"test_one_cmd": "pytest {id}", "budget_s": None, "globs": ["shop/*"]}, seen
+    seen.clear()
+    small.measure(repo, qa, [], {**config, "assertion_gaps": "off"}, None, [])
+    assert seen["assertion_gaps"] is None

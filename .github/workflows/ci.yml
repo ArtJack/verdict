@@ -5,12 +5,15 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       # Correctness rules only — pyflakes, syntax errors, complexity, ambiguous
       # names. Not `ruff format`: the narrative comment layout in this repo is
       # deliberate, and reformatting it would churn every file for no gain.
@@ -24,8 +27,8 @@ jobs:
         python: ["3.10", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           python-version: ${{ matrix.python }}
       - name: Run the suite (server, hooks, scorer)
@@ -34,12 +37,58 @@ jobs:
         # fixture's trap, found living in our own CI)
         run: uv run --group dev python -m pytest tests/
 
+  sandbox-macos:
+    # The OS box (`src/verdict_mcp/sandbox.py`) is macOS's sandbox-exec. ubuntu and windows never
+    # run it, so without this job every test that proves what code inside the box cannot do skips
+    # in CI. VERDICT_TEST_REQUIRE_BOX turns "no box here" from a skip into a failure.
+    runs-on: macos-latest
+    env:
+      VERDICT_TEST_REQUIRE_BOX: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Run the box tests
+        run: >-
+          uv run --group dev python -m pytest tests/test_sandbox.py tests/test_small_probes.py
+          tests/test_backfill.py tests/test_replay.py
+
+  browser:
+    # The browser pass (src/verdict_mcp/browser.py) drives a real Chrome. The matrix above has
+    # no Playwright, so its browser tests skip there; here they run in the runner's preinstalled
+    # Google Chrome (Playwright's channel="chrome"), whose autofill the autofill check drives.
+    # Nothing is downloaded but the Python package.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Run the browser tests in Chrome
+        run: uv run --group dev --extra browser python -m pytest tests/test_browser.py
+
+  hooks-floor:
+    # `hooks.json` starts every hook with `python3`, and on a stock Mac that is 3.9 —
+    # below this package's own floor, which binds pip and not a plugin. The matrix
+    # above never ran the hooks' tests on it: the "floor" was an AST shape check, so
+    # a 3.10-only stdlib call would have passed CI and broken the guard on the one
+    # machine class it is installed on most (audit 2026-10-02, D-D-26). pytest itself
+    # runs on 3.9 here, no project install: the hooks are stdlib and so are their tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Run the hook tests on Python 3.9
+        run: >-
+          uv run --no-project --python 3.9 --with pytest python -m pytest
+          -p no:cacheprovider -o addopts=
+          tests/test_hooks.py tests/test_hooks_0903.py tests/test_hooks_pens.py
+          tests/test_hooks_links.py tests/test_stop_hook.py tests/test_session_start.py
+          tests/test_validate_hook_scope.py tests/test_interpreter_floor.py
+
   delta-diff-freshness:
     # eval/fixtures/pricer-delta.diff is the tamper-evidence for the delta
     # fixture: any drift between rev-A, rev-B, and the committed diff fails here.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Regenerate and compare
         # One definition, shared with the profile's gate. The inline version
         # this replaces used `git diff --no-index`, which does not honour

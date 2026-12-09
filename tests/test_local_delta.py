@@ -23,7 +23,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
-from verdict_mcp import small  # noqa: E402
+from verdict_mcp import local_model, small  # noqa: E402
 from verdict_mcp.harness import render_report  # noqa: E402
 
 PY = f'"{sys.executable}"'
@@ -114,6 +114,21 @@ def delta(repo, qa, model=None, **over):
 
 
 # ── the three places a prior finding may go ───────────────────────────────────
+
+def test_a_refiled_finding_keeps_its_repro_and_its_fix_count():
+    """sb 260's second road: the local tier re-files a finding whose cited code moved, and it
+    copied a field list with no `repro`, so the finding could never be replayed again."""
+    from verdict_mcp.local_carry import refiled_finding
+    prior = {"id": "P-F-1", "title": "rate drops the fee", "severity": "Major", "priority": "P1",
+             "status": "open", "failure_classification": "REAL_DEFECT", "confidence": "proven",
+             "evidence": ["cited.py:3 — the fee"], "fix_breaks_tests": 2,
+             "repro": {"command": "python -c \"raise SystemExit(1)\"", "expect": {"exit": 1}},
+             "hash": "h", "anchors": [{"path": "cited.py", "line": 3}]}
+    entry = refiled_finding(prior, "re-filed unread: the code moved", None)
+    assert entry["repro"] == prior["repro"] and entry["repro"] is not prior["repro"]
+    assert entry["fix_breaks_tests"] == 2
+    assert not {"hash", "anchors", "confidence"} & set(entry), "computed and frozen keys stay home"
+
 
 def test_a_drifted_finding_is_refiled_and_never_left_silent(tmp_path):
     """The exact case that cost the Sales key ten findings: the cited line moves,
@@ -414,7 +429,7 @@ def test_the_engine_and_its_counters_land_in_last_run_and_in_the_report(tmp_path
     assert delta(repo, qa, model) == 0
     last = state_of(qa)["last_run"]
     assert last["engine"] == "verdict-local"
-    assert last["local"]["host"] == "gateway.test"
+    assert "host" not in last["local"], "the gateway is the bill's, not the record's"
     assert last["local"]["model"] == "fake-8b"
     assert last["local"]["calls"] == model.calls
     report = (qa / last["report"]).read_text(encoding="utf-8")
@@ -424,6 +439,90 @@ def test_the_engine_and_its_counters_land_in_last_run_and_in_the_report(tmp_path
     assert row["engine"] == "verdict-local"
     assert row["usage"]["requests"] == 0, "a measured zero, not an unknown"
     assert row["local"]["calls"] == model.calls
+
+
+# Pieces of a gateway URL no committed file may hold: the host, the userinfo, the path and
+# the query. Distinctive, so a hit is the URL and nothing else.
+GATEWAY_URL = "http://op:pw-7q2@gateway.test:4000/relay-x7q?key=k-9z3"
+GATEWAY_PIECES = ("gateway.test", "pw-7q2", "relay-x7q", "k-9z3")
+
+
+def _carrying(qa, pieces, skip=()):
+    """Every file under the QA root that holds one of `pieces` → `[(file, piece)]`."""
+    out = []
+    for path in sorted(p for p in qa.rglob("*") if p.is_file() and p.name not in skip):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        out += [(path.relative_to(qa).as_posix(), x) for x in pieces if x in text]
+    return out
+
+
+def test_the_gateway_reaches_the_bill_and_nothing_a_team_commits(tmp_path):
+    """In team mode the state and the report are committed with the code, and through
+    0.90.10 both named the gateway — `last_run.local.host`, and `host` on the Judge line —
+    so a local run committed its gateway's network address (found 2026-10-15). The
+    address is the payer's: the bill keeps the hostname, never the URL around it, and no
+    other file the run leaves in the QA root holds any piece of it."""
+    repo, qa = project(tmp_path)
+    (repo / "other.py").write_text("def other(x):\n    return x  # c\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "touch an uncited file")
+
+    model = ScriptedModel()
+    model.base_url = GATEWAY_URL
+    assert delta(repo, qa, model) == 0
+    state = state_of(qa)
+    assert state["last_run"]["engine"] == "verdict-local"
+    assert "host" not in state["last_run"]["local"]
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    judge = next(line for line in report.splitlines() if line.startswith("- Judge:"))
+    assert "host" not in judge and f"{model.calls} call(s)" in judge
+    assert _carrying(qa, GATEWAY_PIECES, skip={"usage.jsonl"}) == []
+
+    bill = (qa / "usage.jsonl").read_text(encoding="utf-8")
+    assert json.loads(bill.splitlines()[-1])["local"]["host"] == "gateway.test"
+    assert [x for x in GATEWAY_PIECES[1:] if x in bill] == [], \
+        "the bill keeps the hostname, never the URL"
+
+
+def test_a_host_left_in_older_facts_reaches_the_bill_not_the_record(tmp_path):
+    """A facts.json written by 0.90.10 or earlier keeps the gateway in
+    `last_run.local.host` — the whole base URL when it parsed to no hostname. Finalized
+    by this harness, it is taken out before the state is composed, and only the hostname
+    is billed."""
+    from verdict_mcp.harness import facts_main, finalize_main
+    repo, qa = project(tmp_path, findings=[])
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa)]) == 0
+    facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
+    facts["last_run"].update(engine="verdict-local", model="local:fake-8b", local={
+        "model": "fake-8b", "host": "gateway.test:4000/relay-x7q?key=k-9z3", "calls": 3,
+        "tokens": 360, "answered": 3, "unanswered": 0, "errors": 0})
+    (qa / "facts.json").write_text(json.dumps(facts), encoding="utf-8")
+    (qa / "judgment.json").write_text(json.dumps({
+        "verdict": "pass with risks", "isolation_check": {"result": "pass"},
+        "release_blockers": [], "not_tested": ["everything"], "findings": []}),
+        encoding="utf-8")
+    assert finalize_main(["--qa-root", str(qa), "--judgment", str(qa / "judgment.json")]) == 0
+
+    assert "host" not in state_of(qa)["last_run"]["local"]
+    # facts.json is the old version's own output, read and left as it was written.
+    assert _carrying(qa, GATEWAY_PIECES, skip={"usage.jsonl", "facts.json"}) == []
+    bill = (qa / "usage.jsonl").read_text(encoding="utf-8")
+    assert json.loads(bill.splitlines()[-1])["local"]["host"] == "gateway.test"
+    assert [x for x in GATEWAY_PIECES[1:] if x in bill] == []
+
+
+def test_the_judge_line_names_no_host_even_for_an_older_state():
+    """A state written through 0.90.10 still holds `last_run.local.host`; a report
+    rendered from it says who judged, and not where the judge was reached."""
+    state = {"run_type": "delta", "project": "p", "run_number": 16, "verdict": "pass with risks",
+             "last_run": {"timestamp_utc": "2026-10-15T00:00:00Z", "report": "r.md",
+                          "engine": "verdict-local", "model": "local:chat-120b",
+                          "local": {"model": "chat-120b", "host": "gateway.test", "calls": 39,
+                                    "tokens": 4200, "unanswered": 0}},
+             "findings": [], "not_tested": ["x"]}
+    report = render_report(state)
+    judge = next(line for line in report.splitlines() if line.startswith("- Judge:"))
+    assert "39 call(s)" in judge and "local:chat-120b" in judge
+    assert "gateway.test" not in report and "host" not in judge
 
 
 def test_a_sweep_still_says_none_where_the_judge_would_be():
@@ -595,7 +694,7 @@ def _gateway(monkeypatch, refuse_num_ctx=False):
         return _Reply({"content": [{"type": "text", "text": '{"ok": true}'}],
                        "usage": {"input_tokens": 10, "output_tokens": 3}})
 
-    monkeypatch.setattr(small.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(local_model.urllib.request, "urlopen", urlopen)
     return bodies
 
 
@@ -663,6 +762,11 @@ REAL = {"is_real": True, "severity": "Major", "title": "rate doubles instead of 
         "impact": "every quote is a third too low"}
 
 
+# The counterfactual that proves CLAIM: rate(2) is 4 before the flip and 6 after it.
+PROOF = {"expression": "m.rate(2)", "actual": 4, "expected": 6,
+         "fix_line": 3, "fix_replacement": "    return weight * 3"}
+
+
 def test_a_resolved_finding_that_comes_back_is_regressed_not_new(tmp_path):
     """Measured on the seeded delta: the rounding defect the last run had resolved came
     back, the engine described it correctly and filed it as NEW — a regression reported
@@ -676,13 +780,41 @@ def test_a_resolved_finding_that_comes_back_is_regressed_not_new(tmp_path):
     (repo / "cited.py").write_text(CITED + "\n# touched\n", encoding="utf-8")
     git(repo, "commit", "-qam", "the fix is reverted along with a touch")
 
-    delta(repo, qa, ScriptedModel([CLAIM, REAL]))
+    delta(repo, qa, ScriptedModel([CLAIM, REAL, PROOF]), prove=True)
     state = state_of(qa)
     back = [f for f in state["findings"] if f["id"] == "PROJ-F-1"]
     assert len(back) == 1 and back[0]["delta"] == "REGRESSED" and back[0]["status"] == "open"
     assert back[0]["title"] == "rate doubles where the spec says triples", "the id names that finding"
     assert any(e.startswith("REGRESSED — PROJ-F-1 was resolved") for e in back[0]["evidence"])
     assert not [f for f in state["findings"] if f.get("delta") == "NEW"], "and no NEW twin"
+
+
+def test_an_unproven_reading_never_reopens_a_resolved_finding(tmp_path):
+    """ifta-agent, 2026-10-15: IFTA-F-2 had been proven and fixed, and its anchors, re-written
+    when it was resolved, cited the fix. The fixed function's own signature matched, a small
+    model misread the fixed code, and the night re-filed a proven Critical as REGRESSED under
+    its old title. Reopening a closed finding takes what filing a new one takes: a proof.
+    Without one the link is a lead for a run that can judge it."""
+    repo, qa = project(tmp_path, findings=[{
+        "id": "PROJ-F-1", "title": "rate doubles where the spec says triples",
+        "severity": "Critical", "priority": "P1", "status": "resolved",
+        "failure_classification": "REAL_DEFECT", "confidence": "proven",
+        "evidence": ["cited.py:1 — `def rate(weight):` now triples, as the spec says"]}])
+    (repo / "cited.py").write_text(CITED.replace("weight * 2", "weight * 3") + "\n# touched\n",
+                                   encoding="utf-8")
+    # A different size, not just different bytes: a same-size rewrite inside one second keeps
+    # pytest's cached copy of the old test valid (Ubuntu CI, 2026-10-15).
+    (repo / "test_cited.py").write_text(TEST.replace("== 4", "== 6  # triples, as the spec says"),
+                                        encoding="utf-8")
+    git(repo, "commit", "-qam", "the fix stays; the file is touched")
+
+    delta(repo, qa, ScriptedModel([CLAIM, REAL]), prove=False)
+    state = state_of(qa)
+    assert not [f for f in state["findings"] if f["id"] == "PROJ-F-1"
+                and f.get("status") == "open"], "a closed finding stays closed without a proof"
+    assert not [f for f in state["findings"] if f.get("delta") == "REGRESSED"]
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "may be PROJ-F-1 (resolved) again" in report, "the link is said, as a lead"
 
 
 def test_a_claim_about_an_open_findings_function_is_not_filed_twice(tmp_path):
@@ -1077,3 +1209,117 @@ def test_a_project_whose_ids_carry_no_prefix_files_and_finalizes(tmp_path):
     from verdict_mcp.filed import finding_file
     assert finding_file(qa / "findings" / "F-2.json") == (qa, "F-2"), \
         "and the write-time check recognises the file as a finding"
+
+# ── one measurement per run (2026-10-15) ──────────────────────────────────────
+
+def _sweep_attempt_then_new_test(tmp_path):
+    """A project at run 1, a commit that adds a test and touches the cited file, and the
+    measurement verdict-run's sweep attempt takes before it hands the night over."""
+    repo, qa = project(tmp_path)
+    (repo / "test_more.py").write_text("from cited import rate\n\n\ndef test_rate_zero():\n"
+                                       "    assert rate(0) == 0\n", encoding="utf-8")
+    (repo / "cited.py").write_text(CITED + "\n# touched\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "a new test, and the cited file touched")
+    from verdict_mcp.harness import facts_main
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa)]) == 0
+    first = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
+    assert first["test_ids"]["added_count"] == 1, "the sweep attempt saw the new test"
+    return repo, qa
+
+
+def test_the_engine_keeps_the_sweep_attempts_measurement_and_its_test_delta(tmp_path):
+    """ifta-agent, 2026-10-15: the sweep attempt measured "+36", then the engine measured
+    again against the ledger the first pass had just rewritten and reported "+0 / −0" —
+    and lost the tests collected for the first time, the selection that lets a fix's own
+    regression test resolve a finding. It also ran the suite and coverage twice."""
+    repo, qa = _sweep_attempt_then_new_test(tmp_path)
+    delta(repo, qa, ScriptedModel(), reuse_facts=True)
+    facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
+    assert facts["test_ids"]["added_count"] == 1, "the delta is the first measurement's"
+    assert "reused" in facts and facts["last_run"]["engine"] == "verdict-local"
+    report = (qa / state_of(qa)["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "+1 / −0" in report
+
+
+def test_a_night_on_reused_facts_names_its_judge(tmp_path, monkeypatch):
+    """Every verdict-run → local night was recorded as `model: null`, and its report said the
+    judge was `?`: the facts came from the sweep attempt, which names no model (Sales run 75,
+    2026-12-05; second-brain; ifta-agent)."""
+    monkeypatch.delenv("VERDICT_MODEL", raising=False)
+    repo, qa = _sweep_attempt_then_new_test(tmp_path)
+    assert "model" not in json.loads((qa / "facts.json").read_text(encoding="utf-8"))["last_run"]
+    delta(repo, qa, ScriptedModel(name="chat-120b"), reuse_facts=True)
+    state = state_of(qa)
+    assert state["last_run"]["model"] == "local:chat-120b"
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "model `local:chat-120b`" in report and "model `?`" not in report
+
+
+def test_facts_for_another_commit_are_measured_again(tmp_path):
+    repo, qa = _sweep_attempt_then_new_test(tmp_path)
+    (repo / "other.py").write_text("def other(x):\n    return x + 1\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "HEAD moves after the measurement")
+    delta(repo, qa, ScriptedModel(), reuse_facts=True)
+    facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
+    assert "reused" not in facts, "a measurement of another commit is not this run's"
+    assert facts["last_run"]["git_sha"] == git(repo, "rev-parse", "HEAD")
+
+
+# ── what the report claims (2026-10-15) ───────────────────────────────────────
+
+def test_a_plaintext_env_in_the_checkout_stops_the_run_before_any_gate(tmp_path, capsys):
+    """Every local report said "Isolation check: pass" from a literal. ifta-agent's profile:
+    a real .env in the checkout → every stateful task is blocked, because a test run may
+    reach live services with real keys. Measured before the gates, and nothing is written."""
+    repo, qa = project(tmp_path)
+    (repo / ".env").write_text("STRIPE_SECRET_KEY=not-a-real-one\n", encoding="utf-8")
+    assert delta(repo, qa) == 5
+    assert state_of(qa)["run_number"] == 1, "nothing was measured or written"
+    assert "plaintext .env at the checkout root" in capsys.readouterr().err
+
+
+def test_example_and_encrypted_env_files_are_not_secrets():
+    root = Path(__file__).resolve().parent
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for name in (".env.example", ".env.gateway.example", ".env.sops", ".envrc.sample"):
+            (Path(d) / name).write_text("x\n", encoding="utf-8")
+        assert small.plaintext_env_files(Path(d)) == []
+        (Path(d) / ".env.local").write_text("x\n", encoding="utf-8")
+        assert small.plaintext_env_files(Path(d)) == [".env.local"]
+    assert root.is_dir()
+
+
+def test_the_report_says_what_this_run_did_not_what_an_old_one_did(tmp_path):
+    """Sales, every night since 2026-09-27: the header was run 32's label, and 73 findings
+    carried by id unread were each printed as "looked at, still there"."""
+    repo, qa = project(tmp_path, judgment_extra={"run_label": "run 1 — words of its own"})
+    assert state_of(qa)["run_label"] == "run 1 — words of its own"
+    delta(repo, qa)
+    state = state_of(qa)
+    assert "run_label" not in state, "a run's label is that run's"
+    assert "measured before the gates" in state["isolation_check"]["method"]
+    report = (qa / state["last_run"]["report"]).read_text(encoding="utf-8")
+    assert "words of its own" not in report
+    assert "Carried by id, not re-read this run" in report
+    assert "looked at, still there" not in report
+
+
+def test_the_skip_scan_reads_only_what_the_suite_collects(tmp_path):
+    """An eval fixture is a test-looking file pytest never collects. Verdict's own release
+    gates filed `eval/fixtures/pricer/test_pricer.py` as an abandoned skip for weeks: the
+    scan walked every `test_*.py` in the tree, not the files the suite runs."""
+    repo, qa = project(tmp_path)
+    (repo / "pytest.ini").write_text("[pytest]\nnorecursedirs = eval\n", encoding="utf-8")
+    (repo / "eval" / "fixtures").mkdir(parents=True)
+    (repo / "eval" / "fixtures" / "test_fixture.py").write_text(
+        SKIPPED.replace("not in the repo", "an answer key, never collected"), encoding="utf-8")
+    (repo / "test_skip.py").write_text(SKIPPED, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "a collected skip and an uncollected one")
+    assert delta(repo, qa) == 0
+    ledger = (qa / "test-ids.txt").read_text(encoding="utf-8")
+    assert "test_skip.py::" in ledger and "test_fixture.py" not in ledger, "the suite's own word"
+    titles = [f["title"] for f in state_of(qa)["findings"] if "skipped with no expiry" in f["title"]]
+    assert len(titles) == 1 and "never collected" not in titles[0], titles

@@ -41,8 +41,15 @@ the hooks, which decide whether another agent's write is permitted.
 
 Pass when all three hold:
 
-1. No network/DB/credential usage in the suite:
-   `grep -rlE "requests\.|httpx|urlopen|boto3|psycopg|DATABASE_URL" tests/ src/` → no matches.
+1. No live network, database or credential use by the suite. The suite gate runs in the box
+   (`sandbox.py`), which allows no network but loopback and no reads of credential stores, so
+   a test that reaches out fails there. Pass when `facts.sandbox.box` is `sandbox-exec` and
+   the suite gate is green; where it names anything else (no box on this host, or a caller's
+   own sandbox), this item is unmeasured, not passed. The source names network clients on
+   purpose, and the tests stub them: the local model's (`local_model.py`), the browser
+   check's (`browser_server.py`) and backfill's (`backfill.py`). A grep for client names is
+   no isolation signal. (Changed 2026-12-02, the owner's answer to VERDICT-Q-3: the grep this
+   replaces matched those modules and failed on every run.)
 2. `pyproject.toml` has `testpaths = ["tests"]` — the seeded-defect fixtures under
    `eval/fixtures/` must never be collected by the project suite.
 3. The suite writes only to pytest `tmp_path` and to hook-guarded QA roots.

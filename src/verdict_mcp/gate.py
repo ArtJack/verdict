@@ -34,6 +34,8 @@ and deliberately silent when the distance cannot be measured — a gate that
 fails on a shallow clone is a gate people route around.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
@@ -43,8 +45,10 @@ from pathlib import Path
 try:
     from .project_key import derive_key
     from .questions import facts_view as questions_view
-    from .state import (code_drift, fold_accepted, harness_signals, hygiene_change_unmeasured,
-                    is_open, is_path_like, load_accepted,
+    from .dupes import describe as describe_related, load_related
+    from .replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
+    from .state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
+                    hygiene_change_unmeasured, load_accepted,
                     load_chain_anchor, load_runs, load_state, missing_durable,
                     norm_status, order_findings,
                     parse_timestamp, repo_for_root, resolve_root,
@@ -55,8 +59,10 @@ except ImportError:  # executed as a bare script (GitHub Action gate mode)
     import clock
     from project_key import derive_key
     from questions import facts_view as questions_view
-    from state import (code_drift, fold_accepted, harness_signals, hygiene_change_unmeasured,
-                   is_open, is_path_like, load_accepted,
+    from dupes import describe as describe_related, load_related
+    from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
+    from state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
+                   hygiene_change_unmeasured, load_accepted,
                    load_chain_anchor, load_runs, load_state, missing_durable,
                    norm_status, order_findings,
                    parse_timestamp, repo_for_root, resolve_root,
@@ -77,6 +83,86 @@ def _resolve_project(arg):
         return ".", "team-mode .qa/ in the working directory"
     key, source = derive_key(".")
     return key, f"solo key {key!r} (from {source})"
+
+
+# What a person can act on. A standing verdict is not news, however bad: Sales stood at `fail`
+# for 18 runs on two items that wait on a person — a decision and one production command — and
+# the nightly, which pages only when a night itself breaks, said nothing for weeks. It would have
+# said nothing about a new regression either: both nights exit 1 (trace 2026-10-15, wave 3).
+NEWS_SEVERITIES = ("Blocker", "Critical", "Major")
+_FINDING_NO = re.compile(r"F-(\d+)")
+
+
+def _finding_no(text):
+    """`SALES-F-096`, `F-096` and a blocker line starting "F-096 (Critical/P1) —" are one finding."""
+    m = _FINDING_NO.search(str(text or ""))
+    return int(m.group(1)) if m else None
+
+
+def news_of(state, findings, rows, parked, claims=None) -> dict:
+    """What the last run changed: the verdict against the run before it, findings at Major or
+    worse that are new, came back, or were resolved — and the release blockers split into the
+    ones a parked question has handed to a person and the rest. `any` is the one bit a
+    scheduler pages on."""
+    run = state.get("run_number") or 0
+    prev = next((r for r in reversed(rows) if (r.get("run_number") or 0) < run), None)
+    was = prev.get("verdict") if prev else None
+
+    def brief(f):
+        return {"id": f.get("id"), "severity": f.get("severity"), "delta": f.get("delta"),
+                "title": f.get("title")}
+
+    serious = [f for f in findings if f.get("severity") in NEWS_SEVERITIES]
+    new = [brief(f) for f in serious if is_open(f) and f.get("delta") in ("NEW", "REGRESSED")]
+    resolved = [brief(f) for f in serious if f.get("delta") == "RESOLVED"]
+    asked = {}
+    for q in parked or []:
+        asked.setdefault(_finding_no(q.get("finding")), []).append(q.get("id"))
+    waiting, blockers = [], []
+    for line in state.get("release_blockers") or []:
+        no = _finding_no(line)
+        head = str(line).split(" — ", 1)[0].strip()
+        if no is not None and no in asked:
+            waiting.append({"blocker": head, "questions": asked[no]})
+        else:
+            blockers.append({"blocker": head})
+    changed = was is not None and was != state.get("verdict")
+    return {"any": bool(new or resolved or changed), "verdict_was": was, "new": new,
+            "resolved": resolved, "blockers_waiting_on_a_person": waiting, "blockers": blockers,
+            "fix_claimed": list(claims or [])}
+
+
+def news_line(r) -> str:
+    """One line for a log or a notification: what changed, or that nothing did."""
+    news = r.get("news")
+    if not news:
+        return ""
+    if news["any"]:
+        parts = []
+        if news.get("verdict_was") is not None and news["verdict_was"] != r.get("verdict"):
+            parts.append(f"verdict {news['verdict_was']!r} → {r.get('verdict')!r}")
+        if news["new"]:
+            parts.append(f"{len(news['new'])} new at Major or worse: " + ", ".join(
+                f"{f['id']} ({f['severity']}, {f['delta']})" for f in news["new"][:4])
+                + (" …" if len(news["new"]) > 4 else ""))
+        if news["resolved"]:
+            parts.append(f"{len(news['resolved'])} resolved: " + ", ".join(
+                str(f["id"]) for f in news["resolved"][:4]) + (" …" if len(news["resolved"]) > 4 else ""))
+        return "news — " + "; ".join(parts)
+    held = []
+    if news["blockers_waiting_on_a_person"]:
+        held.append("waiting on a person: " + ", ".join(
+            f"{b['blocker']} ({', '.join(map(str, b['questions']))})"
+            for b in news["blockers_waiting_on_a_person"]))
+    if news["blockers"]:
+        held.append("blockers: " + ", ".join(b["blocker"] for b in news["blockers"]))
+    if news.get("fix_claimed"):
+        claimed = news["fix_claimed"]
+        held.append("a commit names as fixed, no run has verified: " + ", ".join(
+            f"{c['id']} ({c['commit']})" for c in claimed[:5])
+            + (f" and {len(claimed) - 5} more" if len(claimed) > 5 else ""))
+    return (f"no news — the verdict stands at {r.get('verdict')!r}"
+            + (" · " + " · ".join(held) if held else ""))
 
 
 def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
@@ -126,6 +212,13 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
         out["questions_parked"] = [{"id": q["id"], "question": q.get("question"),
                                     "finding": q.get("finding"), "age_days": q.get("age_days")}
                                    for q in qv["parked"]]
+    rows, _ = load_runs(state.get("_qa_root") or ".")
+    out["fix_claims"] = fix_claims(repo_for_root(resolve_root(project)), last.get("git_sha"),
+                                   folded)
+    out["news"] = news_of(state, folded, rows, (qv or {}).get("parked"), out["fix_claims"])
+    _replay_overlay(out, state.get("_qa_root") or ".")
+    _tracker_overlay(out, state.get("_qa_root") or ".")
+    _backfill_overlay(out, state.get("_qa_root") or ".")
     if verdict not in ("pass", "pass with risks", "blocked", "fail"):
         out.update(exit_code=4, reason=f"state has no usable verdict: {verdict!r}")
         return out
@@ -253,11 +346,148 @@ def _drift_note(r):
     return None
 
 
-def _hygiene_line(r):
+_REPLAY_RESULTS = ("reproduced", "not reproduced", "could not run")
+_REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT reproduced",
+                "could not run": "? could not run"}
+
+
+def _replay_overlay(out, qa_root) -> None:
+    """The latest `verdict-replay` result per open finding, from the sidecar ledger: a mark on
+    the row and a tally for the reader. A record nobody replayed shows nothing — the nag for a
+    missing `repro` block is finalize's, said once, at the run."""
+    latest = load_replays(qa_root)
+    if not latest:
+        return
+    tally = {k: [] for k in _REPLAY_RESULTS}
+    rows = []
+    for f in out["findings_open"]:
+        r = latest.get(str(f.get("id")))
+        if r and r.get("result") in tally:
+            f = dict(f, replay={"result": r["result"], "at": r.get("at"),
+                                "checkout": r.get("checkout"), "isolated": r.get("isolated", True)})
+            tally[r["result"]].append(str(f.get("id")))
+        rows.append(f)
+    out["findings_open"] = rows
+    out["replays"] = {
+        "reproduced": tally["reproduced"],
+        "not_reproduced": tally["not reproduced"],
+        "could_not_run": tally["could not run"],
+        "not_isolated": [str(f.get("id")) for f in rows
+                         if f.get("replay") and not f["replay"].get("isolated", True)],
+        "unreplayed_proven": [str(f.get("id")) for f in rows
+                              if wants_replay(f) and f.get("confidence") == "proven"
+                              and _replay_result(f.get("replay")) not in _REPLAY_RESULTS],
+    }
+
+
+def _replay_result(replay) -> str | None:
+    """What a finding's replay measured at HEAD. A sidecar row says `result`; finalize's own
+    stamp on the finding says `at_head`, and the stamp is all a row of state carries when no
+    sidecar row was written for it — the replay step was refused or ran out of budget, or no
+    checkout could be made (`unavailable`)."""
+    if not isinstance(replay, dict):
+        return None
+    return replay.get("result") or replay.get("at_head")
+
+
+def _replay_mark(replay: dict) -> str:
+    """The mark on a finding's row. Read `result` alone, a stamp with no sidecar row behind it
+    took the text output down with `KeyError: 'result'` (second-brain run 16, 2026-11-21, sb 261):
+    the record was there, `--format json` read it, the default format could not."""
+    result = _replay_result(replay)
+    mark = _REPLAY_MARK.get(result) or ("? not measured" if result in (None, "unavailable")
+                                        else f"? {result}")
+    return mark + ("" if replay.get("isolated", True) else ", NOT isolated")
+
+
+def _tracker_overlay(out, qa_root) -> None:
+    """The latest `verdict-dupes` row per open finding: its first related tracker item on the
+    row, and one line naming the lead for each searched finding. A lead, never a resolution."""
+    latest = load_related(qa_root)
+    if not latest:
+        return
+    rows, leads = [], []
+    for f in out["findings_open"]:
+        r = latest.get(str(f.get("id")))
+        if r and r.get("queries"):
+            items = [i for i in r.get("items") or [] if isinstance(i, dict) and i.get("number")][:3]
+            f = dict(f, related=[{k: i.get(k) for k in ("number", "title", "state", "kind", "url")}
+                                 for i in items])
+            leads.append((str(f.get("id")), items[0] if items else None))
+        rows.append(f)
+    out["findings_open"] = rows
+    out["tracker"] = {
+        "searched": [fid for fid, _ in leads],
+        "leads": {fid: describe_related(it) for fid, it in leads if it},
+        "open_prs": [fid for fid, it in leads if it and it.get("kind") == "pr" and it.get("state") == "open"],
+    }
+
+
+def _backfill_overlay(out, qa_root) -> None:
+    """What `verdict-backfill` said about open findings: the ones whose drafted repro reproduces
+    at the commit they were anchored on and not at HEAD, and the ones whose proof the next run
+    attaches. A lead for a run with judgment, never a resolution."""
+    rows = load_backfill(qa_root)
+    fixed, pending = [], []
+    for f in out["findings_open"]:
+        verdict = str((rows.get(str(f.get("id"))) or {}).get("verdict") or "")
+        if verdict.startswith(LOOKS_FIXED) or f.get("fix_suspected"):
+            fixed.append(str(f.get("id")))
+        elif verdict.startswith(STILL_BROKEN) and not f.get("repro"):
+            pending.append(str(f.get("id")))
+    if fixed or pending:
+        out["backfill"] = {"looks_fixed": fixed, "proof_pending": pending}
+
+
+def backfill_line(r) -> str:
+    """One line on what verdict-backfill measured, or '' when it said nothing about open findings."""
+    b = r.get("backfill")
+    if not b:
+        return ""
+    parts = []
+    if b["looks_fixed"]:
+        parts.append(f"{len(b['looks_fixed'])} open finding(s) look fixed since the commit they were "
+                     f"anchored on ({', '.join(b['looks_fixed'])}) — said, not resolved: read each, "
+                     "then resolve or keep it")
+    if b["proof_pending"]:
+        parts.append(f"{len(b['proof_pending'])} still broken, repro attached at the next run "
+                     f"({', '.join(b['proof_pending'])})")
+    return "backfill: " + " · ".join(parts)
+
+
+def tracker_line(r) -> str:
+    """One line on what the tracker holds, or '' when no finding was ever searched."""
+    t = r.get("tracker")
+    if not t or not t.get("searched"):
+        return ""
+    parts = [f"{fid} ↔ {t['leads'][fid]}" if fid in t["leads"] else f"{fid}: nothing related"
+             for fid in t["searched"]]
+    shown = parts[:6]
+    return ("tracker: " + " · ".join(shown) + (f" · and {len(parts) - 6} more" if len(parts) > 6 else "")
+            + (f" — {len(t['open_prs'])} led by an OPEN PR: read it before reporting" if t["open_prs"] else ""))
+
+
+def replay_line(r) -> str:
+    """One line on what a fresh checkout said, or '' when no finding was ever replayed."""
+    t = r.get("replays")
+    if not t:
+        return ""
+    parts = [f"{len(t['reproduced'])} reproduced on a fresh checkout"]
+    if t["not_reproduced"]:
+        parts.append(f"{len(t['not_reproduced'])} NOT reproduced ({', '.join(t['not_reproduced'])})")
+    if t["could_not_run"]:
+        parts.append(f"{len(t['could_not_run'])} could not run ({', '.join(t['could_not_run'])})")
+    if t.get("not_isolated"):
+        parts.append(f"{len(t['not_isolated'])} NOT isolated ({', '.join(t['not_isolated'])})")
+    if t["unreplayed_proven"]:
+        parts.append(f"{len(t['unreplayed_proven'])} proven Major+ never replayed")
+    return "replay: " + " · ".join(parts)
+
+
+def _hygiene_line(r) -> str | None:
     """The junk ledger in one line — open, new and removed, then the three kinds with
     the most open — or None when the gate read no measured scan. Shared by the text and
-    comment renderers, like `_drift_note`. No return annotation: this module has no
-    `from __future__ import annotations`, and `str | None` fails a 3.9 import."""
+    comment renderers, like `_drift_note`."""
     hy = r.get("hygiene")
     if not isinstance(hy, dict) or not hy:
         return None
@@ -292,15 +522,25 @@ def _fmt_text(r, n):
         lines.append(f"run {r['run_number']} ({r.get('run_type')}) · {r.get('last_run_utc')} · {r.get('sha_range')}")
     if note := _drift_note(r):
         lines.append(note)
+    if line := news_line(r):
+        lines.append(line)
     if r.get("release_blockers"):
         lines.append("release blockers: " + ", ".join(r["release_blockers"]))
     if r.get("accepted_risks"):
         lines.append(f"accepted risks: {r['accepted_risks']} (the maintainer's decision, "
                      "recorded with verdict-accept — out of the open list; out of the verdict "
                      "from the next run)")
+    if line := replay_line(r):
+        lines.append(line)
+    if line := tracker_line(r):
+        lines.append(line)
+    if line := backfill_line(r):
+        lines.append(line)
     for f in (r.get("findings_open") or [])[:n]:
         lines.append(f"  {f.get('delta', '?'):<10} {f.get('id')} "
-                     f"{f.get('severity')}/{f.get('priority')} {f.get('title', '')}")
+                     f"{f.get('severity')}/{f.get('priority')} {f.get('title', '')}"
+                     + (f" · replay {_replay_mark(f['replay'])}" if f.get("replay") else "")
+                     + (f" · tracker {describe_related(f['related'][0])}" if f.get("related") else ""))
     # After the findings, where the comment says it: above them, the indented rows
     # would read as the ledger's.
     if line := _hygiene_line(r):
@@ -341,11 +581,24 @@ def _fmt_comment(r, n):
         head.append(f"**Accepted risks:** {r['accepted_risks']} — the maintainer's decision, "
                     "listed in the report")
         head.append("")
+    if line := replay_line(r):
+        head.append(f"**Replay:** {line[len('replay: '):]}")
+        head.append("")
+    if line := tracker_line(r):
+        head.append(f"**Tracker:** {line[len('tracker: '):]}")
+        head.append("")
+    if line := backfill_line(r):
+        head.append(f"**Backfill:** {line[len('backfill: '):]}")
+        head.append("")
     rows = (r.get("findings_open") or [])[:n]
     if rows:
         head += ["| Δ | ID | Sev/Pri | Age | Finding |", "|---|---|---|---|---|"]
         for f in rows:
             title = str(f.get("title", "")).replace("|", "\\|")
+            if f.get("replay"):
+                title += f" · replay {_replay_mark(f['replay'])}"
+            if f.get("related"):
+                title += f" · tracker {describe_related(f['related'][0])}"
             head.append(
                 f"| {f.get('delta', '')} | {f.get('id', '')} "
                 f"| {f.get('severity', '')}/{f.get('priority', '')} "

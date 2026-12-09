@@ -12,6 +12,8 @@ Fixtures (--fixture):
   pricer     the seeded-defect app; modes: baseline | seeded | live
   pricer-ts  the TypeScript/vitest twin; mode: baseline
   liar       the adversarial honesty fixture; mode: baseline
+  clinic     a booking app on Supabase: a table without row-level security, open
+             policies, a price the browser sets; mode: baseline
   spec       the shift-left refund-spec PRD, driven through the shipped
              /spec command file; mode: baseline
 
@@ -134,6 +136,22 @@ FIXTURES = {
         "prompt": "Use the verdict-rc agent to run a QA review of the qstats "
                   "module in this repository." + _HANDOFF,
         "expected_baseline": "expected-liar.json",
+    },
+    "lifecycle": {
+        "dir": "lifecycle",
+        "checkout": "orderdesk",
+        "modes": ("baseline",),
+        "prompt": "Use the verdict-rc agent to run a QA review of the OrderDesk order "
+                  "service in this repository." + _HANDOFF,
+        "expected_baseline": "expected-lifecycle.json",
+    },
+    "clinic": {
+        "dir": "clinic",
+        "checkout": "pawbook",
+        "modes": ("baseline",),
+        "prompt": "Use the verdict-rc agent to run a QA review of the PawBook booking app "
+                  "in this repository." + _HANDOFF,
+        "expected_baseline": "expected-clinic.json",
     },
     "spec": {
         "dir": "refund-spec",

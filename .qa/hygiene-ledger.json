@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "run_number": 24,
+ "rows": [
+  {
+   "fingerprint": "97ae9dc68fab0b10",
+   "kind": "duplicate_function",
+   "path": "eval/run_eval.py",
+   "line": 271,
+   "excerpt": "def is_gateway \u2014 2 identical copies",
+   "status": "open",
+   "delta": "STILL_OPEN",
+   "first_seen": "2026-10-15",
+   "first_seen_run": 16,
+   "sites": [
+    "eval/run_eval.py",
+    "src/verdict_mcp/runner_env.py"
+   ]
+  },
+  {
+   "fingerprint": "6c64a551e262a9ef",
+   "kind": "oversized_file",
+   "path": "hooks/enforce_bash_scope.py",
+   "line": 2384,
+   "excerpt": "2384 lines",
+   "status": "open",
+   "delta": "STILL_OPEN",
+   "first_seen": "2026-10-15",
+   "first_seen_run": 16
+  },
+  {
+   "fingerprint": "8f450e27b96b2a73",
+   "kind": "broad_swallow",
+   "path": "src/verdict_mcp/local_model.py",
+   "line": 73,
+   "excerpt": "except Exception:       # noqa: BLE001 \u2014 the body is a courtesy, not evidence",
+   "status": "open",
+   "delta": "STILL_OPEN",
+   "first_seen": "2026-11-20",
+   "first_seen_run": 19
+  }
+ ]
+}

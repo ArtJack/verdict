@@ -1,5 +1,6 @@
 ---
 name: verdict-release-risk
+user-invocable: false
 description: Run a measured, skeptical QA pass on a repository and produce a release verdict you can defend — evidence-cited findings, a stated not-tested list, baseline → delta memory. Use before a merge or release, after a feature lands, or for a scheduled QA run. Reports and specifies; never fixes.
 ---
 
@@ -55,7 +56,9 @@ is `blocked` — say so and stop.
    `isolation_check`, `release_blockers`, `not_tested` (non-empty on any pass — an empty
    list claims total coverage), `verified_intact`, `next_run_focus`, `flaky_quarantine`
    (every entry with an expiry), `questions` for a person (`question`, `finding`,
-   `context`), and `prose` (`scope`, `risks`, `fix_order`, `notes`).
+   `context`), and `prose` (`summary`, `scope`, `risks`, `fix_order`, `notes`). The report
+   opens with `summary`, for the app's owner: what to fix first, in plain words, with none
+   of the tool's own labels or field names (finalize refuses them there).
 6. **Finalize.** `verdict-finalize --qa-root <root> --judgment <root>/judgment.json`
    validates the judgment and refuses what breaks the contract — fix the judgment, not the
    check — then computes hashes, ages, deltas (`NEW` · `STILL_OPEN` · `RESOLVED` ·
@@ -70,7 +73,9 @@ is `blocked` — say so and stop.
 Critical caps at `pass with risks`; `pass` needs zero open Criticals **and** a stated
 not-tested list; `blocked` is a legitimate outcome — use it when you could not verify.
 `Major` means the fix belongs in today's work; when torn, pick the lower severity and say
-what evidence would raise it. Then a numbered fix order that accounts for dependencies.
+what evidence would raise it. Money the code gets wrong is `Critical` at any size; not
+knowing whether it is charged yet sets the priority, never the severity. Then a numbered
+fix order that accounts for dependencies.
 
 ## Hand off in ten lines
 

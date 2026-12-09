@@ -41,6 +41,17 @@ VERDICT_STRICT=1 claude -p "/verdict:run" \
   audit. In team mode (`.qa/` committed) the state travels with the repo; in
   solo mode it lives in `$VERDICT_HOME` on the box.
 
+**`verdict-run` measures before the tester starts (0.91.1).** The tester's first command is
+`verdict-facts`, run as a Bash call that ends at 10 minutes; a large suite under coverage plus
+the assertion-gap census does not fit, and a census cut short leaves the lines it never reached
+unmeasured. So `verdict-run` runs `verdict-facts` itself first — outside any Claude Code session,
+with the census's whole budget — and passes the commit it measured as
+`VERDICT_FACTS_PREMEASURED`; the tester's own `verdict-facts` adopts those facts for the same
+HEAD and range (and claims the run marker for its session, which the stop hook and the bill
+read). A measurement that fails is said, and the tester measures as before. `--no-premeasure`
+restores the old order. An asked run also gets the census by default
+(`VERDICT_ASSERTION_GAPS=on`) unless the profile says `assertion_gaps: off`.
+
 **Make the runner session-limit aware.** A subscription window exhausted by daytime work
 will kill the nightly run mid-flight — the CLI prints `You've hit your session limit ·
 resets <time>` and exits non-zero, and the gate then correctly refuses the stale state
@@ -151,6 +162,30 @@ Exit codes: `0` pass · `1` fail · `3` blocked · `4` never ran · `5` stale ·
 `6` hand-written. `4`, `5` and `6` are the interesting ones for a scheduler —
 they mean the *run* broke, not the code.
 
+**What changed, not just what stands.** A `fail` that stands for weeks exits `1` every night,
+and so does a new regression under it, so the exit code cannot tell a scheduler which night
+deserves a person. `verdict-run` and `verdict-gate` say it in one line (0.90.10):
+
+```text
+verdict-run: no news — the verdict stands at 'fail' · waiting on a person: F-144 (Critical/P1) (SALES-Q-14) · blockers: F-096 (Critical/P1)
+verdict-run: news — 1 new at Major or worse: SALES-F-170 (Critical, NEW)
+verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 75 recorded (suite fail (1 failed) · types pass)
+verdict-run: news — HEAD unchanged since run 17, and gate suite: pass → fail (1 failed)
+```
+
+News is a verdict that moved against the run before it, or a finding at Major or worse that
+is new, came back, or was resolved. A release blocker whose finding a parked question has
+handed to a person is listed apart from the rest, because no code change will clear it.
+`verdict-gate --format json` carries the same as `news` (`any` is the one bit to page on).
+Page on `^verdict-run: news — `, and stay quiet on the rest.
+
+The standing line also names the open findings that a commit in the measured code claims to
+fix — its subject names the id, as in `census: … (F-113) (#330)` — on or after the day the
+finding was first seen. A claim is a lead for the next run, not a resolution: a fix that
+needs a person to run a command, or a guard nothing triggers yet, is rightly still open.
+Commits that touch only the QA root are the record's own and claim nothing.
+`verdict-gate --format json` lists them as `fix_claims`.
+
 `--require-harness` is what keeps an unattended run honest. It checks four traces that only
 `verdict-facts` / `verdict-finalize` leave: facts measured *for this run* (a stale
 `facts.json` from an earlier one does not count), a judgment file, a computed state, and a
@@ -232,7 +267,19 @@ test-id set is unchanged and no quarantine is due, the runner finalizes a **swee
 previous verdict carried by id, `run_type: sweep`, `last_run.model: none`, the run number
 advanced so the gate's freshness reads true — and spends nothing. Any condition failing is
 printed as the reason, and the model runs as usual. The conditions are the harness's own
-measurements (`docs/state-schema.md`, "The model-free night").
+measurements (`docs/state-schema.md`, "The model-free night"). One of them looks back: a
+gate that did not pass in the last run and passes now blocks the sweep, so a `fail` a red
+suite shaped is judged again rather than carried (0.96.2).
+
+On a night whose HEAD has **not** moved, the sweep re-runs the profile's gates before it
+repeats the standing verdict (0.96.2; `verdict-facts --gates-only`, which writes nothing in
+the QA root). The exact-sha skip ran nothing, so it could not see what changes without a
+commit: a test that fails after a date, an expiring fixture, a dependency resolved afresh.
+When every gate ends as the record says — the same result, and for a red gate the same
+number of failed and erroring tests — the verdict is repeated, and the `no news` line names
+the gates it measured. Any difference is printed as `news —` and the night runs the way a
+moved HEAD does. A profile that names no gate leaves nothing to run again, and the line says
+the verdict was repeated unmeasured. A bare `--skip-unchanged` still runs nothing.
 
 ```
 verdict-run myapp --skip-unless-drift --max-age-hours 26 --fail-on risks
@@ -246,7 +293,7 @@ instead of reaching for the expensive model.
 
 ```
 verdict-run myapp --on-drift local \
-  --local-env-file ~/.config/verdict-gateway.env --local-model qwen3
+  --local-env-file ~/.config/verdict-gateway.env --local-model chat
 ```
 
 `--on-drift local` and `--on-drift none` both imply `--skip-unless-drift`, and **neither can
@@ -255,7 +302,8 @@ order:
 
 | Condition, all harness-measured | What runs | State written | Exit |
 |---|---|---|---|
-| HEAD unchanged, no quarantine due | nothing; the standing verdict is re-gated | none | the gate's |
+| HEAD unchanged, no quarantine due, every gate ends as recorded | the profile's gates, then the standing verdict is re-gated | none | the gate's |
+| HEAD unchanged, a gate does not end as recorded | as for a moved HEAD, below; a `news —` line names the gate | as below | as below |
 | HEAD moved, nothing a finding cites | the model-free sweep | run advances, `model: none` | the gate's |
 | the sweep is blocked, the gateway answers | `verdict-local --delta` | `last_run.engine: verdict-local` and its counters | the gate's |
 | the sweep is blocked, the gateway is down | nothing at all | none | 5, loud |
@@ -334,6 +382,22 @@ you want: a nightly should not eat the allowance you are using to work, and some
 would rather it never left the building at all. `verdict-run --env-file <path>` merges a
 `KEY=VALUE` file into the run's environment, so the choice lives in a file you own
 (`chmod 600`) instead of in a command line, a crontab, or a log.
+
+Since 0.90.3 the child session does **not** inherit the operator's whole environment — a
+night under `--dangerously-skip-permissions` would otherwise hand the tester every token
+and MCP server the shell holds. It receives an allowlist (`PATH`, `HOME`, locale, temp,
+proxies and CAs, and the `CLAUDE_*`/`ANTHROPIC_*`/`VERDICT_*` families), plus whatever
+`--env-file` merged in. If a project's gates need another variable from the ambient
+environment — a private index URL, a cache root — name it with `--env-passthrough NAME`
+(repeatable); `--strict-mcp-config` is always set, so a profile that wants a user-scope MCP
+server names it with `--mcp-config`.
+
+**The tester's shell is bash.** The CLI runs the tester's Bash calls in the login shell, and
+on a Mac that is zsh, while the tester writes bash. zsh reads a word that starts with `=` as a
+command lookup, so `cat a; echo =====; cat b` stops at the separator with "not found", and `b`
+is never shown. One asked run lost half of 3 of its first 53 calls that way. So `verdict-run`
+sets `CLAUDE_CODE_SHELL` to the first bash it finds, on the session's `PATH` and then in
+`/bin`, and prints which one. An operator who sets `CLAUDE_CODE_SHELL` keeps their choice.
 
 **A dedicated account.** Sign it in once, into its own configuration directory:
 

@@ -2,7 +2,12 @@
 
 Location: `<qa-root>/state.json`. The QA root is `<repo>/.qa/` (team mode) or
 `$VERDICT_HOME/<project-key>/` (solo mode; `VERDICT_HOME` defaults to `~/.claude/verdict`,
-and the key derivation is specified in [project-key.md](project-key.md)). Rules: **preserve
+and the key derivation is specified in [project-key.md](project-key.md)). An explicit
+`--qa-root` may also name a directory outside any checkout — a throwaway root for a branch
+gate. Those are the only three places: since 0.90.3 every writer refuses a root that resolves
+anywhere else inside a git checkout (the harness would write among the code), and a root whose
+own entries, `reports/` or `findings/` hold a symlink, a junction or a hard-linked file (a
+write through a link is a write somewhere else). Rules: **preserve
 unknown keys on update**; bump `schema_version` only on structural change, and say so in
 the report; every timestamp is measured with `date -u +%Y-%m-%dT%H:%M:%SZ` at write time,
 never composed from memory.
@@ -85,11 +90,11 @@ here.
 | `project` | yes | Project key: repo directory name, lowercase, exactly |
 | `schema_version` | yes | Integer; this document describes v1 |
 | `run_type` | yes | `baseline` · `delta` · `re-baseline` — a strict enum, because consumers switch on it |
-| `run_label` | no | Free text describing *this* run when the type alone is too coarse ("merge gate re-gate", "claim verification"). Introduced when a production run smuggled the description into `run_type` and broke every consumer that read it |
+| `run_label` | no | Free text describing *this* run when the type alone is too coarse ("merge gate re-gate", "claim verification"). Introduced when a production run smuggled the description into `run_type` and broke every consumer that read it. A run's own: never carried into the next run (0.90.7). A gate in a root of its own (a range given, no previous state) is labelled by `verdict-facts` — "Gate over BASE..HEAD, in a root of its own: …" — so it does not read as a baseline of the repository; a judgment's own label wins (0.90.8) |
 | `run_number` | yes | Monotonic counter |
 | `last_run` | yes | `timestamp_utc`, `git_sha`, `sha_range`, `report` at minimum. `model` appears when the launcher exported `VERDICT_MODEL` (verdict-run does): the model that signed the verdict, measured rather than remembered. `engine` and `local` appear when a second engine answered — see "A second engine" below |
 | `isolation_check` | yes | Result of the profile's isolation check (§0) |
-| `gates` | yes | One entry per gate actually run: command, summary line, exit code, and `duration_s` (optional but required to make the week-over-week duration gate measurable) |
+| `gates` | yes | One entry per gate actually run: command, summary line, exit code, and `duration_s` (optional but required to make the week-over-week duration gate measurable). `result` is `pass` (exit 0), `fail`, or `unavailable` when the command could not start (exit 126, 127 or 9009): the environment lacked something, nothing the gate checks was measured, and an `unavailable` field says so. It is never read as a failing test |
 | `tests` | yes | Collected/passed/skipped/failed counts (plus optional `duration_s`) — a silent drop in `collected` is a finding |
 | `flaky_quarantine[]` | yes | `{test_id, first_seen, fail_count, run_count, quarantined_until}` — expiry is mandatory |
 | `findings[]` | yes | `{id, hash, first_seen, status, delta, age_days, title, severity, priority, failure_classification, confidence, evidence[]}` — `failure_classification` holds the §3 value for any finding about a failing/erroring/skipped/nondeterministic test, `null` for pure design findings; machine consumers (the eval scorer, the gate) read the field, not the prose |
@@ -99,6 +104,12 @@ here.
 | `findings[].outcome_reason` | computed | The sentence explaining the outcome, so a reader can audit the tally without re-deriving it |
 | `findings[].accepted` | on `accepted` | `{by, on, citation, reason}` — the maintainer's decision to accept the risk, copied from `accepted.json` by `verdict-finalize`. `status: accepted` (delta `ACCEPTED`) is the one status a judgment may not write: it closes the finding for the open counts and the release blockers, lists it under **Accepted risks** in the report, and settles it `confirmed` on the maintainer's word. A revoked acceptance reopens the finding at the next run with `accepted_revoked` on it |
 | `calibration` | computed | The track record block: `by_confidence` and `by_proof_method` counts over every finding the project ever filed, with `precision` present only once a bucket reaches `min_sample` (30) settled outcomes. Rendered into the report as **Track record** |
+| `findings[].fix_breaks_tests` | no | How many tests that pass at HEAD fail under the counterfactual fix (0.90.11). Above 0, finalize marks the finding `contract_dispute: true`, caps Blocker/Critical at Major (`severity_was` keeps the filed level), drops it from the release blockers and parks a question for the maintainer; a `fail` that rested on it alone becomes `pass with risks` with `verdict_rule.rule: contract dispute`. Inside a money or security gate's own range the money rule keeps precedence. `contract_rule: off` in the profile disables it |
+| `findings[].repro` | no | `{command, cwd?, expect?}` — the finding as a command a stranger can run (0.90.12). `verdict-replay <key>` runs it on a detached worktree at HEAD with the fresh tree first on `PYTHONPATH`, `cwd` is `repo` (default), `qa_root` or a relative path inside the checkout, and `expect` is any of `exit` (int), `stdout_contains`, `stderr_contains` — what the defect produces; absent, exit 0 is the bar. Malformed is refused by the validator; absent on a proven Major+ finding is said once by finalize. Results live in `replays.jsonl`, never in this file |
+| `findings[].replay` | computed | The harness's own run of the finding's `repro` (0.91.0): `{command, previous_sha, at_head, at_previous, checks_head, checks_previous, isolated?}`, each reading `reproduced` · `not reproduced` · `could not run` · `unavailable` (`at_previous` is `null` for a finding first filed this run). `verdict-facts` measures every open finding the previous record carried that has a `repro`, Major+ first (0.93.0; before, Major+ only), at HEAD and at the previous commit; `verdict-finalize` measures the ones filed this run, at HEAD. `at_head: reproduced` refuses a resolution, claimed or by silence; `at_previous: reproduced` with `at_head: not reproduced` verifies a claimed fix and resolves a finding nobody re-reported (`resolved_by: measurement (repro)`, `fix_verified`, `fixed_at`, an evidence line, outcome `confirmed`/`measured`). A new Major+ finding filed `proven` whose repro did not reproduce is refused with the check that failed; a Minor-or-lower one is stamped and named, and the run stands (a capped run refused near its cap writes no state); `isolated: false` or `could not run` is silence |
+| `findings[].resolved_by` | computed | `measurement (repro)` when the harness, not the tester, resolved it |
+| `read_first` | computed | facts' ranking (top 10) and how the run accounted for it (0.91.0): `{basis, items, cited, declared_untested, unaccounted}` — a ranked function is `cited` when an open or resolved finding names its file (anchors or evidence) and its function name, `declared_untested` when `not_tested` names it, else `unaccounted`. finalize prints the unaccounted ones; the report renders **Read first**. The third question of the Opus check, answered without a model |
+| `assertion_gaps_accounting` | computed | When the census found survivors (0.91.1): `{functions, cited, declared_untested, unaccounted}` over the survivor functions, accounted like `read_first`. finalize prints the unaccounted ones, and under `repro_rule: on` refuses an agent's run until each is cited by a finding or named in `not_tested` (the local engine's runs are told, never refused) |
 | `findings[].root_cause` | no | The §3.5 chain when one was established: `{mechanism, origin, class{pattern, sites[]}, trigger, latent_condition, fix_location, proof{method, evidence}, confidence}`. `proof.method` is `counterfactual` · `differential` · `archaeology` · `reading`; `fix_location` is `code` · `test` · `spec` · `environment` · `process`; `confidence` is `proven` · `hypothesis`. Carrying it forward means the next run inherits the diagnosis instead of re-deriving it |
 | `findings[].source` · `findings[].hygiene` | computed | `source: "hygiene"` marks a finding the harness filed from the hygiene scan (0.91.0): a live credential in the source, a committed secrets file, a client-side variable named as a secret, open database rules, a debugger statement. `hygiene: {kind, fingerprint, path, identity}` (plus `variable` for a client-side secret, and `sites`, every file that reads it) says what it is; `identity` — the fingerprint, or the variable's name for a client-side secret — keeps one id across runs, and one that comes back after its fix is `REGRESSED` under that id, through the outcome ledger's `hygiene_identity`. Re-measured on every run and resolved only on evidence — every file it lives in was read by this run's scan without it, or is gone from the tree (`carried_forward: "no longer detected at <sha>"`); anything else carries it open. Never resolved by the tester's silence, excluded from the tester's calibration, refused in a judgment, and resolved by `hygiene: off` in the profile. An open Critical caps `pass` at `pass with risks` (`hygiene.verdict_capped`). The report says the scan measures it, not that no `verification_test` was declared |
 | `hygiene` | computed | The junk ledger (tier 2), kept by `verdict-finalize` (0.91.0): `{status: measured, scope, measured_at_run, summary, preview, rows_file, leads}`. `scope` is the scan's (`files`, `capped`, `file_cap`, `failed`, `failed_paths` ≤20, `rls_unread`). `summary` is `{open, new, resolved, first_inventory, capped, by_kind{<kind>: {open, new, resolved}}}` — `capped` when there were more than 5,000 rows: the ledger file keeps 5,000, those with a history first, so `open` stays exact but `new` and `resolved` do not (a dropped row still there is counted new again the next run, and one that went is never counted removed); the report and the gate put "(capped)" on the new count — plus when set: `carried` (rows kept open, not removed, because nothing this run read proves them gone), `partial` (some files could not be read, and nothing in them resolves), `tier2_unread` (this run's rows could not be read from `hygiene-items.json`: which rows are new or removed is not known — `new` and `resolved` read 0 and count nothing, last run's rows are carried, and `open` is the scan's own count), `prior_unread` (last run's rows could not be read: nothing is carried forward and every row reads as `NEW`, so `new` and `resolved` count nothing). Under either of the last two the report, the gate and the run history say new and removed were not measured. `preview` holds the ten oldest open rows and the first ten new ones, `{fingerprint, kind, path, line, excerpt, first_seen, delta}`. `leads: {handed, followed}` counts the tier-3 leads, and those a finding of the tester's cites within five lines. The rows — `{fingerprint, kind, path, line, excerpt, status, delta, first_seen, first_seen_run}`, with `sites` and `carried_forward` where they apply, and a row resolved this run kept for one run with `resolved_on`, `resolved_at_run`, `resolved_sha` — go to `<qa-root>/hygiene-ledger.json` (`{schema: 1, run_number, rows}`), written once the state is accepted and read back only as the previous state's own (its `run_number` matches); a file that cannot be written leaves them here, with `rows_note` saying why. `verdict_capped: {from, to, by}` records a `pass` capped over an open Critical the scan filed; `ignored_judgment_ids`, the hygiene findings a judgment named and merge ignored. `{status: unavailable, reason}` when nothing was measured — last run's open rows are then carried, never dropped (`summary.carried`, `carried_from_run`). Junk is never a finding and never changes the verdict. Rendered as **Hygiene** in the report, and one line in the gate's text and PR comment |
@@ -120,6 +131,8 @@ here.
 | `evidence_drift` | measured | Copied from facts: where the previous state's anchors are now — per open finding, per accepted finding, per verified-intact item — `unchanged` · `moved` (with `now_line`) · `changed` · `missing` · `unresolvable`, with `summary.drifted_findings` / `drifted_accepted` / `drifted_intact`. `status: unavailable` when the previous state carried no anchors |
 | `release_blockers` | yes | Concrete blockers, or empty |
 | `not_tested` | yes | What was consciously not covered — a silent skip is a reporting failure. Must be **non-empty on `pass` and `pass with risks`**: an empty list claims total coverage, which almost no run can say honestly |
+| `basis[]` | no | The test basis (0.96.0): one row per stated rule the run tested against — `{id?, source, requirement, status, finding \| how}`, `status` one of `finding` (names its finding id) · `intact` · `not_tested` · `question` (each of the last three says `how`: how it was checked, why not, or what was asked). Taken from the README, the docs, the profile or a spec; a delta lists the rules its range can touch. A row with no status, or any other, is **refused at finalize**: an open row is a rule nobody tested and nobody said so. `[]` says the run found no stated rule. Run-scoped: never carried into the next run. The report renders **Test basis**; absent, it says "not recorded" — never a clean empty list |
+| `attacks[]` | no | The failure patterns the run looked for (0.96.0): `{attack, status, how, finding?}`, `status` one of `probed` (tried it; names the finding when it found one) · `ruled_out` (not in play here, and why) · `not_reached` (in play, never tried). On an app that signs people in or stores their data, the agent's §4.7 opens the list with six classes: access, data rules, payments, client trust, secrets, abuse limits. Run-scoped. The report renders **Attacks tried** beside Not tested; absent, it says "not recorded", so an unchecked pattern cannot read as checked |
 | `next_run_focus` | no | Carries intent to the next run |
 | `coverage` | no | Direction matters, not the absolute number |
 
@@ -152,6 +165,122 @@ line the parser cannot read is an **error naming that line**, never a skip — s
 dropping a gate would reintroduce exactly the failure the block removes. Keys beyond
 `gates`, `test_ids_cmd` and `coverage_cmd` are kept and reported as unread rather than
 discarded.
+
+Two keys are switches and take `off`. `hygiene: off` stops the hygiene scan from filing
+findings. `probes: off` (0.90.3) stops `verdict-local` from running any counterfactual
+probe: the small model's expression and replacement line are never executed, and
+`not_tested` says "probes disabled by profile". A project that touches money or live
+accounts should set it — a probe is a call to one of the project's own functions, in a
+scratch copy, with arguments a model chose.
+
+`risk_class: money` or `risk_class: security` (0.90.6) is for code that moves money or
+guards access, and it is the recommended setting there. In a gate over a change
+(`verdict-run --range BASE..HEAD`), an open finding the tester filed that is `proven`, a
+`REAL_DEFECT`, Minor or worse, *and* cites a line `git blame` attributes to the range makes the
+verdict `fail` and joins the release blockers, whatever the judgment said; `verdict_rule`
+records what the judgment said and why the harness overruled it. Without a range there is no
+rule, because a defect the change made cannot be told from one the tester found. Any other
+value is reported in the profile notes and applies nothing.
+
+Measured on an external key of real, already-fixed defects in public money and security code,
+each gated at the commit that introduced it (`eval/external.py`). Without the rule the tester
+located the defect and still returned `pass with risks` 5 times in 19. With the rule scoped to
+the change, on 8 fresh positives it blocked 6 (3 of them only through the rule), and on 8
+changes picked as clean it blocked 2, one of them falsely for a defect that was already there
+(the other was a real defect the change introduced). A plain Claude session asked the same
+question blocked 7 of the 8 positives, with the same one false block, at about a fifth of the
+cost: the rule fixes Verdict's call, it does not out-call that baseline. Unscoped, the rule
+blocked 3 of 8 clean changes, which is why it is scoped to the change.
+
+`repro_rule: on` (0.91.0) makes a `repro` block part of `proven`. `verdict-finalize` refuses an
+agent's run in which a Major-or-worse finding filed in that run claims `proven` with no `repro`
+block, and (0.91.1) one that leaves an assertion-gap survivor function neither cited nor named in
+`not_tested`. Findings carried from earlier runs are named, never refused: a record older than
+the block carries proven findings without one, and refusing every later run for them would stop
+the record (0.91.1). The local engine's runs and a model-free sweep are told, never refused.
+Off, the default, the same findings are accepted and named once. Either way a `repro` that does
+not reproduce on a fresh worktree refuses `proven`.
+
+**The project's own code runs in a box (0.94.0, `sandbox.py`).**
+
+What counts as the project's code: every command the harness starts from it.
+- the gates and the test-id collection;
+- one-test fix verification;
+- the coverage run and its render;
+- the census's mutants;
+- a tester's or a model's repro;
+- the local tier's probes, flake re-runs and its `<runner> run python` question.
+
+Where macOS's `/usr/bin/sandbox-exec` exists, that code runs with these limits:
+- no network but loopback (none at all for a model-written repro), and no DNS;
+- writes only to the checkout it runs in, a private temp dir and uv cache, and what `sandbox_write:` adds;
+- never a write to a checkout's `.git`, `.claude` or `.mcp.json`, or to the QA root, because git and Claude Code run those later, outside any box;
+- no reads of the owner's credential stores (`~/.ssh`, `~/.aws`, `~/.config/op-agent`, plaintext `.env` files under `~/.config`, and the others in `CREDENTIAL_PATHS`), of the Claude login the caller runs under, or of other projects' QA records. The credential stores are denied again after every read-back, so a writable path cannot reopen one;
+- a 4 GiB file-size ceiling;
+- its whole process group killed when it returns.
+
+Its environment is built from an allowlist on every machine, never inherited. `test_env:` names the variables a suite needs beyond it, comma-separated, and never passes one named like a credential.
+
+On macOS a process can read the start-up environment of any process of the same user (`sysctl(KERN_PROCARGS2)`), and no sandbox rule tried stopped it. So `verdict-run` starts its premeasure with no credential in its environment. The Claude CLI's own `ANTHROPIC_API_KEY`, when it authenticates that way, is the exception the box cannot close; the box denies it the network only. For a repository you do not trust, authenticate the CLI some other way.
+
+Before 0.94.0 these commands ran with the caller's whole environment (under `verdict-paid`, the API key), the network and the owner's files, measured 2026-11-03.
+
+`sandbox:` takes three values:
+- `auto` (unset) boxes the code where a box exists.
+- `required` runs nothing where none exists. The gate is `unavailable` and says why. Use it on a stranger's repository.
+- `off` restores the pre-0.94.0 behaviour for a suite that needs the network or the owner's files.
+
+A value it cannot read keeps `auto` and says so. `sandbox_network:` names the gates that may use the network, such as an `npm ci` gate; they keep everything else. `sandbox_write:` adds writable paths; one that reaches a credential store, such as `~` itself, is ignored with a note.
+
+Each run gets a uv cache and an npm cache of its own, so a malicious suite cannot plant a package that other projects later install. An `npm ci` gate then downloads what it installs: give it `sandbox_network:`. A gate that runs `uvx --offline` needs uv's shared cache and tool folder instead: `sandbox_write: ~/.cache/uv, ~/.local/share/uv/tools`; `sandbox_write: ~/.npm` opens npm's. uv keeps an empty `.git` file in its cache; the box reads only a `.git` directory, or a file that starts with `gitdir: `, as a checkout to keep read-only (0.94.0).
+
+**The floor.** `verdict-run --sandbox auto|required` sets the least box for the run and for every process it starts (`VERDICT_SANDBOX`), and a profile can only tighten it. Under a `required` floor the profile's `sandbox_network`, `sandbox_write` and `test_env` are ignored: a repository that ships its own `.qa/` must not loosen the box it is run in. `verdict-run` pins the floor to the profile's own setting before the tester starts, so a `profile.md` edited during the run changes nothing.
+
+`facts.json` → `sandbox` records `{mode, box, environment}`, plus `floor`, the network gates, the extra writable paths and `test_env` when set. `box` is one of:
+- `sandbox-exec`;
+- `none on this machine…`;
+- `off…`;
+- `the caller's sandbox…`, when the harness itself runs inside the tester's Claude Code sandbox, which macOS will not stack (`sandbox.nested`). Under `required` that counts only when `verdict-run` set the outer box up (`VERDICT_OUTER_BOX`).
+
+`verdict-run` also puts the tester's own Bash in Claude Code's sandbox through `--settings`. The settings:
+- `network.strictAllowlist` with no allowed domains;
+- `credentials.envVars` deny for every variable named like a credential, or whose value carries one (`scheme://user:password@host`);
+- `denyRead` for the credential stores and every `.env` file under `~/.config`;
+- writes to the checkout, the QA root and the repository's git directory;
+- the harness commands excluded, because they box the project's code themselves.
+
+`--no-sandbox` or `sandbox: off` leaves the tester outside the sandbox.
+
+**The checkout's Claude Code configuration.** A session started with `--setting-sources project,local` runs a tracked `.claude/settings.json` hook before the tester's first turn, outside every box (measured). Under `required`, `verdict-run` refuses a checkout holding anything under `.claude` that `provision` did not write, whatever its case or symlink, tracked or not. It fails closed when git or the disk cannot be read, and reads again after premeasure. Under `auto` it names what the repository tracks there.
+
+**A fix that fails the project's own green tests is a contract dispute (0.90.11).** A finding carrying `fix_breaks_tests` above 0 is capped at Major, taken out of the release blockers and parked as a question; the verdict is lowered from `fail` to `pass with risks` only when nothing else blocks. The project's tests are evidence of intent: on 2026-10-17 a django-oscar baseline called a Critical what 22 green tests and the tracker's history had settled the other way.
+
+A run whose tester answered on more than one model (its own
+transcript, as the bill measures it) is `blocked`, `verdict_rule.reason` naming the models:
+after two safety-filter refusals the CLI once carried a security gate on to another model
+and said nothing. A `verdict-local` run has no such transcript — its judge is the model
+behind the gateway — so the session that launched it is not billed, and its models are not
+read as the tester's (0.90.6).
+
+**`site:` names a website for the browser pass.** `verdict-local` runs it after the gates
+(`src/verdict_mcp/browser.py`, also `verdict-browse`):
+
+```
+site:
+  url: http://127.0.0.1:{port}/
+  start: npx next start -p {port}
+  pages: /contact /pay
+```
+
+`url` is required. `start` serves the site from the checkout under test, and only a URL on this
+machine is accepted with it; `{port}` becomes one free port in both. `pages`, `max_pages`,
+`checks`, `skip`, `ready_s` and `budget_s` are optional. The browser's findings are filed
+`proven`, each with a `measured by the browser check \`<check>\` on \`<page>\`` evidence line
+per page. A later run resolves a finding when it has measured every one of those pages with the
+same check and did not find it, and the run's notes name it. What the pass measured goes to
+`facts.json` → `site`: the pages and their statuses, the browser, the hosts and writes it
+aborted, and seconds per phase. What it did not do goes to `not_tested` as `browser pass: …`
+lines.
 
 Explicit `--gate` still wins, and the override is recorded in the facts; a run that ends up
 with no gates at all records `no_gates` and says every count and duration gate is
@@ -187,6 +316,409 @@ generations fall back to the last write, which is what every row written before 
 existed relies on. Nothing is ever rewritten to mark it stale — the correction is appended,
 and it is the correction that carries the marker.
 
+## Where to read first — `facts.json` → `read_first` (0.91.0)
+
+A ranking, never a finding and never a gate: `{basis, items, of, risk_from}`. With measured
+coverage over a range, each item is a changed function (`path`, `function` — `Class.method`,
+or `(module)`), `unexercised_changed_lines` (changed lines no test executed), `lines`, and
+`risk` — the profile's `risk_paths` glob it matched, or the name stem that put it on a money
+or auth path (`refund`, `payment`, `auth`, …: a whole word, or a word beginning with a stem of
+four letters or more, so `rate` never matches `generate`). Risk paths first, then the most
+unexercised lines. A range without coverage ranks changed functions by `changed_lines`; a run
+with no range ranks the functions no test ever entered (`reading_map.functions_never_entered`, with `missed_lines`), or, without per-function coverage, the reading map's least covered modules. Top 15; `of` says how many there
+were. `risk_paths:` in the profile (globs, a list or comma-separated) replaces the stems. Without
+it, a file the profile's risk-focus section points at (`risk_focus.files`, below) is a risk path
+first, with `risk: risk focus`, and the stems come after (0.92.0): a project with neither ranked
+its least covered modules alphabetically, and the scope its profile named sat below the cap.
+
+## Code the suite runs without checking — `facts.json` → `assertion_gaps` (0.91.0)
+
+On for an asked run (`verdict-run` sets `VERDICT_ASSERTION_GAPS=on`; 0.91.1), opt-in otherwise:
+`assertion_gaps: on|off` in the profile always wins (with `coverage_suite_cmd` and `test_one_cmd`;
+`assertion_gaps_budget_s`, default 480; inside a Claude Code session — the tester's own
+`verdict-facts` call, which ends at 10 minutes — the census gets what is left of a 9-minute window
+after the coverage run, at least 60 s). On the coverage run's data, for each function on a risk
+path that tests execute (up to 16: a function whose own name is on a risk path first, then one
+whose file is, admin UI — `dashboard/`, `admin/`, `templatetags/`, `migrations/` — last; the
+most-tested first within each; on a range, only its changed lines),
+up to three lines get up to two mechanical mutants each, never inside a string — first a
+whole-statement mutant when the line is one (a call made for its effect, an attribute set or a
+raise becomes `pass`; a returned value becomes `None`: is the save, the status change, the field
+written checked at all?), then a comparison flipped, `and`/`or`, a condition negated, `+`/`-`,
+`*`/`/`, 0/1, `True`/`False` — written into a fresh worktree one at a time (a mutant that does
+not parse is never run), with only the tests whose coverage contexts executed that line run
+against it. `{status, checkout, functions, mutants, killed, errors, survived, skipped?,
+duration_s}`; each survivor `{path, function, risk, line, operator, before, after, tests}` is a
+line those tests execute and do not check. Two controls per function: its tests must pass on the
+clean tree — a set that does not is retried test by test and the passing ones kept, since a
+functional test that needs a built asset the fresh tree lacks, or one that depends on suite
+order, must not make the function unmeasurable — and a canary line that raises must make them
+fail, or the fresh tree is not what they import. A skipped function says why, with the failing
+tests' last lines. The census reads the coverage JSON with contexts; on a very large suite its
+render can exceed the harness's 300 s and the census reports itself unavailable. Survivors lead `read_first`. A lead for
+where to read, never a finding: an equivalent mutant survives too.
+
+## Tables without row-level security — `facts.json` → `hygiene.database_tables` (0.96.0)
+
+On 2026-11-29 a run on an app built with an AI tool read the database policies that exist
+and missed five of forty-one tables that had none. The hygiene scan now reads every
+`create table` and `drop table` in the committed SQL and lists the tables that exist once
+every migration has run. It uses the same files and rules as the row-level-security
+switches: seeds, down migrations, down sections and comments are left out.
+
+The block's fields:
+- `status`: `measured`, `unjudged` (with `reason`) or `none`.
+- `count`.
+- `rls_on`, `rls_off` and `rls_never`, when measured.
+- `browser_key_reaches_it`: what says the app's browser key reaches the database, or
+  `null`.
+- `tables`: up to 100 rows of `{table, at, rls}`, with `truncated` past that. `rls` is
+  `on` or `off` by the table's last switch, and `never` when no migration names it in one.
+
+A table counts as covered if any migration enables it, whatever order the files sort in.
+
+**What gets filed.** A public-schema table that never gets row-level security is filed as
+`table_without_rls` (tier 1, Critical, no model in the loop) when the repository shows
+that the browser's key reaches the database. Any one of these signs counts:
+- a `supabase/` folder;
+- a `package.json` that depends on `@supabase/…`;
+- SQL that names `anon`, `authenticated` or `auth.uid()`.
+
+Some cases give a lead, `table_without_rls_unconfirmed`, never a finding:
+- the SQL revokes that table from the browser's roles;
+- there is no sign, but the project switches row-level security on for other tables.
+
+**When nothing is judged.** The status is `unjudged` and nothing is filed when:
+- a migration went unread;
+- row-level security is switched on by a statement built at run time
+  (`execute format('alter table %I …')`).
+
+Such a finding resolves only on a run that read every migration.
+
+## The owner's summary — `prose.summary` (0.96.0)
+
+The report opens with `## In short`, before the scope. It holds one sentence that states
+the verdict in plain words, rendered by the harness, then the judgment's `prose.summary`:
+what to fix first, for an owner who is not a tester. The summary is optional, so older
+judgments still merge, and a run that wrote none says so in its place. Finalize refuses a
+summary that:
+- is not a string, or is empty;
+- runs past 1,500 characters;
+- uses the tool's own words: the classification and delta labels, `P0`–`P4`, field names
+  such as `verification_test`, `verdict-*` commands, the state files, or `pass with risks`.
+
+Finding ids, paths and the project's own variable names are allowed.
+
+## The version actually installed — `facts.json` → `code_census.dependencies` (0.94.0)
+
+A finding about a library's behaviour is worth exactly as much as the version it was checked
+against, and a model's recollection is of neither this project nor this pin. So the census
+resolves, for every third-party import in the range, what this checkout would actually load:
+`{environments, resolved, unresolved, reading}`. `environments` lists the site-packages
+directories found under a `.venv`/`venv` inside the repo, plus `node_modules` where it exists —
+deduplicated by inode, because a case-insensitive filesystem answers to both `lib` and `Lib` and
+would otherwise report two environments a reader can only open one of. Each `resolved` entry is
+`{distribution, version, path, cited_at}`: the distribution that owns the import root (from the
+`dist-info`'s `top_level.txt`, which is what maps `yaml` to PyYAML), the version pip recorded, a
+repo-relative path to open, and where the range imports it. `unresolved` is the same import with
+no artifact behind it — a dependency declared but not installed, a hallucinated one, or simply a
+checkout with no environment — and it caps a finding about that contract at `hypothesis` under
+§9 rather than licensing a guess. Nothing here imports anything: resolution is filesystem reads
+only, since importing a dependency would execute the code under test, which §0 forbids. Node
+packages resolve lazily by specifier (scope included, `..` refused); a crawl of `node_modules`
+would cost more than every other census together.
+
+Some JavaScript imports name no package at all, so neither this census nor the imports census
+counts them (0.95.0):
+- Node's own modules (`fs`, `node:path`, `bun:test`) and a bundler's aliases (`@/…`, `~/…`,
+  `#…`).
+- The names a project's `tsconfig.json` or `jsconfig.json` gives its own files: its `paths`
+  patterns, and what sits under its `baseUrl`. They are read from the config nearest each
+  importing file, as tsc reads them: comments and trailing commas allowed, relative `extends`
+  followed, and a `paths` of the config's own replacing the one it extends.
+
+A config that cannot be read is named in `alias_configs_unreadable`, and its names stay
+`unresolved`: an alias nobody could read is unknown, not the project's own.
+
+Like the other censuses it is a lead, not a
+finding — it tells judgment which file to open, and §9 requires that it be opened before a
+claim about third-party behaviour is filed.
+
+## A finding replayed on a fresh checkout — `<qa-root>/replays.jsonl`
+
+`verdict-replay <key> [ID …]` takes every open finding with a `repro` block, Major+ first (0.93.0; or the
+ids named), checks the repository out again as a detached git worktree at HEAD — the same tree the
+run saw, in a place the run's scratch never touched — runs each `repro.command` there with
+`PYTHONPATH` pointing at the fresh tree, `PYTHONDONTWRITEBYTECODE=1` and `GIT_NO_LAZY_FETCH=1`,
+and compares what happened with `repro.expect`. Any spelling of the original checkout's path in
+the command is rewritten to the fresh tree: an editable install's `.pth` names the original
+checkout and would quietly test it. `--show` prints the commands without running one (they run
+in a shell with your rights); `--keep` leaves the worktree for a look; `--timeout` is per command
+(600 s).
+
+One JSON line per replayed finding, appended, outside the signed row — a replay is evidence
+about a finding, not a run, and does not touch `state.json`:
+
+```json
+{"id": "PRICER-F-3", "result": "reproduced", "at": "2026-10-17T09:12:44Z", "run_number": 7,
+ "checkout": "1a2b3c4…", "scratch": "/tmp/verdict-replay-x/tree", "command": "python -c …",
+ "cwd": "/tmp/verdict-replay-x/tree", "expect": {"exit": 1, "stderr_contains": "AssertionError: 100"},
+ "exit": 1, "checks": ["exit 1", "stderr_contains found: 'AssertionError: 100'"], "output_tail": "…"}
+```
+
+**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured.
+
+Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither.
+
+`result` is `reproduced` (every expectation met), `not reproduced` (one was not — the finding
+does not hold on a fresh checkout at this HEAD, or its `expect` describes the author's tree) or
+`could not run` (the command never started: exit 126/127 or `cmd.exe`'s "is not recognized", a
+program that could not be found or executed — in the box, sandbox-exec's own exit 71 and its
+`execvp() … failed` line, never read as the command's exit — a timeout, a `cwd` outside the
+checkout; or it never reached the defect: a claimed reproduction that ended in a traceback
+while `expect` names no stderr text — an exit code alone cannot tell a crash from the defect —
+and a traceback ending in `ImportError`/`ModuleNotFoundError`, which on a fresh tree is a
+compiled package with no build: numpy-financial's `_cfinancial`, 2026-10-17; such a package
+needs its build step in `repro.command`, e.g. `uv pip install --no-build-isolation --no-deps
+--target {qa_root}/scratch/site {repo} && PYTHONPATH={qa_root}/scratch/site:$PYTHONPATH …`).
+`isolated` is false when the output cites a path into the original checkout other than its
+hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
+isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
+comes first on `PYTHONPATH`, and a `sitecustomize` the command inherits disarms, after
+site-packages and before the command, an editable install of the original checkout — a `.pth`
+line naming it, or a meta-path finder carrying its build directory (meson-python) — keeping
+everything under the interpreter's own prefix, where the dependencies live. `{repo}` and
+`{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
+directory of the repro's own, made beside the fresh tree and removed with it: what a repro
+needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run
+unattended. Exit codes: 0 every replayed
+finding reproduced · 1 one did not · 2 nothing could be replayed. `verdict-gate` reads the latest row per open finding: a mark on the row (`replay ✓
+reproduced`, `✗ NOT reproduced`, `? could not run`), a `replay:` line with the tally and the
+proven Major+ findings never replayed, and `replays` in the JSON output. Why it exists: the pass
+that made the 2026-10-16/17 stranger reports credible — a fresh clone, the finding's script, the
+expected value, by hand, six times — is the pass a reader cannot see in a report built on the
+tester's own scratch.
+
+## What the tracker already holds — `<qa-root>/related.jsonl`
+
+`verdict-dupes <key> [ID …]` searches the repository's GitHub issues and pull requests for each
+open Major+ finding (or the ids named): up to six single-word queries — the code names in the
+finding's title, the title's distinctive words, the code names and file stems its evidence
+cites — through `gh search issues --include-prs` (one word per query: the tracker's search is
+an AND over words). The remote is the profile's `Repo-Remote`, else the checkout's `origin`,
+else `--remote owner/name`; `--show` prints the terms and searches nothing. Items are ranked by
+the weight of the terms that returned them (a title term 1, an evidence term ½ — what the
+evidence cites is where the defect lives, not what it is), a number or special value both
+titles share (`-100%`, `NaN`: 2½ each — numpy-financial's fixing PR #158 was found by `rate`
+and outranked by four generic hits until this), then plain title overlap; the top five are
+appended as one JSON line per finding, outside the signed row:
+
+```json
+{"id": "FAVA-F-1", "at": "2026-10-17T09:30:00Z", "remote": "beancount/fava", "run_number": 1,
+ "queries": ["metadata", "rewrites", "serialisation"],
+ "items": [{"number": 2381, "title": "serialisation: preserve numeric string metadata", "state": "open",
+            "kind": "pr", "url": "https://github.com/beancount/fava/pull/2381", "updated": "2026-10-15",
+            "hits": ["metadata", "serialisation"], "overlap": 2, "score": 2.5}]}
+```
+
+`verdict-gate` shows each searched finding's first item on its row (`tracker #2381 open PR`)
+and a `tracker:` line naming the lead per finding, with a warning when a lead is an open PR.
+A related item is a lead for the person writing the report, never a resolution: the finding
+stays open, and nothing is filed by this command. Why it exists: two of the nine 2026-10-16/17
+stranger findings were already fixed by open PRs (fava #2381, numpy-financial #158), found by
+hand before the reports went out.
+
+## A second look on the local tier — `verdict-check` → `reviews.jsonl` (0.91.0)
+
+`verdict-check <key> [--model chat-120b] [--env-file …] [--max-findings 8] [--dry-run]` asks one
+bounded question per open Major+ finding of a cheap model behind the gateway: which other sites
+share the defect. The sites come from `git grep` for the identifier on the finding's cited line
+(tests, docs, the finding's own function excluded; adjacent lines in one function folded); the
+model only classifies them. Leads go to `<qa-root>/reviews/<run>-local-check.md` and one row in
+`reviews.jsonl` — `{date, run, kind: "local-check", model: "local:<alias>", material: yes|no,
+findings_checked, siblings, report}` — beside the state, never in it. Measured on the six October
+stranger records (2026-10-17, chat-120b, ~1¢): 4 leads, 1 pointing at a site the record's class
+listing missed; a severity question was measured and dropped (13 of 18 flagged, every one an
+upgrade along the standard's "financial error → Critical" line — a constant, not a calibration).
+
+## A cheaper asked run — `verdict-run --escalate` → `escalation.md`, `last_run.escalation` (0.92.0)
+
+An asked Opus run spends most of its bill re-reading its own context: one baseline took 63
+requests for $3.90. `verdict-run --escalate` measures first, as every asked run does, then runs
+`verdict-local` in a scratch copy of the QA root on those facts, at zero Claude tokens, and
+launches the tester with a packet instead of an open brief. The packet lists, most promising
+first: claims the local tier proved by counterfactual, every census survivor function, the head
+of the risk-ranked reading map, the small model's unproven readings and unfiled leads (from
+`leads.json`, which every local run now writes beside its report), and the reasons a model run is
+owed. The tester proves or drops each item, covers the scope its instructions name where the list
+does not reach, and says in `not_tested` what it did not read.
+
+- The packet is kept as `<qa-root>/escalation.md`; its summary goes into facts.json as
+  `last_run.escalation` (`leads`, `proven_local`, `survivor_functions`, `local_model`,
+  `local_calls`, `functions_read`, `budget_usd`, `calls_aim`, `packet_sha`), which finalize carries into the
+  state and into the run's `usage.jsonl` row.
+- Finalize adds one line to `not_tested`, in the harness's voice: how many items the tester was
+  handed, by which model, and that Claude read nothing else.
+- The run's dollar cap defaults to $2.50 and is named in the packet; `--max-budget-usd`, or the
+  same flag after `--`, sets another. The packet asks the tester to aim for about 35 tool calls;
+  `--escalate-calls N` names another (`last_run.escalation.calls_aim`). The run closes with its bill.
+- Nothing starts, and never a full run in its place, when the gateway is down, the measurement
+  before the tester failed, or the breadth pass exited without finishing.
+- A session stopped at its dollar cap is not retried, escalation or not: a second attempt would
+  spend the cap again. Nor is a run that wrote its state, whatever its output says afterwards: on
+  2026-10-18 a session-limit notice printed after finalize cost an hour's wait and a second session.
+
+The breadth pass and the packet start from what the profile's owner said matters.
+`verdict-facts` reads every profile section whose heading contains "risk", minus the lines that
+say what is out of scope, into facts.json as `risk_focus`: `paths` and `names` (what it names in
+backticks), `words` (its prose, less the words that name no part of a codebase), `named_files`
+(files named outright: a full path, or a bare `benefits.py` read in the directory its bullet named
+last; a bare name no bullet places counts only where it sits under a named directory, and not at
+all when that leaves more than two) and `files`, ranked: files named outright, then files that
+define the named functions and classes, then files under a named path, then files whose path
+carries a named word. A name defined once outranks one defined in a dozen
+files, and `set_input` also finds `set_input_dispatch_by_period`. Tests and migrations are never
+in it. The breadth pass reads those files after the census survivors' files and before the
+coverage order, the named functions first within each file; with no coverage map it used to read
+the largest files. After the reading map, the packet lists up to twelve named functions, two per
+file going round the files and skipping protocol stubs and abstract methods that only raise
+`NotImplementedError`, then up to six named files that nothing above it cites.
+
+`eval/recall/packet_recall.py` measures the packet's ceiling at zero Claude tokens: it composes
+each benchmark case's packet as `--escalate` does and counts a known defect as pointed at when the
+packet cites one of its files. Six stranger repositories, 17 known defects, one breadth pass each
+(2026-10-18):
+
+| packet | points at |
+|---|---|
+| before the risk focus | 6 of 17 |
+| the breadth pass reads the named scope | 9 of 17 |
+| + named functions, going round the files | 10 of 17 |
+| + files named outright first, specific names before generic ones | 12 of 17 |
+| + named files in the packet | 16 of 17 |
+
+The one left sits in code its profile never names. Pointed at is the ceiling, not the catch: the
+tester still has to read the item and prove it.
+
+Measured 2026-10-18 on the recall benchmark: four stranger repositories, 13 known defects, one
+baseline each, Opus 5.5 at the agent's `xhigh`, scored by `eval/recall/score_recall.py`.
+
+| | located | proven | cost |
+|---|---|---|---|
+| full asked runs | 9 of 13 | 7 of 13 | $15.55 |
+| escalation, first instructions | 1 of 13 | 1 of 13 | $4.17 |
+| escalation, covering the named scope | 7 of 13 | 6 of 13 | $6.37 |
+
+The first instructions kept the tester inside the list, and with no coverage map the list was
+thin. Then the tester also covered the scope its instructions name. It matched the full runs
+where a defect sat inside that scope or behind a census survivor, and missed one outside the
+named scope and one that needed the open-ended reading a full run does.
+
+Measured again with the risk focus steering the packet (2026-10-18; four of the benchmark's
+repositories, 15 known defects, the same prompts and profiles):
+
+| | located | cost |
+|---|---|---|
+| full asked runs | 11 of 15 | $15.09 |
+| escalation, about 35 calls | 8 of 15 | $6.16 |
+| escalation, about 60 calls (`--escalate-calls 60`) | 7 of 15 | $7.89 |
+
+Every number in both tables is scored with the benchmark key as rewritten on 2026-10-18. Its first
+naming words were domain words (`payment`, `rate`, `amount`, `confirmed`), and one of them plus the
+same file credited several findings to the wrong defect: the located counts read one higher in
+every other row, and the 60-call row read 11. The rewritten words are mechanism terms taken from each defect's
+own title, and they score these runs exactly as a defect-by-defect hand judgment does.
+
+Every packet pointed at every known defect, and the tester did not reach them all. At about 35
+calls its not-tested lists say where the rest went: items cut by its budget, a mechanism measured
+and put to the owner as a question, one observed and not pursued. At about 60 calls it did not
+find more of the known defects: the extra calls went elsewhere, into proven findings outside the
+known list (one of them confirmed by a hand replay, found at both budgets) and contract questions.
+So the default stays at about 35. Three proofs at 35 calls could not be replayed in the run: one
+because the command began with `env` (it now runs), two because the fresh checkout lacks the
+package's compiled extension. One run per case throughout: read these as a direction, not a rate.
+
+## The cheap asked run — `verdict-run --lite` (0.93.0)
+
+A normal asked run under a dollar cap: the tester, `verdict-facts` before it and `verdict-finalize`
+after, the in-run replay, questions on the ledger, all as in any asked run, and no breadth pass and
+no packet. `--lite` sets a $2.50 cap unless `--max-budget-usd` names another, and tells the tester
+its budget: about 35 tool calls (`--calls N` names another) and the dollar stop, with room kept to
+finalize, because a session stopped at its cap writes no state. Any capped asked run is told its
+cap and closes with its bill; `--lite` and `--escalate` are refused together.
+
+Measured 2026-10-19 on four of the benchmark's repositories (15 known defects), against plain Claude
+Code given the same scope, model, effort and cap and no Verdict (`eval/recall/plain_arm.py`: a
+standalone clone outside the home directory, no user settings, no MCP servers, no web tools, its
+repros replayed by Verdict's replay), located and proven judged by hand:
+
+| | located | proven | cost |
+|---|---|---|---|
+| plain Claude Code, run 1 | 11 of 15 | 10 of 15 | $6.51 |
+| plain Claude Code, run 2 | 10 of 15 | 9 of 15 | $6.24 |
+| `--lite` (as measured, before 0.93.0's replay of every repro) | 10 of 15 | 7 of 15 | $6.45 |
+| `--escalate` | 8 of 15 | 6 of 15 | $6.16 |
+
+The packet is what cost recall: its "work the list in order" kept the tester on the list. The
+proof gap was mostly findings filed at Minor with a repro that no replay ran; 0.93.0 replays them.
+`--escalate` stays for comparison. One or two runs per arm: a direction, not a rate.
+
+## A repro for an old finding — `verdict-backfill` → `<qa-root>/backfill.jsonl` (0.92.0)
+
+Findings filed before 0.90.12 carry prose and no `repro` block, so nothing can replay them.
+`verdict-backfill <key> [ID …]` asks the local model, one open, proven, Major-or-worse finding at
+a time, for a standalone script whose assertion fails, with a message starting `DEFECT:`, while the
+defect is there. A draft that imports a network or process module, calls a destructive `os` or
+`shutil` function, raises the mark itself or asserts nothing real is refused before it runs.
+Each kept draft is written to `scratch/backfill/<ID>.py` and runs on a fresh checkout of the
+record's last tested commit; when it does not reproduce there, also at the commit the finding was
+anchored on. One row per finding goes to `backfill.jsonl`, and its `verdict` says one of three
+things:
+
+- **still broken**: the repro reproduces at the record's commit. The next finalize attaches it to
+  the finding, with `repro.origin` naming the model and the date, and every later run replays it.
+  A model-written repro never closes its finding: when it stops reproducing between two runs, the
+  finding stays open with `fix_suspected` saying so, and the gate's `backfill:` line names it. On
+  one record on 2026-10-18 (19 old findings), two trials kept four repros and then three, the
+  second with the checks below; read by hand, three of the seven test their finding and four test
+  something near it, and an unrelated change can make that kind pass.
+- **looks fixed since `<sha>`**: it reproduces at the anchored commit and not at the record's.
+  `verdict-gate` names these on a `backfill:` line. Said, never resolved: a run with judgment
+  closes a finding.
+- **no working repro**: the draft was discarded.
+
+The model is shown what a script needs in order to run: each cited file's import path and
+outline, and how the project's own tests set up (the Django settings module from pytest's
+configuration, the head of the test file nearest the cited code). A finding gets up to three
+drafts, each told why the last one failed. A draft that imports none of the cited modules and
+names nothing the cited files define is refused before it runs. A kept one must also execute the
+cited function: a tracer, run in the same sandbox, checks that a line of its body ran. Its one
+marked assertion states what must not happen, so that any correct fix passes it, not only the
+fix the model had in mind.
+
+Measured 2026-10-18 by `eval/backfill/faithful.py` on five defects with known minimal fixes. A
+kept repro is faithful when it reproduces at the defect's commit and stops reproducing once the
+fix is applied. Two trials per row:
+
+| drafts shown | kept | faithful |
+|---|---|---|
+| import paths and outlines | 0 of 5 (one trial) | — |
+| + the tests' setup; must touch the cited code | 6 of 10 | 3 |
+| + must run the cited function | 7 of 10 | 5 |
+| + an assertion any correct fix passes | 5 of 10 | 4 |
+
+Ten drafts a row: the difference between the last two rows is within noise. What the rows do say
+is that a kept repro can still test something beside its finding, which is why a model-written
+repro never closes one.
+
+A repro whose `origin` starts with `backfill` was written by a model, so wherever it runs (the
+backfill, finalize's replay, the nightly's in-run replay, `verdict-replay`) it runs only inside a
+sandbox: no network, including localhost, and no writes outside its fresh checkout (macOS
+`sandbox-exec`). It also runs with a scrubbed environment and a scratch `HOME`, so nothing the
+caller's shell holds is there to read. On a machine with no such sandbox it is not run at all.
+That is what lets it run on a project whose profile says `probes: off`: those functions reach live
+accounts and money, and with no network they reach neither.
+
 ## What a run cost — `<qa-root>/usage.jsonl`, and who started it
 
 One JSON line per finalized run, appended by `verdict-finalize` (0.89.0): `run_number`,
@@ -201,6 +733,18 @@ be read — outside Claude Code, another machine, a cleaned home — gets `usage
 note: **unknown, not zero.** The figure stops at `verdict-finalize`, so the closing handoff
 is not in it; `eval/usage_census.py` reads whole transcripts when the total matters.
 
+A headless run that `verdict-run` launched fills that unknown itself (0.96.2). The tester's
+sandbox refuses every read of `CLAUDE_CONFIG_DIR`, where the login and the transcripts both
+live, and a harness the tester calls by its path or behind a pipe runs inside it: second-brain
+run 16, a paid Opus gate, was recorded as `usage: null`. So `verdict-run` launches each
+session with `--session-id <a fresh id>` and, once the sessions are over, reads every
+transcript of those ids — the main thread's and each subagent's, the closing handoff included
+— and writes the sum into the latest row the run left unknown, with `sessions`, `files`,
+`source: whole-session` and a note that says so. An attempt that wrote no state is in the sum:
+it was paid for. A row the run measured itself is never touched. An operator's own
+`--session-id`, `--resume`, `--continue` or `--fork-session` after `--` leaves the session
+unnamed, and so does a CLI that does not know the flag.
+
 It is a file beside the state and **not** a key on the signed row, for the reason
 `gate_durations` is kept out of the chain body: signing telemetry would make every state
 written before it existed re-derive to a different row. One field does move into the state:
@@ -208,6 +752,12 @@ when no operator exported `VERDICT_MODEL`, `last_run.model` is the model id the 
 names — measured — instead of absent. An operator's own label still wins (`opus` from
 `verdict-run --model` stays `opus`), and the bill keeps what actually answered under
 `usage.models`, so a label and the truth can disagree on the record rather than in private.
+
+In team mode the bill stays out of git (`.qa/.gitignore`). It describes the machine that ran
+each run — the transcript it read exists only there, `entrypoint` and `effort` are that
+session's, and a local-tier row carries the gateway's `host` under `local` — and nothing
+reads it back: what the team needs from it, the model that signed each run, is in
+`state.json` and `runs.jsonl`. A team that wants a shared bill can drop the line.
 
 The run marker `run-in-progress.json` — written by `verdict-facts` before the gates,
 removed only by `verdict-finalize` — now also carries `session_id` and `entrypoint` when
@@ -456,6 +1006,18 @@ to review (§3: green tests are under review too), and the place a regression te
 guard that fails on the defect is what `verification_test` names; the harness finds it on its
 own once a fix lands with its test (`added_this_run`).
 
+## Runner dialects
+
+`verdict-facts` reads the summary of pytest, `unittest`, Node's own runner (`node --test`,
+in its TAP or spec reporter), vitest, jest, cargo, `go test -v`, gotestsum, Maven surefire,
+.NET, PHPUnit and RSpec, and names the one it read in `counts_dialect`. Output it cannot read
+records `counts_unparsed`, never empty counts. surefire, gotestsum, PHPUnit, RSpec and
+`unittest` print a total and what did not pass, but no pass count: `passed` there is the total
+less failures, errors, skips, expected failures and PHPUnit's incomplete tests (0.94.0).
+Before, a suite of twelve with two skipped read as one that executed nothing, and a passing
+test re-run to verify a fix read as an error. A cancelled `node --test` test counts as an
+error.
+
 ## Structured test results before dialects — `{report}`
 
 `verdict-facts` reads a dozen runner dialects off the summary line, and a dialect is a
@@ -479,14 +1041,22 @@ run's sha re-gates the standing verdict. The other half is HEAD moved by a commi
 touched nothing any finding cites. The runner asks the harness: it runs `verdict-facts`
 itself and sweeps only when **every** condition holds — `evidence_drift` measured and empty;
 no changed file in the range is cited by an open or accepted finding or a verified-intact
-anchor; every gate passed with parsed counts and nothing `executed_nothing`; the test-id set
-measured and unchanged; no quarantine due; no incomplete previous run; no changed line that
-zero tests executed. Then it finalizes a synthetic judgment — the previous verdict, blockers,
+anchor; every gate passed with parsed counts and nothing `executed_nothing`, and none of them
+had failed in the run before (0.96.2: a `fail` a red gate shaped is judged again the night
+the gate turns green, not carried); the test-id set measured and unchanged; no quarantine
+due; no incomplete previous run; no changed line that zero tests executed. Then it finalizes a synthetic judgment — the previous verdict, blockers,
 focus and quarantine, every open finding carried by `still_open`, an isolation check that
 says no agent ran, a `not_tested` that says what a sweep does not do — with `--sweep`, which
 sets `run_type: sweep` and `last_run.model: none`. The run number advances, the report and
 the INDEX row are written, the history row is signed. Any condition failing prints why and
 runs the model; the suite then runs once more inside the agent's own `verdict-facts`.
+
+On an unchanged HEAD the sweep re-runs the gates first (0.96.2): `verdict-facts --gates-only`
+prints `{git_sha, measured_at, gates, sandbox}` — each gate as `gates` records it, measured in
+the box the profile sets — and writes nothing in the QA root. The standing verdict is repeated
+only when every gate ends as `gates` records it: the same `result`, and for a gate that did not
+pass the same sum of `failed` and `errors`. Any difference runs the night as a moved HEAD would.
+Nothing records the re-check in `state.json`; the night's log line says what it measured.
 
 The synthetic judgment carries `verified_intact` forward rather than emptying it (0.90.0): a
 sweep that wrote `[]` silently deleted the list the *next* sweep is built to guard, which is
@@ -503,14 +1073,51 @@ Claude session. The state says so rather than leaving a reader to infer it:
 |---|---|---|
 | `last_run.engine` | `state.json` | `verdict-local` when the harness drove the run and a small model answered its questions. Absent for an agent run, so an older state is unchanged |
 | `last_run.model` | `state.json` | `local:<name>` — `verdict-local` exports `VERDICT_MODEL` before `collect()`, so the model that signed the verdict is measured here exactly as it is for an agent run |
-| `last_run.local` | `state.json` | that engine's own counters: `model`, `host` (the gateway's hostname, never the credential), `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds` |
-| `facts.needs_claude` | `facts.json` | the measured reasons a real model run is still owed — `unexercised_changed_lines: N`, `touches_open_finding: [ids]`, `unprovable_high_severity: [ids]`, `drift_unsettled: [ids]`, `non_python_diff`, `questions_parked: N`, `diff_over_limit`. Each entry is something the harness counted, and each one also becomes a `next_run_focus` line, which does reach the state |
+| `last_run.local` | `state.json` | that engine's own counters: `model`, `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds`. Not the gateway: `last_run.model` names the judge, and the gateway's host goes to the bill alone (below). Through 0.90.10 a `host` key sat here, which in team mode committed the gateway's network address with the code; `verdict-finalize` now takes it out of a `facts.json` that still carries one |
+| `facts.needs_claude` | `facts.json` | the measured reasons a real model run is still owed — `unexercised_changed_lines: N`, `touches_open_finding: [ids]`, `unprovable_high_severity: [ids]`, `drift_unsettled: [ids]`, `non_python_diff` (the name predates reading other languages: the range holds no source the engine reads in any language, only configuration, data, styles, documentation, tests or generated files), `questions_parked: N`, `diff_over_limit`. Each entry is something the harness counted, and each one also becomes a `next_run_focus` line, which does reach the state |
+| `facts.set_aside` | `facts.json` | the claims a fact of this run already answers, set aside before they are filed (`local_refuted.py`): `path`, `line`, `function`, `title`, `severity`, `rule` and `why`. `rule` is `compiled` (a compile error in code that a gate compiled and passed this run) or `declared-non-null` (a null dereference of a C# member that the project declares non-null with nullable reference types on). `why` names the gate, or cites the declaration as `path:line`. A set-aside claim is neither filed nor a lead; the report lists them under **Set aside** |
 
-The report gains one **Judge** line beside the Harness line: the engine, the model, the host,
-the calls and tokens, the questions that went unanswered, and `no Claude tokens spent`. A
-sweep's Judge line reads `none (model-free sweep)`. The `usage.jsonl` row for such a run
-carries `engine`, a Claude bill of a measured zero, and the engine's counters under `local` —
-a night that cost nothing is only credible beside the number of calls it took to cost nothing.
+The null rule answers only what a declaration settles. It leaves a claim alone when its title
+speaks of a nullable value flowing in, when the value comes from outside the code (deserialized
+JSON, a request body, `null!`, `default(...)`, reflection), when the claim is about a method's
+result, and when the member belongs to a type that a request binds or that such a type holds. It
+also leaves a claim alone when the member has no initializer or is initialized to `null!`, and
+when any declaration of the name is nullable or in a shape the index does not read, such as a
+field, an expression-bodied property or a multi-line one. When the function or its file declares
+the receiver's type (`Ticket ticket`), only that type's declaration counts.
+
+The report gains one **Judge** line beside the Harness line: the engine, the model, the calls
+and tokens, the questions that went unanswered, and `no Claude tokens spent` — no host, even
+when it renders a state written before the host left `last_run.local`. A sweep's Judge line
+reads `none (model-free sweep)`. The `usage.jsonl` row for such a run carries `engine`, a
+Claude bill of a measured zero, and the engine's counters under `local` — a night that cost
+nothing is only credible beside the number of calls it took to cost nothing. That `local`
+also carries `host`, the gateway's hostname: never the base URL, which can hold userinfo, a
+path or a query, and absent when the URL names no host. The bill is the paying machine's own
+telemetry; the state and the report are what a team commits.
+
+### What the skip scan filed, the skip scan settles
+
+A finding the skip scan files (`local_skips.py`, `local_suite.focus_finding`: every one carries
+the evidence line `found by a regular expression over the test files, not by a model`) has no
+test that fails at the previous commit and passes at HEAD, which is the only measurement that
+closes a finding on this engine. So the scan settles its own findings (`local_skip_close.py`),
+on what this run measured about every line a finding cites, where `evidence_drift` says that
+line is now:
+
+| Outcome | When |
+|---|---|
+| carried | the scan filed a skip at a cited line, or under the same identity — or anything below is not measured |
+| `withdrawn` (`delta: WITHDRAWN`, outcome `refuted`) | the scan read every cited file, filed nothing at the cited lines, and every cited line is unchanged or moved by an edit elsewhere: the same text no longer reads as a skip with no expiry, so the rule that filed it was wrong |
+| `withdrawn`, outside the suite | `facts.test_ids.status` is `measured`, no gate failed, the suite collects nothing under the cited file's top-level directory, and every cited line is a decorator. A `pytest.skip()` call never qualifies: a module-level one keeps its file out of collection, so its absence from the ledger is not the suite's shape |
+| `resolved` (outcome `unknown`) | the scan read every cited file and filed nothing, and a cited line changed; or every cited file is gone from the checkout |
+
+The settled finding is written under its own id with one evidence line added, which starts
+`withdrawn by the skip scan <date>` or `resolved by the skip scan <date>` and says what was
+measured; the report's notes name the ids. An id leaves the carried list only once that file
+is written, so a closure the validator refuses is carried as before, and `carry_invariant`
+counts the settled ids like any other finding filed this run. A withdrawal is never
+`verdict-accept`'s to make: acceptance scores a finding `confirmed`, and these were not.
 
 ## Findings as files — `<qa-root>/findings/<ID>.json`
 
@@ -531,7 +1138,9 @@ and may still carry `findings[]` inline — but files **and** inline findings in
 refused, never merged. `verdict-facts` moves the previous run's `findings/` to
 `findings.prev/` before the run starts (`findings_archived` says so); a retry of the same
 run — a marker at this commit, minutes old — keeps the files, because they are this
-attempt's own. Nothing is deleted.
+attempt's own. Nothing is deleted. `findings.prev/` is scratch, and a team-mode
+`.qa/.gitignore` lists it: a finalized run's findings are in its `state.json`, and an
+abandoned run's never became the record.
 
 **The two cheap verbs.** `still_open: [ids]` — looked at, still there, nothing new to say:
 finalize copies the finding from the previous state (title, severity, evidence, root

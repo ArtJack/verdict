@@ -10,6 +10,32 @@ import subprocess
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _no_ambient_session(monkeypatch):
+    """The suite runs as CI runs it: outside any Claude Code session. Run from inside one,
+    `CLAUDE_CODE_SESSION_ID` led the bill to the developer's own transcript, and a session
+    that had answered on two models made the one-model rule block the finalize tests
+    (2026-10-14). A test that needs a session sets its own."""
+    for name in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "VERDICT_MODEL",
+                 "VERDICT_LOCAL_MODEL", "VERDICT_SANDBOX", "VERDICT_OUTER_BOX"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _default_box():
+    """The box target code runs in (`sandbox.py`) is set per process by whichever entry point
+    read a profile last. A test whose profile said `sandbox: off` must not leave the next test
+    running without it, so every test starts from the default and leaves it there."""
+    try:
+        from verdict_mcp import sandbox
+    except ImportError:   # the hooks-floor job runs its tests with no project installed
+        yield
+        return
+    sandbox.configure(None)
+    yield
+    sandbox.configure(None)
+
+
 def git(args, cwd):
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args],
                    cwd=cwd, check=True, capture_output=True)

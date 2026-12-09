@@ -38,11 +38,17 @@ try:
     from . import clock
     from .anchors import refs_in
     from .filed import FINDINGS_DIR, finding_file
+    from .judgment_lists import attacks_shape, basis_shape
+    from .report_summary import summary_problems
+    from .repro_shape import shape_note
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from anchors import refs_in
     from filed import FINDINGS_DIR, finding_file
+    from judgment_lists import attacks_shape, basis_shape
+    from report_summary import summary_problems
+    from repro_shape import shape_note
 
 VERDICTS = {"pass", "pass with risks", "blocked", "fail"}
 # `sweep` is the model-free run: HEAD moved, nothing any finding cites
@@ -159,6 +165,53 @@ def _evidence_shape(finding, where, fid) -> list:
             for i, e in enumerate(evidence) if not isinstance(e, str)]
 
 
+_REPRO_CWDS = ("repo", "qa_root")
+_EXPECT_KEYS = ("exit", "stdout_contains", "stderr_contains")
+
+
+def _repro_shape(finding, where, fid) -> list:
+    """`repro` is the finding as a command — `{command, cwd?, expect?}` — that
+    `verdict-replay` runs on a fresh checkout. Absent is allowed (finalize says
+    which proven findings lack one); present and malformed is refused here,
+    while the author still has the terminal that produced it in front of them.
+    """
+    r = finding.get("repro")
+    if r is None:
+        return []
+    if not isinstance(r, dict):
+        return [f"{where} ({fid}) repro must be an object {{command, cwd?, expect?}}, not "
+                f"{type(r).__name__}"]
+    bad = []
+    cmd = r.get("command")
+    if not isinstance(cmd, str) or not cmd.strip():
+        bad.append(f"{where} ({fid}) repro.command must be the shell command that shows the "
+                   "defect on a fresh checkout — a non-empty string")
+    cwd = r.get("cwd")
+    if cwd is not None and (not isinstance(cwd, str) or not cwd.strip() or cwd.startswith("/")
+                            or cwd.startswith("\\") or ".." in cwd.replace("\\", "/").split("/")):
+        bad.append(f"{where} ({fid}) repro.cwd must be 'repo', 'qa_root' or a relative path "
+                   f"inside the checkout, not {cwd!r}")
+    exp = r.get("expect")
+    if exp is not None:
+        if not isinstance(exp, dict) or not exp:
+            bad.append(f"{where} ({fid}) repro.expect must be an object with any of "
+                       f"{list(_EXPECT_KEYS)} — what the defect produces, not the fix")
+        else:
+            unknown = sorted(k for k in exp if k not in _EXPECT_KEYS)
+            if unknown:
+                bad.append(f"{where} ({fid}) repro.expect has unknown keys {unknown}; the "
+                           f"harness compares only {list(_EXPECT_KEYS)}")
+            ex = exp.get("exit")
+            if "exit" in exp and (isinstance(ex, bool) or not isinstance(ex, int)):
+                bad.append(f"{where} ({fid}) repro.expect.exit must be an integer exit code, "
+                           f"not {ex!r}")
+            for key in ("stdout_contains", "stderr_contains"):
+                if key in exp and (not isinstance(exp[key], str) or not exp[key]):
+                    bad.append(f"{where} ({fid}) repro.expect.{key} must be a non-empty "
+                               "string the output contains when the defect shows")
+    return bad
+
+
 _SHIPPING = ("pass", "pass with risks")
 
 
@@ -211,6 +264,8 @@ def validate_judgment(judgment, previous=None, known_tests=None):
         bad.append("verified_intact must be a list of checked-and-held invariants, "
                    "each carrying its evidence like any finding would")
     bad.extend(_not_tested_shape(judgment))
+    bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here
+    bad.extend(attacks_shape(judgment))
     # A hygiene finding is the scan's, filed and resolved by verdict-finalize alone: a
     # judgment that marks one as its own is claiming a measurement it did not make. The
     # refusal names it and invites no copy — a copy is the duplicate being refused.
@@ -237,6 +292,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
     elif isinstance(prose, dict) and not isinstance(prose.get("findings", {}), dict):
         bad.append("prose.findings must map a finding id to its narrative, not "
                    f"{type(prose.get('findings')).__name__}")
+    bad += summary_problems(prose)
 
     findings = judgment.get("findings")
     if not isinstance(findings, list):
@@ -320,6 +376,7 @@ def validate_finding(f: dict, where: str, known_ids, known_tests=None) -> list:
         bad.append(f"{where} ({fid}) is open with no evidence — an uncited finding is a "
                    "HYPOTHESIS, not a finding")
     bad.extend(_evidence_shape(f, where, fid))
+    bad.extend(_repro_shape(f, where, fid))
 
     conf = f.get("confidence")
     if conf is not None and conf not in CONFIDENCES:
@@ -330,6 +387,10 @@ def validate_finding(f: dict, where: str, known_ids, known_tests=None) -> list:
             f"— state its confidence now: {sorted(CONFIDENCES)}. It is scored against "
             "what the finding turns out to do, so it cannot be added later")
 
+    fbt = f.get("fix_breaks_tests")
+    if fbt is not None and (isinstance(fbt, bool) or not isinstance(fbt, int) or fbt < 0):
+        bad.append(f"{where} ({fid}) fix_breaks_tests must be a count of the tests that pass at "
+                   f"HEAD and fail under the fix (0 or more), not {fbt!r}")
     fv = f.get("fix_verified")
     if fv is not None and not isinstance(fv, bool):
         bad.append(f"{where} ({fid}) fix_verified must be true or false, not {fv!r}")
@@ -466,6 +527,8 @@ def _list_shape(state) -> list:
     if "verified_intact" in state and not isinstance(state["verified_intact"], list):
         bad.append("verified_intact must be a list")
     bad.extend(_not_tested_shape(state))
+    bad.extend(basis_shape(state))
+    bad.extend(attacks_shape(state))
     return bad
 
 
@@ -633,13 +696,16 @@ def validate(state, root: Path, previous=None, now=None, at_rest=False):
             bad.append("last_run.report must name the report file this run wrote")
         else:
             candidate = Path(report)
-            resolved = candidate if candidate.is_absolute() else root / candidate
+            outside = report_outside_reports(report)
             if candidate.suffix != ".md":
                 bad.append(
                     f"last_run.report {report!r} is not a path to a .md file — the report "
                     "artifact is part of the contract and no caller may waive it")
-            elif not resolved.is_file():
-                bad.append(f"last_run.report points at a file that does not exist: {resolved}")
+            elif outside:
+                bad.append(f"last_run.report {report!r} {outside}")
+            elif not (root / candidate).is_file():
+                bad.append(f"last_run.report points at a file that does not exist: "
+                           f"{root / candidate}")
 
     findings = state.get("findings")
     if findings is None:
@@ -764,6 +830,53 @@ def _load(path: Path):
         return None, f"unreadable: {exc}"
 
 
+def report_outside_reports(report: str):
+    """Why `report` is not one file directly under the QA root's `reports/`, or None.
+
+    The field was honoured as written — an absolute path, or one carrying
+    `..` — and finalize rendered the report there, which on a team-mode
+    checkout is any `*.md` in the code under test (README.md, proven; audit
+    2026-10-02, H-D-1). Every real record names `reports/<file>.md`: a survey
+    of 16 QA roots and 132 history rows found no other shape, so the rule
+    refuses nothing a run has ever legitimately written. Windows spellings
+    are read with their backslashes turned, so `C:\\x\\y.md` is absolute here too.
+    """
+    text = str(report).replace("\\", "/")
+    if text.startswith("/") or Path(report).is_absolute() or re.match(r"^[A-Za-z]:", text):
+        return "is an absolute path — the report lives under the QA root's reports/"
+    parts = text.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return "climbs out of the QA root — no `..`, `.` or empty segments"
+    if len(parts) != 2 or parts[0] != "reports":
+        return "must be `reports/<name>.md`, one file directly under reports/"
+    if parts[1].lower() == "index.md":
+        return "names the run index: a report written there replaces the record of every run"
+    return None
+
+
+def _in_qa_root(path: str) -> bool:
+    """Is `path` inside a QA root — the solo home, or a `.qa/` beside a `.git`?
+
+    The hook validated every file named `state.json` anywhere: a React app's
+    settings file got "15 problems" and exit 2 in a session that never ran
+    Verdict (audit 2026-10-02, T3-1). The same rule as hooks/qa_paths.py, kept
+    here in stdlib because this module imports nothing.
+    """
+    if not path:
+        return False
+    p = os.path.realpath(os.path.expanduser(path))
+    home = os.path.realpath(os.path.expanduser(
+        os.environ.get("VERDICT_HOME") or "~/.claude/verdict"))
+    if p == home or p.startswith(home + os.sep):
+        return True
+    parts = p.split(os.sep)
+    for i, part in enumerate(parts):
+        if part == ".qa":
+            repo = os.sep.join(parts[:i]) or os.sep
+            return os.path.exists(os.path.join(repo, ".git"))
+    return False
+
+
 def _hook_mode() -> int:
     """PostToolUse: validate a state.json, or a findings/<ID>.json, the agent just wrote."""
     # UTF-8 on the way out, whatever the console codepage: every message here
@@ -780,7 +893,9 @@ def _hook_mode() -> int:
     except Exception:
         return 0  # fail open: a broken hook must never brick a session
     target = ((data.get("tool_input") or {}).get("file_path") or "")
-    filed = finding_file(target) if target else None
+    if not target or not _in_qa_root(target):
+        return 0        # somebody else's state.json; none of this hook's business
+    filed = finding_file(target)
     if filed is not None:
         return _hook_finding(Path(target), *filed)
     if os.path.basename(target) != "state.json":
@@ -821,13 +936,26 @@ def _hook_finding(path: Path, qa_root: Path, fid: str) -> int:
     if str(data.get("id") or "") != fid:
         bad.append(f"{where} carries id {data.get('id')!r}, but the filename says {fid!r} — "
                    "one finding, one file, one id")
+    # Advice, not a violation: a repro the harness will not replay is still a command a person
+    # can run, and a project that is not Python may have no other shape to offer.
+    note = shape_note(data, qa_root, _checkout_of(qa_root)) if _is_open(data) else ""
     if not bad:
+        if note:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                     "additionalContext": f"verdict-validate: {note}"}}))
         return 0
     sys.stderr.write(
         "verdict-validate: the finding you just wrote violates the contract "
         f"({len(bad)} problem(s)) — fix this file now, while the evidence is in front of "
-        "you:\n  " + "\n  ".join(bad) + "\n")
+        "you:\n  " + "\n  ".join(bad) + "\n" + (f"Also: {note}\n" if note else ""))
     return 2
+
+
+def _checkout_of(qa_root: Path):
+    """The checkout this run measured, as `verdict-facts` recorded it, or None."""
+    facts, _ = _load(qa_root / "facts.json") if (qa_root / "facts.json").is_file() else ({}, None)
+    repo = (facts or {}).get("repo") if isinstance(facts, dict) else None
+    return repo if isinstance(repo, str) and repo else None
 
 
 def main(argv=None) -> int:

@@ -286,9 +286,12 @@ def _argv_of(tmp_path, repo, *extra, name="dump"):
     out = tmp_path / f"{name}-argv.json"
     env = {k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}
     env.update(VERDICT_HOME=str(tmp_path / "home"), ARGV_OUT=str(out))
+    # The child's environment is an allowlist since 0.90.3 (O-S-2); the stub's
+    # own variable has to be let through by name.
     proc = subprocess.run(
         [sys.executable, str(RUNNER), "--repo", str(repo),
-         "--claude-cmd", str(stub), "--model", "opus", *extra],
+         "--claude-cmd", str(stub), "--model", "opus", "--env-passthrough", "ARGV_OUT",
+         *extra],
         capture_output=True, text=True, env=env)
     argv = json.loads(out.read_text(encoding="utf-8"))["argv"] if out.is_file() else None
     return proc, argv
@@ -545,17 +548,60 @@ def test_the_local_command_line_carries_the_delta_and_the_caps(monkeypatch):
 
     def fake_local(argv):
         seen["argv"] = list(argv)
-        seen["base"] = os.environ.get("ANTHROPIC_BASE_URL")
+        seen["token_in_env"] = "ANTHROPIC_AUTH_TOKEN" in os.environ
         return 0
 
     monkeypatch.setattr(small_mod, "main", fake_local)
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
-    args = type("A", (), {"local_model": "qwen3", "local_limit": 6, "local_env_file": None})()
+    monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)
+    args = type("A", (), {"local_model": "chat", "local_limit": 6,
+                          "local_env_file": Path("/etc/verdict-gateway.env")})()
     assert runner.run_local(Path("/repo"), Path("/qa"), args, "http://gw:4000", "t") == 0
     assert "--delta" in seen["argv"] and "--reruns" in seen["argv"]
+    # The sweep attempt has measured this HEAD already: one suite per night, and the
+    # test-id delta it recorded is the one the engine reports (2026-10-15).
+    assert "--reuse-facts" in seen["argv"]
     assert seen["argv"][seen["argv"].index("--limit") + 1] == "6"
-    assert seen["base"] == "http://gw:4000"
+    # The endpoint travels as --env-file, which verdict-local reads into a local
+    # copy; it is never written into this process's environment, from where every
+    # gate, re-run and probe of the night inherited the token (O-S-2).
+    assert seen["argv"][seen["argv"].index("--env-file") + 1] == str(args.local_env_file)
+    assert seen["token_in_env"] is False
     assert "claude" not in " ".join(seen["argv"])
-    assert os.environ.get("ANTHROPIC_BASE_URL") is None, \
-        "the endpoint is put back: a runner that leaves a credential in its own " \
-        "process environment leaves it for whatever runs next"
+    assert os.environ.get("ANTHROPIC_BASE_URL") is None
+
+
+# ── a run launched on one model stays on it (2026-10-12) ──────────────────────
+
+def test_a_model_given_by_id_pins_both_aliases_a_subagent_could_be_handed():
+    from verdict_mcp.runner import pin_model_aliases
+    env = {}
+    notes = pin_model_aliases(env, "claude-opus-5-5")
+    assert env == {"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-5",
+                   "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-opus-5-5"}
+    assert notes and "pinned to claude-opus-5-5" in notes[0]
+
+
+def test_an_alias_cannot_be_pinned_and_the_operators_own_pin_is_kept():
+    from verdict_mcp.runner import pin_model_aliases
+    env = {}
+    assert pin_model_aliases(env, "opus") == [] and env == {}
+    env = {"ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5"}
+    pin_model_aliases(env, "claude-opus-5-5")
+    assert env["ANTHROPIC_DEFAULT_SONNET_MODEL"] == "claude-sonnet-5-5"
+    assert env["ANTHROPIC_DEFAULT_OPUS_MODEL"] == "claude-opus-5-5"
+
+
+def test_a_gate_range_reaches_the_facts_through_the_environment(tmp_path, repo):
+    """`verdict-run --range` exports VERDICT_RANGE; the tester's own verdict-facts call,
+    which names no range, records it — the one thing a money gate's block rule needs."""
+    (repo / "b.py").write_text("y = 2\n", encoding="utf-8")
+    git(["add", "-A"], repo)
+    git(["commit", "-qm", "second"], repo)
+    home = tmp_path / "home"
+    stub = write_stub(tmp_path, GOOD_RUN, name="ranged")
+    proc = run_runner(repo, home, stub, "--range", "HEAD~1..HEAD")
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+    assert "gate range: HEAD~1..HEAD" in proc.stderr
+    state = json.loads((home / "widget" / "state.json").read_text(encoding="utf-8"))
+    assert state["last_run"]["sha_range"] == "HEAD~1..HEAD"
