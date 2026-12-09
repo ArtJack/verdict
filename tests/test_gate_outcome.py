@@ -53,6 +53,22 @@ def test_a_gate_the_profile_added_is_a_change_and_one_it_dropped_is_not():
     assert changes({"suite": GREEN, "web": RED}, {"suite": GREEN}) == []
 
 
+def test_a_count_that_is_not_a_number_is_left_out_and_the_others_still_compared():
+    """A record edited by hand, or a dialect no parser knew, can hold a count that is not a
+    number. That count is left out of the comparison, and the counts that are numbers are
+    still compared."""
+    for odd in ("n/a", [1]):            # int() refuses them: ValueError, then TypeError
+        before = dict(RED, counts={"failed": odd, "errors": 22})
+        assert changes({"suite": before}, {"suite": dict(RED, counts={"errors": 22})}) == []
+        assert changes({"suite": before}, {"suite": dict(RED, counts={"errors": 23})}) == \
+            [f"gate suite: fail ({odd} failed, 22 errors) → fail (23 errors)"]
+
+
+def test_a_fresh_entry_that_is_not_a_gate_is_passed_over_and_the_rest_still_compared():
+    assert changes({"lint": GREEN, "suite": GREEN}, {"lint": "pass", "suite": RED}) == \
+        ["gate suite: pass → fail (1 failed, 22 errors)"]
+
+
 def test_failing_names_each_red_gate_with_its_own_summary():
     gates = {"suite": RED, "lint": GREEN, "web": dict(RED, summary="\x1b[31m2 failed\x1b[39m"),
              "box": GONE, "bare": {"result": "fail", "exit_code": 2}}

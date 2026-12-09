@@ -19,6 +19,8 @@ from verdict_mcp.harness import facts_main, finalize_main
 from verdict_mcp.runner import sweep_blockers, sweep_judgment
 
 RUNNER = Path(__file__).resolve().parent.parent / "src" / "verdict_mcp" / "runner.py"
+#: How pip's `verdict-run` starts it: the console script imports the runner as a package.
+INSTALLED = ("-c", "import sys; from verdict_mcp.runner import main; sys.exit(main())")
 PY = f'"{sys.executable}"'
 STUB = "import os\nfrom pathlib import Path\nPath(os.environ['ARGV_OUT']).write_text('ran')\nprint('stub ran')\n"
 
@@ -57,14 +59,14 @@ def project(tmp_path):
     return repo, home, qa
 
 
-def run(tmp_path, repo, home, *extra):
+def run(tmp_path, repo, home, *extra, entry=(str(RUNNER),)):
     launcher = write_stub(tmp_path, STUB, name="claude-stub")   # a .cmd on Windows
     out = tmp_path / "argv.json"
     env = {k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}
     env.update(VERDICT_HOME=str(home), ARGV_OUT=str(out))
     # The child's environment is an allowlist since 0.90.3 (O-S-2): the stub's own
     # variable is let through by name.
-    proc = subprocess.run([sys.executable, str(RUNNER), "--repo", str(repo), "--claude-cmd",
+    proc = subprocess.run([sys.executable, *entry, "--repo", str(repo), "--claude-cmd",
                            str(launcher), "--model", "opus", "--no-provision",
                            "--env-passthrough", "ARGV_OUT", *extra],
                           capture_output=True, text=True, env=env, encoding="utf-8",
@@ -126,6 +128,18 @@ def test_the_unchanged_head_path_still_applies(tmp_path):
     assert "news — HEAD unchanged since" not in proc.stdout
     assert {p.relative_to(qa): p.read_bytes() for p in qa.rglob("*") if p.is_file()} == record, \
         "the re-check measures; it writes no marker, no facts and moves no finding aside"
+
+
+def test_the_installed_runner_re_runs_the_gates_on_an_unchanged_head_too(tmp_path):
+    """pip's `verdict-run` imports runner.py as a package, so each of its imports takes the
+    package branch; the plugin runs runner.py by its path, which takes the other. Every other
+    night in this file runs the path. Measured 2026-12-09: with `from .runner_recheck import
+    settle` deleted from the package branch, every test that imports the runner still passed."""
+    repo, home, qa = project(tmp_path)
+    proc, model_ran = run(tmp_path, repo, home, "--skip-unless-drift", entry=INSTALLED)
+    assert not model_ran and state_of(qa)["run_number"] == 1, proc.stdout + proc.stderr
+    assert "verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 1 " \
+           "recorded (suite pass)" in proc.stdout, proc.stdout + proc.stderr
 
 
 def test_plain_skip_unchanged_runs_nothing_as_before(tmp_path):

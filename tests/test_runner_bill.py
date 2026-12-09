@@ -124,6 +124,35 @@ def test_nothing_is_written_when_no_transcript_can_be_read(tmp_path):
     assert _rows(qa_root)[0]["note"].endswith("Unknown, not zero"), "unknown stays unknown, not zero"
 
 
+def test_a_line_that_is_not_json_is_passed_over_and_written_back_as_it_was(tmp_path):
+    """A crash can cut a line short. The scan reads past it to the row this run left
+    unknown and fills that row. The torn line is written back unchanged."""
+    config, qa_root = tmp_path / "config", tmp_path / "qa"
+    session = str(uuid.uuid4())
+    _transcript(config, session, [_assistant("r1")])
+    torn = '{"run_number": 2, "usage": {"requ'
+    qa_root.mkdir()
+    (qa_root / "usage.jsonl").write_text(
+        torn + "\n" + json.dumps({**UNKNOWN, "run_number": 4}, sort_keys=True) + "\n", encoding="utf-8")
+    line = fill_bill(qa_root, 3, [session], config)
+    assert line is not None and line.startswith("run 4's bill was read from its session"), line
+    written = (qa_root / "usage.jsonl").read_text(encoding="utf-8").splitlines()
+    assert written[0] == torn and json.loads(written[1])["usage"]["requests"] == 1
+
+
+def test_a_root_with_no_usage_file_has_no_row_to_fill_and_none_is_made(tmp_path):
+    """The run never wrote its usage line, or its QA root at all: there is no row to fill,
+    and none is created to hold the bill."""
+    config, qa_root = tmp_path / "config", tmp_path / "qa"
+    session = str(uuid.uuid4())
+    _transcript(config, session, [_assistant("r1")])
+    qa_root.mkdir()
+    assert fill_bill(qa_root, 3, [session], config) is None
+    assert list(qa_root.iterdir()) == []
+    assert fill_bill(tmp_path / "never", 3, [session], config) is None
+    assert not (tmp_path / "never").exists()
+
+
 def test_one_unreadable_session_of_two_is_said_in_the_note(tmp_path):
     config, qa_root = tmp_path / "config", tmp_path / "qa"
     session = str(uuid.uuid4())
