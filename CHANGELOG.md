@@ -9,6 +9,85 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
+
+- **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open
+  files, and second-brain's suite needs more. From 2026-11-16 to 2026-12-09 its nights
+  recorded `OSError: [Errno 24] Too many open files` as 1 failed and 22 errors on code that
+  passes from a terminal, and run 19 was a false `fail`: the gate measured the scheduler.
+  - The sandbox now lifts the soft limit to 4096 before a gate starts. It never lowers it
+    and never goes past the hard limit, `sandbox: off` included.
+  - A limit it could not raise is said in the gate's own output.
+- **The run's test counts add up every counting gate (#224).** Each counting gate overwrote
+  the last. second-brain's red suite (529 passed, 1 failed, 22 errors) was recorded with the
+  web gate's 40 passes, and the summary said "40 passed, 1 failed". `tests` is now the sum,
+  and each gate keeps its own counts.
+- **A red gate says which tests failed and what it printed most (#224).** The record, the
+  report and the owner's summary now carry:
+  - up to 10 failing tests and the 3 errors printed most, with home paths and addresses
+    scrubbed;
+  - a sentence for each red gate with that gate's own counts, errors included, and never
+    another gate's.
+- **A fail that red gates alone made lifts when the same gates pass again (#224).** A local
+  run records the verdict it would have had with green gates
+  (`last_run.local.verdict_if_green`). A later night whose gates pass stands at that verdict
+  instead of carrying the `fail` forward. A record written before this has no such field and
+  keeps its `fail` until a run replaces it.
+- **A local night's first line names the local model (#224).** It said opus.
+- **verdict-facts names the findings a judgment can carry by id (#225).**
+  `evidence_drift.summary.carryable` lists the open findings whose cited code is unchanged
+  or has only moved, which are the ones `still_open` accepts by id. verdict-facts prints
+  them as it ends, and one sentence in the prompt's carry paragraph points at the list.
+  Paid eval (Opus 5.5 at `xhigh`, pricer seeded, n=3, against 0.96.2's code at `fb7b1e4`):
+  - 9/9 in all three runs, against 8, 8 and 9;
+  - `still-open-by-id` 3/3 against 1/3, the row lost in every eval since September;
+  - list cost $11.68 against $11.74.
+- **A local `proven` needs a rule the project states (#227).** A flipped line that moved a
+  value showed that the line matters, not that HEAD is wrong. Run 24 filed VERDICT-F-89 as
+  a proven Major that way. Now `proven` needs all three of:
+  - a rule quoted word for word from the file's comments, docstrings or strings, or, when
+    the file states none that settles the call, from the nearest README;
+  - a separate judge, shown only that rule, the function's signature and the call, that
+    says what the call must return;
+  - HEAD missing that value while the flipped line hits it.
+
+  Anything less is `unconfirmed`: a Minor lead that names the missing half. Local eval
+  (chat-120b, pricer, n=3, zero Claude tokens, against main):
+  - seeded 7/9 in every run, in both arms;
+  - 5 proofs, all real, against 8, of which 2 were false;
+  - the threshold that only README.md states was proven 2 times of 3, and 0 of 3 from the
+    file's words alone.
+- **The report quotes what the judgment said (#229).** The hygiene cap turns a judged
+  `pass` into `pass with risks` before the harness's own rules run. A run that a rule then
+  blocked or raised was reported as "the judgment said `pass with risks`".
+  - `verdict_rule` keeps `was`, the verdict the rule overruled.
+  - It gains `judgment_said` when the judgment's own word differs.
+  - The report quotes the judgment and names the cap.
+- **The bash guard is split under the size cap (#226).** `hooks/enforce_bash_scope.py` went
+  from 2,383 lines to 570, plus eleven `bash_scope_*.py` modules, in one `refactor:`
+  commit. Every block moved byte for byte. The old and the new guard gave the same exit code
+  and stderr on 3,579 commands, under Python 3.9 and 3.13.
+- **Tests for 0.96.2's untested lines (#222).** They include the package-mode `settle`
+  import that pip's `verdict-run` uses (runner.py:101).
+- **Eval.**
+  - The ledger has 0.96.2 on every fixture: 61/62 in both arms, with a title rule that
+    measured as a no-op (#223).
+  - The recall benchmark's plain arm counts every hook module as Verdict's, the split bash
+    guard included (#228).
+- **Prompt changes:** the one sentence in `agents/verdict.md`'s carry paragraph (#225),
+  measured above. The templates are as 0.96.2 shipped them.
+- **The record.** Run 24 was the 0.96.2 release gate (#221): local, `pass with risks`, zero
+  Claude tokens.
+- **Pinned mutants:** 46 new since 0.96.2, each killed by the whole suite after a green
+  control:
+  - limits 1–2, counts 1–2, failures 1–5, summary 1–2, verdict 1–3 and runner 1;
+  - carry 1–5;
+  - oracle 1–11 and readme 1–8;
+  - plain arm 1–2 and judgment said 1–5.
+
+  The bash guard's 49 rules moved with their code and were measured again, all killed (T08
+  is equivalent, as before). The badge is 760/760.
+
 ## 0.96.2 — 2026-12-09 · "an unchanged night still runs its gates, a carried finding keeps its proof, and a paid run's bill is counted"
 
 - **A night on an unchanged HEAD runs the gates again (#219).** A `--skip-unless-drift`
