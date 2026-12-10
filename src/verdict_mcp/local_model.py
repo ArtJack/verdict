@@ -31,6 +31,13 @@ DEFAULT_NUM_CTX = 8192
 
 LIVELINESS_PATH = "/health/liveliness"
 
+# The most a reply cut at its budget is asked again with. `/no_think` stops the Qwen family's
+# reasoning; gpt-oss, behind the `chat-120b` alias, reasons whatever the prompt says, and the
+# reasoning is billed against `max_tokens`. Measured 2026-12-10 on Django: 10 of 12 probe
+# questions (800 tokens) came back cut at the budget with an empty or broken text block, each
+# asked three times at the same budget; the same question at 2,400 took 1,687 and answered.
+MAX_REPLY_TOKENS = 4800
+
 
 class Model:
     """One bounded question, one JSON answer. No conversation, no accumulation.
@@ -40,8 +47,9 @@ class Model:
     """
 
     def __init__(self, name: str, base_url: str, token: str, timeout_s=DEFAULT_TIMEOUT_S,
-                 num_ctx: int = DEFAULT_NUM_CTX):
+                 num_ctx: int = DEFAULT_NUM_CTX, *, opener=None):
         self.name, self.base_url, self.token, self.timeout_s = name, base_url, token, timeout_s
+        self.opener = opener                # the HTTP call; None is urllib's, looked up per call
         self.num_ctx = int(num_ctx or 0)
         self.calls, self.input_tokens, self.output_tokens, self.retries = 0, 0, 0, 0
         # A transport failure and an unparseable reply are different facts, and
@@ -50,6 +58,7 @@ class Model:
         # from half the questions — which reads as a clean run. Counted apart,
         # and both land in `last_run.local`.
         self.errors, self.answered, self.unanswered = 0, 0, 0
+        self.last_stop: str | None = None   # why the last reply ended, as the gateway said
 
     def ask(self, prompt: str, max_tokens: int = 1200) -> str:
         body = {"model": self.name, "max_tokens": max_tokens,
@@ -61,7 +70,7 @@ class Model:
             headers={"content-type": "application/json",
                      "Authorization": f"Bearer {self.token}"})
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+            with (self.opener or urllib.request.urlopen)(req, timeout=self.timeout_s) as resp:
                 doc = json.load(resp)
         except urllib.error.HTTPError as exc:
             # A gateway in front of something that is not Ollama may refuse a parameter it
@@ -80,6 +89,7 @@ class Model:
                 return self.ask(prompt, max_tokens)
             raise
         self.calls += 1
+        self.last_stop = doc.get("stop_reason")
         usage = doc.get("usage") or {}
         self.input_tokens += int(usage.get("input_tokens") or 0)
         self.output_tokens += int(usage.get("output_tokens") or 0)
@@ -88,13 +98,16 @@ class Model:
 
     def ask_json(self, prompt: str, max_tokens: int = 1200) -> dict | None:
         """The answer as JSON, or None. One retry with a blunter instruction, because
-        a small model's first answer is often prose with JSON inside it."""
+        a small model's first answer is often prose with JSON inside it. A reply cut at its
+        budget is asked again with three times the room (at most MAX_REPLY_TOKENS): asked
+        again at the same budget, a reasoning model is cut at the same place."""
+        budget = max_tokens
         for attempt in (1, 2, 3):
             try:
                 text = self.ask(prompt if attempt == 1 else
                                 prompt + "\n\nReturn ONLY the JSON object, starting with "
                                          "{ and ending with }. No prose, no explanation.",
-                                max_tokens)
+                                budget)
             except (urllib.error.URLError, OSError, json.JSONDecodeError, TimeoutError):
                 self.errors += 1
                 self.unanswered += 1
@@ -104,6 +117,8 @@ class Model:
                 self.answered += 1
                 return doc
             self.retries += 1
+            if getattr(self, "last_stop", None) == "max_tokens":
+                budget = min(budget * 3, MAX_REPLY_TOKENS)
         self.unanswered += 1
         return None
 

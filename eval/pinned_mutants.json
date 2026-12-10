@@ -4621,5 +4621,29 @@
   "path": "src/verdict_mcp/gate_failures.py",
   "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
   "new": "                     for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.4 reply budget 1: a reply cut at its budget is asked again at the same budget",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget\n"
+ },
+ {
+  "label": "0.96.4 reply budget 2: the room a cut reply is given has no ceiling",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget * 3\n"
+ },
+ {
+  "label": "0.96.4 reply budget 3: every unparsed reply gets more room, prose too",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "            if getattr(self, \"last_stop\", None) == \"max_tokens\":\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 reply budget 4: the client forgets why the gateway ended the reply",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "        self.last_stop = doc.get(\"stop_reason\")\n",
+  "new": "        self.last_stop = None\n"
  }
 ]
