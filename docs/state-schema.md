@@ -125,7 +125,7 @@ here.
 | `findings[].fixed_at` | computed | The date the harness measured fail→pass on a chosen test — the verified-fix date, not the fix commit's own; only on a `measured` resolution, never on a claim. Fix latency is this minus `first_seen` |
 | `verified_intact_anchors` | computed | One anchor list per `verified_intact` item, aligned by index — the strings stay strings |
 | `evidence_anchors` | computed | `{status: measured, refs, unresolvable}`, or `{status: unavailable, reason}` when facts.json named no `repo` and nothing could be anchored |
-| `evidence_drift` | measured | Copied from facts: where the previous state's anchors are now — per open finding, per accepted finding, per verified-intact item — `unchanged` · `moved` (with `now_line`) · `changed` · `missing` · `unresolvable`, with `summary.drifted_findings` / `drifted_accepted` / `drifted_intact`. `status: unavailable` when the previous state carried no anchors |
+| `evidence_drift` | measured | Copied from facts: where the previous state's anchors are now — per open finding, per accepted finding, per verified-intact item — `unchanged` · `moved` (with `now_line`) · `changed` · `missing` · `unresolvable`, with `summary.drifted_findings` / `drifted_accepted` / `drifted_intact`, and `summary.carryable`: the open findings whose cited code is `unchanged` or only `moved`, the ids `still_open` may carry, which `verdict-facts` also names on stderr as it ends. `status: unavailable` when the previous state carried no anchors |
 | `release_blockers` | yes | Concrete blockers, or empty |
 | `not_tested` | yes | What was consciously not covered — a silent skip is a reporting failure. Must be **non-empty on `pass` and `pass with risks`**: an empty list claims total coverage, which almost no run can say honestly |
 | `basis[]` | no | The test basis (0.96.0): one row per stated rule the run tested against — `{id?, source, requirement, status, finding \| how}`, `status` one of `finding` (names its finding id) · `intact` · `not_tested` · `question` (each of the last three says `how`: how it was checked, why not, or what was asked). Taken from the README, the docs, the profile or a spec; a delta lists the rules its range can touch. A row with no status, or any other, is **refused at finalize**: an open row is a rule nobody tested and nobody said so. `[]` says the run found no stated rule. Run-scoped: never carried into the next run. The report renders **Test basis**; absent, it says "not recorded" — never a clean empty list |
@@ -1223,7 +1223,8 @@ about, and what the tester stood on.
                "refs": [{"ref": "src/pricer/money.py:14", "status": "moved", "now_line": 19}]}},
   "accepted": {"PRICER-F-1": {"drift": "changed", "refs": [{"ref": "src/pricer/zones.py:22", "status": "changed"}]}},
   "verified_intact": [{"text": "Zone lookup is pure …", "drift": "unchanged", "refs": [{"ref": "src/pricer/zones.py:18", "status": "unchanged"}]}],
-  "summary": {"drifted_findings": ["PRICER-F-3"], "drifted_accepted": ["PRICER-F-1"], "drifted_intact": []}
+  "summary": {"drifted_findings": ["PRICER-F-3"], "drifted_accepted": ["PRICER-F-1"], "drifted_intact": [],
+              "carryable": ["PRICER-F-3"]}
 }
 ```
 

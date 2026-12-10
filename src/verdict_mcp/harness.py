@@ -52,7 +52,7 @@ from pathlib import Path
 
 try:
     from . import questions
-    from .anchors import evidence_drift
+    from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
     from .filed import FINDINGS_DIR, archive_findings, load_filed
@@ -77,7 +77,7 @@ except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import questions
-    from anchors import evidence_drift
+    from anchors import carry_line, evidence_drift
     from census import code_census
     from hygiene import hygiene_census, is_hygiene
     from filed import FINDINGS_DIR, archive_findings, load_filed
@@ -824,6 +824,9 @@ def facts_main(argv=None) -> int:
           f"value, keep every key. One finding = one file, {qa_root / FINDINGS_DIR}/<ID>.json, "
           f"the shape of {finding_template()}; next id {facts.get('next_finding_id')}",
           file=sys.stderr)
+    carry = carry_line(facts)
+    if carry:
+        print(carry, file=sys.stderr)
     return 0
 
 

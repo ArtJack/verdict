@@ -34,6 +34,9 @@ from pathlib import Path
 _REF = re.compile(r"(?<![\w/.\\:-])((?:[\w.-]+[/\\])*[\w.-]+\.[A-Za-z0-9_]+):(\d+)(?!\d)")
 MAX_REFS = 20          # per finding: evidence is prose and can run long
 DRIFTED = ("moved", "changed", "missing")
+# What a `still_open` may name: the cited code is where the evidence says, or the same code a
+# few lines away. `report_names._re_report` refuses `changed` and `missing`; these two it takes.
+CARRYABLE = ("unchanged", "moved")
 _SEVERITY = {"unchanged": 0, "moved": 1, "changed": 2, "missing": 3}
 
 
@@ -165,5 +168,36 @@ def evidence_drift(repo: Path, open_findings, accepted_findings, intact) -> dict
             "drifted_findings": [k for k, v in findings.items() if v["drift"] in DRIFTED],
             "drifted_accepted": [k for k, v in accepted.items() if v["drift"] in DRIFTED],
             "drifted_intact": [i for i, v in enumerate(intact_out) if v["drift"] in DRIFTED],
+            # The open findings `still_open` can carry as they are: told to the tester when
+            # verdict-facts ends (`carry_line`), because a list it must derive is a list it skips.
+            "carryable": [k for k, v in findings.items() if v["drift"] in CARRYABLE],
         },
     }
+
+
+# Ids named in the line; the rest are counted, and all of them are in facts.json.
+CARRY_SHOWN = 20
+
+
+def carry_line(facts: dict) -> str | None:
+    """The line `verdict-facts` ends on when the previous state has open findings whose cited
+    code has not changed: their ids, and what `still_open` is for.
+
+    Measured in every paired eval since 2026-09: `evidence_drift` said PRICER-F-001 was
+    `unchanged`, and every run re-filed all eight findings with fresh evidence instead of
+    naming any in `still_open`. That is the one scored row the prompt alone never earned. A
+    list the tester has to derive from a nested block is a list it skips, so the harness says
+    it in the tool output. Returns None when drift was not measured or nothing is carryable."""
+    drift = facts.get("evidence_drift")
+    if not isinstance(drift, dict) or drift.get("status") != "measured":
+        return None
+    ids = [str(i) for i in (drift.get("summary") or {}).get("carryable") or []]
+    if not ids:
+        return None
+    shown = ", ".join(ids[:CARRY_SHOWN])
+    if len(ids) > CARRY_SHOWN:
+        shown += f" and {len(ids) - CARRY_SHOWN} more"
+    return (f"verdict-facts: {len(ids)} open finding(s) cite code that has not changed since "
+            f"their evidence was written: {shown} (evidence_drift.summary.carryable). One you "
+            f"check and find still there goes in judgment.json's `still_open` by id, as it was "
+            f"filed; write its file again only if you change its evidence.")
