@@ -72,8 +72,11 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     rule = state.get("verdict_rule") if isinstance(state.get("verdict_rule"), dict) else None
     if rule:
         detail = rule.get("reason") or ", ".join(rule.get("raised_by") or [])
-        out += [f"> Set by the harness ({rule.get('rule')}): the judgment said "
-                f"`{rule.get('was')}`; {detail}.", ""]
+        said = rule.get("judgment_said")    # the judgment's word when a cap stood between
+        quoted = (f"`{said}`, capped at `{rule.get('was')}` over an open finding the hygiene "
+                  "scan filed" if said else f"`{rule.get('was')}`")
+        out += [f"> Set by the harness ({rule.get('rule')}): the judgment said {quoted}; "
+                f"{detail}.", ""]
     out += render_summary(state, prose)   # for the owner, before any of the record
 
     out += ["## Scope", "",
