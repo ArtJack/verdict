@@ -7,7 +7,8 @@ it its state: a summary that would break the summary rule is not written.
 
 import json
 
-from verdict_mcp.local_owner_summary import TITLE_CHARS, _plain_title, owner_summary
+from verdict_mcp.local_owner_summary import (ERROR_CHARS, TITLE_CHARS, _plain_title,
+                                            owner_summary)
 from verdict_mcp.report_summary import SUMMARY_MAX_CHARS, summary_problems
 
 from test_local_delta import delta, git, project, state_of
@@ -72,6 +73,17 @@ def test_one_error_is_singular():
     night = {"gates": {"suite": {"result": "fail", "counts": {"passed": 3, "errors": 1}}}}
     text = owner_summary(night, [], [], [], 0, read=0, skipped=0, cold_lines=0)
     assert text.startswith("The project's own checks failed (suite: 3 passed, 1 error).")
+
+
+def test_a_long_error_is_cut_for_the_sentence_and_says_so():
+    error = "AssertionError: " + "the order total did not match the ledger " * 4
+    night = {"gates": {"suite": {"result": "fail", "counts": {"passed": 3, "failed": 1},
+                                 "failures": {"errors": [{"error": error, "count": 2}]}}}}
+    text = owner_summary(night, [], [], [], 0, read=0, skipped=0, cold_lines=0)
+    said = text.split("most often with ", 1)[1].split(". Fix that first.")[0]
+    assert said.endswith("…") and len(said) <= ERROR_CHARS, said
+    assert said.startswith(error[:40]) and error not in text
+    assert summary_problems({"summary": text}) == []
 
 
 def test_no_counts_and_no_code_read_are_said_not_dressed_up():

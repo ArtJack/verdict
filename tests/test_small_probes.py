@@ -165,7 +165,8 @@ def test_both_probes_run_in_the_scratch_copy_and_the_checkout_is_untouched(tmp_p
     repo = _recorder_repo(tmp_path, marker)
     chunk = small.chunks_of(repo, "m.py")[0]
     model = FakeModel([{"expression": "m.f(1)", "fix_line": 12,
-                        "fix_replacement": "    return x + 2"}])
+                        "fix_replacement": "    return x + 2", "rule": "Return x plus two."},
+                       {"settled": True, "value": 3}])
     proof = small.counterfactual(model, repo, chunk, {"mechanism": "adds one, not two",
                                                       "line": 12}, sys.executable)
     assert proof["status"] == "proven", proof
@@ -277,15 +278,22 @@ def test_secret_files_are_left_out_of_the_scratch_copy(tmp_path):
 def _probe_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "m.py").write_text("def f(x):\n    return x + 1\n", encoding="utf-8")
+    (repo / "m.py").write_text("def f(x):\n    return x + 1\n\n\n# f adds two to its argument.\n",
+                               encoding="utf-8")
     return repo, small.Chunk("m.py", "f", 1, 2, "def f(x):\n    return x + 1")
+
+
+# What `_probe_repo`'s file states, and what a judge reading only that says `m.f(1)` must be.
+RULE = {"rule": "f adds two to its argument"}
+JUDGED = {"settled": True, "value": 3}
 
 
 def test_every_outcome_carries_the_expression_the_scratch_and_the_status(tmp_path):
     repo, chunk = _probe_repo(tmp_path)
     claim = {"mechanism": "off by one", "line": 2}
     proven = small.counterfactual(FakeModel([{"expression": "m.f(1)", "fix_line": 2,
-                                              "fix_replacement": "    return x + 2"}]),
+                                              "fix_replacement": "    return x + 2", **RULE},
+                                             JUDGED]),
                                   repo, chunk, claim, sys.executable)
     disproven = small.counterfactual(FakeModel([{"expression": "m.f(1)", "fix_line": 1,
                                                  "fix_replacement": "def f(x):"}]),
@@ -312,7 +320,8 @@ def test_the_finding_evidence_names_the_scratch_and_a_failed_probe(tmp_path):
     claim = {"mechanism": "off by one", "line": 2, "path": "m.py", "severity": "Major",
              "title": "adds one", "impact": "i", "function": "f"}
     proven = small.counterfactual(FakeModel([{"expression": "m.f(1)", "fix_line": 2,
-                                              "fix_replacement": "    return x + 2"}]),
+                                              "fix_replacement": "    return x + 2", **RULE},
+                                             JUDGED]),
                                   repo, chunk, claim, sys.executable)
     entry = small.finding_of(claim, "P-F-1", chunk.source, proven)
     assert "COUNTERFACTUAL" in entry["evidence"][0]
@@ -347,7 +356,9 @@ def test_a_secret_in_the_expression_is_scrubbed_from_the_record(tmp_path, monkey
 
 def test_the_run_writes_the_probe_ledger_into_facts(tmp_path):
     """`facts.json` says what ran: one row per probe, with the expression and where."""
-    repo, sha_range = branch_repo(tmp_path)          # the gate stays green; the claim is scripted
+    # The gate stays green; the claim is scripted, and the file states the rule it quotes.
+    repo, sha_range = branch_repo(tmp_path, second="def kept(x):  # adds two to x\n"
+                                                   "    return x + 1  # the change under review\n")
     qa = _gate_root(tmp_path)
     assert small.run(repo, qa, _claiming_model(), limit=4, gate=None, reruns=0, prove=True,
                      sha_range=sha_range) == 0
@@ -380,8 +391,10 @@ def _claiming_model():
                                       "mechanism": "adds one where two was meant"}),
         ("A defect has been claimed", {"is_real": True, "severity": "Major", "title": "adds one",
                                        "impact": "every caller is one too low"}),
-        ("Give me two things", {"expression": "m.kept(1)", "fix_line": 2,
-                                "fix_replacement": "    return x + 2"}),
+        ("so I can test that claim", {"expression": "m.kept(1)", "fix_line": 2,
+                                      "fix_replacement": "    return x + 2",
+                                      "rule": "adds two to x"}),
+        ("Under this rule alone", {"settled": True, "value": 3}),
     ])
 
 
