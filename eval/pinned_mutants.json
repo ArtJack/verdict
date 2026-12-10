@@ -4645,5 +4645,47 @@
   "path": "src/verdict_mcp/local_model.py",
   "old": "        self.last_stop = doc.get(\"stop_reason\")\n",
   "new": "        self.last_stop = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 1: a Python test is asked the code's question again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "            if not asked_as_code(rel) or not (repo / rel).is_file():\n",
+  "new": "            if not (repo / rel).is_file():\n"
+ },
+ {
+  "label": "0.96.4 suite reading 2: every test of a changed test file is asked again",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        touched = None if lines is None else lines.get(rel) or set()\n",
+  "new": "        touched = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 3: a ranged run hands the suite's question no changed lines",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None\n",
+  "new": "    suite_lines = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 4: a package's own test helpers are taken for tests again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return False and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 5: a test folder at the top level is taken for shipped helpers",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "        d in (\"test\", \"testing\") for d in dirs[1:])\n",
+  "new": "        d in (\"test\", \"testing\") for d in dirs)\n"
+ },
+ {
+  "label": "0.96.4 suite reading 6: a test by its name in a helper folder is asked as code",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return \"tests\" not in dirs and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 7: a tests folder above a helper folder no longer marks a test",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return not _TEST_NAME.search(str(rel)) and any(\n"
  }
 ]

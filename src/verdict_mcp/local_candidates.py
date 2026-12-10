@@ -160,6 +160,26 @@ def drifted_paths(facts: dict) -> list:
     return out
 
 
+# A test module by its own name, wherever it sits.
+_TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test|tests|conftest)\.py$")
+
+
+def asked_as_code(rel) -> bool:
+    """Whether a changed Python file is asked the code's question: it is not a test, or it is
+    a package's own test helpers, which the package ships as code.
+
+    `is_test_file` takes every folder named test or testing for tests. One below the top
+    level, with no `tests` folder above it, holding no test by its name, is the package's own
+    code: Django's test client and runner (`django/test/`), `numpy/testing/`. 20 of Django's
+    last 2,000 commits changed `django/test/` and no other module of Django (2026-12-10).
+    """
+    if not is_test_file(rel):
+        return True
+    dirs = str(rel).replace("\\", "/").split("/")[:-1]
+    return not _TEST_NAME.search(str(rel)) and "tests" not in dirs and any(
+        d in ("test", "testing") for d in dirs[1:])
+
+
 def delta_candidates(facts: dict, repo: Path, changed: list, sizes: dict | None = None) -> list:
     """What to read when the run is a delta: the change, ranked by what nothing ran.
 
@@ -181,6 +201,12 @@ def delta_candidates(facts: dict, repo: Path, changed: list, sizes: dict | None 
     this ordering exists to stop: a .NET range whose six changed Python helper
     scripts took every question while the C# beside them went unread. A diff of
     Python alone is ranked exactly as before.
+
+    A test, in any language, is not read here: the suite's own question reads the
+    tests a range touched (`local_suite.brittle_findings`). Read here too, after the
+    code, the tests of 24 Django commits took the cap the changed code had left and
+    drew 36 claims of a defect in a test, none of them true (2026-12-10). A package's
+    own test helpers are its code, and are read (`asked_as_code`).
     """
     if not changed:
         return candidates(facts, repo)
@@ -194,21 +220,19 @@ def delta_candidates(facts: dict, repo: Path, changed: list, sizes: dict | None 
                   [p for p in changed if p in drifted],
                   list(changed))
     else:
-        # The code before its tests: a Python test file is still read, after every source file,
-        # and a test in any other language is not read here at all.
         named = {str(f) for f in ((facts.get("risk_focus") or {}).get("named_files") or [])}
         groups = ([p for p in changed if p in gapped],
                   [p for p in changed if p in cold],
                   [p for p in changed if p in drifted],
                   [p for p in changed if p in named],
-                  sorted(changed, key=lambda p: (is_test_file(p), content_rank(p),
+                  sorted(changed, key=lambda p: (content_rank(p),
                                                  0 if _RISKY_PATH.search(p) else 1,
                                                  -int((sizes or {}).get(p, 0)), p)))
     for group in groups:
         for rel in group:
             if rel in seen or not (rel.endswith(".py") or languages.readable(rel)):
                 continue
-            if not (repo / rel).is_file():
+            if not asked_as_code(rel) or not (repo / rel).is_file():
                 continue
             seen.add(rel)
             ranked.append(rel)

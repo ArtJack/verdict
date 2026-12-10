@@ -112,17 +112,26 @@ Reply with JSON only:
 
 
 def brittle_findings(model: Model, repo: Path, files: list, mint, findings_dir: Path,
-                     filed: list, budget, leads: list | None = None) -> int:
+                     filed: list, budget, leads: list | None = None,
+                     lines: dict | None = None) -> int:
     """One bounded question per passing test — the suite is under review too, and a green
     test asserting the wrong thing is invisible to every gate.
 
     It shares the run's budget with the source reading, and comes after it: when
     the cap bites, what goes unread is the suite, not the change.
+
+    `lines`, for a run over a range, is `{path: the lines the range changed}`, and only a
+    test they touch is asked, as the code's question asks only of the code a range
+    touched. Asked of every test in a changed file, 24 Django commits drew 79 claims; 74
+    were about tests the commit never touched (2026-12-10).
     """
     examined = 0
     for rel in files:
+        touched = None if lines is None else lines.get(rel) or set()
         for chunk in chunks_of(repo, rel):
             if not chunk.name.startswith("test"):
+                continue
+            if touched is not None and not any(chunk.start <= n <= chunk.end for n in touched):
                 continue
             if not budget.take_function():
                 continue
