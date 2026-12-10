@@ -54,6 +54,16 @@ def change_lines(repo, sha_range):
     return in_change
 
 
+def _overruled(state: dict, judgment: dict | None) -> dict:
+    """What a rule overrules, for `verdict_rule`: the verdict it found (`was`) and, when that is
+    not the judgment's own word, the judgment's (`judgment_said`). Before these rules run,
+    `merge_judgment` caps a judged `pass` at `pass with risks` over an open Critical the hygiene
+    scan filed, and the report quoted that capped value as what the judgment said."""
+    was = state.get("verdict")
+    said = judgment.get("verdict") if isinstance(judgment, dict) else None
+    return {"was": was, "judgment_said": said} if said and said != was else {"was": was}
+
+
 def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                 in_change=None, judgment: dict | None = None,
                 contract_rule: bool = True) -> list[str]:
@@ -89,7 +99,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     if len(models) > 1:
         reason = ("the tester answered on more than one model ("
                   + ", ".join(f"{m} ×{n}" for m, n in sorted(models.items())) + ")")
-        state["verdict_rule"] = {"rule": "one model", "was": state.get("verdict"),
+        state["verdict_rule"] = {"rule": "one model", **_overruled(state, judgment),
                                  "reason": reason}
         state["verdict"] = "blocked"
         return [f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
@@ -113,7 +123,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
             proven.append(f)
     if not proven:
         return notes
-    was = state.get("verdict")
+    overruled = _overruled(state, judgment)
+    was = overruled["was"]
     blockers = list(state.get("release_blockers") or [])
     named = " ".join(str(b) for b in blockers)
     for f in proven:
@@ -125,7 +136,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     state["verdict"] = "fail"
     state["verdict_rule"] = {"rule": f"risk_class {risk_class}: a proven defect the change made "
                                      "blocks",
-                             "was": was, "raised_by": [str(f.get("id")) for f in proven]}
+                             **overruled, "raised_by": [str(f.get("id")) for f in proven]}
     return notes + [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
                     f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
 
@@ -170,13 +181,14 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
                 "options": ["The tests are the contract: close the finding as intended behaviour",
                             "The documented behaviour is the contract: fix the code and the tests",
                             "Neither yet: decide the contract first"]})
-    was = state.get("verdict")
+    overruled = _overruled(state, judgment)
+    was = overruled["was"]
     still = [f for f in state.get("findings") or []
              if is_open(f) and not is_hygiene(f)
              and str(f.get("severity") or "") in ("Blocker", "Critical")]
     if was == "fail" and not blockers and not still:
         state["verdict"] = "pass with risks"
-        state["verdict_rule"] = {"rule": "contract dispute", "was": was, "capped": ids}
+        state["verdict_rule"] = {"rule": "contract dispute", **overruled, "capped": ids}
         return [f"verdict lowered from 'fail' to 'pass with risks': {', '.join(ids)} filed as a "
                 "contract dispute (the fix fails tests that pass at HEAD), and nothing else blocks"]
     return [f"contract dispute: {', '.join(ids)} capped at {_SEVERITY_CAP} and taken out of the "

@@ -369,3 +369,48 @@ def test_a_local_run_does_not_bill_the_session_that_launched_it(tmp_path, monkey
     # And the engine's export alone is enough to tell a local run.
     monkeypatch.setenv("VERDICT_MODEL", "local:chat-120b")
     assert harness._measure_bill(qa, {"measured_at": "2026-10-14T20:00:00Z"}) is None
+
+
+# ── what the judgment said, when the hygiene cap stood between (0.96.3) ──
+
+from test_hygiene import LIVE  # noqa: E402  (one copy of the fake key)
+from test_hygiene_lifecycle import committed  # noqa: E402
+from verdict_mcp.harness import collect, merge  # noqa: E402
+from verdict_mcp.report_render import render_report  # noqa: E402
+
+TWO_MODELS = {"models": {"claude-opus-5-5": 11, "claude-opus-4-8": 1}}
+
+
+@pytest.mark.parametrize("rule", ["one model", "risk_class money"])
+def test_a_rule_keeps_the_judgments_own_word_beside_the_verdict_it_overruled(rule):
+    """`merge_judgment` caps a judged `pass` over an open hygiene Critical before these rules
+    run, and the rule recorded that capped value as what the judgment said."""
+    state = state_with(anchored("W-F-1", 2, severity="Minor"))      # capped: pass with risks
+    if rule == "one model":
+        gate_policy(state, TWO_MODELS, judgment={"verdict": "pass"})
+    else:
+        gate_policy(state, {"models": {"claude-opus-5-5": 9}}, "money", IN_CHANGE,
+                    judgment={"verdict": "pass"})
+    assert state["verdict_rule"]["rule"].startswith(rule)
+    assert (state["verdict_rule"]["was"], state["verdict_rule"]["judgment_said"]) == \
+        ("pass with risks", "pass")
+    uncapped = state_with(anchored("W-F-1", 2, severity="Minor"))
+    gate_policy(uncapped, TWO_MODELS, judgment={"verdict": "pass with risks"})
+    assert "judgment_said" not in uncapped["verdict_rule"], "no cap stood between: nothing to keep"
+
+
+def test_the_report_quotes_the_judgment_not_the_cap(repo, qa_root):
+    """On main until 0.96.3 a judged `pass`, capped over a committed key and then blocked for
+    a second model, was reported as "the judgment said `pass with risks`"."""
+    committed(repo, {"k.py": f'K = "{LIVE}"\n'}, "key")
+    said = judgment(verdict="pass")
+    state = merge(collect(repo, qa_root, []), said, None)
+    assert state["verdict"] == "pass with risks", "the hygiene cap, as merge_judgment applies it"
+    gate_policy(state, TWO_MODELS, judgment=said)
+    report = render_report(state)
+    assert ("the judgment said `pass`, capped at `pass with risks` over an open finding the "
+            "hygiene scan filed; the tester answered") in report
+    assert "the judgment said `pass with risks`" not in report
+    # A record written before 0.96.3 has no `judgment_said`, and reads as it always did.
+    state["verdict_rule"].pop("judgment_said")
+    assert "the judgment said `pass with risks`; the tester answered" in render_report(state)

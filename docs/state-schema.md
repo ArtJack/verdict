@@ -175,7 +175,9 @@ guards access, and it is the recommended setting there. In a gate over a change
 (`verdict-run --range BASE..HEAD`), an open finding the tester filed that is `proven`, a
 `REAL_DEFECT`, Minor or worse, *and* cites a line `git blame` attributes to the range makes the
 verdict `fail` and joins the release blockers, whatever the judgment said; `verdict_rule`
-records what the judgment said and why the harness overruled it. Without a range there is no
+records why the harness overruled it and the verdict it overruled (`was`). When the hygiene
+cap had already made a judged `pass` into `pass with risks`, `judgment_said` keeps the
+judgment's own word, which the report quotes (0.96.3). Without a range there is no
 rule, because a defect the change made cannot be told from one the tester found. Any other
 value is reported in the profile notes and applies nothing.
 

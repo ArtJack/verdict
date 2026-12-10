@@ -4543,5 +4543,35 @@
   "path": "eval/recall/plain_arm.py",
   "old": "             \"enforce_bash_scope\", \"enforce_write_scope\", \"enforce_run_contract\",\n",
   "new": "             \"enforce_bash_scope\", \"enforce_write_scope\",\n"
+ },
+ {
+  "label": "0.96.3 judgment said 1: the rule drops the judgment's own word",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    return {\"was\": was, \"judgment_said\": said} if said and said != was else {\"was\": was}\n",
+  "new": "    return {\"was\": was}\n"
+ },
+ {
+  "label": "0.96.3 judgment said 2: the judgment's word is kept when no cap stood between",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    return {\"was\": was, \"judgment_said\": said} if said and said != was else {\"was\": was}\n",
+  "new": "    return {\"was\": was, \"judgment_said\": said} if said else {\"was\": was}\n"
+ },
+ {
+  "label": "0.96.3 judgment said 3: the one-model rule records the capped verdict as the judgment's",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        state[\"verdict_rule\"] = {\"rule\": \"one model\", **_overruled(state, judgment),\n",
+  "new": "        state[\"verdict_rule\"] = {\"rule\": \"one model\", \"was\": state.get(\"verdict\"),\n"
+ },
+ {
+  "label": "0.96.3 judgment said 4: the risk_class rule records the capped verdict as the judgment's",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if not proven:\n        return notes\n    overruled = _overruled(state, judgment)\n",
+  "new": "    if not proven:\n        return notes\n    overruled = {\"was\": state.get(\"verdict\")}\n"
+ },
+ {
+  "label": "0.96.3 judgment said 5: the report quotes the capped verdict as the judgment's",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
+  "new": "        said = None\n"
  }
 ]
