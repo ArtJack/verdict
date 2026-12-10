@@ -141,6 +141,9 @@ def test_the_ids_still_open_can_carry_are_named_when_facts_end(repo, qa_root, ca
 def test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried():
     assert anchors.carry_line({}) is None
     assert anchors.carry_line({"evidence_drift": {"status": "unavailable"}}) is None
+    # Drift that was not measured names nothing, whatever ids a stale summary still lists.
+    assert anchors.carry_line({"evidence_drift": {"status": "unavailable",
+                                                  "summary": {"carryable": ["P-F-1"]}}}) is None
     assert anchors.carry_line({"evidence_drift": {"status": "measured",
                                                   "summary": {"carryable": []}}}) is None
     many = {"evidence_drift": {"status": "measured", "summary": {
