@@ -66,6 +66,41 @@ def _script(repo, body: str, name="probe.py") -> str:
     return f'"{sys.executable}" {name}'
 
 
+# ── the limits a gate's child starts with ──────────────────────────────────────
+
+# Run in a child of its own: it lowers ITS soft open-files limit to launchd's 256, the way the
+# nightly starts, then runs the probe through `sandbox.run` and prints what the probe saw.
+_UNDER_LAUNCHD = """
+import resource, sys
+sys.path.insert(0, sys.argv[1])
+from verdict_mcp import sandbox
+soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+resource.setrlimit(resource.RLIMIT_NOFILE, (256, hard))
+want = 4096 if hard == resource.RLIM_INFINITY else min(4096, hard)
+probe = [sys.executable, "-c",
+         "import resource; print(resource.getrlimit(resource.RLIMIT_NOFILE)[0])"]
+proc = sandbox.run(probe, cwd=sys.argv[2], writable=[sys.argv[2]],
+                   policy=sandbox.Policy(mode=sys.argv[3]))
+print(want, proc.stdout.strip() or proc.stderr.strip())
+"""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="RLIMIT_NOFILE is POSIX")
+@pytest.mark.parametrize("mode", ["off", "auto"])
+def test_a_gate_started_by_launchd_still_gets_enough_open_files(tmp_path, mode):
+    """launchd starts the nightly at 256 open files. second-brain's suite needs more, and from
+    2026-11-16 to 2026-12-09 its nightly recorded 1 failed and 22 errors (`Too many open
+    files`) on code that passed from a terminal. A gate's child starts at 4096 or the hard
+    limit, whichever is lower, in the box and with `sandbox: off` alike."""
+    repo = _repo(tmp_path)
+    src = os.path.dirname(os.path.dirname(os.path.abspath(sandbox.__file__)))
+    out = subprocess.run([sys.executable, "-c", _UNDER_LAUNCHD, src, str(repo), mode],
+                         capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr
+    want, seen = out.stdout.split()[-2:]
+    assert int(seen) >= int(want), f"the gate ran with {seen} open files under launchd's 256"
+
+
 # ── the environment: built from the allowlist, never the caller's ───────────────
 
 def test_the_environment_keeps_the_allowlist_and_drops_every_secret():

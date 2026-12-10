@@ -121,9 +121,10 @@ def test_a_parser_failure_while_armed_is_a_refusal(repo, tmp_path):
     """The instrument, controlled: a guard whose target check raises must exit 2."""
     broken = tmp_path / "hooks"
     broken.mkdir()
-    for name in ("enforce_bash_scope.py", "qa_paths.py"):
+    for name in ("enforce_bash_scope.py", "qa_paths.py",
+                 *(p.name for p in sorted(HOOKS.glob("bash_scope_*.py")))):
         text = (HOOKS / name).read_text(encoding="utf-8")
-        if name == "enforce_bash_scope.py":
+        if name == "bash_scope_paths.py":
             anchor = '    """(allowed, resolved-or-reason) for one candidate write target."""\n'
             assert text.count(anchor) == 1
             text = text.replace(anchor, anchor + '    raise ValueError("boom")\n')

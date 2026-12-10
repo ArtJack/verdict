@@ -227,6 +227,9 @@ def test_on_drift_local_never_launches_claude(tmp_path):
     assert not model_ran, proc.stderr
     assert proc.returncode == 5, proc.stderr
     assert "the local gateway is down" in proc.stderr
+    assert "· on drift: local model chat · run_number before: 1" in proc.stderr
+    assert "model opus" not in proc.stderr, \
+        "a local night named `opus`, a flag's default it never uses, as its model"
     assert state_of(qa)["run_number"] == 1, "nothing was written"
     assert not (qa / "run-in-progress.json").exists(), \
         "a night that never started must not leave a marker claiming it did"
@@ -259,6 +262,7 @@ def test_on_drift_none_writes_nothing_and_says_the_run_did_not_happen(tmp_path):
     proc, model_ran = run(tmp_path, repo, home, "--on-drift", "none")
     assert not model_ran and proc.returncode == 5, proc.stderr
     assert "--on-drift none forbids a model run" in proc.stderr
+    assert "· on drift: no model · run_number before: 1" in proc.stderr
     assert state_of(qa)["run_number"] == 1
     assert not (qa / "run-in-progress.json").exists()
 
@@ -285,6 +289,7 @@ def test_on_drift_model_is_the_default_and_unchanged(tmp_path):
     proc, model_ran = run(tmp_path, repo, home, "--skip-unless-drift")
     assert model_ran, proc.stderr
     assert state_of(qa)["run_number"] == 1
+    assert "· model opus · run_number before: 1" in proc.stderr
 
 
 def test_every_blocker_is_a_measurement():

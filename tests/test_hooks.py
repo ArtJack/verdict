@@ -875,18 +875,18 @@ def test_a_windows_path_survives_masking_and_target_reading(monkeypatch):
     Forcing the flag here means the next such bug fails on every platform.
     """
     sys.path.insert(0, str(HOOKS))
-    import enforce_bash_scope as guard
+    import bash_scope_lex as lex
 
     win = r"C:\Users\runner\AppData\Local\Temp\repo\src\out.txt"
-    monkeypatch.setattr(guard, "_POSIX", False)
-    view, balanced = guard._mask_quoted(f"echo hi > {win}")
+    monkeypatch.setattr(lex, "_POSIX", False)
+    view, balanced = lex._mask_quoted(f"echo hi > {win}")
     assert balanced and len(view) == len(f"echo hi > {win}")
-    assert list(guard._redirect_targets(f"echo hi > {win}", view)) == [win]
+    assert list(lex._redirect_targets(f"echo hi > {win}", view)) == [win]
 
     # And the POSIX behaviour it must not cost: there, a backslash escapes.
-    monkeypatch.setattr(guard, "_POSIX", True)
-    assert list(guard._redirect_targets(r"echo hi > a\ b.txt",
-                                        guard._mask_quoted(r"echo hi > a\ b.txt")[0])) \
+    monkeypatch.setattr(lex, "_POSIX", True)
+    assert list(lex._redirect_targets(r"echo hi > a\ b.txt",
+                                      lex._mask_quoted(r"echo hi > a\ b.txt")[0])) \
         == ["a b.txt"]
 
 

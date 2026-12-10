@@ -21,7 +21,8 @@ Created: 2026-08-28
 The Verdict Claude Code plugin plus the `verdict-mcp` Python package (v0.12.0):
 
 - `agents/verdict.md` — the QA agent's behaviour contract (the product).
-- `hooks/` — `enforce_write_scope.py`, `enforce_bash_scope.py`, shared `qa_paths.py`.
+- `hooks/` — `enforce_write_scope.py`, `enforce_bash_scope.py` and its parts
+  (`bash_scope_*.py`), shared `qa_paths.py`.
   These are a **security control**: they are what makes "Verdict never patches your code"
   a guarantee rather than a promise.
 - `src/verdict_mcp/` — read-only MCP server (`server.py`), CI gate (`gate.py`),
