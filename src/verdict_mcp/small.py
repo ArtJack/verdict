@@ -269,13 +269,14 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         # its empty range as too large for the caps.
         sizes = added_lines(repo, measured_range) if any(languages.readable(p) for p in changed) else None
         ranked = delta_candidates(facts, repo, changed, sizes) if changed else []
-        # Coverage names the changed lines no test ran, for Python. For every other language
-        # the diff itself names the changed lines: one question per function they sit in, never
-        # the whole file.
+        # Coverage names the changed lines no test ran, for Python. For every other language,
+        # and for Python where coverage names none, the diff itself names the changed lines:
+        # one question per function they sit in, never the whole file. Read whole, from the
+        # top, Django's base.py spent the cap of 24 above the class its commit changed.
         braced = [rel for rel in ranked[:limit] if languages.language_of(rel) not in (None, "python")]
-        diff_lines = changed_lines_in(repo, measured_range, braced)
-        targets = [(rel, diff_lines.get(rel) if rel in braced else cold_by_file.get(rel))
-                   for rel in ranked[:limit]]
+        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])
+        targets = [(rel, diff_lines.get(rel) if rel in braced
+                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]
     else:
         ranked = candidates(facts, repo)
         targets = [(rel, None) for rel in ranked[:limit]]

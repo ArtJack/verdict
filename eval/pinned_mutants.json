@@ -4573,5 +4573,23 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
   "new": "        said = None\n"
+ },
+ {
+  "label": "0.96.4 python range 1: a Python file with no coverage lines is read whole again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 python range 2: the diff's changed lines are measured for other languages only",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])\n",
+  "new": "        diff_lines = changed_lines_in(repo, measured_range, braced)\n"
+ },
+ {
+  "label": "0.96.4 python range 3: the diff's lines outrank the lines no test ran",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else diff_lines.get(rel) or cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
  }
 ]
