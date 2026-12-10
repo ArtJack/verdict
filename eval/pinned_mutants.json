@@ -91,7 +91,7 @@
  },
  {
   "label": "0.90.3 hooks K-D-3 the working-tree verbs leave the set",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_git.py",
   "old": "    \"checkout-index\", \"read-tree\", \"add\", \"mergetool\", \"fetch\", \"remote\",\n    \"symbolic-ref\", \"clone\", \"init\",\n",
   "new": ""
  },
@@ -103,13 +103,13 @@
  },
  {
   "label": "0.90.3 hooks K-D-10 >&word is a descriptor",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "            if word and word != \"-\" and not word.isdigit():\n",
   "new": "            if False:\n"
  },
  {
   "label": "0.90.3 hooks K-D-9 only a bare -c",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "    return tok[:1] == \"-\" and tok[1:].isalpha() and \"c\" in tok[1:]\n",
   "new": "    return tok == \"-c\"\n"
  },
@@ -121,43 +121,43 @@
  },
  {
   "label": "0.90.3 hooks K-D-7 sudo -n takes a value",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tables.py",
   "old": "    \"sudo\": (\"ugCDhpRrTtU\", ",
   "new": "    \"sudo\": (\"nugCDhpRrTtU\", "
  },
  {
   "label": "0.90.3 hooks K-D-8 cd - goes nowhere",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_trail.py",
   "old": "            elif words[0] == \"-\":\n                there = self.old\n",
   "new": "            elif words[0] == \"-\":\n                there = self.here\n"
  },
  {
   "label": "0.90.3 hooks K-D-11 the compressors are unknown commands",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_writers.py",
   "old": "for _name in _COMPRESSORS:\n",
   "new": "for _name in ():\n"
  },
  {
   "label": "0.90.3 hooks K-D-4 a heredoc body is a command",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_trail.py",
   "old": "            if _BODY in seg_view and not seg_view.strip(_BODY + \" \\t\\r\"):\n",
   "new": "            if False:\n"
  },
  {
   "label": "0.90.3 hooks K-D-5 the script is a file",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_editors.py",
   "old": "    files = operands if scripted else operands[1:]\n",
   "new": "    files = operands\n"
  },
  {
   "label": "0.90.3 hooks K-D-15 /var/tmp is not scratch",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_paths.py",
   "old": "    roots = {\"/tmp\", \"/private/tmp\", \"/var/tmp\", \"/private/var/tmp\",\n",
   "new": "    roots = {\"/tmp\", \"/private/tmp\",\n"
  },
  {
   "label": "0.90.3 hooks T0-10b: the tester runs the maintainer's pen through Bash",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_pens.py",
   "old": "    if not _PEN_READS.intersection(args):\n        yield f\"{pen} (the maintainer's pen)\", _PEN\n",
   "new": "    if False:\n        yield f\"{pen} (the maintainer's pen)\", _PEN\n"
  },
@@ -283,19 +283,19 @@
  },
  {
   "label": "0.90.3 hooks links t: a hard link gives the code a name in scratch",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_copies.py",
   "old": "            yield \"ln (a second name for the same file)\", source\n",
   "new": "            pass\n"
  },
  {
   "label": "0.90.3 hooks links u: a symlink out of the QA root is not read",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_copies.py",
   "old": "        yield \"ln (a link out of the QA root)\", source\n",
   "new": "        pass\n"
  },
  {
   "label": "0.90.3 hooks links v: a relative link target is read against the cwd",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_copies.py",
   "old": "            source = os.path.join(dst_dir, source)\n",
   "new": "            pass\n"
  },
@@ -385,25 +385,25 @@
  },
  {
   "label": "M1 F-42: consume an argument after any token containing f",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            elif _tar_takes_value(name):\n                yield \"opt\", name, next(it, None)\n",
   "new": "            elif \"f\" in name:\n                yield \"opt\", name, next(it, None)\n"
  },
  {
   "label": "M2 F-49: any option containing x is an extraction",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    if _mode(\"x\", \"extract\", \"get\"):\n",
   "new": "    if any(kind == \"opt\" and \"x\" in name for kind, name, _ in parsed):\n"
  },
  {
   "label": "M3 F-22: stop masking quoted text and heredoc bodies",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "    out = list(command)\n    i, n, heredocs, balanced = 0, len(command), [], True",
   "new": "    return command, True\n    out = list(command)\n    i, n, heredocs, balanced = 0, len(command), [], True"
  },
  {
   "label": "M4 F-22: ignore the cd beside a relative redirect",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_trail.py",
   "old": "    if not toks or os.path.basename(toks[0]) != \"cd\":\n        return None",
   "new": "    return None\n    if not toks or os.path.basename(toks[0]) != \"cd\":\n        return None"
  },
@@ -415,13 +415,13 @@
  },
  {
   "label": "M6 regression: >| loses to > in the operator alternation",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "r\"(?:^|[^<>])(?:>\\||&>{1,2}|\\d?>{1,2})\"",
   "new": "r\"(?:^|[^<>])(?:\\d?>{1,2}|&>{1,2}|>\\|)\""
  },
  {
   "label": "M7 regression: the | of >| splits the segment",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "r\"(?:&&|\\|\\||[;\\n]|(?<!>)\\|)\"",
   "new": "r\"(?:&&|\\|\\||[;|\\n])\""
  },
@@ -433,7 +433,7 @@
  },
  {
   "label": "M9 over-correction: deny every tar create as if it removed files",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    if not any(kind == \"opt\" and _tar_abbrev(name, \"remove-files\")\n               for kind, name, _ in parsed):\n        return",
   "new": "    if False:\n        return"
  },
@@ -445,13 +445,13 @@
  },
  {
   "label": "M12 regression: nested command keeps its quotes (the Windows shape)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "    if len(text) >= 2 and text[0] == text[-1] and text[0] in \"\\\"'\":\n        return text[1:-1]\n    return text",
   "new": "    return text"
  },
  {
   "label": "M13 regression: backslash is an escape everywhere (the Windows path shape)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_lex.py",
   "old": "        if ch == \"\\\\\" and _POSIX and i + 1 < n:\n            out.append(text[i + 1])",
   "new": "        if ch == \"\\\\\" and i + 1 < n:\n            out.append(text[i + 1])"
  },
@@ -511,7 +511,7 @@
  },
  {
   "label": "P1 the guard loses its lazy annotations (the 3.9 import death)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_paths.py",
   "old": "from __future__ import annotations\n",
   "new": "\n"
  },
@@ -553,104 +553,104 @@
  },
  {
   "label": "T01 old-style bundle: the leading dash is not supplied",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        args[0] = \"-\" + args[0]",
   "new": "        pass"
  },
  {
   "label": "T02 `--` stops ending the option list",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        if t == \"--\":\n            for rest in it:",
   "new": "        if False:\n            for rest in it:"
  },
  {
   "label": "T03 `--opt=V` inline value is discarded",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "                yield \"opt\", name, inline",
   "new": "                yield \"opt\", name, None"
  },
  {
   "label": "T04 a long option never takes a separate value",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            elif _tar_takes_value(name):\n                yield \"opt\", name, next(it, None)\n",
   "new": "            elif False:\n                yield \"opt\", name, next(it, None)\n"
  },
  {
   "label": "T05 F-62: the attached value is ignored, the next token taken",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "                yield \"opt\", ch, (rest if rest else next(it, None))",
   "new": "                yield \"opt\", ch, next(it, None)"
  },
  {
   "label": "T06 the attached value is taken but the bundle keeps walking it",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "                yield \"opt\", ch, (rest if rest else next(it, None))\n                rest = \"\"",
   "new": "                yield \"opt\", ch, (rest if rest else next(it, None))"
  },
  {
   "label": "T07 every short letter is treated as taking an argument",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "                if ch not in _TAR_SHORT_WITH_ARG:",
   "new": "                if False:"
  },
  {
   "label": "T08 a bare `-` is parsed as an option bundle [EQUIVALENT: yields no operand vs an operand `_target_ok` waves through as a flag — same verdict either way]",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        elif t.startswith(\"-\") and len(t) > 1:\n            rest = t[1:]",
   "new": "        elif t.startswith(\"-\"):\n            rest = t[1:]",
   "equivalent": true
  },
  {
   "label": "T09 F-56: -C stops moving the directory (last-wins by omission)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:\n            here = value if os.path.isabs(value) else os.path.join(here, value)",
   "new": "        if False:\n            here = value"
  },
  {
   "label": "T10 F-56: -C directories stop compounding",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            here = value if os.path.isabs(value) else os.path.join(here, value)",
   "new": "            here = value"
  },
  {
   "label": "T11 operands stop being resolved against the directory in effect",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
   "new": "            operands.append(name)"
  },
  {
   "label": "T12 an absolute operand is forced under -C anyway",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
   "new": "            operands.append(os.path.join(here, name.lstrip(\"/\")))"
  },
  {
   "label": "T13 extraction reports the shell's cwd instead of the -C in effect",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        yield \"tar extract (overwrites in place)\", here\n        return",
   "new": "        yield \"tar extract (overwrites in place)\", cwd\n        return"
  },
  {
   "label": "T14 the long spelling --directory stops being recognised",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:",
   "new": "        if kind == \"opt\" and name == \"C\" and value:"
  },
  {
   "label": "T15 an option abbreviation of any length is accepted",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    return len(name) >= 3 and canonical.startswith(name)",
   "new": "    return len(name) >= 1 and canonical.startswith(name)"
  },
  {
   "label": "T16 over-correction: every tar command reports its cwd as a target",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    if not any(kind == \"opt\" and _tar_abbrev(name, \"remove-files\")\n               for kind, name, _ in parsed):\n        return",
   "new": "    if False:\n        return"
  },
  {
   "label": "T17 F-59: a -T deletion list is treated as having no targets",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    if any(kind == \"opt\" and (name == \"T\" or _tar_abbrev(name, \"files-from\"))\n           for kind, name, _ in parsed):",
   "new": "    if False:"
  },
@@ -662,7 +662,7 @@
  },
  {
   "label": "0.77.0 Q2 F-64: the bash guard's future import becomes a comment (the string survives)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_paths.py",
   "old": "from __future__ import annotations\n",
   "new": "# from __future__ import annotations\n"
  },
@@ -740,7 +740,7 @@
  },
  {
   "label": "0.78.0 R8 the bash guard hands the ledger to the tester",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_paths.py",
   "old": "    if is_maintainer_file(resolved):\n        # In scope, and still refused",
   "new": "    if False and is_maintainer_file(resolved):\n        # In scope, and still refused"
  },
@@ -788,19 +788,19 @@
  },
  {
   "label": "0.79.0 S1 F-71: an abbreviated long option never takes a value",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    return name in _TAR_LONG_WITH_ARG or (\n        len(name) >= 3 and any(o.startswith(name) for o in _TAR_LONG_WITH_ARG))\n",
   "new": "    return name in _TAR_LONG_WITH_ARG\n"
  },
  {
   "label": "0.79.0 S2 F-70: the archive is never yielded as a target",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "    if archive and not _mode(\"t\", \"list\", \"d\", \"diff\", \"compare\"):\n",
   "new": "    if False and archive and not _mode(\"t\", \"list\", \"d\", \"diff\", \"compare\"):\n"
  },
  {
   "label": "0.79.0 S3 F-70: the archive is resolved against -C instead of the shell's cwd",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_tar.py",
   "old": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(cwd, value))\n",
   "new": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(here, value))\n"
  },
@@ -958,13 +958,13 @@
  },
  {
   "label": "0.80.0 D2 F-75: a value-taking option stops eating its value",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_git.py",
   "old": "            if not sep and name in _GIT_VALUE_OPTS:\n                next(it, None)\n",
   "new": "            if False:\n                next(it, None)\n"
  },
  {
   "label": "0.80.0 D3 F-75: a bundled short option stops eating its value (-am wip)",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_git.py",
   "old": "                if ch in _GIT_VALUE_SHORTS:\n",
   "new": "                if False:\n"
  },
@@ -2368,19 +2368,19 @@
  },
  {
   "label": "0.90.10 bash vars 1: an assignment made earlier in the command is not read",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_paths.py",
   "old": "        return m.group(0) if _SCOPE[name] is None else _SCOPE[name]\n    return os.environ.get(name, m.group(0))",
   "new": "        pass\n    return os.environ.get(name, m.group(0))"
  },
  {
   "label": "0.90.10 bash vars 2: `FOO=x cmd` sets FOO for every command after it",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_trail.py",
   "old": "        elif any(not _ASSIGNMENT.match(w) for w in words):\n            return\n",
   "new": ""
  },
  {
   "label": "0.90.10 bash vars 3: an assignment whose value is unresolved falls through to the environment",
-  "path": "hooks/enforce_bash_scope.py",
+  "path": "hooks/bash_scope_trail.py",
   "old": "            _SCOPE[name] = _expand(_unquote_nested(value), self.base)   # None: unresolved\n",
   "new": "            expanded = _expand(_unquote_nested(value), self.base)\n            if expanded is not None:\n                _SCOPE[name] = expanded\n"
  },
@@ -4297,6 +4297,96 @@
   "path": "src/verdict_mcp/local_owner_summary.py",
   "old": "    return \" \".join(words).rstrip(_SEPARATORS) + \"…\"\n",
   "new": "    return \" \".join(words) + \"…\"\n"
+ },
+ {
+  "label": "0.96.3 limits 1: a gate's child keeps launchd's open-files limit",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "    _raise_open_files()\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 limits 2: `sandbox: off` keeps launchd's open-files limit",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                              **({\"preexec_fn\": _raise_open_files} if os.name == \"posix\" else {}),\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 counts 1: a later gate's count replaces an earlier one's",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "                total[key] = total.get(key, 0) + value\n",
+  "new": "                total[key] = value\n"
+ },
+ {
+  "label": "0.96.3 counts 2: the harness merges the gates' counts with update again",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    tests = total_counts(gate_results)\n",
+  "new": "    tests = {k: v for g in gate_results.values() for k, v in (g.get(\"counts\") or {}).items()}\n"
+ },
+ {
+  "label": "0.96.3 failures 1: a red gate keeps no failures",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "               and (found := failures(output, repo)) else {}),\n",
+  "new": "               and (found := None) else {}),\n"
+ },
+ {
+  "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
+  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.3 failures 3: the home directory reaches the record",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        text = text.replace(home, \"~\")\n",
+  "new": "        text = text\n"
+ },
+ {
+  "label": "0.96.3 failures 4: an address reaches the record",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:MAX_CHARS]\n",
+  "new": "    return _scrub(text)[:MAX_CHARS]\n"
+ },
+ {
+  "label": "0.96.3 failures 5: the report lists no failures",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "        red = failure_lines(gates)\n",
+  "new": "        red = []\n"
+ },
+ {
+  "label": "0.96.3 summary 1: a red gate borrows the run's counts",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "        named = \"; \".join(f\"{name}: {own}\" if (own := _said(g.get(\"counts\"))) else name\n",
+  "new": "        named = \"; \".join(f\"{name}: {own}\" if (own := _said(facts.get(\"tests\"))) else name\n"
+ },
+ {
+  "label": "0.96.3 summary 2: errors go unsaid",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "                                          (\"errors\", \"error\", \"errors\"),\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.3 verdict 1: a fail red gates alone made stays",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_green in LIFTABLE:\n            return if_green\n",
+  "new": "        if if_green in LIFTABLE:\n            pass\n"
+ },
+ {
+  "label": "0.96.3 verdict 2: the verdict with green gates is not recorded",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        **({\"verdict_if_green\": if_green} if if_green in LIFTABLE else {}),\n",
+  "new": "        **({}),\n"
+ },
+ {
+  "label": "0.96.3 verdict 3: a judged fail is lifted too",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\")\n",
+  "new": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\", \"fail\")\n"
+ },
+ {
+  "label": "0.96.3 runner 1: a local night names opus as its model",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    print(f\"verdict-run: project {project!r} · repo {repo} · {judge} · \"\n",
+  "new": "    print(f\"verdict-run: project {project!r} · repo {repo} · model {args.model} · \"\n"
  },
  {
   "label": "0.96.3 oracle 1: any three words are a rule",

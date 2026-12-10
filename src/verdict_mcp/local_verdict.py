@@ -1,8 +1,9 @@
 """The verdict, which may never improve on its own: a failed gate, counts that were not
 measured, a diff no test executed, a carried block, and the verdict over the findings.
 
-Split out of small.py by the structure pass (2026-11-15) as a pure move: every block below
-is byte-identical to what it was there, and small.py imports back what its callers use.
+Split out of small.py by the structure pass (2026-11-15) as a pure move, and small.py imports
+back what its callers use. `standing_verdict` came later (2026-12-09): the one `fail` a
+measurement may take back is the one a measurement made.
 """
 from __future__ import annotations
 
@@ -83,6 +84,33 @@ def local_verdict(previous_verdict, filed: list, carried: list, measured: bool,
     if "Critical" in severities or filed or cold_lines or ceiling:
         return "pass with risks"
     return str(previous_verdict or "pass")
+
+
+# The verdicts a red gate's `fail` may fall back to once the gates pass again. Not `fail`: a
+# fail that was a fail before the gates went red is judgment's, and stays.
+LIFTABLE = ("pass", "pass with risks", "blocked")
+
+
+def standing_verdict(previous: dict | None) -> str | None:
+    """The verdict a local run starts from: `None` for a baseline, else the previous run's,
+    with one exception. A `fail` that red gates alone made, recorded by that run as
+    `last_run.local.verdict_if_green`, stands at what it would have been with green gates.
+    This run's own gates then decide: red, and the verdict is `fail` again; green, and the
+    fail is lifted.
+
+    `local_verdict` keeps a `fail` because something with judgment found a defect and nothing
+    here may say it is gone. A red gate is a measurement, and a measurement can be taken
+    again. Measured 2026-12-09: second-brain's run 19 went red under launchd's limit of 256
+    open files on an unchanged HEAD, run 20 measured the same suite green, and the record
+    stayed `fail`. The run before had been a paid re-baseline, run for the same reason."""
+    if not previous:
+        return None
+    standing = previous.get("verdict") or "blocked"
+    if standing == "fail":
+        if_green = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_green")
+        if if_green in LIFTABLE:
+            return if_green
+    return standing
 
 
 CARRIED_BLOCKED = ("the previous run was blocked and this engine cannot tell whether what "

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .gate_failures import failure_lines
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
@@ -20,6 +21,7 @@ try:
                                   _render_questions, _render_read_first, _render_reading_map)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_failures import failure_lines
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
@@ -113,6 +115,9 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         for name, g in gates.items():
             out.append(f"| `{name}` | {g.get('result', '?')} | {g.get('exit_code', '?')} "
                        f"| {g.get('duration_s', '?')}s | {str(g.get('summary', ''))[:120]} |")
+        red = failure_lines(gates)
+        if red:
+            out += ["", *red]
     tests = state.get("tests") or {}
     if tests:
         counted = ", ".join(f"{k} {v}" for k, v in tests.items() if k != "duration_s")
