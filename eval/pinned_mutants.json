@@ -4331,8 +4331,8 @@
  {
   "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
-  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where)\n",
+  "new": "    errors = Counter(_clean(e, where)\n"
  },
  {
   "label": "0.96.3 failures 3: the home directory reaches the record",
