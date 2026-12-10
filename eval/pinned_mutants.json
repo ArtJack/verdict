@@ -4419,6 +4419,120 @@
   "new": "    if not isinstance(drift, dict):\n"
  },
  {
+  "label": "0.96.3 oracle 1: any three words are a rule",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    return len(text.split()) >= MIN_RULE_WORDS and any(text in block for block in blocks)\n",
+  "new": "    return len(text.split()) >= MIN_RULE_WORDS\n"
+ },
+ {
+  "label": "0.96.3 oracle 2: one word is a rule",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "MIN_RULE_WORDS = 3\n",
+  "new": "MIN_RULE_WORDS = 1\n"
+ },
+ {
+  "label": "0.96.3 oracle 3: an unreadable file states nothing",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    except (tokenize.TokenError, SyntaxError):\n        return None\n",
+  "new": "    except (tokenize.TokenError, SyntaxError):\n        return []\n"
+ },
+ {
+  "label": "0.96.3 oracle 4: the judge reads the body",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    answer = model.ask_json(JUDGE_Q.format(rule=rule.strip(), signature=signature(source),\n",
+  "new": "    answer = model.ask_json(JUDGE_Q.format(rule=rule.strip(), signature=source,\n"
+ },
+ {
+  "label": "0.96.3 oracle 5: an unsettled rule still judges",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    if not isinstance(answer, dict) or answer.get(\"settled\") is not True or \"value\" not in answer:\n",
+  "new": "    if not isinstance(answer, dict) or \"value\" not in answer:\n"
+ },
+ {
+  "label": "0.96.3 oracle 6: HEAD already keeping the rule is proven",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "        if same(before, expected):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.3 oracle 7: a flip that misses the rule is proven",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "        if not same(after, expected):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.3 oracle 8: True is 1",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    if isinstance(a, bool) or isinstance(b, bool):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.3 oracle 9: comments on adjacent lines stay apart",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "                if last_comment_row is None or tok.start[0] != last_comment_row + 1:\n",
+  "new": "                if True:\n"
+ },
+ {
+  "label": "0.96.3 oracle 10: a moved value is proven without the oracle",
+  "path": "src/verdict_mcp/local_probes.py",
+  "old": "    return {\"status\": shown[\"status\"], **proof, \"rule\": scrub_secrets(shown[\"rule\"])[:300],\n",
+  "new": "    return {\"status\": \"proven\", **proof, \"rule\": scrub_secrets(shown[\"rule\"])[:300],\n"
+ },
+ {
+  "label": "0.96.3 oracle 11: an unconfirmed probe reads as never executed",
+  "path": "src/verdict_mcp/local_questions.py",
+  "old": "    moved = bool(proof and proof.get(\"status\") == \"unconfirmed\")\n",
+  "new": "    moved = False\n"
+ },
+ {
+  "label": "0.96.3 readme 1: the README is never asked",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "        for name, text in docs:\n",
+  "new": "        for name, text in ():\n"
+ },
+ {
+  "label": "0.96.3 readme 2: an offered sentence is judged unchecked",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "        if not quoted(text, where_blocks):\n",
+  "new": "        if not text:\n"
+ },
+ {
+  "label": "0.96.3 readme 3: a README that is a link is read",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "            if path.is_symlink() or not path.is_file():\n",
+  "new": "            if not path.is_file():\n"
+ },
+ {
+  "label": "0.96.3 readme 4: bold and code marks stay in the words",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "_MARKUP = str.maketrans(\"\", \"\", \"*`\")\n",
+  "new": "_MARKUP = str.maketrans(\"\", \"\", \"\")\n"
+ },
+ {
+  "label": "0.96.3 readme 5: only the nearest README is read",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "    while len(found) < DOCS_PER_PROBE:\n",
+  "new": "    while len(found) < 1:\n"
+ },
+ {
+  "label": "0.96.3 readme 6: a README is read whole",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "                text = path.read_text(encoding=\"utf-8\", errors=\"replace\")[:DOC_CHARS]\n",
+  "new": "                text = path.read_text(encoding=\"utf-8\", errors=\"replace\")\n"
+ },
+ {
+  "label": "0.96.3 readme 7: the judge may stretch a rule to the call",
+  "path": "src/verdict_mcp/local_oracle.py",
+  "old": "that covers this call only by a stretch, does not settle it: say so.\n",
+  "new": "that covers this call only loosely still settles it.\n"
+ },
+ {
+  "label": "0.96.3 readme 8: the evidence says the file for a README's rule",
+  "path": "src/verdict_mcp/local_questions.py",
+  "old": "            f\"allowlisted): {proof.get('stated_in') or 'the file'} states \"\n",
+  "new": "            f\"allowlisted): the file states \"\n"
+ },
+ {
   "label": "0.96.3 plain arm 1: the split bash guard's modules are no contamination marker",
   "path": "eval/recall/plain_arm.py",
   "old": "             \"report_open_findings\", \"bash_scope_\", \"qa_paths\")\n",

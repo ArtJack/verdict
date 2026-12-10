@@ -1,8 +1,9 @@
 """The counterfactual: a probe the model proposes, checked for safety, run in a scratch
 copy of the project. The only evidence that separates cause from correlation.
 
-Split out of small.py by the structure pass (2026-11-15) as a pure move: every block below
-is byte-identical to what it was there, and small.py imports back what its callers use.
+Split out of small.py by the structure pass (2026-11-15) as a pure move, and small.py imports
+back what its callers use. Since 0.96.3 a value that moves is judged against the rule the file
+states (`local_oracle.py`) before it is called `proven`.
 """
 from __future__ import annotations
 
@@ -27,12 +28,14 @@ try:
     from . import sandbox
     from .local_model import Model
     from .local_chunks import Chunk
+    from .local_oracle import project_docs, verdict_of
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
     from hygiene import _scrub as scrub_secrets
     from local_model import Model
     from local_chunks import Chunk
+    from local_oracle import project_docs, verdict_of
 
 
 # ── the counterfactual: the only evidence that separates cause from correlation ──
@@ -47,12 +50,15 @@ File: {path}
 
 Claim: {mechanism}
 
-Give me two things so I can test that claim by running it.
+Give me three things so I can test that claim by running it.
 
 1. One Python expression that calls this code where the claim says it goes wrong. One
    line, no imports, no side effects. The module is already imported as `m`.
 2. The one line to change, by its number in the left margin, and the whole replacement
    line with its indentation.
+3. The rule the code breaks: the sentence of this function's docstring or comments that
+   says what it must do, copied word for word. Not a line of code. If no docstring or
+   comment states it, an empty string.
 
 I will run the expression before and after the change myself, so do not tell me what it
 returns — only how to reach it.
@@ -60,7 +66,8 @@ returns — only how to reach it.
 Reply with JSON only, and put a real call to `{function}` in the expression:
 {{"expression": "<a one-line call on m that reaches the claim, e.g. m.{function}(...)>",
   "fix_line": <line number from the left margin>,
-  "fix_replacement": "<the whole replacement line, with its indentation>"}}"""
+  "fix_replacement": "<the whole replacement line, with its indentation>",
+  "rule": "<that sentence, word for word, or an empty string>"}}"""
 
 
 COPY_SKIP = {".git", ".venv", "venv", "node_modules", "__pycache__", ".tox", ".mypy_cache",
@@ -391,9 +398,11 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
                    python: str) -> dict | None:
     """Flip the suspected line in a scratch copy and watch the value follow.
 
-    Three outcomes, all of them useful: the value flips to what the model predicted
-    (`proven`), the value does not move (`disproven` — the claim is withdrawn before it is
-    ever filed), or the probe cannot run (unchanged, still a hypothesis).
+    Four outcomes, all of them useful: the value does not move (`disproven` — the claim is
+    withdrawn before it is ever filed); it moves, the file or the project's README states a
+    rule, HEAD breaks it and the flipped line keeps it (`proven`, `local_oracle.py`); it moves
+    and no more is shown (`unconfirmed`: the line matters, the defect is not proven); or the
+    probe cannot run (`unavailable`). The last two stay hypotheses.
 
     Nothing here runs in the checkout. Measured 2026-10-02 (audit O-S-1, `probe_small2.py`):
     the "before" run executed the model's expression with `cwd=<repo>` and the real tree on
@@ -413,7 +422,7 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
         return refused(f"{chunk.path} is not importable from the repository root")
     answer = model.ask_json(PROBE_Q.format(path=chunk.path, source=chunk.numbered(),
                                            mechanism=claim["mechanism"], module=module,
-                                           function=chunk.name), max_tokens=700)
+                                           function=chunk.name), max_tokens=800)
     if not answer:
         return refused("the model did not answer with JSON")
     expression = str(answer.get("expression") or "").strip()
@@ -448,7 +457,8 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
         if err:
             return refused(f"probe failed on the original: {err}", call, where)
         target = scratch / chunk.path
-        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+        file_text = target.read_text(encoding="utf-8", errors="replace")
+        lines = file_text.splitlines()
         if not (1 <= line <= len(lines)):
             return refused("the line to flip is outside the file", call, where)
         original_line = lines[line - 1]
@@ -458,14 +468,17 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
         if err:
             return refused(f"probe failed on the scratch: {err}", call, where)
 
-    flipped = before != after
-    return {
-        "status": "proven" if flipped else "disproven",
-        "expression": scrub_secrets(call)[:200], "scratch": where,
-        "before": before, "after": after,
-        "line": line, "was": original_line.strip()[:160], "now": replacement.strip()[:160],
-        "reason": ("the value follows the line: flipping it changed the result"
-                   if flipped else
-                   "the value did not move when the line was flipped — the line is not the "
-                   "cause, whatever else may be true"),
-    }
+    proof = {"expression": scrub_secrets(call)[:200], "scratch": where,
+             "before": before, "after": after,
+             "line": line, "was": original_line.strip()[:160], "now": replacement.strip()[:160]}
+    if before == after:
+        return {"status": "disproven", **proof,
+                "reason": "the value did not move when the line was flipped — the line is not "
+                          "the cause, whatever else may be true"}
+    # The line matters. Whether HEAD is wrong is what the project's stated rule decides.
+    rule = answer.get("rule") if isinstance(answer.get("rule"), str) else ""
+    shown = verdict_of(model, rule, chunk.source, file_text, call, before, after,
+                       docs=project_docs(repo, chunk.path))
+    return {"status": shown["status"], **proof, "rule": scrub_secrets(shown["rule"])[:300],
+            "stated_in": shown["stated_in"], "expected": shown["expected"],
+            "reason": scrub_secrets(shown["reason"])[:600]}

@@ -357,24 +357,120 @@ def test_scratch_copy_leaves_out_what_must_not_be_copied(tmp_path):
         "copying the virtualenv is how a scratch ends up importing the original source"
 
 
-def test_a_counterfactual_that_flips_the_value_proves_the_claim(tmp_path, monkeypatch):
+LISTABLE = ("def listable(price, floor):  # a price at or above the floor is listable\n"
+            "    return price > floor\n")
+
+
+def test_a_counterfactual_proves_a_claim_against_the_rule_the_file_states(tmp_path):
+    """The value moves when the line is flipped, the file states the rule the model quoted,
+    and a question that sees only that rule, the signature and the call says what the call
+    must return: HEAD breaks it and the flipped line keeps it."""
     repo = tmp_path / "repo"
     repo.mkdir()
-    (repo / "m.py").write_text("def listable(price, floor):\n    return price > floor\n",
-                               encoding="utf-8")
-    chunk = small.Chunk("m.py", "listable", 1, 2,
-                        "def listable(price, floor):\n    return price > floor")
+    (repo / "m.py").write_text(LISTABLE, encoding="utf-8")
+    chunk = small.Chunk("m.py", "listable", 1, 2, LISTABLE.rstrip("\n"))
     claim = {"mechanism": "returns > where the rule says >=", "line": 2}
     model = FakeModel([{"expression": "m.listable(5, 5)", "actual": False, "expected": True,
-                        "fix_line": 2, "fix_replacement": "    return price >= floor"}])
+                        "fix_line": 2, "fix_replacement": "    return price >= floor",
+                        "rule": "A price at or above the floor is listable."},
+                       {"settled": True, "value": True}])
     proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
-    assert proof["status"] == "proven"
-    assert proof["before"] is False and proof["after"] is True
+    assert proof["status"] == "proven", proof
+    assert proof["before"] is False and proof["after"] is True and proof["expected"] is True
+    judge = model.asked[1]
+    assert "A price at or above the floor is listable." in judge and "m.listable(5, 5)" in judge
+    assert "def listable(price, floor):" in judge
+    for kept_out in ("return price", claim["mechanism"], "price >= floor"):
+        assert kept_out not in judge, f"the judge was shown {kept_out!r}"
     entry = small.finding_of({**claim, "path": "m.py", "severity": "Critical", "title": "t",
                               "impact": "i", "function": "listable"}, "P-F-1",
                              chunk.source, proof)
-    assert entry["confidence"] == "proven"
+    assert entry["confidence"] == "proven" and entry["severity"] == "Critical"
     assert "COUNTERFACTUAL" in entry["evidence"][0]
+    assert 'the file states "A price at or above the floor is listable."' in entry["evidence"][0]
+    assert "`m.listable(5, 5)` must return True. It returns False at HEAD" in entry["evidence"][0]
+    assert validate_finding(entry, "findings/P-F-1.json", set()) == []
+
+
+def test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states(tmp_path):
+    """The pricer fixture's shape, run for real: the docstring says "(spec rule 4)" and the
+    rule is README.md's. The probe quotes no sentence the file holds, so the README is asked
+    for one, and the finding says where the rule it broke is written."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    bulk = ('def bulk_unit_price(price, qty):\n'
+            '    """Discounted unit price for bulk orders (spec rule 4)."""\n'
+            '    if qty > 10:\n'
+            '        return round(price * 0.9, 2)\n'
+            '    return price\n')
+    (repo / "m.py").write_text(bulk, encoding="utf-8")
+    (repo / "README.md").write_text(
+        "# Spec\n\n4. **Bulk discount:** orders of **10 or more** units get 10% off the unit\n"
+        "   price.\n", encoding="utf-8")
+    chunk = small.Chunk("m.py", "bulk_unit_price", 1, 5, bulk.rstrip("\n"))
+    claim = {"mechanism": "qty > 10 leaves out an order of exactly 10", "line": 3}
+    model = FakeModel([{"expression": "m.bulk_unit_price(20.0, 10)", "fix_line": 3,
+                        "fix_replacement": "    if qty >= 10:", "rule": ""},
+                       {"rule": "orders of 10 or more units get 10% off the unit price."},
+                       {"settled": True, "value": 18.0}])
+    proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+    assert (proof["status"], proof["stated_in"]) == ("proven", "README.md"), proof
+    assert (proof["before"], proof["after"], proof["expected"]) == (20.0, 18.0, 18.0)
+    assert claim["mechanism"] not in model.asked[1] and "qty > 10" not in model.asked[1]
+    entry = small.finding_of({**claim, "path": "m.py", "severity": "Major", "title": "t",
+                              "impact": "i", "function": "bulk_unit_price"}, "P-F-1",
+                             chunk.source, proof)
+    assert entry["confidence"] == "proven" and entry["severity"] == "Major"
+    assert ('README.md states "orders of 10 or more units get 10% off the unit price."'
+            in entry["evidence"][0])
+    assert "HEAD breaks the rule README.md states" in entry["narrative"]
+    assert validate_finding(entry, "findings/P-F-1.json", set()) == []
+
+
+def test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven(tmp_path):
+    """VERDICT-F-89, run 24 of Verdict's own record: `_qa_root_for(project, repo)` returns one
+    root for every repo, the model called that a defect, the line was changed to append
+    `repo`, the value moved, and a Major was filed as proven. Nothing in the file says the
+    root depends on the repo. A line that matters is not yet a line that is wrong."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    source = ("def root_for(project, repo):\n"
+              "    return '/state/' + project       # first run: the agent will create it\n")
+    (repo / "m.py").write_text(source, encoding="utf-8")
+    chunk = small.Chunk("m.py", "root_for", 1, 2, source.rstrip("\n"))
+    claim = {"mechanism": "ignores repo, so every repo gets the same root", "line": 2}
+    flip = {"expression": "m.root_for('proj', 'repo')", "fix_line": 2,
+            "fix_replacement": "    return '/state/' + project + '/' + repo"}
+
+    # No rule, or one the file does not hold: unconfirmed, and no judge is asked.
+    for rule in ("", "The root depends on the repository.", None):
+        model = FakeModel([{**flip, "rule": rule}])
+        proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+        assert proof["status"] == "unconfirmed", proof
+        assert "word for word" in proof["reason"] and len(model.asked) == 1, proof
+    # A comment the file does hold, but one that settles nothing about the value.
+    model = FakeModel([{**flip, "rule": "first run: the agent will create it"},
+                       {"settled": False, "value": None}])
+    proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+    assert proof["status"] == "unconfirmed" and "does not settle" in proof["reason"], proof
+    assert (proof["before"], proof["after"]) == ("/state/proj", "/state/proj/repo")
+    # A README that says nothing about the root is asked, and settles nothing either.
+    (repo / "README.md").write_text("# State\n\nThe agent keeps one record per project.\n",
+                                    encoding="utf-8")
+    model = FakeModel([{**flip, "rule": ""}, {"rule": ""}])
+    readme_proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+    assert readme_proof["status"] == "unconfirmed" and len(model.asked) == 2, readme_proof
+    assert "README.md holds no rule quoted word for word" in readme_proof["reason"]
+    (repo / "README.md").unlink()
+
+    entry = small.finding_of({**claim, "path": "m.py", "severity": "Major", "title": "t",
+                              "impact": "i", "function": "root_for"}, "P-F-1",
+                             chunk.source, proof)
+    assert entry["confidence"] == "hypothesis" and entry["severity"] == "Minor"
+    assert entry["evidence"][0].endswith("executed, but the defect is not proven")
+    assert ("returns '/state/proj' at HEAD and '/state/proj/repo' with line 2 changed"
+            in entry["evidence"][-1])
+    assert "the line matters, not that the value at HEAD is wrong" in entry["narrative"]
     assert validate_finding(entry, "findings/P-F-1.json", set()) == []
 
 
@@ -456,9 +552,12 @@ def test_a_failing_test_the_model_calls_a_blocker_is_held_at_major():
 
 def test_the_probe_asks_for_only_what_the_harness_cannot_measure():
     """A small model's JSON parses about half the time, and every field is a chance to
-    fail. The values before and after are measured here, so they are not asked for."""
+    fail. The values before and after are measured here, so they are not asked for. The
+    rule the code breaks is the one thing the harness cannot find alone; it is asked for,
+    and the harness then finds it in the file itself (`local_oracle.quoted`)."""
     q = small.PROBE_Q
     assert '"expression"' in q and '"fix_line"' in q and '"fix_replacement"' in q
+    assert '"rule"' in q and "copied word for word" in q
     assert '"actual"' not in q and '"expected"' not in q
     assert "I will run the expression before and after" in q
 

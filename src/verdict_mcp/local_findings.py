@@ -197,7 +197,7 @@ def file_findings(model: Model, repo: Path, targets: list, mint, findings_dir: P
                                "line": claim["line"], "expression": proof.get("expression", ""),
                                "scratch": proof.get("scratch"), "status": proof["status"],
                                "reason": proof.get("reason", "")})
-            if proof and proof.get("status") == "unavailable":
+            if proof and proof.get("status") in ("unavailable", "unconfirmed"):
                 print(f"verdict-local: not proven, {chunk.path}:{claim['line']} — "
                       f"{proof['reason']}", file=sys.stderr)
             if proof and proof.get("status") == "disproven":
