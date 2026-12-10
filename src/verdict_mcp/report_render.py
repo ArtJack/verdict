@@ -15,6 +15,7 @@ try:
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
     from .report_summary import render_summary
+    from .report_hygiene import _render_hygiene, _render_verdict_cap
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
                                   _render_questions, _render_read_first, _render_reading_map)
@@ -24,6 +25,7 @@ except ImportError:  # executed as a bare script
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
     from report_summary import render_summary
+    from report_hygiene import _render_hygiene, _render_verdict_cap
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
                                  _render_questions, _render_read_first, _render_reading_map)
@@ -67,6 +69,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     if state.get("run_label"):
         out += [f"*{state['run_label']}*", ""]
     out += [f"**VERDICT: {state.get('verdict')}**", ""]
+    out += _render_verdict_cap(state)
     rule = state.get("verdict_rule") if isinstance(state.get("verdict_rule"), dict) else None
     if rule:
         detail = rule.get("reason") or ", ".join(rule.get("raised_by") or [])
@@ -269,6 +272,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
                           f"written: {', '.join(moved_refs[1])}" if moved_refs else ""))
         out.append("")
 
+    out += _render_hygiene(state)
     out += _render_calibration(state.get("calibration") or {})
 
     blockers = state.get("release_blockers") or []

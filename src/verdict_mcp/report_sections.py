@@ -12,11 +12,13 @@ from pathlib import Path
 
 try:
     from .anchors import DRIFTED
+    from .hygiene import is_hygiene
     from .state import hotspots, is_open
     from .harness_common import HYGIENE_LEDGER_FILE
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from anchors import DRIFTED
+    from hygiene import is_hygiene
     from state import hotspots, is_open
     from harness_common import HYGIENE_LEDGER_FILE
 
@@ -187,6 +189,9 @@ def _measured_lines(f: dict, drift: dict, carried_unread: bool = False) -> list[
         out.append(f"- Last measured {str(f['last_verified_at'])[:10]}"
                    + (f" — {'passes' if at_head == 'pass' else 'fails'} at HEAD"
                       if at_head else ""))
+    elif is_open(f) and is_hygiene(f):
+        # The scan's own, re-measured on every run: no test settles it, and none is owed.
+        out.append("- Measured by the hygiene scan; resolves when the scan stops seeing it")
     elif is_open(f) and not f.get("verification_test"):
         out.append("- Never measured — no `verification_test` declared")
     ex = f.get("exercised_by_tests") or []
