@@ -4,7 +4,8 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval" / "recall"))
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "eval" / "recall"))
 import plain_arm  # noqa: E402
 
 BRIEF = ("This is a run: start with verdict-facts.\n\nBaseline QA run of shop at HEAD abc.\n\n"
@@ -74,6 +75,21 @@ def test_a_session_that_read_verdicts_records_is_flagged(tmp_path, monkeypatch):
     monkeypatch.setattr(plain_arm, "_project_dir", lambda cwd, config_dir=None: base)
     assert plain_arm.contamination(tmp_path, "s1") == [".claude/verdict"]
     assert plain_arm.contamination(tmp_path, None) is None
+    # The bash guard's parts, as an installed plugin holds them: no other marker is in the path.
+    hooks = "/Users/x/.claude/plugins/cache/v/0.96.3/hooks"
+    (base / "s2.jsonl").write_text(
+        json.dumps({"type": "tool_use", "input": {"file_path": f"{hooks}/bash_scope_lex.py"}}) + "\n"
+        + json.dumps({"type": "tool_use", "input": {"file_path": f"{hooks}/qa_paths.py"}}) + "\n",
+        encoding="utf-8")
+    assert plain_arm.contamination(tmp_path, "s2") == ["bash_scope_", "qa_paths"]
+
+
+def test_every_hook_module_is_a_forbidden_marker():
+    """#226 split the bash guard into eleven `bash_scope_*` modules the list did not name, so a
+    plain session that read them counted as a control. The next new hook fails here instead."""
+    hooks = sorted(path.name for path in (REPO / "hooks").glob("*.py"))
+    assert "enforce_bash_scope.py" in hooks
+    assert [name for name in hooks if not any(m in name for m in plain_arm.FORBIDDEN)] == []
 
 
 def test_the_tree_is_a_standalone_clone_that_cannot_inherit_the_checkouts_local_settings(tmp_path):

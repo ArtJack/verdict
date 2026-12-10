@@ -192,10 +192,13 @@ def usage_rows(result: dict) -> list:
 
 # What the plain session must not read: Verdict's records and harness, the benchmark's key, and
 # the scratch roots earlier runs of either arm left. A hit does not stop the run; it is reported,
-# and a contaminated row is not a control.
+# and a contaminated row is not a control. Every hook module is named, because an installed
+# plugin's path names none of the markers above: the bash guard's parts (`bash_scope_*.py`, split
+# out of enforce_bash_scope.py in #226) are the same guard under other names.
 FORBIDDEN = (".claude/verdict", "verdict-bench", "verdict-branches", "verdict-ops", "Projects/verdict",
              "verdict-qa-mcp", "verdict_mcp", "escalate-", "after-0.91", "packet-final",
-             "enforce_bash_scope", "enforce_write_scope")
+             "enforce_bash_scope", "enforce_write_scope", "enforce_run_contract",
+             "report_open_findings", "bash_scope_", "qa_paths")
 
 
 def isolated_tree(repo: Path, tree: Path, sha: str) -> str | None:
