@@ -263,8 +263,9 @@ def capped_failure(severity: str) -> str:
 
 def finding_of(claim: dict, ident: str, chunk_source: str, proof: dict | None = None) -> dict:
     """A claim becomes a finding file — `confidence: hypothesis` unless `proof` is a
-    counterfactual that ran and proved it: the expression breaks a rule the file states at
-    HEAD and keeps it with the cited line changed (`local_oracle.py`). A value that merely
+    counterfactual that ran and proved it: the expression breaks a rule the file or the
+    project's README states at HEAD and keeps it with the cited line changed
+    (`local_oracle.py`). A value that merely
     follows the line is not enough since 0.96.3. A model's reading alone is never `proven`;
     a small-model run that claimed it would be exactly the flattery this project exists
     to reject. (Until 0.90.9 this said every finding here was a hypothesis, which stopped
@@ -286,7 +287,8 @@ def finding_of(claim: dict, ident: str, chunk_source: str, proof: dict | None = 
             f"COUNTERFACTUAL (both runs in the scratch copy at "
             f"{proof.get('scratch') or 'a temporary directory'}, PYTHONDONTWRITEBYTECODE=1, "
             f"__pycache__ swept, import verified inside the scratch, environment "
-            f"allowlisted): the file states \"{proof.get('rule', '')}\", and a separate "
+            f"allowlisted): {proof.get('stated_in') or 'the file'} states "
+            f"\"{proof.get('rule', '')}\", and a separate "
             f"question that saw only that rule, the signature and the call says "
             f"`{proof['expression']}` must return {proof.get('expected')!r}. It returns "
             f"{proof['before']!r} at HEAD; with {claim['path']}:{proof['line']} changed from "
@@ -303,8 +305,9 @@ def finding_of(claim: dict, ident: str, chunk_source: str, proof: dict | None = 
             f"PROBE {text} — {proof.get('status')}: {proof.get('reason')}; {values}"
             + (f"ran in {proof['scratch']}" if proof.get("scratch") else "nothing ran"))
     narrative = f"{claim['mechanism']} {claim['impact']}".strip()
-    narrative += (" Proven by counterfactual, not by reading: HEAD breaks the rule the file "
-                  "states, and the changed line keeps it."
+    narrative += (f" Proven by counterfactual, not by reading: HEAD breaks the rule "
+                  f"{(proof or {}).get('stated_in') or 'the file'} states, and the changed "
+                  f"line keeps it."
                   if proven else
                   f" Filed by `verdict-local` from a bounded reading of this function "
                   f"alone. A probe showed the line matters, not that the value at HEAD is "

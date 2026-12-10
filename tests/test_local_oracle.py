@@ -3,9 +3,10 @@
 VERDICT-F-89 (run 24 of Verdict's own record) was filed Major and `proven` because a flipped
 line changed a value: it showed the line matters, not that HEAD is wrong. These tests pin the
 three halves that replaced that: the rule is found in the file's own words (`stated_blocks`,
-`quoted`), a separate question that sees only the rule, the signature and the call says what
-the call must return (`judged`, `signature`), and HEAD must break that value while the flipped
-line keeps it (`same`, `verdict_of`).
+`quoted`) or, when the file states none that settles the call, in the project's README
+(`project_docs`, `spec_rule`, `doc_blocks`); a separate question that sees only the rule, the
+signature and the call says what the call must return (`judged`, `signature`); and HEAD must
+break that value while the flipped line keeps it (`same`, `verdict_of`).
 """
 import sys
 from pathlib import Path
@@ -86,9 +87,8 @@ def test_values_compare_as_a_probe_prints_them():
 def _verdict(before, after, judge, rule="A price at or above the floor is listable",
              text=SOURCE):
     model = FakeModel([judge])
-    status, reason, expected = oracle.verdict_of(model, rule, SOURCE, text,
-                                                 "m.is_listable(5, 5)", before, after)
-    return status, reason, expected, model.asked
+    shown = oracle.verdict_of(model, rule, SOURCE, text, "m.is_listable(5, 5)", before, after)
+    return shown["status"], shown["reason"], shown["expected"], model.asked
 
 
 def test_proven_needs_head_to_break_the_judged_value_and_the_flip_to_keep_it():
@@ -102,7 +102,7 @@ def test_proven_needs_head_to_break_the_judged_value_and_the_flip_to_keep_it():
 
 
 @pytest.mark.parametrize("before,after,judge,why", [
-    (True, False, {"settled": True, "value": True}, "already returns what the quoted rule"),
+    (True, False, {"settled": True, "value": True}, "already returns what the rule the file"),
     (False, None, {"settled": True, "value": True}, "does not give what the rule asks"),
     (False, True, {"settled": True, "value": 1}, "does not give what the rule asks"),
     (False, True, {"settled": False, "value": True}, "does not settle"),
@@ -121,3 +121,103 @@ def test_a_rule_the_file_does_not_hold_is_refused_before_any_judge_is_asked():
     status, reason, _, asked = _verdict(False, True, {"settled": True, "value": True},
                                         text="def f(:\n")
     assert status == "unconfirmed" and "could not be read" in reason and asked == []
+
+
+# ── the project's README, when the file only points at it ──────────────────────────────
+
+README = """# Pricer (spec of record)
+
+## Requirements
+
+1. **Floor rule:** a price **at or above** the listing floor is listable; below the floor is
+   not.
+4. **Bulk discount:** orders of **10 or more** units get 10% off the unit price.
+"""
+
+BULK = '''def bulk_unit_price(price, qty):
+    """Discounted unit price for bulk orders (spec rule 4)."""
+    if qty > 10:
+        return round(price * 0.9, 2)
+    return price
+'''
+
+
+def test_a_readme_sentence_is_found_whatever_its_wrapping_and_emphasis():
+    blocks = oracle.doc_blocks(README)
+    for rule in ("orders of 10 or more units get 10% off the unit price.",
+                 "orders of **10 or more** units get 10% off the unit price",
+                 "a price at or above the listing floor is listable; below the floor is not"):
+        assert oracle.quoted(rule, blocks), rule
+    assert not oracle.quoted("orders of more than 10 units get 10% off", blocks)
+    assert oracle.quoted("returns `price` unchanged", ["returns price unchanged."]), \
+        "a code mark is typography on both sides"
+
+
+def test_the_readmes_are_the_nearest_ones_and_never_a_link(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "pkg" / "sub").mkdir(parents=True)
+    (repo / "README.md").write_text("root spec", encoding="utf-8")
+    (repo / "pkg" / "README.rst").write_text("package spec " + "x" * 9000, encoding="utf-8")
+    (repo / "pkg" / "sub" / "mod.py").write_text("x = 1\n", encoding="utf-8")
+    docs = oracle.project_docs(repo, "pkg/sub/mod.py")
+    assert [name for name, _ in docs] == ["pkg/README.rst", "README.md"]
+    assert len(docs[0][1]) == oracle.DOC_CHARS
+    assert oracle.project_docs(repo, "mod.py") == [("README.md", "root spec")]
+    (repo / "pkg" / "README.rst").unlink()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("a key", encoding="utf-8")
+    (repo / "pkg" / "README.md").symlink_to(outside)
+    assert oracle.project_docs(repo, "pkg/sub/mod.py") == [("README.md", "root spec")], \
+        "a README that is a link is never read"
+    assert oracle.project_docs(repo, "../elsewhere/mod.py") == []
+
+
+def test_a_rule_the_readme_states_proves_what_the_file_only_points_at():
+    """The pricer fixture's shape: the docstring cites "spec rule 4" and the rule is README.md's.
+    The probe's own sentence is not in the file, so the README is asked for one; it is shown
+    the README, the signature, the docstring and the call, never the claim or the body."""
+    model = FakeModel([{"rule": "orders of **10 or more** units get 10% off the unit price."},
+                       {"settled": True, "value": 18.0}])
+    shown = oracle.verdict_of(model, "Bulk orders get ten percent off", BULK, BULK,
+                              "m.bulk_unit_price(20.0, 10)", 20.0, 18.0,
+                              docs=[("README.md", README)])
+    assert (shown["status"], shown["stated_in"], shown["expected"]) == ("proven", "README.md", 18.0)
+    assert shown["rule"] == "orders of **10 or more** units get 10% off the unit price."
+    assert "HEAD breaks the rule README.md states" in shown["reason"]
+    spec, judge = model.asked
+    assert "orders of **10 or more** units" in spec and "m.bulk_unit_price(20.0, 10)" in spec
+    assert 'Its docstring says: "Discounted unit price for bulk orders (spec rule 4)."' in spec
+    for kept_out in ("qty > 10", "return price", "ten percent"):
+        assert kept_out not in spec and kept_out not in judge, kept_out
+    assert "covers this call only by a stretch" in judge
+
+
+def test_the_readme_is_asked_only_while_no_stated_rule_has_settled_the_call():
+    # The file's rule settles the call and HEAD already keeps it: the project has spoken.
+    model = FakeModel([{"settled": True, "value": True}])
+    shown = oracle.verdict_of(model, "A price at or above the floor is listable", SOURCE,
+                              SOURCE, "m.is_listable(5, 5)", True, False,
+                              docs=[("README.md", README)])
+    assert shown["status"] == "unconfirmed" and len(model.asked) == 1, shown
+    # The file's rule settles nothing: the README is asked next, and its rule is judged.
+    model = FakeModel([{"settled": False}, {"rule": "a price at or above the listing floor is "
+                                                     "listable"}, {"settled": True, "value": True}])
+    shown = oracle.verdict_of(model, "A price at or above the floor is listable", SOURCE,
+                              SOURCE, "m.is_listable(5, 5)", False, True,
+                              docs=[("README.md", README)])
+    assert (shown["status"], shown["stated_in"]) == ("proven", "README.md"), shown
+    assert len(model.asked) == 3
+
+
+def test_a_readme_sentence_the_readme_does_not_hold_is_not_a_rule_and_the_reason_says_so():
+    model = FakeModel([{"rule": "Bulk orders are cheaper."}, {"settled": True, "value": 18.0}])
+    shown = oracle.verdict_of(model, "", BULK, BULK, "m.bulk_unit_price(20.0, 10)", 20.0, 18.0,
+                              docs=[("README.md", README)])
+    assert shown["status"] == "unconfirmed" and len(model.asked) == 1, shown
+    assert "the file holds no rule quoted word for word (none was offered)" in shown["reason"]
+    assert ('README.md holds no rule quoted word for word (the sentence offered was "Bulk '
+            'orders are cheaper.")') in shown["reason"]
+    model = FakeModel([None])
+    shown = oracle.verdict_of(model, None, BULK, BULK, "m.bulk_unit_price(20.0, 10)", 20.0, 18.0,
+                              docs=[("README.md", README)])
+    assert shown["status"] == "unconfirmed" and shown["rule"] == "", shown

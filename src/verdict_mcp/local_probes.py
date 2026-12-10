@@ -28,14 +28,14 @@ try:
     from . import sandbox
     from .local_model import Model
     from .local_chunks import Chunk
-    from .local_oracle import verdict_of
+    from .local_oracle import project_docs, verdict_of
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
     from hygiene import _scrub as scrub_secrets
     from local_model import Model
     from local_chunks import Chunk
-    from local_oracle import verdict_of
+    from local_oracle import project_docs, verdict_of
 
 
 # ── the counterfactual: the only evidence that separates cause from correlation ──
@@ -399,8 +399,8 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
     """Flip the suspected line in a scratch copy and watch the value follow.
 
     Four outcomes, all of them useful: the value does not move (`disproven` — the claim is
-    withdrawn before it is ever filed); it moves, the file states the rule the model quoted
-    and HEAD breaks it while the flipped line keeps it (`proven`, `local_oracle.py`); it moves
+    withdrawn before it is ever filed); it moves, the file or the project's README states a
+    rule, HEAD breaks it and the flipped line keeps it (`proven`, `local_oracle.py`); it moves
     and no more is shown (`unconfirmed`: the line matters, the defect is not proven); or the
     probe cannot run (`unavailable`). The last two stay hypotheses.
 
@@ -475,9 +475,10 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
         return {"status": "disproven", **proof,
                 "reason": "the value did not move when the line was flipped — the line is not "
                           "the cause, whatever else may be true"}
-    # The line matters. Whether HEAD is wrong is what the file's own stated rule decides.
+    # The line matters. Whether HEAD is wrong is what the project's stated rule decides.
     rule = answer.get("rule") if isinstance(answer.get("rule"), str) else ""
-    status, reason, expected = verdict_of(model, rule, chunk.source, file_text, call,
-                                          before, after)
-    return {"status": status, **proof, "rule": scrub_secrets(rule.strip())[:300],
-            "expected": expected, "reason": reason}
+    shown = verdict_of(model, rule, chunk.source, file_text, call, before, after,
+                       docs=project_docs(repo, chunk.path))
+    return {"status": shown["status"], **proof, "rule": scrub_secrets(shown["rule"])[:300],
+            "stated_in": shown["stated_in"], "expected": shown["expected"],
+            "reason": scrub_secrets(shown["reason"])[:600]}

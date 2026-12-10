@@ -392,6 +392,41 @@ def test_a_counterfactual_proves_a_claim_against_the_rule_the_file_states(tmp_pa
     assert validate_finding(entry, "findings/P-F-1.json", set()) == []
 
 
+def test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states(tmp_path):
+    """The pricer fixture's shape, run for real: the docstring says "(spec rule 4)" and the
+    rule is README.md's. The probe quotes no sentence the file holds, so the README is asked
+    for one, and the finding says where the rule it broke is written."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    bulk = ('def bulk_unit_price(price, qty):\n'
+            '    """Discounted unit price for bulk orders (spec rule 4)."""\n'
+            '    if qty > 10:\n'
+            '        return round(price * 0.9, 2)\n'
+            '    return price\n')
+    (repo / "m.py").write_text(bulk, encoding="utf-8")
+    (repo / "README.md").write_text(
+        "# Spec\n\n4. **Bulk discount:** orders of **10 or more** units get 10% off the unit\n"
+        "   price.\n", encoding="utf-8")
+    chunk = small.Chunk("m.py", "bulk_unit_price", 1, 5, bulk.rstrip("\n"))
+    claim = {"mechanism": "qty > 10 leaves out an order of exactly 10", "line": 3}
+    model = FakeModel([{"expression": "m.bulk_unit_price(20.0, 10)", "fix_line": 3,
+                        "fix_replacement": "    if qty >= 10:", "rule": ""},
+                       {"rule": "orders of 10 or more units get 10% off the unit price."},
+                       {"settled": True, "value": 18.0}])
+    proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+    assert (proof["status"], proof["stated_in"]) == ("proven", "README.md"), proof
+    assert (proof["before"], proof["after"], proof["expected"]) == (20.0, 18.0, 18.0)
+    assert claim["mechanism"] not in model.asked[1] and "qty > 10" not in model.asked[1]
+    entry = small.finding_of({**claim, "path": "m.py", "severity": "Major", "title": "t",
+                              "impact": "i", "function": "bulk_unit_price"}, "P-F-1",
+                             chunk.source, proof)
+    assert entry["confidence"] == "proven" and entry["severity"] == "Major"
+    assert ('README.md states "orders of 10 or more units get 10% off the unit price."'
+            in entry["evidence"][0])
+    assert "HEAD breaks the rule README.md states" in entry["narrative"]
+    assert validate_finding(entry, "findings/P-F-1.json", set()) == []
+
+
 def test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven(tmp_path):
     """VERDICT-F-89, run 24 of Verdict's own record: `_qa_root_for(project, repo)` returns one
     root for every repo, the model called that a defect, the line was changed to append
@@ -419,6 +454,14 @@ def test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven(tmp_p
     proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
     assert proof["status"] == "unconfirmed" and "does not settle" in proof["reason"], proof
     assert (proof["before"], proof["after"]) == ("/state/proj", "/state/proj/repo")
+    # A README that says nothing about the root is asked, and settles nothing either.
+    (repo / "README.md").write_text("# State\n\nThe agent keeps one record per project.\n",
+                                    encoding="utf-8")
+    model = FakeModel([{**flip, "rule": ""}, {"rule": ""}])
+    readme_proof = small.counterfactual(model, repo, chunk, claim, sys.executable)
+    assert readme_proof["status"] == "unconfirmed" and len(model.asked) == 2, readme_proof
+    assert "README.md holds no rule quoted word for word" in readme_proof["reason"]
+    (repo / "README.md").unlink()
 
     entry = small.finding_of({**claim, "path": "m.py", "severity": "Major", "title": "t",
                               "impact": "i", "function": "root_for"}, "P-F-1",
