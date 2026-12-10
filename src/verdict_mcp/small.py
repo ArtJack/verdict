@@ -107,8 +107,9 @@ try:
                               measured_resolution as measured_resolution)
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                    merge_quarantine, released_ids, requarantine, resolved_by_test)
-    from .local_verdict import (CARRIED_BLOCKED, counts_measured, gate_failed, local_verdict,
-                                unexercised_diff, verdict_for as verdict_for)
+    from .local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
+                                local_verdict, standing_verdict, unexercised_diff,
+                                verdict_for as verdict_for)
     from .local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                               NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
     from .local_budget import Budget, MAX_FUNCTIONS
@@ -153,8 +154,9 @@ except ImportError:  # executed as a bare script
                              measured_resolution as measured_resolution)
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
-    from local_verdict import (CARRIED_BLOCKED, counts_measured, gate_failed, local_verdict,
-                               unexercised_diff, verdict_for as verdict_for)
+    from local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
+                               local_verdict, standing_verdict, unexercised_diff,
+                               verdict_for as verdict_for)
     from local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                              NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
     from local_budget import Budget, MAX_FUNCTIONS
@@ -508,14 +510,19 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     cold_lines = unexercised_diff(facts)
     carried_records = [by_id[f] for f in still_open_ids if f in by_id]
     # A prior state with no verdict in it is unknown, not clean — and `None` here
-    # means "baseline", which would hand this run the freedom a baseline has.
-    prior_verdict = (previous.get("verdict") or "blocked") if previous else None
+    # means "baseline", which would hand this run the freedom a baseline has. A `fail` that
+    # red gates alone made stands at what it was without them (`standing_verdict`).
+    prior_verdict = standing_verdict(previous)
     braced_read = examined > 0 and any(languages.language_of(rel) not in (None, "python")
                                        for rel in files)
+    gates_red = gate_failed(facts)
+    ceiling = NO_CODE_READ if non_python else READ_NOT_RUN if braced_read else None
     verdict = local_verdict(prior_verdict, filed, carried_records, measured, cold_lines,
-                            ceiling=(NO_CODE_READ if non_python
-                                     else READ_NOT_RUN if braced_read else None),
-                            gates_failed=gate_failed(facts))
+                            ceiling=ceiling, gates_failed=gates_red)
+    # What this run would have said with green gates: the next run starts from it, if they
+    # pass again. Recorded only when the red gates are the whole reason for the `fail`.
+    if_green = (local_verdict(prior_verdict, filed, carried_records, measured, cold_lines,
+                              ceiling=ceiling) if gates_red else None)
 
     touched = touches_findings(reference, changed) if reference else []
     owed = needs_claude(facts, filed, refiled, touched, len(asked_questions),
@@ -602,7 +609,9 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                       + (" " + READ_NOT_RUN if braced_read else "")),
             "notes": ("No Claude tokens were spent on this run. The verdict cannot improve on "
                       "its own: a previous `fail` stays `fail`, and a previous `blocked` "
-                      "stays `blocked`, until something with judgment looks at it."
+                      "stays `blocked`, until something with judgment looks at it. The one "
+                      "exception is a `fail` that red gates alone made: it lifts when the "
+                      "same gates pass again."
                       + (" " + CARRIED_BLOCKED[0].upper() + CARRIED_BLOCKED[1:] + "."
                          if carried_blocked else "")
                       + site_notes + closed_text(closed) + leads_text(leads)
@@ -632,6 +641,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "retries": model.retries, "errors": model.errors, "num_ctx": model.num_ctx,
         "functions_read": examined, "functions_skipped": budget.skipped,
         "seconds": round(budget.elapsed_s(), 1),
+        **({"verdict_if_green": if_green} if if_green in LIFTABLE else {}),
     }
     if owed:
         facts["needs_claude"] = owed

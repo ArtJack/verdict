@@ -19,9 +19,11 @@ import sys
 from pathlib import Path
 
 try:
+    from .gate_failures import most_common_error
     from .report_summary import SUMMARY_MAX_CHARS, summary_problems, tool_words
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_failures import most_common_error
     from report_summary import SUMMARY_MAX_CHARS, summary_problems, tool_words
 
 SEVERITIES = ("Blocker", "Critical", "Major", "Minor", "Trivial")
@@ -58,18 +60,37 @@ def _count(n: int, one: str, many: str) -> str:
     return f"{n:,} {one if n == 1 else many}"
 
 
+ERROR_CHARS = 90     # the error a red gate printed most, cut for a sentence
+
+
+def _said(counts) -> str:
+    """Passed always, then failed, errors and skipped when there are any."""
+    t = counts if isinstance(counts, dict) else {}
+    return ", ".join(_count(int(t[k]), one, many)
+                     for k, one, many in (("passed", "passed", "passed"),
+                                          ("failed", "failed", "failed"),
+                                          ("errors", "error", "errors"),
+                                          ("skipped", "skipped", "skipped"))
+                     if isinstance(t.get(k), int) and (t[k] or k == "passed"))
+
+
 def _checks(facts: dict) -> str:
-    """The project's own checks: red first, then the test counts, or that none were counted."""
+    """The project's own checks: red first, each with its own counts and the error it printed
+    most, then the run's counts, or that none were counted. A red gate's sentence never
+    borrows another gate's numbers, and errors are never left out of it: on 2026-12-09 it
+    said "(suite): 40 passed, 1 failed" over the web gate's 40 passes and 22 errors unsaid."""
     gates = facts.get("gates") if isinstance(facts.get("gates"), dict) else {}
-    red = [name for name, g in gates.items() if isinstance(g, dict) and str(g.get("result")) == "fail"]
-    t = facts.get("tests") if isinstance(facts.get("tests"), dict) else {}
-    counts = [f"{int(t[k]):,} {word}" for k, word in (("passed", "passed"), ("failed", "failed"),
-                                                      ("skipped", "skipped"))
-              if isinstance(t.get(k), int) and (t[k] or k == "passed")]
-    said = ", ".join(counts)
+    red = [(name, g) for name, g in gates.items()
+           if isinstance(g, dict) and str(g.get("result")) == "fail"]
+    said = _said(facts.get("tests"))
     if red:
-        return (f"The project's own checks failed ({', '.join(red)})"
-                + (f": {said}" if said else "") + ". Fix that first.")
+        named = "; ".join(f"{name}: {own}" if (own := _said(g.get("counts"))) else name
+                          for name, g in red)
+        error = most_common_error(gates)
+        if error and len(error) > ERROR_CHARS:
+            error = error[:ERROR_CHARS - 1].rstrip() + "…"
+        return (f"The project's own checks failed ({named})"
+                + (f", most often with {error}" if error else "") + ". Fix that first.")
     if said:
         return f"The project's tests ran: {said}."
     return "No test counts came back from the project's checks, so this run judged nothing."

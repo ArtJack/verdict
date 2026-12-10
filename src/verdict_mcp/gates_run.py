@@ -15,6 +15,7 @@ from pathlib import Path
 try:
     from . import clock, sandbox
     from .facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from .gate_failures import failures
     from .profile import sandbox_from
     from .reports import read_report
 except ImportError:  # executed as a bare script
@@ -22,6 +23,7 @@ except ImportError:  # executed as a bare script
     import clock
     import sandbox
     from facts_suite import _counts, _summary_line, cannot_start, executed_nothing
+    from gate_failures import failures
     from profile import sandbox_from
     from reports import read_report
 
@@ -76,6 +78,9 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
             **({"executed_nothing": nothing_ran} if (nothing_ran := executed_nothing(counts))
                else {}),
             **({"report": report} if report is not None else {}),
+            # Why it went red, read from its own output (`gate_failures.py`).
+            **({"failures": found} if proc.returncode != 0 and not not_run
+               and (found := failures(output, repo)) else {}),
         }
     if reports_dir is not None:
         shutil.rmtree(reports_dir, ignore_errors=True)

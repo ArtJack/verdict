@@ -354,7 +354,12 @@ def main(argv=None) -> int:
     repo, project = _resolve(args)
     qa_root = _qa_root_for(project, repo)
     before = _read_run_number(qa_root)
-    print(f"verdict-run: project {project!r} · repo {repo} · model {args.model} · "
+    # The judge this night may call. A local night printed `model opus` (the default of a flag
+    # it never uses) above every line that says no Claude token was spent.
+    judge = (f"model {args.model}" if args.on_drift == "model"
+             else f"on drift: local model {args.local_model}" if args.on_drift == "local"
+             else "on drift: no model")
+    print(f"verdict-run: project {project!r} · repo {repo} · {judge} · "
           f"run_number before: {before}", file=sys.stderr)
 
     if args.skip_unchanged or args.skip_unless_drift:
