@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "run_number": 24,
+ "run_number": 25,
  "rows": [
   {
    "fingerprint": "97ae9dc68fab0b10",
@@ -18,17 +18,6 @@
    ]
   },
   {
-   "fingerprint": "6c64a551e262a9ef",
-   "kind": "oversized_file",
-   "path": "hooks/enforce_bash_scope.py",
-   "line": 2384,
-   "excerpt": "2384 lines",
-   "status": "open",
-   "delta": "STILL_OPEN",
-   "first_seen": "2026-10-15",
-   "first_seen_run": 16
-  },
-  {
    "fingerprint": "8f450e27b96b2a73",
    "kind": "broad_swallow",
    "path": "src/verdict_mcp/local_model.py",
@@ -38,6 +27,20 @@
    "delta": "STILL_OPEN",
    "first_seen": "2026-11-20",
    "first_seen_run": 19
+  },
+  {
+   "fingerprint": "6c64a551e262a9ef",
+   "kind": "oversized_file",
+   "path": "hooks/enforce_bash_scope.py",
+   "line": 2384,
+   "excerpt": "2384 lines",
+   "status": "resolved",
+   "delta": "RESOLVED",
+   "first_seen": "2026-10-15",
+   "first_seen_run": 16,
+   "resolved_on": "2026-12-10",
+   "resolved_at_run": 25,
+   "resolved_sha": "4bacd0cf310c34d1d78159705a3a521871076e50"
   }
  ]
 }
