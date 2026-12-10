@@ -8,6 +8,7 @@ three halves that replaced that: the rule is found in the file's own words (`sta
 signature and the call says what the call must return (`judged`, `signature`); and HEAD must
 break that value while the flipped line keeps it (`same`, `verdict_of`).
 """
+import os
 import sys
 from pathlib import Path
 
@@ -221,3 +222,43 @@ def test_a_readme_sentence_the_readme_does_not_hold_is_not_a_rule_and_the_reason
     shown = oracle.verdict_of(model, None, BULK, BULK, "m.bulk_unit_price(20.0, 10)", 20.0, 18.0,
                               docs=[("README.md", README)])
     assert shown["status"] == "unconfirmed" and shown["rule"] == "", shown
+
+
+# The lines the batch's local gate of 2026-12-10 found no test ran: each fallback, pinned.
+
+def test_a_string_the_parser_cannot_evaluate_still_states_its_words():
+    """`literal_eval` refuses a bad `\\N{...}` escape, and an f-string, which is one token on
+    the Pythons before 3.12: the words are read with the prefix and the quotes taken off."""
+    blocks = oracle.stated_blocks('NOTE = "\\N{NO SUCH NAME} orders of ten or more get a discount"\n')
+    assert oracle.quoted("orders of ten or more get a discount", blocks)
+    assert oracle._literal('rf"total {n} units"') == "total {n} units"
+
+
+def test_a_rule_in_an_f_string_is_the_files_words_too():
+    """From 3.12 an f-string comes as pieces, and its text is the piece in the middle."""
+    blocks = oracle.stated_blocks('MSG = f"orders of 10 or more units get 10% off the unit price"\n')
+    assert oracle.quoted("orders of 10 or more units get 10% off the unit price", blocks)
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0,
+    reason="chmod does not deny the owner a read on Windows, and root reads anything",
+)
+def test_a_readme_that_cannot_be_read_is_passed_over_for_the_next_one_up(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "pkg").mkdir(parents=True)
+    (repo / "README.md").write_text("root spec", encoding="utf-8")
+    near = repo / "pkg" / "README.md"
+    near.write_text("package spec", encoding="utf-8")
+    (repo / "pkg" / "mod.py").write_text("x = 1\n", encoding="utf-8")
+    near.chmod(0o000)
+    try:
+        assert oracle.project_docs(repo, "pkg/mod.py") == [("README.md", "root spec")]
+    finally:
+        near.chmod(0o644)
+
+
+def test_a_source_that_is_not_a_function_shows_its_first_line_and_has_no_docstring():
+    assert oracle.signature("RATE = 0.1  # the bulk rate\n") == "RATE = 0.1  # the bulk rate"
+    assert oracle._docstring("RATE = 0.1\n") == ""
+    assert oracle._docstring("def broken(:\n") == ""
