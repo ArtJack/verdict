@@ -4591,5 +4591,35 @@
   "path": "src/verdict_mcp/small.py",
   "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
   "new": "                    else diff_lines.get(rel) or cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
+  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        ids.append(where if where.endswith(\".\" + name) else f\"{where}.{name}\")\n",
+  "new": "        ids.append(f\"{where}.{name}\")\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 4: a chained error is named by its cause",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        last = block.rsplit(_TRACEBACK, 1)\n",
+  "new": "        last = block.split(_TRACEBACK, 1)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "new": "                     for e in _PYTEST_E.findall(text))\n"
  }
 ]
