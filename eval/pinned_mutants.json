@@ -4417,5 +4417,17 @@
   "path": "src/verdict_mcp/anchors.py",
   "old": "    if not isinstance(drift, dict) or drift.get(\"status\") != \"measured\":\n",
   "new": "    if not isinstance(drift, dict):\n"
+ },
+ {
+  "label": "0.96.3 plain arm 1: the split bash guard's modules are no contamination marker",
+  "path": "eval/recall/plain_arm.py",
+  "old": "             \"report_open_findings\", \"bash_scope_\", \"qa_paths\")\n",
+  "new": "             \"report_open_findings\", \"qa_paths\")\n"
+ },
+ {
+  "label": "0.96.3 plain arm 2: a hook module the list never named stays unnamed",
+  "path": "eval/recall/plain_arm.py",
+  "old": "             \"enforce_bash_scope\", \"enforce_write_scope\", \"enforce_run_contract\",\n",
+  "new": "             \"enforce_bash_scope\", \"enforce_write_scope\",\n"
  }
 ]
