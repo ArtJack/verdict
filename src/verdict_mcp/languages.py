@@ -231,8 +231,8 @@ def looks_generated(text: str) -> bool:
 
 def readable(path) -> bool:
     """A file in a language other than Python that this engine asks questions about: source, not a
-    test, not generated or vendored. Python keeps its own rules in small.py, where a test file is
-    still read after every source file."""
+    test, not generated or vendored. Python keeps its own rules in local_candidates.py, where a
+    test file is not read either: the suite's own question reads it."""
     lang = language_of(path)
     return lang is not None and lang != "python" and not is_generated(path) \
         and not is_test_path(path)

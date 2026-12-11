@@ -65,6 +65,84 @@ def test_go_failures_are_read_and_an_unknown_runner_gives_nothing():
     assert failures("") is None
 
 
+# What Django's runtests.py prints for a red suite (unittest's report, Python 3.13), cut down: a
+# class that could not set up, a chained error, a failing subtest, an assertion with a diff, one
+# test in the format before Python 3.11, and the last line that names no test at all.
+UNITTEST = f"""EEFF
+======================================================================
+ERROR: setUpClass (app.tests.Broken)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 27, in setUpClass
+    raise RuntimeError("no database")
+RuntimeError: no database
+
+======================================================================
+ERROR: test_crash (app.tests.Rates.test_crash)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 10, in test_crash
+    {{}}["k"]
+KeyError: 'k'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 12, in test_crash
+    raise ValueError("bad rate for 'EUR'")
+ValueError: bad rate for 'EUR'
+
+======================================================================
+FAIL: test_sub (app.tests.Rates.test_sub) (n=2)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 17, in test_sub
+    self.assertLess(n, 2)
+AssertionError: 2 not less than 2
+
+======================================================================
+FAIL: test_text (app.tests.Rates.test_text)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 6, in test_text
+    self.assertEqual("first line\\nsecond", "first line\\nsecnd")
+AssertionError: 'first line\\nsecond' != 'first line\\nsecnd'
+  first line
+- second
++ secnd
+
+======================================================================
+FAIL: test_old (app.tests.Legacy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "{CHECKOUT}/tests/app/tests.py", line 40, in test_old
+    self.assertTrue(False)
+AssertionError: False is not true
+
+----------------------------------------------------------------------
+Ran 19913 tests in 99.523s
+
+FAILED (failures=3, errors=2, skipped=1436, expected failures=7)
+"""
+
+
+def test_unittest_names_its_failing_tests_and_its_last_line_names_none():
+    """Measured 2026-12-10 on Django: the record named one failing test, `(failures=1,`."""
+    found = failures(UNITTEST, CHECKOUT)
+    assert found["tests"] == ["app.tests.Broken.setUpClass", "app.tests.Rates.test_crash",
+                              "app.tests.Rates.test_sub", "app.tests.Rates.test_text",
+                              "app.tests.Legacy.test_old"], \
+        "a dotted id, the method added where an older Python left it out"
+    errors = {row["error"]: row["count"] for row in found["errors"]}
+    assert errors == {"AssertionError: 2 not less than 2": 1, "RuntimeError: no database": 1,
+                      "ValueError: bad rate for '…'": 1}, \
+        "the exception a block ends in, the last of a chain; three shown, the commonest first"
+    assert found["tests_total"] == 5
+    assert failures("----------------------------------------------------------------------\nRan 3 tests in 0.1s\n\nFAILED (failures=1, errors=2)\n") is None, \
+        "the summary alone names no test"
+    assert failures("FAILED (failures=1)\nERROR (errors=1)\n") is None
+
+
 def test_the_report_and_the_sentence_name_the_error():
     gates = {"suite": {"result": "fail", "failures": failures(NIGHT, CHECKOUT)},
              "web": {"result": "pass"}}

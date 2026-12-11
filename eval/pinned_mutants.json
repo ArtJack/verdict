@@ -4331,8 +4331,8 @@
  {
   "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
-  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where)\n",
+  "new": "    errors = Counter(_clean(e, where)\n"
  },
  {
   "label": "0.96.3 failures 3: the home directory reaches the record",
@@ -4573,5 +4573,119 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
   "new": "        said = None\n"
+ },
+ {
+  "label": "0.96.4 python range 1: a Python file with no coverage lines is read whole again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 python range 2: the diff's changed lines are measured for other languages only",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])\n",
+  "new": "        diff_lines = changed_lines_in(repo, measured_range, braced)\n"
+ },
+ {
+  "label": "0.96.4 python range 3: the diff's lines outrank the lines no test ran",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else diff_lines.get(rel) or cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
+  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        ids.append(where if where.endswith(\".\" + name) else f\"{where}.{name}\")\n",
+  "new": "        ids.append(f\"{where}.{name}\")\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 4: a chained error is named by its cause",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        last = block.rsplit(_TRACEBACK, 1)\n",
+  "new": "        last = block.split(_TRACEBACK, 1)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "new": "                     for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.4 reply budget 1: a reply cut at its budget is asked again at the same budget",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget\n"
+ },
+ {
+  "label": "0.96.4 reply budget 2: the room a cut reply is given has no ceiling",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget * 3\n"
+ },
+ {
+  "label": "0.96.4 reply budget 3: every unparsed reply gets more room, prose too",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "            if getattr(self, \"last_stop\", None) == \"max_tokens\":\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 reply budget 4: the client forgets why the gateway ended the reply",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "        self.last_stop = doc.get(\"stop_reason\")\n",
+  "new": "        self.last_stop = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 1: a Python test is asked the code's question again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "            if not asked_as_code(rel) or not (repo / rel).is_file():\n",
+  "new": "            if not (repo / rel).is_file():\n"
+ },
+ {
+  "label": "0.96.4 suite reading 2: every test of a changed test file is asked again",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        touched = None if lines is None else lines.get(rel) or set()\n",
+  "new": "        touched = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 3: a ranged run hands the suite's question no changed lines",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None\n",
+  "new": "    suite_lines = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 4: a package's own test helpers are taken for tests again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return False and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 5: a test folder at the top level is taken for shipped helpers",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "        d in (\"test\", \"testing\") for d in dirs[1:])\n",
+  "new": "        d in (\"test\", \"testing\") for d in dirs)\n"
+ },
+ {
+  "label": "0.96.4 suite reading 6: a test by its name in a helper folder is asked as code",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return \"tests\" not in dirs and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 7: a tests folder above a helper folder no longer marks a test",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return not _TEST_NAME.search(str(rel)) and any(\n"
  }
 ]
