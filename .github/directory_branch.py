@@ -44,7 +44,7 @@ BRANCH = "directory"
 EXCLUDED = ("tests/", "eval/", ".qa/", ".github/", ".claude/", "docs/changelog/",
             # Since 2026-10-30 the directory takes these only from a Verified
             # organization, and the plugin reads none of them: contributor rules, the
-            # package build, a maintainer's script, the README's animation.
+            # package build, a maintainer's script, a demo picture the README no longer shows.
             "AGENTS.md", "pyproject.toml", "scripts/", "docs/demo.svg",
             # What runs Verdict outside Claude Code: the nightly's guide (it names the
             # gateway's key variables: one of 0.95.0's credential findings), the GitHub
