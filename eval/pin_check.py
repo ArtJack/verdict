@@ -123,13 +123,30 @@ def sweep(root=None):
         shutil.rmtree(cache, ignore_errors=True)
 
 
-def run_suite(env, cwd=None):
-    return subprocess.run(SUITE, cwd=cwd or ROOT, capture_output=True, text=True, env=env)
+def run_suite(env, cwd=None, tmp_root=None, suite=None):
+    """One run of the suite, with a temp directory of its own under `tmp_root` that is removed
+    when the run ends. A mutant that breaks a clean-up leaves its files there and not in the
+    system's temp directory, which on 2026-12-12 held 298 census copies and 310 replay
+    checkouts that suites had left. In the scratch mode `tmp_root` is beside the copy."""
+    if tmp_root is not None:
+        pathlib.Path(tmp_root).mkdir(parents=True, exist_ok=True)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="suite-", dir=tmp_root))
+    try:
+        return subprocess.run(suite or SUITE, cwd=cwd or ROOT, capture_output=True, text=True,
+                              env={**env, "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp)})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if tmp.exists():
+            print(f"pin_check: the suite's temp directory {tmp} could not be removed",
+                  file=sys.stderr)
 
 
 def scratch_copy(root) -> pathlib.Path:
     """A copy of the tree as it is now — what `git` would commit, plus the
-    untracked files it would accept — under a fresh temporary directory.
+    untracked files it would accept — as `tree/` in a fresh temporary directory.
+    The suites' temp directories go beside it in `tmp/` (`run_suite`), outside the
+    copy's repository: a test that expects its temp directory to be no checkout would
+    otherwise find the copy's. Remove the copy's parent to remove both.
 
     Not `git archive HEAD`: that snapshots the last commit, and the mutants a
     maintainer runs before committing must run against the edits in hand.
@@ -137,7 +154,8 @@ def scratch_copy(root) -> pathlib.Path:
     not a git checkout is copied whole, minus the obvious.
     """
     root = pathlib.Path(root)
-    dest = pathlib.Path(tempfile.mkdtemp(prefix="pin_check-"))
+    dest = pathlib.Path(tempfile.mkdtemp(prefix="pin_check-")) / "tree"
+    dest.mkdir()
     listing = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached",
                               "--others", "--exclude-standard"],
                              capture_output=True, text=True)
@@ -341,7 +359,7 @@ def main(argv=None) -> int:
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     else:
         tree = scratch_copy(ROOT)
-        atexit.register(shutil.rmtree, tree, True)
+        atexit.register(shutil.rmtree, tree.parent, True)
         keeper = None
         env = scratch_env(tree)
         elsewhere = runs_its_own_code(tree, env)
@@ -356,7 +374,9 @@ def main(argv=None) -> int:
     # Control the instrument before trusting it: a suite that is already red
     # kills every mutant and proves nothing.
     sweep(tree)
-    control = run_suite(env, tree)
+    # Each suite's temp directory: beside the copy, or the system's for an in-tree run.
+    suite_tmp = None if args.in_tree else tree.parent / "tmp"
+    control = run_suite(env, tree, suite_tmp)
     if control.returncode != 0:
         print("CONTROL FAILED — the suite is red before any mutation.", file=sys.stderr)
         print(control.stdout[-2000:], file=sys.stderr)
@@ -377,7 +397,7 @@ def main(argv=None) -> int:
         write_atomic(path, src.replace(m["old"], m["new"]))
         sweep(tree)
         try:
-            result = run_suite(env, tree)
+            result = run_suite(env, tree, suite_tmp)
         finally:
             if keeper is not None:
                 keeper.restore()

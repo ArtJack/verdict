@@ -43,7 +43,6 @@ import atexit
 import json
 import pathlib
 import shutil
-import subprocess
 import sys
 import time
 
@@ -139,7 +138,8 @@ def enumerate_scope(root: pathlib.Path, scope: dict) -> list[dict]:
 
 
 def run_suite(cmd: list[str], cwd: pathlib.Path, env: dict):
-    return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=env)
+    """pin_check's runner: a temp directory of its own beside the copy, removed afterwards."""
+    return pin_check.run_suite(env, cwd, cwd.parent / "tmp", suite=cmd)
 
 
 def main(argv=None) -> int:
@@ -171,7 +171,7 @@ def main(argv=None) -> int:
         return 0
 
     tree = pin_check.scratch_copy(ROOT)
-    atexit.register(shutil.rmtree, tree, True)
+    atexit.register(shutil.rmtree, tree.parent, True)
     env = pin_check.scratch_env(tree)
     elsewhere = pin_check.runs_its_own_code(tree, env)
     if elsewhere:

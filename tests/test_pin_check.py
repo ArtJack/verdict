@@ -230,6 +230,31 @@ def test_the_restorer_is_constructible_where_a_signal_is_missing(monkeypatch):
         signal.signal(getattr(signal, name), handler)
 
 
+# A green "suite" that writes down the temp directory it was given, and leaves a directory
+# in it the way a mutant that breaks a clean-up would.
+RECORD_TEMP = ("import pathlib, sys, tempfile; d = tempfile.gettempdir(); "
+               "tempfile.mkdtemp(prefix='left-behind-'); "
+               "pathlib.Path(sys.argv[1]).open('a', encoding='utf-8').write(d + '\\n')")
+
+
+def test_a_suite_run_has_a_temp_directory_of_its_own_and_it_goes_with_the_run(tmp_path):
+    """On 2026-12-12 the system's temp directory held 298 census copies and 310 replay
+    checkouts that suites had left, and a suite under a mutant that breaks a clean-up
+    leaves one every time. So each run gets a temp directory of its own under the root
+    it is given, and the run takes it along when it ends."""
+    system = tmp_path / "system-temp"
+    system.mkdir()
+    seen, under = tmp_path / "seen.txt", tmp_path / "scratch" / "tmp"
+    env = {**os.environ, "TMPDIR": str(system), "TEMP": str(system), "TMP": str(system)}
+    proc = pin_check.run_suite(env, tmp_path, under,
+                               suite=[sys.executable, "-c", RECORD_TEMP, str(seen)])
+    assert proc.returncode == 0, proc.stderr
+    (given,) = [Path(t) for t in seen.read_text(encoding="utf-8").split()]
+    assert given.parent == under, given
+    assert not given.exists() and list(under.iterdir()) == []
+    assert list(system.iterdir()) == [], "the suite wrote to the temp directory it inherited"
+
+
 def _fake_repo(tmp_path):
     root = tmp_path / "repo"
     (root / "pkg").mkdir(parents=True)
@@ -279,8 +304,10 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
     """Run 14's runner, adopted: the mutant lands in a scratch copy of the
     tree and the real file is not written at all — not swapped, not restored,
     not read while mutated. The copy is what gets measured, and it is gone
-    afterwards."""
+    afterwards. Each suite ran with a temp directory of its own beside the copy,
+    and that is gone as soon as the suite is."""
     root, target, original, catalogue = _fake_repo(tmp_path)
+    seen = tmp_path / "suite-temp-dirs.txt"
     inode = target.stat().st_ino
     written, copies = {}, []
     real_write, real_copy = pin_check.write_atomic, pin_check.scratch_copy
@@ -295,7 +322,7 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pin_check, "ROOT", root)
     monkeypatch.setattr(pin_check, "CATALOGUE", catalogue)
-    monkeypatch.setattr(pin_check, "SUITE", [sys.executable, "-c", "pass"])   # a green "suite"
+    monkeypatch.setattr(pin_check, "SUITE", [sys.executable, "-c", RECORD_TEMP, str(seen)])  # green
     monkeypatch.setattr(pin_check, "write_atomic", spy)
     monkeypatch.setattr(pin_check, "scratch_copy", remember)
     # Inside the scratch the import must resolve to the scratch; the fake repo
@@ -312,6 +339,10 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
     assert [t.count("False") for t in written.get(scratch_target, [])] == [1, 0], (
         "expected the mutant applied to the copy, then the copy put back")
     assert not (root / ".pin_check.lock").exists(), "the scratch mode needs no tree lock"
+    temps = [Path(t) for t in seen.read_text(encoding="utf-8").split()]
+    assert len(temps) == 2, temps                        # the control and the one mutant
+    assert all(t.parent == copies[0].parent / "tmp" for t in temps), temps
+    assert not any(t.exists() for t in temps), "a suite's temp directory outlived it"
 
 
 def test_a_scratch_that_runs_the_original_checkout_is_refused(tmp_path, monkeypatch, capsys):
@@ -382,4 +413,4 @@ def test_the_scratch_copy_is_the_working_tree_not_the_last_commit(tmp_path):
         assert sorted(x for x in git("ls-files") if x) == [".gitignore", "new.py", "tracked.py"]
     finally:
         import shutil
-        shutil.rmtree(scratch, ignore_errors=True)
+        shutil.rmtree(scratch.parent, ignore_errors=True)
