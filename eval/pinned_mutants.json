@@ -1667,14 +1667,14 @@
  {
   "label": "0.90.0 P23 local: a resolved finding that comes back is not re-filed under its own id",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\":\n",
-  "new": "            elif False:\n"
+  "old": "    elif status == \"resolved\":\n",
+  "new": "    elif False:\n"
  },
  {
   "label": "0.90.0 P24 local: a claim about an open finding's function is filed again as NEW",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "                if already_open is not None:\n                    already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
-  "new": "                mint(entry, findings_dir, filed)\n"
+  "old": "        if already_open is not None:\n            already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
+  "new": "        mint(entry, findings_dir, filed)\n"
  },
  {
   "label": "0.90.0 P25 local: a common function name links a claim to any finding that mentions it",
@@ -1697,8 +1697,8 @@
  {
   "label": "0.90.0 P28 local: in a delta an unproven reading is filed as a finding, not listed as a lead",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            if False:\n"
+  "old": "    if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    if False:\n"
  },
  {
   "label": "0.90.0 P29 local: a green test a small model calls brittle is filed on a project with a record",
@@ -2177,8 +2177,8 @@
  {
   "label": "0.90.7 local regression 2: an unproven reading re-opens a resolved finding",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            elif status == \"resolved\" and False:\n"
+  "old": "    elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    elif status == \"resolved\" and False:\n"
  },
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
@@ -3173,8 +3173,8 @@
  {
   "label": "gateway host 4: the Judge line prints the host an older state kept",
   "path": "src/verdict_mcp/report_sections.py",
-  "old": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n",
-  "new": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
+  "old": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n",
+  "new": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
  },
  {
   "label": "0.94.0 box 1: target code gets the caller's whole environment again",
