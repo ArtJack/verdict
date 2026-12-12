@@ -415,7 +415,7 @@ ships them moves them under its own heading.
 - **The question about a passing test is handed the lessons too.** It was the one question
   the local tier asked without them. On two runs it called four assertions incidental in a
   file a rule names, each the rule its test is named for, and the rule could not reach it.
-  Pinned as `0.96.4 lessons 1`–`2`.
+  Pinned as `0.96.4 lessons 6`–`7`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
