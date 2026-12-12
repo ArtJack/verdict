@@ -209,10 +209,15 @@ def examine(model: Model, chunk: Chunk, hint: str | None = None,
     first = model.ask_json(contract_question(chunk) + (f"\n\n{hint}" if hint else "") + lessons)
     if not first or str(first.get("verdict")) != "mismatch":
         return None
-    mechanism = str(first.get("mechanism") or "").strip()
+    return claimed(model, chunk, first.get("mechanism"), first.get("line"), lessons)
+
+
+def claimed(model: Model, chunk: Chunk, mechanism, line, lessons: str = "") -> dict | None:
+    """The second call: is the defect claimed in `chunk` real, and how bad. `mechanism` and
+    `line` are what the first question answered; a line outside the chunk is its first line."""
+    mechanism = str(mechanism or "").strip()
     if len(mechanism) < 12:
         return None
-    line = first.get("line")
     line = int(line) if isinstance(line, (int, float)) and chunk.start <= line <= chunk.end \
         else chunk.start
     second = model.ask_json(classify_question(chunk, mechanism) + lessons, max_tokens=600)
