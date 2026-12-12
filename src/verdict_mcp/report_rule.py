@@ -8,8 +8,6 @@ back read as capped by the hygiene scan, which had filed nothing (VERDICT-F-91).
 """
 from __future__ import annotations
 
-DISPUTE = "contract dispute"
-
 
 def _detail(rule: dict) -> str:
     """Why the rule acted: its reason, the findings that raised the verdict, or the ones the

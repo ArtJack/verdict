@@ -55,8 +55,8 @@ def _blockers_open(row: dict) -> int:
 
 
 def gates_only_fail(state: dict | None, rows: list[dict]) -> dict | None:
-    """`{verdict, run, after, range}` when the history shows red gates alone made the record's
-    standing `fail` and nothing has blocked it since; None when it does not show that."""
+    """`{verdict, run, after, failed, range}` when the history shows red gates alone made the
+    record's standing `fail` and nothing has blocked it since; None when it does not show that."""
     if not isinstance(state, dict) or state.get("verdict") != "fail":
         return None
     last = state.get("last_run") if isinstance(state.get("last_run"), dict) else {}
