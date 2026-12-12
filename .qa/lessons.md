@@ -306,3 +306,25 @@ Since 2026-12-12 the harness does both: the gate is `unavailable`, and a `pass` 
 risks` over it is `blocked`. This profile also syncs first (`install: uv sync --group dev
 --inexact`, the one gate with the network), so a fresh worktree of this repository runs its
 suite: 3889 passed, 23 skipped inside the box on 2026-12-12.
+
+## 2026-12-12 — a suite red only inside the box was red, and mostly ours
+
+The local gate on the audit batch (4484f7b..8083916) counted 29 failed tests inside the box and
+none outside it. 22 were one defect in our code: `tmp_scratch.after_run` read the session
+transcripts under `~/.claude/projects`, which the box keeps unreadable, `is_dir()` re-raised the
+EPERM, and `verdict-run` ended in a traceback after it had written its state. The rest were tests
+that could not run where the gate runs them: three made a real `/tmp/verdict-*` entry, macOS `ed`
+keeps its buffer in `/tmp` whatever `TMPDIR` says, and a README link check read
+`.qa/reports/INDEX.md` from disk, which a branch gate's stripped checkout removes.
+Rule: a test red only inside the box is red until its traceback says otherwise: a `PermissionError` our own code raises (`after_run`, `session_transcripts`) on a path outside the repository and the QA root is that code's defect; one from a test's own setup is the test's to skip, saying why, or to read from the index.
+
+## 2026-12-12 — seven of nine local findings on the audit batch misread the code they named
+
+The same gate filed nine Minor findings. Two held: `run_once`'s docstring names three return
+values where it returns four, and `ledger_line` writes the home directory as `~` only when a slash
+follows it. Seven were the question's own misreading, each answered by a line the question was
+not shown.
+Rule: `config` in `slot_commands` and `_check_git` is a list of `(key, value)` pairs that `setting()` appends, never a dict; a claim about a parameter's type cites the line where its caller builds it.
+Rule: `run_suite`'s `tmp_root` is a parent: each run makes its own `mkdtemp` under it and removes it when the run ends, so a fixed `tmp` under `scratch_base` is shared by nothing.
+Rule: in tests/test_checker_counts.py each asserted count is the rule its test's name states (a checker's errors never count as tests); an assertion is incidental only when the test's name and docstring are about something else.
+Rule: `args.instances or sorted(rows)` in `cmd_rescore` is the intended default: no instance named means every row.
