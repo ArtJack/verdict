@@ -106,6 +106,17 @@ ships them moves them under its own heading.
   24 Django commits on gpt-oss-120b. On 0.96.3 it caught none of their 12 regressions: only
   the suite ever blocked a gate, and each block was noise. The replay is in `eval/README.md`,
   and the README links to it beside the fixture number, which now carries its date.
+- **Each suite `pin_check` runs has a temp directory of its own, and it goes with the
+  run.** A mutant that breaks a clean-up left its files in the system's temp directory,
+  which on 2026-12-12 held 298 census copies and 310 replay checkouts. The scratch
+  directory now holds the copy in `tree/` and each suite's temp directory beside it in
+  `tmp/`, outside the copy's repository, and a suite's directory is removed when the suite
+  ends. The mutation sweep's suites run the same way. An in-tree run's suites get theirs
+  from the system and remove it the same way.
+- **A test keeps home paths out of the committed record.** No file that `git ls-files .qa`
+  lists may name `/Users/<name>/` or `/home/<name>/`. On the 0.96.3 release gate's record
+  branch (PR #231) it fails on 24 lines, three of them new in that branch, and it passes on
+  the record as this release scrubbed it.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
