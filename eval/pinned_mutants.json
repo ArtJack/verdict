@@ -603,25 +603,25 @@
  {
   "label": "T09 F-56: -C stops moving the directory (last-wins by omission)",
   "path": "hooks/bash_scope_tar.py",
-  "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:\n            here = value if os.path.isabs(value) else os.path.join(here, value)",
-  "new": "        if False:\n            here = value"
+  "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:\n            here = _at(value, here, cwd)",
+  "new": "        if False:\n            here = _at(value, here, cwd)"
  },
  {
   "label": "T10 F-56: -C directories stop compounding",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            here = value if os.path.isabs(value) else os.path.join(here, value)",
+  "old": "            here = _at(value, here, cwd)",
   "new": "            here = value"
  },
  {
   "label": "T11 operands stop being resolved against the directory in effect",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
+  "old": "            operands.append(_at(name, here, cwd))",
   "new": "            operands.append(name)"
  },
  {
   "label": "T12 an absolute operand is forced under -C anyway",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
+  "old": "            operands.append(_at(name, here, cwd))",
   "new": "            operands.append(os.path.join(here, name.lstrip(\"/\")))"
  },
  {
@@ -801,8 +801,8 @@
  {
   "label": "0.79.0 S3 F-70: the archive is resolved against -C instead of the shell's cwd",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(cwd, value))\n",
-  "new": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(here, value))\n"
+  "old": "            archive = None if value == \"-\" else _at(value, cwd, cwd)\n",
+  "new": "            archive = None if value == \"-\" else _at(value, here, cwd)\n"
  },
  {
   "label": "0.79.0 S4 F-72: every pick counts as chosen",
@@ -4573,5 +4573,23 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
   "new": "        said = None\n"
+ },
+ {
+  "label": "tar vars 1: a -C value is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            here = _at(value, here, cwd)\n",
+  "new": "            here = value if os.path.isabs(value) else os.path.join(here, value)\n"
+ },
+ {
+  "label": "tar vars 2: the archive -f names is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            archive = None if value == \"-\" else _at(value, cwd, cwd)\n",
+  "new": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(cwd, value))\n"
+ },
+ {
+  "label": "tar vars 3: an operand is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            operands.append(_at(name, here, cwd))\n",
+  "new": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))\n"
  }
 ]

@@ -20,6 +20,15 @@ ships them moves them under its own heading.
   killed", which says the whole catalogue was run, and it never has been: each release
   measures the entries it adds. It reads "760, each killed when pinned" now, and the test
   that ties it to the catalogue refuses an N/N again.
+- **A tar path held in a variable is judged where it points.** The guard tested a `-C`, `-f`
+  or operand word for being absolute before the shell's expansion was applied, so `D=<the
+  checkout>/src; tar -xf x.tar -C $D` was judged as `<cwd>/$D`, a path inside nothing, and
+  allowed from inside the QA root while tar extracted into the checkout. The literal
+  spelling was refused. `~` and `$PWD` took the same road, and `D=<the QA root>/x; tar … -C
+  $D` was refused the other way. Each word is now expanded first; a word that cannot be is
+  refused by name, as before. A real tar runs the shape in the tests.
+- **`pin_check --filter` repeats**, so a change measures the entries it adds and the ones
+  whose anchors it moved behind one control run.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
