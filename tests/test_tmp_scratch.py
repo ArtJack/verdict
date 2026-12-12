@@ -128,6 +128,27 @@ def test_a_finished_run_removes_its_scratch_and_a_lost_one_keeps_it(tmp_path):
     assert tmp_scratch.after_run(before, ["s1"], config, root=root) is None
 
 
+@POSIX_TMP
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
+                    reason="root reads a directory whose mode closes it")
+def test_transcripts_it_cannot_read_leave_the_scratch_and_say_so(tmp_path):
+    """Inside a box that keeps the Claude directory unreadable, the transcript read raised out
+    of `verdict-run` after the run had written its state. Without the transcripts no entry can
+    be told for the run's own: each stays, and the line says why."""
+    root, config = tmp_path / "tmp", tmp_path / "config"
+    before = tmp_scratch.snapshot(root)
+    _entry(root, "verdict-a")
+    _session(config, "s1", "cp -r . /tmp/verdict-a")
+    config.chmod(0)
+    try:
+        line = tmp_scratch.after_run(before, ["s1"], config, finished=True, root=root)
+    finally:
+        config.chmod(0o700)
+    assert line.startswith(f"the tester's scratch under {root} is left as it is: the "
+                           "transcripts that name it could not be read ("), line
+    assert (root / "verdict-a").is_dir()
+
+
 # ── end to end: verdict-run and the eval ──
 
 SCRATCH_RUN = f'''

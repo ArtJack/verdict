@@ -392,6 +392,12 @@ ships them moves them under its own heading.
   under because the Claude directory stops reading near 256 KiB. The 762 entries it had
   stay in it; the new ones are in `eval/pinned_mutants-2.json`, and a new entry goes at the
   end of the last file. `pin_check` and the tests read every file, in number order.
+- **`verdict-run` ends with its gate's result when it cannot read the session transcripts.**
+  The step that clears the tester's `/tmp` scratch read them to tell the run's own entries
+  from others', and a box that keeps the Claude directory unreadable raised out of
+  `verdict-run` there, after the state was written. Inside the local gate's box that was 29
+  red tests; outside it, none. Now nothing is removed and the line says why. Pinned as
+  `0.96.4 scratch 1`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -86,8 +86,18 @@ def tidy(names, into: Path | None = None, root: Path = TMP) -> dict:
 def after_run(before: set[str], sessions, config_dir=None, finished: bool = True,
               root: Path = TMP) -> str | None:
     """`verdict-run`'s step once its sessions are over → a line to print, or None when the
-    tester left nothing under `root`."""
-    files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]
+    tester left nothing under `root`.
+
+    Never raises. The run has written its state by now, and a box that keeps the Claude
+    directory unreadable raised out of `verdict-run` here, past its gate result (the
+    2026-12-12 branch gate: 29 tests red inside the box, green outside it). The transcripts
+    are what tell the run's own entries from everyone else's, so without them nothing is
+    removed, and the line says so rather than reading as nothing left."""
+    try:
+        files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]
+    except OSError as exc:
+        return (f"the tester's scratch under {root} is left as it is: the transcripts that "
+                f"name it could not be read ({exc})")
     mine = own(before, files, root)
     if not mine:
         return None

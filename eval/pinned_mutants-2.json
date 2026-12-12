@@ -1066,5 +1066,11 @@
   "path": "src/verdict_mcp/local_contract.py",
   "old": "    if valued and body and _completes(body):      # a None that falls off the end\n",
   "new": "    if valued and body and not isinstance(body[-1], (ast.Return, ast.Raise)):\n"
+ },
+ {
+   "label": "0.96.4 scratch 1: transcripts the box will not let it read end verdict-run with a traceback",
+   "path": "src/verdict_mcp/tmp_scratch.py",
+   "old": "    try:\n        files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]\n    except OSError as exc:\n        return (f\"the tester's scratch under {root} is left as it is: the transcripts that \"\n                f\"name it could not be read ({exc})\")\n",
+   "new": "    files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]\n"
  }
 ]
