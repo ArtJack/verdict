@@ -263,6 +263,9 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
               "it from the checkout under test and run again. Nothing was measured or written.",
               file=sys.stderr)
         return 5
+    # What the profile says holds defects on purpose is not the project's code under test. Read
+    # before the measurement, so a `seeded:` entry it cannot use is among the profile's notes.
+    seeded = seeded_of(qa_root, profile_notes)
     print(f"verdict-local: measuring {repo} · gate {name}", file=sys.stderr)
     facts = measure(repo, qa_root, gates, config, sha_range, profile_notes,
                     reuse=reuse_facts)
@@ -274,8 +277,6 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     measured_range = (facts.get("last_run") or {}).get("sha_range")
     ranged = bool(measured_range)
-    # What the profile says holds defects on purpose is not the project's code under test.
-    seeded = seeded_of(qa_root)
     changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)
     if ranged:
         cold_by_file = changed_lines_of(facts)

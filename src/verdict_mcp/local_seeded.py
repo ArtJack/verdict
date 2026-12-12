@@ -16,12 +16,23 @@ scan and the suite's question. Which paths count, from such a statement:
 
 A folder the statement only lists beside them is not taken: `eval/` also holds the scorer, which
 is code like any other. The run says what it left out, and where the profile said it.
+
+A profile can also say it outright, in its front matter: `seeded: eval/fixtures/, lab/planted.py`
+(a comma-separated list, or `name: path` lines under a bare `seeded:`). The list, when there is
+one, is the answer and the prose is not read for it; a bare `seeded:` says nothing is seeded. An
+entry that is not a path inside the repository (`/abs/x`, `../x`) is left out of the list and
+named in the run's profile notes.
 """
 from __future__ import annotations
 
 import re
 import sys
 from pathlib import Path
+
+try:
+    from .profile import ProfileError, parse
+except ImportError:  # executed as a bare script
+    from profile import ProfileError, parse
 
 # The statement is about planted defects.
 _SEEDED = re.compile(r"\bseeded\b|\bplanted\b|\bintentional(?:ly)?\b[^.]{0,40}\bdefect", re.I)
@@ -31,6 +42,7 @@ _TICKED = re.compile(r"`([^`\s]*/[^`\s]*)`")
 _PLACED = re.compile(r"\b(?:seeded|planted)\b[^`.]{0,60}?\b(?:under|in|at|inside)\s+`([^`\s]+)`",
                      re.I)
 _ITEM = re.compile(r"^\s*(?:[-*+]\s|\d+[.)]\s)")
+_KEY = re.compile(r"^seeded[ \t]*:", re.M)
 
 
 def _body(text: str) -> tuple[list, int]:
@@ -88,14 +100,40 @@ def seeded_paths(text: str) -> list:
     return out
 
 
-def seeded_of(qa_root) -> list:
-    """The seeded paths `<qa_root>/profile.md` states; [] when there is no profile to read (the run
-    already says so about the profile itself)."""
+def listed_seeded(text: str, notes: list | None = None) -> list | None:
+    """[(path, line)] the front matter's `seeded:` names, each with the line of the key; None when
+    the front matter has no `seeded:`. An entry outside the repository is named in `notes`."""
+    try:
+        config = parse(text)
+    except ProfileError:
+        return None                 # the run has already refused this profile, naming the line
+    if "seeded" not in config:
+        return None
+    value = config["seeded"]
+    items = list(value.values()) if isinstance(value, dict) else str(value).split(",")
+    key = _KEY.search(text)
+    line = text.count("\n", 0, key.start()) + 1 if key else 1
+    out: list = []
+    for item in (str(i).strip() for i in items):
+        path = _clean(item) if item else None
+        if path is None and item and notes is not None:
+            notes.append(f"seeded: '{item}' is not a path inside the repository, so nothing was "
+                         "left out for it")
+        elif path is not None and all(path != p for p, _ in out):
+            out.append((path, line))
+    return out
+
+
+def seeded_of(qa_root, notes: list | None = None) -> list:
+    """The seeded paths of `<qa_root>/profile.md`: its front matter's `seeded:` list when it has
+    one, else what its prose states; [] when there is no profile to read (the run already says
+    so about the profile itself)."""
     try:
         text = (Path(qa_root) / "profile.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return []
-    return seeded_paths(text)
+    listed = listed_seeded(text, notes)
+    return seeded_paths(text) if listed is None else listed
 
 
 def is_seeded(path: str, seeded) -> bool:
