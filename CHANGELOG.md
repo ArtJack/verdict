@@ -76,6 +76,60 @@ Not in a release yet. The release commit moves these under the version's own hea
   - A night on an unchanged head counts such a record as news, and a sweep does not carry it,
     so the local tier gets to run. A `fail` the money rule would hold is not news: the night
     would only hold it again.
+- **The box denies by default, and nothing in it reaches launchd (audit, 2026-12-10).** The
+  profile began `(allow default)`, so whatever no rule named stayed open. Measured 2026-12-12
+  on macOS 27.2.1 from inside the box, with probes that only ask:
+  - `launchctl print gui/<uid>` printed the user's launchd domain, 2,534 lines;
+  - `lsappinfo list` listed every running application, 660 lines;
+  - a mach-lookup of LaunchServices, Apple Events, `smd`, `cfprefsd` and the pasteboard each
+    returned a port, and the sandbox allowed `lsopen`, `appleevent-send` and
+    `user-preference-write`;
+  - signal 0 reached a process outside the box.
+
+  launchd starts jobs, and LaunchServices opens applications and URLs. Either one runs what
+  it starts outside the box. The profile now starts from `(deny default)` and allows what
+  Verdict's suite, both eval fixtures, git, uv, Node and Python needed
+  (`src/verdict_mcp/sandbox_base.py`). A run of `sandbox-exec` also starts with no bootstrap
+  port, because no SBPL rule tried stopped `launchctl print` from answering. The same probes
+  inside now:
+  - `launchctl` exits 141 and prints nothing;
+  - `lsappinfo` lists nothing;
+  - every lookup fails (`MACH_SEND_INVALID_DEST`), and the three operations are denied;
+  - a signal reaches only the box's own processes.
+
+  A run the box could not cut off from launchd exits 126, unstarted, and says so.
+  - Verdict's own suite inside the box: 3,876 passed and 26 skipped, against 3,871 and 23
+    before. The new tests make the difference: three of them start a box of their own,
+    which cannot nest, so they skip inside one.
+  - pricer and pricer-ts fail the same tests inside as outside; each one's seeded flake
+    still flips.
+  - A gate named for the network keeps it: Python's and Node's TLS handshakes verify inside.
+  - What it costs: `getpwuid()` for the user and Node's `os.userInfo()` fail inside, because
+    the user's record comes from a system service. `HOME`, `USER` and `LOGNAME` are passed.
+  - Not measured, and expected to fail inside: a suite that starts a browser or another
+    program that needs a system service, and TLS checked by the system's trust store on a
+    network gate, as Go's is.
+- **The tester's sandbox cannot write the repository's git directory (audit, 2026-12-10).**
+  `verdict-run` put it in Claude Code's `allowWrite`. A `conftest.py` the tester's pytest ran
+  could then plant a hook or a `core.fsmonitor` line, which runs outside every box on the
+  owner's next git command. In a worktree run that directory is the main checkout's, outside
+  the working directory, where Claude Code's own guard on `.git/hooks` does not reach.
+  - It is now in `denyWrite`, which outranks every allowance, with the checkout's own `.git`.
+  - Checked against Claude Code 2.1.332's settings schema, not in a session.
+  - A harness command the tester runs in a shape Claude Code does not exclude (after a `cd`,
+    inside a `$(…)`) runs inside that sandbox and can no longer add a worktree there.
+- **A worktree the box will not let git add is said as that, not as a missing commit.** A
+  harness command the tester runs nested in Claude Code's sandbox may not write the git
+  directory, so fix verification could not add its scratch worktree there, and the note read
+  "previous commit … is not in this repository". It now reads "could not add a worktree
+  inside the box:" with git's reason. A commit that is really missing still reads as
+  missing.
+- **A model-written repro in the box knows its user again.** `getpass.getuser()` reads
+  `LOGNAME` and `USER` before it asks the system, and inside the box the system cannot
+  answer: there is no line to launchd. A gate already got both names. A model-written repro
+  runs with a narrower list, which now keeps those two and nothing else of the caller's.
+  Before, a repro that asked for the user died on "OSError: No username set in the
+  environment".
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
