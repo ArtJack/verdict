@@ -90,7 +90,8 @@ class Related:
     shared: list = field(default_factory=list)      # sibling: the identifiers both check
     outcome: str = ""                               # caller: what the callee can now do
     why: list = field(default_factory=list)         # caller: (line, text) that says so
-    line: int = 0                                   # caller: where the call is
+    line: int = 0                   # where in `focus` to look: the call, or its check of the rule
+    other_line: int = 0             # sibling: where in `other` the changed check is
     score: int = 0
 
 
@@ -295,7 +296,11 @@ def _siblings(fn: Fn, touched: set, index: Index) -> list:
             # Two identifiers in common, or one nobody else checks, is one rule in two places.
             score = len(shared) + (1 if len(sharers) == 1 else 0)
             if g.key() not in out or out[g.key()].score < score:
-                out[g.key()] = Related("sibling", g, fn, shared, score=score)
+                # A question shows 120 lines of a function: these are the ones it is shown around.
+                at = min(n for i in shared for n in g.checks[i])
+                changed_at = min(n for i in keys for n in fn.checks[i] if n in touched)
+                out[g.key()] = Related("sibling", g, fn, shared, line=at, other_line=changed_at,
+                                       score=score)
     return list(out.values())
 
 

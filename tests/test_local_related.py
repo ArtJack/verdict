@@ -388,3 +388,24 @@ def test_a_rule_read_into_a_local_before_the_check_is_still_the_rule_checked(tmp
     assert [(r.kind, r.focus.qual, r.other.qual) for r in plan] == \
         [("sibling", "listable", "feedable")]
     assert "blocked_words" in plan[0].shared
+
+
+def test_a_long_sibling_is_shown_where_it_checks_the_rule_not_from_its_first_line(tmp_path):
+    """A question shows at most 120 lines of a function. A sibling longer than that is shown
+    around the line where it checks the shared rule, or the comparison is with the wrong code."""
+    filler = "".join(f"    step{i} = {i}\n" for i in range(150))
+    long_listing = ('from rules import is_excluded\n\n\n'
+                    'def eligible(item):\n'
+                    '    """An item is eligible unless its title or its notes name an excluded word."""\n'
+                    + filler +
+                    '    if is_excluded(item.get("title")) or is_excluded(item.get("notes")):\n'
+                    '        return False\n'
+                    '    return True\n')
+    repo, sha_range = repo_with(tmp_path, {"rules.py": RULES, "listing.py": long_listing},
+                                {"export.py": EXPORT})
+    qa = throwaway_root(tmp_path)
+    model = Reader({})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    [question] = [model.prompts[i] for i in model.asked(SIBLING)]
+    assert 'is_excluded(item.get("notes"))' in question, "the sibling's check is not in view"
+    assert 'is_excluded(item.get("title")):' in question, "the changed check is in view"

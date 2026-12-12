@@ -84,7 +84,8 @@ def chunk_of(repo: Path, fn, around: int | None = None) -> Chunk | None:
 
 def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
     """(claim or None, the chunk it is about, what was compared)."""
-    changed, sibling = chunk_of(repo, r.other), chunk_of(repo, r.focus)
+    changed = chunk_of(repo, r.other, around=r.other_line or None)
+    sibling = chunk_of(repo, r.focus, around=r.line or None)
     if changed is None or sibling is None:
         return None, None, ""
     shared = ", ".join(f"`{s}`" for s in r.shared) or "the same names"

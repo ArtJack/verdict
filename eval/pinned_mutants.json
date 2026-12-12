@@ -4867,5 +4867,11 @@
   "path": "src/verdict_mcp/local_related.py",
   "old": "                  for part in mod.split(\".\") if part}\n",
   "new": "                  for part in [mod] if part}\n"
+ },
+ {
+  "label": "0.96.4 related 14: a long sibling is shown from its first line, not where it checks the rule",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    sibling = chunk_of(repo, r.focus, around=r.line or None)\n",
+  "new": "    sibling = chunk_of(repo, r.focus)\n"
  }
 ]
