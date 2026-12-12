@@ -412,9 +412,10 @@ def test_a_long_sibling_is_shown_where_it_checks_the_rule_not_from_its_first_lin
 
 
 def test_a_caller_that_goes_on_through_or_is_told_what_that_line_does(tmp_path):
-    """The harness knows the call's result is used through `or`: it says so, with the fact that
-    the line was written when the callee could not return None. A caller that calls it plainly
-    is told nothing of the kind."""
+    """The harness knows the call's result is used through `or`: it says so, names the value the
+    line goes on with, one the code held before the call, and says the line was written when
+    the callee could not return None. A caller that calls it plainly is told nothing of the
+    kind."""
     plain = BILLING.replace("def charge", "def charge_plain").replace(
         "    row = mark_paid(rows, order_id) or old\n", "    row = mark_paid(rows, order_id)\n")
     repo, sha_range = repo_with(tmp_path, {"store.py": STORE, "billing.py": BILLING,
@@ -426,9 +427,27 @@ def test_a_caller_that_goes_on_through_or_is_told_what_that_line_does(tmp_path):
                  for i in model.asked(CALLER)}
     told = questions[False]
     assert ("Line 6 uses the result through `or`: when `mark_paid` returns None or another false "
-            "value, the line goes on with the value on the right of `or`.") in told, told
+            "value, the line goes on with `old`, a value the code held before the call.") in told, told
     assert "written when `mark_paid` could not return None" in told
     assert "uses the result through `or`" not in questions[True]
+
+
+def test_a_fallback_made_up_on_the_line_is_not_said_to_be_held_before_the_call(tmp_path):
+    """`or old` goes on with a value from before the call in place of the call's result. A
+    literal, a constant or a value read through another call is a default made up on the line:
+    the question names no value for it."""
+    defaults = {f"billing_{i}.py": BILLING.replace("def charge", f"def charge_{i}").replace(
+        " or old\n", f" or {fallback}\n")
+        for i, fallback in enumerate(["{}", "EMPTY", "load(rows)[order_id]"])}
+    repo, sha_range = repo_with(tmp_path, {"store.py": STORE, **defaults}, {"store.py": GUARDED})
+    qa = throwaway_root(tmp_path)
+    model = Reader({})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    questions = [model.prompts[i] for i in model.asked(CALLER)]
+    assert len(questions) == 3, "one question per caller"
+    for question in questions:
+        assert "the line goes on with the value on the right of `or`." in question, question
+        assert "held before the call" not in question
 
 
 def test_a_caller_line_the_range_changed_is_not_said_to_predate_the_new_outcome(tmp_path):

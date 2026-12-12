@@ -80,8 +80,11 @@ date.
     from a return annotation that gained None. A caller that uses the result as if it were
     always a value (`f() or old`, `f().x`) is asked first. The question asks how it handles
     the new outcome. Where the line uses `or`, the question says that a None goes on with the
-    value on its right, and whether the line predates the new outcome or the range changed it
-    too.
+    value on its right, names that value when the code held it before the call (`old`,
+    `self.row`; not `{}`, a constant or another call's result), and says whether the line
+    predates the new outcome or the range changed it too. Asked of the 2026-12-11 caller alone,
+    the model found the stale row in 5 of 20 answers with the sentence as first written, in 4
+    of 10 with no sentence, and in 14 of 20 with the value named.
   - The changed code is still read first. Up to half the function cap is held back for these
     questions while it is read, and they are asked before the tests. A held share that left
     changed code unread is the reason the run gives for it. Each question is a row in

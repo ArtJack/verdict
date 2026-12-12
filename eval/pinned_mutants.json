@@ -4933,5 +4933,29 @@
   "path": "src/verdict_mcp/local_related_ask.py",
   "old": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), context + lessons)\n",
   "new": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 25: an `or`'s fallback the code held before the call is not named",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            out += [(_called(v), v.lineno, \"or\", _held(n.values[-1])) for v in n.values[:-1]\n",
+  "new": "            out += [(_called(v), v.lineno, \"or\", \"\") for v in n.values[:-1]\n"
+ },
+ {
+  "label": "0.96.4 related 26: a constant on the right of `or` is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    return ast.unparse(e) if plain and not name.isupper() else \"\"\n",
+  "new": "    return ast.unparse(e) if plain else \"\"\n"
+ },
+ {
+  "label": "0.96.4 related 27: a value read through another call is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript)) and not any(\n        isinstance(x, ast.Call) for x in ast.walk(e))\n",
+  "new": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript))\n"
+ },
+ {
+  "label": "0.96.4 related 28: the caller question no longer names the fallback it goes on with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if r.held\n",
+  "new": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if False\n"
  }
 ]

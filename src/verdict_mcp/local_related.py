@@ -3,7 +3,7 @@ changed rule and the callers of a changed contract. This engine reads one functi
 it cannot see a defect that spans two, and on 2026-12-11 both money-path Majors a judging run
 found in ranges it passed did: a new path applied an exclusion list to one field where the
 existing path checks two, and a caller kept `x = guarded_update(...) or old_row` after the update
-began to return None. Both are found here without a model:
+began to return None. Both are found here without a model, and asked in local_related_ask.py:
 
   - A changed line inside a check (an `if`, a `while`, an `assert`, a comprehension's filter, a
     boolean `return`) that names a rule-shaped identifier (a constant, or a name that says
@@ -13,8 +13,6 @@ began to return None. Both are found here without a model:
     the gap itself.
   - A function that existed at the base and has a new way out (None, an empty value, False, an
     exception: local_contract.py) makes every function that calls it a caller.
-
-The questions themselves are in local_related_ask.py.
 """
 from __future__ import annotations
 
@@ -68,8 +66,7 @@ class Fn:
     end: int
     checks: dict = field(default_factory=dict)      # identifier → [line]
     calls: dict = field(default_factory=dict)       # called name → [line]
-    trusting: dict = field(default_factory=dict)    # called name → [(line, how)] its result
-    #                                     is used as if it were always a value: "or", "attribute"
+    trusting: dict = field(default_factory=dict)    # called name → [(line, how, held)]
     applied: dict = field(default_factory=dict)     # rule identifier → {what a check applies it to}
     node: ast.AST | None = field(default=None, repr=False)
 
@@ -91,8 +88,8 @@ class Related:
     other_line: int = 0             # sibling: where in `other` the changed check is
     uses: str = ""                  # caller: how `line` uses the result ("or", "attribute", …)
     line_changed: bool = False      # caller: the range changed `line` too
-    applied: tuple = ()             # sibling: (rule, what `other` applies it to, what `focus`
-    #                                 does) when one side applies it to strictly less
+    held: str = ""                  # caller: an `or`'s fallback the code held before the call
+    applied: tuple = ()             # sibling: (rule, `other`'s values, `focus`'s), one side less
     score: int = 0
 
 
@@ -144,18 +141,27 @@ def _called(n: ast.Call) -> str | None:
     return None
 
 
+def _held(e) -> str:
+    """An `or`'s fallback that is a value the code held before the call (`old`, `self.row`,
+    `rows[i]`), not a default made up on the line (`{}`, `EMPTY`, `load(rows)[i]`)."""
+    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript)) and not any(
+        isinstance(x, ast.Call) for x in ast.walk(e))
+    name = getattr(e, "id", getattr(e, "attr", ""))
+    return ast.unparse(e) if plain and not name.isupper() else ""
+
+
 def _trusting(node) -> list:
-    """(name, line, how) of the calls whose result is used as if it were always a value: `f() or
-    other` (a None or an empty result quietly becomes the other), `f().attr` and `f()[key]`."""
+    """(name, line, how, held) of each call whose result is used as if always a value: `f() or
+    other` (`held` is the other, when the code held it before), `f().attr` and `f()[key]`."""
     out = []
     for n in ast.walk(node):
         if isinstance(n, ast.BoolOp) and isinstance(n.op, ast.Or):
-            out += [(_called(v), v.lineno, "or") for v in n.values[:-1]
+            out += [(_called(v), v.lineno, "or", _held(n.values[-1])) for v in n.values[:-1]
                     if isinstance(v, ast.Call) and _called(v)]
         elif isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.value, ast.Call) \
                 and _called(n.value):
             how = "attribute" if isinstance(n, ast.Attribute) else "subscript"
-            out.append((_called(n.value), n.value.lineno, how))
+            out.append((_called(n.value), n.value.lineno, how, ""))
     return out
 
 
@@ -218,8 +224,8 @@ def _fn(path: str, qual: str, node) -> Fn:
     for n in ast.walk(node):
         if isinstance(n, ast.Call) and _called(n):
             fn.calls.setdefault(_called(n), []).append(n.lineno)
-    for name, line, how in _trusting(node):
-        fn.trusting.setdefault(name, []).append((line, how))
+    for name, line, how, held in _trusting(node):
+        fn.trusting.setdefault(name, []).append((line, how, held))
     fn.applied = _applied(node)
     return fn
 
@@ -253,8 +259,7 @@ def _tracked_python(repo: Path) -> list:
 
 
 def index_of(repo: Path, seeded=()) -> dict:
-    """{path: ([Fn], imported names)} for the checkout's own Python, tests and seeded files
-    left out."""
+    """{path: ([Fn], imported names)} of the checkout's own Python, less tests and seeded files."""
     out = {}
     for rel in _tracked_python(repo):
         if is_test_file(rel) or is_seeded(rel, seeded):
@@ -265,8 +270,7 @@ def index_of(repo: Path, seeded=()) -> dict:
             continue
         imported = set(re.findall(r"^\s*(?:from\s+[\w.]+\s+)?import\s+([\w., ()]+)", text, re.M))
         names = {w for chunk in imported for w in re.findall(r"\w+", chunk)}
-        # Each part of a module path: `from shop.store import Store` imports `store`, the stem a
-        # call of one of its methods is found by.
+        # `from shop.store import Store` imports `store` too: a method's call is found by it.
         names |= {part for mod in re.findall(r"^\s*from\s+([\w.]+)\s+import", text, re.M)
                   for part in mod.split(".") if part}
         out[rel] = (functions_in(rel, text), names)
@@ -334,7 +338,7 @@ def _siblings(fn: Fn, touched: set, index: Index) -> list:
             shared = sorted(i for i in set(fn.checks) & set(g.checks) if rule_shaped(i))
             wider = _wider(fn, g, shared)
             # Two identifiers in common, or one nobody else checks, is one rule in two places;
-            # one side applying it to a value the other never does is the gap itself.
+            # one side applying it to everything the other does and more is the gap itself.
             score = len(shared) + (1 if len(sharers) == 1 else 0) + (2 if wider else 0)
             if g.key() not in out or out[g.key()].score < score:
                 # A question shows 120 lines of a function: these are the ones it is shown around.
@@ -374,9 +378,9 @@ def _callers(rel: str, fn: Fn, before: Fn | None, touched: set, index: Index,
         # A caller the range left alone still assumes the old contract; one that uses the
         # result as if it were always a value (`f() or old`, `f().x`) assumes it in so many words.
         score = strength + (1 if unchanged else 0) + (2 if trusted else 0)
-        line, uses = trusted[0] if trusted else (g.calls[fn.name][0], "")
+        line, uses, held = trusted[0] if trusted else (g.calls[fn.name][0], "", "")
         out.append(Related("caller", g, fn, outcome=outcome, why=why, line=line, uses=uses,
-                           line_changed=line in lines.get(g.path, ()), score=score))
+                           line_changed=line in lines.get(g.path, ()), held=held, score=score))
     return out
 
 

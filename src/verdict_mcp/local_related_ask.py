@@ -63,7 +63,7 @@ where it goes wrong>, "mechanism": "<what goes wrong when it happens>"}}"""
 # Only where it bears on the new outcome: `or` does not catch an exception.
 USES = {
     "or": ("Line {line} uses the result through `or`: when `{callee}` returns None or another "
-           "false value, the line goes on with the value on the right of `or`. {when}\n"),
+           "false value, the line goes on with {fallback}. {when}\n"),
     "attribute": ("Line {line} reads an attribute of the result straight away, which fails when "
                   "the result is None.\n"),
     "subscript": ("Line {line} indexes the result straight away, which fails when the result is "
@@ -77,7 +77,10 @@ def uses_text(r) -> str:
         # was written knowing it.
         when = ("The range changed that line too." if r.line_changed else
                 f"The line was written when `{r.other.qual}` could not {r.outcome}.")
-        return USES["or"].format(line=r.line, callee=r.other.qual, when=when)
+        # A value from before the call standing in for its result, named: the stale row case.
+        fallback = (f"`{r.held}`, a value the code held before the call" if r.held
+                    else "the value on the right of `or`")
+        return USES["or"].format(line=r.line, callee=r.other.qual, fallback=fallback, when=when)
     if r.uses in ("attribute", "subscript") and r.outcome == "return None":
         return USES[r.uses].format(line=r.line)
     return ""
