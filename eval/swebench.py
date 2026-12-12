@@ -954,10 +954,14 @@ def done_ids(path: Path | None = None) -> set[str]:
 
 def ledger_line(row: dict) -> str:
     """A ledger row as it is written. The ledgers are committed and the repository is
-    public, so the home directory is written `~`, which `archived_qa` expands back."""
+    public, so the home directory is written `~`, which `archived_qa` expands back:
+    under it, and alone too (a working directory, a quoted path that ends at it). A
+    directory whose name only starts like it (`<home>2`, `<home>.bak`) is another one."""
     line = json.dumps(row, sort_keys=True)
     home = json.dumps(str(Path.home()))[1:-1]
-    return line.replace(home + "/", "~/") if home not in ("", "/") else line
+    if home in ("", "/"):
+        return line
+    return re.sub(re.escape(home) + r"(?![\w.\-])", "~", line)
 
 
 def append_result(row: dict, path: Path | None = None) -> None:

@@ -7,6 +7,7 @@ command, and tracebacks quoted in a note. The ledger now writes the home directo
 and the one reader that opens a path from a row, the rescore's archive, expands it back.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -48,6 +49,18 @@ def test_a_directory_that_only_starts_like_the_home_directory_is_left_alone(tmp_
     assert swebench.ledger_line({"archive": f"{home}2/runs/x"}) == \
         f'{{"archive": "{home}2/runs/x"}}'
 
+
+def test_the_home_directory_alone_is_written_as_a_tilde_too(tmp_path, monkeypatch):
+    """Not only `<home>/`: a working directory that is the home itself, a quoted path that
+    ends at it, a search path that lists it (the local gate on 2026-12-12 found the first)."""
+    home = _home(tmp_path, monkeypatch)
+    line = swebench.ledger_line({"cwd": str(home), "note": f"ran in '{home}': exit 1",
+                                 "env": f"PATH={home}:/usr/bin"})
+    assert str(home) not in line
+    assert json.loads(line) == {"cwd": "~", "note": "ran in '~': exit 1",
+                                "env": "PATH=~:/usr/bin"}
+    others = {"a": f"{home}.bak/x", "b": f"{home}-old", "c": f"{home}_2"}
+    assert json.loads(swebench.ledger_line(others)) == others
 
 def test_rescore_finds_an_archive_the_ledger_wrote_with_a_tilde(tmp_path, monkeypatch):
     home = _home(tmp_path, monkeypatch)

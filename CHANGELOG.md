@@ -238,8 +238,10 @@ ships them moves them under its own heading.
   `results-plain.jsonl` are committed. Their rows named the maintainer's home directory in
   the run's archive and log, the plugin root, the instruction files a session loaded, the
   test command and tracebacks quoted in a note. Both writers now go through `ledger_line`,
-  and the rescore, the one reader that opens a path from a row, expands `~` back. Four
-  new pinned rules (`home ledger 1`–`4`).
+  and the rescore, the one reader that opens a path from a row, expands `~` back. The
+  home directory alone is written `~` too (a working directory, a quoted path that ends
+  at it); a directory whose name only starts like it is left as it is. Six new pinned
+  rules (`home ledger 1`–`6`).
 - **A test keeps home paths out of the committed record and the eval's ledgers.** No file
   that `git ls-files .qa` lists, and no `eval/**/*.jsonl`, may name `/Users/<name>/` or
   `/home/<name>/`. On the 0.96.3 release gate's record branch (PR #231) it fails on 24
