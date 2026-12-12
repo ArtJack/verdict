@@ -2363,8 +2363,8 @@
  {
   "label": "0.90.10 skip scan 3: the night's scan ignores the ledger of collected tests",
   "path": "src/verdict_mcp/local_skip_close.py",
-  "old": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root), read=self.read)\n",
-  "new": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root / \"no-ledger\"), read=self.read)\n"
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root / \"no-ledger\"), exclude)\n"
  },
  {
   "label": "0.90.10 bash vars 1: an assignment made earlier in the command is not read",
@@ -4717,5 +4717,29 @@
   "path": "src/verdict_mcp/local_probes.py",
   "old": "function=chunk.name) + lessons, max_tokens=800)",
   "new": "function=chunk.name), max_tokens=800)"
+ },
+ {
+  "label": "0.96.4 seeded 1: a range reads the files the profile calls seeded",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)\n",
+  "new": "    changed, seeded_out = changed_files(repo, measured_range), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 2: the skip scan files the seeded fixtures' skip markers",
+  "path": "src/verdict_mcp/local_skip_close.py",
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = skip_scan_files(repo, qa_root), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 3: a folder only listed beside the seeded defects is taken for them",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "            if path in placed or \"fixture\" in name or \"seed\" in name:\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 seeded 4: the run leaves seeded files out and never says so",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))\n",
+  "new": "    report_seeded(seeded, [])\n"
  }
 ]

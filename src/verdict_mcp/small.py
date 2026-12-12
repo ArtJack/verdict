@@ -124,6 +124,7 @@ try:
     from .local_refuted import Refuter
     from .local_owner_summary import owner_summary
     from .local_lessons import read_lessons
+    from .local_seeded import report_seeded, seeded_of, without_seeded
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -171,6 +172,7 @@ except ImportError:  # executed as a bare script
     from local_refuted import Refuter
     from local_owner_summary import owner_summary
     from local_lessons import read_lessons
+    from local_seeded import report_seeded, seeded_of, without_seeded
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -262,7 +264,9 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     measured_range = (facts.get("last_run") or {}).get("sha_range")
     ranged = bool(measured_range)
-    changed = changed_files(repo, measured_range)
+    # What the profile says holds defects on purpose is not the project's code under test.
+    seeded = seeded_of(qa_root)
+    changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)
     if ranged:
         cold_by_file = changed_lines_of(facts)
         # A range with nothing in it — the commit the last run measured — has nothing to
@@ -280,7 +284,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         targets = [(rel, diff_lines.get(rel) if rel in braced
                     else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]
     else:
-        ranked = candidates(facts, repo)
+        ranked, seeded_out = without_seeded(candidates(facts, repo), seeded)
         targets = [(rel, None) for rel in ranked[:limit]]
     files = [rel for rel, _ in targets]
     over_limit = len(ranked) > limit
@@ -414,7 +418,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                 mint(entry, findings_dir, filed)
 
     # 2. Skips with no expiry — a regular expression, no model call at all.
-    skip_scan = SkipScan(repo, qa_root)
+    skip_scan = SkipScan(repo, qa_root, exclude=seeded)
     for skip in group_skips(skip_scan.skips):
         mint((focus_finding if skip.get("kind") == "focus" else skip_finding)(skip, "@"),
              findings_dir, filed)
@@ -442,7 +446,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     facts["probes"] = probe_ledger
     facts["set_aside"] = set_aside
     suite_files = ([p for p in python_in(changed) if is_test_file(p)] if ranged
-                   else skip_scan_files(repo, qa_root)[:limit])
+                   else without_seeded(skip_scan_files(repo, qa_root), seeded)[0][:limit])
     suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None
     examined += brittle_findings(model, repo, suite_files, mint, findings_dir, filed, budget,
                                  leads=leads, lines=suite_lines)
@@ -564,6 +568,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     if braced_read:
         not_tested.append(READ_NOT_RUN)
     not_tested.extend(lessons.not_tested())
+    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))
     if ranged and (kinds := languages.unread_summary(changed)):
         # Named by kind, so a range that changed styles and copy beside its code says what of it
         # no question looked at: a stylesheet is not program source, and nothing here reads one.

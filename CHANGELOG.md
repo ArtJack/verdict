@@ -25,6 +25,18 @@ date.
     settles a proof never sees them: it is shown only the rule the file states.
   - No file, no section: the questions are what they were, byte for byte. A file that cannot
     be read is said in the run's output and in `not_tested`, never taken for an empty one.
+- **A file the profile says holds defects on purpose is not read as the project's code
+  (P-64).** On 2026-12-11 a local gate over 89 of Verdict's own commits filed 11 findings, and
+  8 of them cited `eval/fixtures/`: two skip markers the answer key plants, and six "defects"
+  in a fixture whose defects are the point. The profile says so in its prose, and the engine
+  read only its front matter.
+  - A statement in the prose that calls something seeded, planted or intentionally defective
+    names the paths to leave out: one whose last part says fixture or seed, or one the
+    statement puts the defects in ("seeded … under `x/`"). A folder it only lists beside them
+    is not taken: Verdict's `eval/` also holds the scorer.
+  - Those files leave the range's changed files, the reading map, the skip scan and the
+    suite's question. The run names them, with the profile line that said so, in its output
+    and in `not_tested`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
