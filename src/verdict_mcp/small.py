@@ -99,7 +99,7 @@ try:
                               collected_test_files as collected_test_files,
                               has_expiry as has_expiry)
     from .local_skip_close import SkipScan, close_by_scan, closed_text
-    from .local_suite import (GATE_DEFAULT, QUARANTINE_DAYS, brittle_findings, classify,
+    from .local_suite import (GATE_DEFAULT, QUARANTINE_DAYS, brittle_findings, classify, suite_gate,
                               failure_finding, failures_of, flaky_finding, focus_finding,
                               rerun_failures, unstable, deterministic_kind as deterministic_kind,
                               words_of as words_of)
@@ -154,7 +154,7 @@ except ImportError:  # executed as a bare script
                              collected_test_files as collected_test_files,
                              has_expiry as has_expiry)
     from local_skip_close import SkipScan, close_by_scan, closed_text
-    from local_suite import (GATE_DEFAULT, QUARANTINE_DAYS, brittle_findings, classify,
+    from local_suite import (GATE_DEFAULT, QUARANTINE_DAYS, brittle_findings, classify, suite_gate,
                              failure_finding, failures_of, flaky_finding, focus_finding,
                              rerun_failures, unstable, deterministic_kind as deterministic_kind,
                              words_of as words_of)
@@ -244,7 +244,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         print(f"verdict-local: {exc}", file=sys.stderr)
         return 2
     gates = [("suite", gate)] if gate else (gates_from(config) or [("suite", GATE_DEFAULT)])
-    name, command = gates[0]
+    name, command = suite_gate(gates)
     # Read whatever is there, always — never `if delta`. A caller that forgot the
     # flag over a root that already holds a record would otherwise get the 0.88.0
     # behaviour back: no prior finding mentioned, and the merge resolving the lot.

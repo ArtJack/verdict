@@ -401,11 +401,17 @@ ships them moves them under its own heading.
   red tests; outside it, none. Now nothing is removed and the line says why. Pinned as
   `0.96.4 scratch 1`.
 - **The suite passes where a branch gate runs it:** inside the box, in a checkout the house
-  recipe strips of the committed record. The record guard and the README link check read a
-  tracked file the checkout removed from the index. The scratch tests that make a real `/tmp`
+  recipe strips of the committed record. The record guard and the README link check read
+  from the index a tracked file the checkout removed. The scratch tests that make a real `/tmp`
   entry, and the hook tools' `ed` case, skip inside the box and say why: macOS `ed` keeps its
   buffer in `/tmp` whatever `TMPDIR` says. The guard's answer to that line is checked there
   all the same.
+- **The local tier proves again where a setup step comes before the suite.** It read the
+  first gate as the test command. Since this repository's profile syncs first (`install:
+  uv sync …`), every local gate of its own looked for Python in `uv sync`, found none and
+  ran no probe, so no reading could be proven; a rerun repeated the sync. The probe's
+  interpreter and the rerun now come from the gate named `suite`, else the first that
+  writes a report, else the first. Pinned as `0.96.4 suite gate 1`–`3`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

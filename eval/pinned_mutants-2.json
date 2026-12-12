@@ -1084,5 +1084,23 @@
   "path": "eval/swebench.py",
   "old": "    return re.sub(re.escape(home) + r\"(?![\\w.\\-])\", \"~\", line)\n",
   "new": "    return line.replace(home, \"~\")\n"
+ },
+ {
+  "label": "0.96.4 suite gate 1: the first gate is read as the test command again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    name, command = suite_gate(gates)\n",
+  "new": "    name, command = gates[0]\n"
+ },
+ {
+  "label": "0.96.4 suite gate 2: a gate that writes a report is not looked for",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        if \"{report}\" in command:\n            return name, command\n    return gates[0]\n",
+  "new": "        pass\n    return gates[0]\n"
+ },
+ {
+  "label": "0.96.4 suite gate 3: the gate named suite is not preferred",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        if name == \"suite\":\n",
+  "new": "        if False:\n"
  }
 ]

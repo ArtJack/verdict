@@ -34,6 +34,23 @@ except ImportError:  # executed as a bare script
 GATE_DEFAULT = "python3 -m pytest -q -p no:cacheprovider --junitxml={report}"
 
 
+def suite_gate(gates: list) -> tuple:
+    """`(name, command)` of the gate a probe takes its interpreter from and a rerun repeats:
+    the one named `suite`, else the first that writes a report (the gate `failures_of` reads
+    failures from), else the first.
+
+    The first alone was the rule until 2026-12-12, when this repository's profile put
+    `install: uv sync …` before its suite: the engine looked for Python in `uv sync`, found
+    none, and proved nothing on any local gate of its own, while a rerun repeated the sync."""
+    for name, command in gates:
+        if name == "suite":
+            return name, command
+    for name, command in gates:
+        if "{report}" in command:
+            return name, command
+    return gates[0]
+
+
 QUARANTINE_DAYS = 14
 
 
