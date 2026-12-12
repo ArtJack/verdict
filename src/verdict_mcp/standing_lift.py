@@ -33,14 +33,16 @@ try:
     from .finalize_policy import _money_rule, change_lines
     from .hygiene import is_hygiene
     from .local_verdict import LIFTABLE
-    from .profile import risk_class_from
+    from .profile import ProfileError, risk_class_from
+    from .profile import load as load_profile
     from .state import is_open, load_runs
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from finalize_policy import _money_rule, change_lines
     from hygiene import is_hygiene
     from local_verdict import LIFTABLE
-    from profile import risk_class_from
+    from profile import ProfileError, risk_class_from
+    from profile import load as load_profile
     from state import is_open, load_runs
 
 LOCAL = "local:"            # a local run's `model` in its history row
@@ -90,17 +92,22 @@ def gates_only_fail(state: dict | None, rows: list[dict]) -> dict | None:
             "range": f"{base}..{head}" if base and head else None}
 
 
-def lift_due(state: dict | None, qa_root, gates: dict) -> str | None:
+def lift_due(state: dict | None, qa_root, repo, gates: dict) -> str | None:
     """Why a night may not repeat, or a sweep carry, the standing `fail`: red gates alone made
-    it, and every gate passes now. None when that is not so."""
-    if not gates or any(not isinstance(g, dict) or g.get("result") != "pass"
-                        for g in gates.values()):
+    it, every gate passes now, and the local run would lift it (`lift_standing`, the money rule
+    included, so a `fail` it holds is not news every night). None when that is not so."""
+    if not isinstance(state, dict) or state.get("verdict") != "fail" or not gates \
+            or any(not isinstance(g, dict) or g.get("result") != "pass" for g in gates.values()):
         return None
-    found = gates_only_fail(state, load_runs(qa_root)[0])
-    if not found:
+    try:
+        config, _notes = load_profile(qa_root)
+    except ProfileError:
+        return None             # the money rule cannot be read: the standing verdict stays
+    lifted = lift_standing(state, qa_root, repo, config)
+    if not lifted or not lifted.get("verdict"):
         return None
-    return (f"run {found['run']}'s `fail` was made by red gates alone, before the record could "
-            f"say so, and every gate passes now")
+    return (f"run {lifted['record']['from_run']}'s `fail` was made by red gates alone, before "
+            "the record could say so, and every gate passes now")
 
 
 def lift_standing(previous: dict | None, qa_root, repo, config: dict) -> dict | None:
@@ -114,7 +121,8 @@ def lift_standing(previous: dict | None, qa_root, repo, config: dict) -> dict | 
     since = f"run {found['after']}'s `{found['verdict']}`"
     record = {"from_run": found["run"], "after_run": found["after"], "to": found["verdict"]}
     risk_class = risk_class_from(config or {}, [])
-    if risk_class:
+    base, _, head = str(found["range"] or "").partition("..")
+    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing
         in_change = change_lines(repo, found["range"])
         if in_change is None:
             return {"verdict": None, "held": [], "note": (

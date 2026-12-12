@@ -241,7 +241,7 @@ def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None) 
     sha_range = (facts.get("last_run") or {}).get("sha_range")
     changed = _changed_files(repo, sha_range) if sha_range else None
     why = sweep_blockers(facts, previous, changed, clock.today())
-    due = lift_due(previous, qa_root, facts.get("gates") or {})    # SB-F1: not carried
+    due = lift_due(previous, qa_root, repo, facts.get("gates") or {})    # SB-F1: not carried
     if due:
         why.append(due)
     if why:

@@ -55,7 +55,7 @@ def recheck(repo, qa_root) -> tuple[list[str] | None, str]:
                    "does not name it)")
     # Ended as recorded, and still news: a `fail` red gates alone made, which the record could
     # not say, is not repeated over gates that pass (standing_lift.py, SB-F1).
-    due = lift_due(state, qa_root, fresh)
+    due = lift_due(state, qa_root, repo, fresh)
     return changes(recorded, fresh) or ([due] if due else []), detail
 
 

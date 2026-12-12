@@ -4727,13 +4727,25 @@
  {
   "label": "never wrong 26 (SB-F1): the money rule never reads the runs a lift steps over",
   "path": "src/verdict_mcp/standing_lift.py",
-  "old": "    if risk_class:\n        in_change = change_lines(repo, found[\"range\"])\n",
-  "new": "    if False:\n        in_change = change_lines(repo, found[\"range\"])\n"
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if False:\n"
  },
  {
   "label": "never wrong 27 (SB-F1): the defect that holds a lift joins no blocker",
   "path": "src/verdict_mcp/small.py",
   "old": "                       + list((lifted or {}).get(\"held\") or []))\n",
   "new": "                       )\n"
+ },
+ {
+  "label": "never wrong 28 (SB-F1): a lift over runs at one commit is held as if their range could not be read",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if risk_class:\n"
+ },
+ {
+  "label": "never wrong 29 (SB-F1): an unchanged night is news over a fail the money rule would hold",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    lifted = lift_standing(state, qa_root, repo, config)\n",
+  "new": "    lifted = lift_standing(state, qa_root, repo, {})\n"
  }
 ]

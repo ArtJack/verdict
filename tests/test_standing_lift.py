@@ -108,11 +108,11 @@ def test_a_night_is_news_only_when_every_gate_passes(tmp_path):
     (tmp_path / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in STUCK),
                                          encoding="utf-8")
     green = {"suite": {"result": "pass"}, "lint": {"result": "pass"}}
-    assert lift_due(record(3), tmp_path, green) == (
+    assert lift_due(record(3), tmp_path, None, green) == (
         "run 2's `fail` was made by red gates alone, before the record could say so, and every "
         "gate passes now")
-    assert lift_due(record(3), tmp_path, {**green, "lint": {"result": "fail"}}) is None
-    assert lift_due(record(3), tmp_path, {}) is None
+    assert lift_due(record(3), tmp_path, None, {**green, "lint": {"result": "fail"}}) is None
+    assert lift_due(record(3), tmp_path, None, {}) is None
 
 
 # ── the money rule reads the runs the lift steps over ─────────────────────────
@@ -164,6 +164,26 @@ def test_a_money_defect_from_before_them_or_no_risk_class_lets_it_lift(tmp_path)
     lifted = lift_standing(_proven_at(2, head), qa, repo, {})
     assert lifted["verdict"] == "pass with risks", "no risk_class, no money rule"
     assert lifted["record"] == {"from_run": 2, "after_run": 1, "to": "pass with risks"}
+
+
+def test_runs_at_one_commit_made_no_change_for_the_money_rule_to_read(tmp_path):
+    """The record's own shape: the red night and the green one ran on the commit the judged run
+    had read, so no line is theirs."""
+    repo, qa, head = _money_history(tmp_path)
+    rows = [row(1, "pass with risks", JUDGED, sha=head), row(2, "fail", failed=1, sha=head),
+            row(3, "fail", sha=head)]
+    (qa / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    assert lift_standing(_proven_at(2, head), qa, repo, {"risk_class": "money"})["verdict"] \
+        == "pass with risks"
+
+
+def test_a_night_is_not_news_when_the_money_rule_would_hold_the_fail(tmp_path):
+    """Else every night would run the local tier, to hold the same `fail` again."""
+    repo, qa, head = _money_history(tmp_path)
+    (qa / "profile.md").write_text("---\nrisk_class: money\n---\n", encoding="utf-8")
+    green = {"suite": {"result": "pass"}}
+    assert lift_due(_proven_at(2, head), qa, repo, green) is None
+    assert lift_due(_proven_at(1, head), qa, repo, green).startswith("run 2's `fail`")
 
 
 def test_under_money_a_range_that_cannot_be_read_keeps_the_fail(tmp_path):

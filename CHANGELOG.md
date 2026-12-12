@@ -74,7 +74,8 @@ Not in a release yet. The release commit moves these under the version's own hea
     over, which no red night ran. A proven defect they made holds the `fail` and joins the
     release blockers.
   - A night on an unchanged head counts such a record as news, and a sweep does not carry it,
-    so the local tier gets to run.
+    so the local tier gets to run. A `fail` the money rule would hold is not news: the night
+    would only hold it again.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
