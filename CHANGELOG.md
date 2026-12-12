@@ -34,6 +34,13 @@ ships them moves them under its own heading.
   group operand already named it. And under GNU's `--reference=FILE` there is no mode, owner
   or group operand, so `chmod --reference=.qa/x src/app.py` had its only file skipped as the
   mode.
+- **A repro's python options are read the way python reads them.** The harness replays a
+  repro unattended only as one interpreter call, and `-m` only for pytest, unittest and
+  doctest. It matched options as whole words, so `python -mpip install x`, one word, was a
+  flag to step over, `install` was taken for a script in the fresh checkout, and pip would
+  have run unattended. It now reads a word of options letter by letter, as CPython does:
+  `-mpip` and `-Impip` are `-m pip` and are refused, `-c'…'` is a `-c` string, and
+  `-Wignore` no longer swallows the script after it.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

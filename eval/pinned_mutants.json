@@ -4603,5 +4603,17 @@
   "path": "hooks/enforce_bash_scope.py",
   "old": "        if head in _MODE_FIRST and operands and not any(a.startswith(\"--reference=\") for a in args):\n",
   "new": "        if head in _MODE_FIRST and operands:\n"
+ },
+ {
+  "label": "glued -m 1: python's options are matched as whole words again, so `-mpip` is a flag to step over",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "        for j in range(1, len(word) if not word.startswith(\"--\") else 0):\n",
+  "new": "        for j in range(1, 2 if len(word) == 2 else 0):\n"
+ },
+ {
+  "label": "glued -m 2: an option's value attached to its letter swallows the next word too",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "                if not value:\n                    i += 1\n",
+  "new": "                if True:\n                    i += 1\n"
  }
 ]
