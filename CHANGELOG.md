@@ -9,6 +9,18 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Not yet released
+
+Merged after 0.96.3. Each line is written by the change it describes; the release that
+ships them moves them under its own heading.
+
+- **The status line says what was measured.** The eval entry read "8/8 seeded defects", a
+  pricer row of August that no current run is about; it now reads the newest run over all
+  eight fixtures: 61/62 answer-key rows, 2026-12-09. The pinned entry read "760/760
+  killed", which says the whole catalogue was run, and it never has been: each release
+  measures the entries it adds. It reads "760, each killed when pinned" now, and the test
+  that ties it to the catalogue refuses an N/N again.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open

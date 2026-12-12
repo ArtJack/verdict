@@ -1076,6 +1076,16 @@ to the test function by a test of its own, and the rule is pinned as **A1** (kil
 is the 189th scored entry, and why the badge reads 189 rather than 188. What has still not
 happened is a full catalogue run: 19 mutants were measured here, not 189.
 
+**The badge says what was measured (2026-12-12).** It read `760/760 killed`, which says a
+run of the whole catalogue, and no such run has been made or published. Each release runs
+`pin_check --filter` on the entries it adds and on the ones its own edits moved, and its
+changelog says what they scored. So the status line reads `pinned rules: N, each killed
+when pinned`: N is the catalogue's scored size, and the rest is the measurement each entry
+had. A whole-catalogue run is one suite per entry; the suite alone took 7 min 53 s on
+2026-12-12 (3,877 passed, 17 skipped, on the maintainer's Mac with other work running), so
+760 entries would be some 100 hours. The day one is made, the badge carries its count and
+its date.
+
 v0.90.0 added eighteen (P1–P18) for the local tier, and they are the shape a safety rule
 wants: each one puts back a defect whose symptom is *silence*. A drifted finding carried
 instead of re-filed; an unmentioned finding left to the merge's silence rule; a resolution on

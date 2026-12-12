@@ -80,17 +80,22 @@ def test_the_readme_badge_states_the_catalogue_size():
     suite had tripled. The pinned-rules entry on the status line states the
     catalogue's scored size, and any change to the catalogue must move it. It is
     text, not an image, since 0.90.5: the plugin page in Claude does not load
-    images (tests/test_listing_render.py)."""
+    images (tests/test_listing_render.py).
+
+    Until 2026-12-12 it read "N/N killed", which says the whole catalogue was run.
+    It never has been: each release measures the entries it adds. So it says that."""
     import json
     import re
     root = Path(__file__).resolve().parent.parent
     catalogue = json.loads((root / "eval" / "pinned_mutants.json").read_text(encoding="utf-8"))
     scored = sum(1 for m in catalogue if not m.get("equivalent"))
     readme = (root / "README.md").read_text(encoding="utf-8")
-    m = re.search(r"pinned rules: (\d+)/(\d+) killed", readme)
+    m = re.search(r"pinned rules: (\d+), each killed when pinned", readme)
     assert m, "the README's status line has no pinned-rules entry"
-    assert (int(m.group(1)), int(m.group(2))) == (scored, scored), (
-        f"the README says {m.group(1)}/{m.group(2)}, the catalogue scores {scored}")
+    assert int(m.group(1)) == scored, (
+        f"the README says {m.group(1)}, the catalogue scores {scored}")
+    assert not re.search(r"pinned rules: \d+/\d+", readme), (
+        "N/N says the whole catalogue was run, and no run of it has been published")
 
 
 def test_every_catalogue_anchor_matches_exactly_once():
