@@ -29,6 +29,11 @@ ships them moves them under its own heading.
   refused by name, as before. A real tar runs the shape in the tests.
 - **`pin_check --filter` repeats**, so a change measures the entries it adds and the ones
   whose anchors it moved behind one control run.
+- **`chgrp` is a write, and so is a mode taken from a reference file.** `chgrp` was the one
+  ownership command missing from the guard's mutators, though the table that skips its
+  group operand already named it. And under GNU's `--reference=FILE` there is no mode, owner
+  or group operand, so `chmod --reference=.qa/x src/app.py` had its only file skipped as the
+  mode.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -467,8 +467,8 @@ def _check_segment(toks, cwd, depth=0):
         # as a path it became `<checkout>/+x` and the guard refused a chmod
         # inside the QA root it exists to permit (VERDICT-F-77).
         operands = _getopt(args, *_MUTATOR_VALUE_OPTS.get(head, ("", ())))[1]
-        if head in _MODE_FIRST and operands:
-            operands = operands[1:]
+        if head in _MODE_FIRST and operands and not any(a.startswith("--reference=") for a in args):
+            operands = operands[1:]     # under `--reference=FILE` there is no mode to drop
         for t in operands:
             yield head, t
 

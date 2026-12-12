@@ -129,3 +129,35 @@ def test_real_tar_extracts_where_the_variable_points(tmp_path):
     subprocess.run(["bash", "-c", line], cwd=tmp_path, check=True)
     assert (repo / "src" / "pwned.txt").exists(), "the shape did not write where it was said to"
 
+
+# ── chgrp, and a mode or owner that comes from a reference file ──────────────
+
+OWNERSHIP_WRITES = [
+    "chgrp staff src/app.py",
+    "chgrp -R staff src",
+    "chmod --reference=.qa/notes.md src/app.py",
+    "chown --reference=.qa/notes.md src/app.py",
+    "chgrp --reference=.qa/notes.md src/app.py",
+]
+OWNERSHIP_READS = [
+    "chgrp staff .qa/notes.md",
+    "chgrp staff @SCRATCH/x",
+    "chmod --reference=src/app.py .qa/notes.md",
+    "chmod --reference src/app.py .qa/notes.md",
+]
+
+
+@posix_only
+@pytest.mark.parametrize("command", OWNERSHIP_WRITES)
+def test_chgrp_and_a_reference_mode_are_writes_to_their_operand(tree, command):
+    """`chgrp` was the one of the four ownership and mode commands missing from the
+    mutators, though the table that skips its group operand already named it. And under
+    GNU's `--reference=FILE` there is no mode, owner or group operand, so skipping the first
+    operand skipped the file the command changes."""
+    refused(command, tree)
+
+
+@posix_only
+@pytest.mark.parametrize("command", OWNERSHIP_READS)
+def test_the_same_commands_on_the_qa_root_and_scratch_are_allowed(tree, command):
+    allowed(command, tree)

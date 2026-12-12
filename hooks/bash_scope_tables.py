@@ -13,7 +13,7 @@ import re
 # Commands whose non-flag arguments name files they (may) mutate.
 _MUTATORS = {
     "rm", "rmdir", "unlink", "mv", "cp", "install", "touch", "mkdir", "ln",
-    "chmod", "chown", "truncate", "shred", "rsync", "tee", "patch",
+    "chmod", "chown", "chgrp", "truncate", "shred", "rsync", "tee", "patch",
     # Three that write the file they are handed and were unknown commands, so
     # allowed (K-D-11): `sponge` soaks up stdin and then overwrites its
     # operand, `mkfifo` creates one, `ditto` is macOS's `cp`.

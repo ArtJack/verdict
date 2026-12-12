@@ -995,7 +995,7 @@
  {
   "label": "0.80.0 D8 F-77: the mode operand is a path again",
   "path": "hooks/enforce_bash_scope.py",
-  "old": "        if head in _MODE_FIRST and operands:\n            operands = operands[1:]\n",
+  "old": "        if head in _MODE_FIRST and operands and not any(a.startswith(\"--reference=\") for a in args):\n            operands = operands[1:]     # under `--reference=FILE` there is no mode to drop\n",
   "new": ""
  },
  {
@@ -4591,5 +4591,17 @@
   "path": "hooks/bash_scope_tar.py",
   "old": "            operands.append(_at(name, here, cwd))\n",
   "new": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))\n"
+ },
+ {
+  "label": "chgrp 1: chgrp is not a mutator, so the file whose group it changes is never judged",
+  "path": "hooks/bash_scope_tables.py",
+  "old": "    \"chmod\", \"chown\", \"chgrp\", \"truncate\", \"shred\", \"rsync\", \"tee\", \"patch\",\n",
+  "new": "    \"chmod\", \"chown\", \"truncate\", \"shred\", \"rsync\", \"tee\", \"patch\",\n"
+ },
+ {
+  "label": "chgrp 2: under --reference=FILE the first operand is dropped as if it were a mode",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if head in _MODE_FIRST and operands and not any(a.startswith(\"--reference=\") for a in args):\n",
+  "new": "        if head in _MODE_FIRST and operands:\n"
  }
 ]
