@@ -101,6 +101,11 @@ ships them moves them under its own heading.
   them is the owner's call. Not covered: a tester that nothing wraps, such as an agent a
   desktop session spawns. The mutation census also removes its copy of the fixture when
   the base is red, not only when the census finishes.
+- **The local tier's number on a stranger's codebase is published.** The README's only number
+  for the local tier was September's fixture run on `qwen3:8b`. The 2026-12-10 replay gated
+  24 Django commits on gpt-oss-120b. On 0.96.3 it caught none of their 12 regressions: only
+  the suite ever blocked a gate, and each block was noise. The replay is in `eval/README.md`,
+  and the README links to it beside the fixture number, which now carries its date.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

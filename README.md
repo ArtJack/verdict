@@ -730,8 +730,12 @@ your CI. Everything below the model is plain files and stdlib Python.
 finding cites has moved — two seconds, and it says so. **A small local model:**
 `verdict-local` inverts the control — the harness measures, slices the code and proves claims
 in a scratch copy, and the model answers one bounded question at a time. Measured with
-`qwen3:8b` behind LiteLLM and Ollama: 9/10 · 9/10 · 10/10 on the baseline fixture, about thirty
-calls and seven thousand input tokens a run. Since 0.90.0 it is a **delta** as well as a first
+`qwen3:8b` behind LiteLLM and Ollama (2026-09-17/18): 9/10 · 9/10 · 10/10 on the baseline fixture,
+about thirty calls and seven thousand input tokens a run. On a codebase it was not written
+against, it caught none of 12 regressions: 24 Django commits gated on gpt-oss-120b on
+2026-12-10, where only the suite ever blocked a gate
+([the replay](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-local-tier-on-a-strangers-codebase--24-django-commits-2026-12-10)).
+Since 0.90.0 it is a **delta** as well as a first
 pass, and safe over a project that already has state: every prior open finding is resolved by a
 measured fail→pass on a test somebody chose, carried by id, or re-filed under its own id with
 the drift that moved it — never left unmentioned, because the harness reads silence as
