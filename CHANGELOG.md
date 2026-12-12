@@ -123,10 +123,12 @@ ships them moves them under its own heading.
   test command and tracebacks quoted in a note. Both writers now go through `ledger_line`,
   and the rescore, the one reader that opens a path from a row, expands `~` back. Four
   new pinned rules (`home ledger 1`–`4`).
-- **A test keeps home paths out of the committed record.** No file that `git ls-files .qa`
-  lists may name `/Users/<name>/` or `/home/<name>/`. On the 0.96.3 release gate's record
-  branch (PR #231) it fails on 24 lines, three of them new in that branch, and it passes on
-  the record as this release scrubbed it.
+- **A test keeps home paths out of the committed record and the eval's ledgers.** No file
+  that `git ls-files .qa` lists, and no `eval/**/*.jsonl`, may name `/Users/<name>/` or
+  `/home/<name>/`. On the 0.96.3 release gate's record branch (PR #231) it fails on 24
+  lines, three of them new in that branch. The SWE-bench ledgers' 94 such lines now read
+  `~/…`. Each is the line the writer writes today, and the tables made from them are
+  unchanged.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
