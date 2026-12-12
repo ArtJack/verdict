@@ -185,7 +185,17 @@ def _harness_identity() -> dict:
         from verdict_mcp import __version__ as declared
     except Exception:                                    # pragma: no cover
         declared = "0+unknown"
-    return {"version": declared, "path": str(Path(__file__).resolve())}
+    return {"version": declared, "path": _home_free(str(Path(__file__).resolve()))}
+
+
+def _home_free(path: str) -> str:
+    """`path` with the home directory written `~`: where the harness ran, not whose machine.
+    A team-mode record is committed, and 17 of Verdict's own carried a home path (VRD-F5)."""
+    try:
+        home = str(Path.home())
+    except (RuntimeError, KeyError):                    # pragma: no cover — no home at all
+        return path
+    return "~" + path[len(home):] if path.startswith(home + os.sep) else path
 
 
 def _sha256_of(path: Path) -> str | None:

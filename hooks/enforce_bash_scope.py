@@ -54,7 +54,7 @@ import json
 import os
 import sys
 
-from qa_paths import caller_is_verdict, utf8_stderr
+from qa_paths import caller_is_verdict, note_checkout_under_test, utf8_stderr
 from bash_scope_copies import _check_copier, _check_ln
 from bash_scope_editors import _check_awk, _check_stream_editor
 from bash_scope_formatters import _FORMAT_TOOLS, _check_formatter, _python_module
@@ -62,10 +62,12 @@ from bash_scope_git import (_GIT_CLONE_OPTS, _GIT_DRY_RUN_N, _GIT_MUTATING_FLAGS
                             _GIT_READONLY_BARE, _GIT_READONLY_FLAGS, _GIT_READONLY_SUBVERBS,
                             _GIT_REFLOG_WRITES, _GIT_TREE_FLAGS, _GIT_VALUE_FLAGS, _git_operands,
                             _git_outputs)
-from bash_scope_lex import (_HEREDOC, _UNKNOWABLE, _command_string_flag, _getopt, _mask_quoted,
-                            _redirect_targets, _tokens, _unquote_nested)
-from bash_scope_paths import _anchor, _is_relative, _target_ok
+from bash_scope_lex import (_HEREDOC, _UNKNOWABLE, _Words, _command_string_flag, _getopt,
+                            _mask_quoted, _redirect_targets, _tokens, _unquote_nested)
+from bash_scope_gitslots import _environment, setting, slot_commands, toplevel
+from bash_scope_paths import _SCOPE, _anchor, _is_relative, _target_ok
 from bash_scope_pens import _PEN, _PENS, _check_pen, _python_pen
+from bash_scope_scripts import awk_found, sed_found
 from bash_scope_tables import (_COPIERS, _MAX_DEPTH, _MODE_FIRST, _MOVERS, _MUTATORS,
                                _MUTATOR_VALUE_OPTS, _PYTHON, _RUNNERS, _SHELLS, _SHELL_VALUE_FLAGS,
                                _WRAPPERS)
@@ -171,8 +173,8 @@ def _check_xargs(head, args, cwd, depth):
             yield f"{head} {what}", target
 
 
-def _check_git(args, cwd, depth=0):
-    repo, verb, it = cwd, None, iter(args)
+def _check_git(args, cwd, depth=0, config=()):
+    repo, verb, it, config = cwd, None, iter(args), list(config)
     for t in it:
         # A global flag that takes a value must have that value eaten, or the
         # value becomes the "verb" and every mutator hides behind it:
@@ -180,6 +182,8 @@ def _check_git(args, cwd, depth=0):
         # "core.editor=true", which is in no mutator set, and passed.
         if t in _GIT_TREE_FLAGS:
             repo = next(it, repo) or repo
+        elif t == "-c" or t == "--config-env" or t.startswith("--config-env="):
+            config.append(setting(t, it))
         elif t in _GIT_VALUE_FLAGS:
             next(it, None)
         elif t.startswith("--work-tree="):
@@ -190,13 +194,14 @@ def _check_git(args, cwd, depth=0):
             verb = t
             break
     rest = list(it)
+    there = _anchor(repo, cwd)
+    yield from _check_git_slots(config, verb, rest, there, depth)
     if verb is None or rest[:1] == ["--help"]:
         # `git commit --help` opens the manual, and was refused as a commit
         # (T3-9). Only as the first word after the verb, which is where git
         # itself turns it into `git help <verb>`: further along it can be a
         # value — `git commit -m "--help" -a` really commits, measured.
         return
-    there = _anchor(repo, cwd)
     yield from _git_outputs(verb, rest, there)
     if verb not in _GIT_MUTATORS:
         return
@@ -304,21 +309,58 @@ def _check_find(args, cwd, depth=0):
         j += 1
 
 
+def _check_git_slots(config, verb, rest, there, depth):
+    """The commands git takes from this line's settings, environment and options — a `!`
+    alias, an external diff, a pager (bash_scope_gitslots) — judged as the commands they
+    are, from the top of the working tree, where git runs them."""
+    for what, kind, payload in slot_commands(config, verb, rest):
+        if kind == "hidden" or depth >= _MAX_DEPTH:
+            yield what, _UNKNOWABLE
+        elif kind == "git":
+            yield from _check_git(payload, there, depth + 1, config)
+        else:
+            yield from _nested_shell(what, payload, toplevel(there), depth)
+
+
+def _check_script_text(found, cwd, depth):
+    """The files a sed or awk script on the line writes and the commands it runs
+    (bash_scope_scripts), judged as the writes and the commands they are."""
+    for what, kind, payload in found:
+        if kind == "write":
+            yield what, payload
+        elif kind == "hidden" or depth >= _MAX_DEPTH:
+            yield what, _UNKNOWABLE
+        else:
+            yield from _nested_shell(what, payload, cwd, depth)
+
+
+def _nested_shell(what, payload, cwd, depth):
+    """`payload` judged as the script of the shell that the command `what` names starts."""
+    saved = dict(_SCOPE)    # a nested shell starts a scope of its own; this line's stays
+    try:
+        for found, target in _check_shell(["-c", payload], cwd, depth + 1):
+            yield f"{what}: {found}", target
+    finally:
+        _SCOPE.clear()
+        _SCOPE.update(saved)
+
+
 def _check_wrapper(head, args, cwd, depth):
     """`sudo -n rm f`, `timeout 5 rm f`, `env -C src rm f`: the command behind
     a wrapper is a simple command, read in the directory the wrapper runs it
     in."""
-    there = cwd
+    there, env = cwd, {}
     while True:
         stood = there
         command, there, writes = _unwrap(head, args, there)
+        env.update(getattr(command, "env", {}))
         for what, target in writes:
             yield what, (target if stood == cwd else _anchor(target, stood))
         head = os.path.basename(command[0]) if command else ""
         if head not in _WRAPPERS:
             break                   # `sudo env nice timeout 5 …`: walked, not recursed into
         args = command[1:]
-    for what, target in _check_segment(command, there, depth):
+    for what, target in _check_segment(_Words(command, env), there, depth):
         yield what, (target if there == cwd else _anchor(target, there))
 
 
@@ -399,6 +441,12 @@ def _check_segment(toks, cwd, depth=0):
     """
     if not toks:
         return
+    if getattr(toks, "env", None):
+        # `GIT_PAGER=… git log`: what is assigned in front of a command is the environment
+        # it, and every command it starts, runs with.
+        with _environment(toks.env):
+            yield from _check_segment(list(toks), cwd, depth)
+        return
     head = os.path.basename(toks[0])
     args = toks[1:]
     if head == _HEREDOC:
@@ -437,10 +485,13 @@ def _check_segment(toks, cwd, depth=0):
                 yield "dd of=", t[3:]
     elif head in ("sed", "gsed", "perl"):
         yield from _check_stream_editor(head, args)
+        if head != "perl":
+            yield from _check_script_text(sed_found(head, args), cwd, depth)
     elif head == "git":
         yield from _check_git(args, cwd, depth)
-    elif head in ("awk", "gawk"):
+    elif head in ("awk", "gawk", "mawk", "nawk"):
         yield from _check_awk(args)
+        yield from _check_script_text(awk_found(head, args), cwd, depth)
     elif head in ("tar", "gtar", "bsdtar"):
         # By every name it is installed under. On macOS `/usr/bin/tar` is
         # bsdtar, which cannot `--remove-files` at all, and the GNU tar that
@@ -467,8 +518,8 @@ def _check_segment(toks, cwd, depth=0):
         # as a path it became `<checkout>/+x` and the guard refused a chmod
         # inside the QA root it exists to permit (VERDICT-F-77).
         operands = _getopt(args, *_MUTATOR_VALUE_OPTS.get(head, ("", ())))[1]
-        if head in _MODE_FIRST and operands:
-            operands = operands[1:]
+        if head in _MODE_FIRST and operands and not any(a.startswith("--reference=") for a in args):
+            operands = operands[1:]     # under `--reference=FILE` there is no mode to drop
         for t in operands:
             yield head, t
 
@@ -501,6 +552,7 @@ def main() -> int:
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not cwd:
         cwd = os.getcwd()
+    note_checkout_under_test({**data, "cwd": cwd})
 
     view, balanced = _mask_quoted(command)
     # An unbalanced command is scanned twice: once as the shell would read it,

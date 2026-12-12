@@ -41,6 +41,21 @@ def test_run_is_the_front_door():
 
 
 @pytest.mark.parametrize("path", sorted(COMMANDS.glob("*.md")), ids=lambda p: p.stem)
+def test_every_command_that_runs_hands_the_work_to_the_agent(path: Path):
+    """A command that names no agent runs in the caller's own thread, and there neither
+    guard arms: they act on an event that names the verdict agent, or under
+    VERDICT_STRICT. `/verdict:run`, the front door, was the one that named none (VRD-F2,
+    the 2026-12-10 review). `status` reads the stored state and runs nothing, so it is
+    the one command that must not hand anything over."""
+    body = path.read_text(encoding="utf-8").split("---\n", 2)[2]
+    hands_over = "Use the `verdict` agent" in body
+    if path.stem == "status":
+        assert not hands_over, "status runs no agent"
+    else:
+        assert hands_over, f"{path.name} names no agent, so the guards do not arm for it"
+
+
+@pytest.mark.parametrize("path", sorted(COMMANDS.glob("*.md")), ids=lambda p: p.stem)
 def test_command_has_front_matter(path: Path):
     text = path.read_text(encoding="utf-8")
     assert text.startswith("---\n"), f"{path.name}: no front matter"

@@ -27,6 +27,8 @@ Usage:
     python3 eval/mutate.py --fixture pricer_clean [--module pricer.py] [--json]
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
@@ -103,36 +105,38 @@ def _run(cmd, cwd):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=120)
 
 
-def census(fixture_dir: Path, module: str, python: str) -> dict:
+def census(fixture_dir: Path, module: str, python: str, temp_root: Path | None = None) -> dict:
+    """`temp_root` is where the copies go: the system's temp directory unless a test names one."""
     source = (fixture_dir / module).read_text(encoding="utf-8")
     mutants = generate(source)
-    work = Path(tempfile.mkdtemp(prefix="verdict-mutants-"))
-    clean = work / "clean"
-    shutil.copytree(fixture_dir, clean)
+    work = Path(tempfile.mkdtemp(prefix="verdict-mutants-", dir=temp_root))
+    try:     # a red base and a crash leave no copy behind, as a finished census does
+        clean = work / "clean"
+        shutil.copytree(fixture_dir, clean)
 
-    baseline = _run([python, "-m", "pytest", "-q"], clean)
-    if baseline.returncode != 0:
-        raise SystemExit(
-            f"the mutation base must be green before anything is broken:\n{baseline.stdout[-2000:]}")
-    probe = clean / "probe.py"
-    clean_print = _run([python, str(probe)], clean).stdout if probe.is_file() else None
+        baseline = _run([python, "-m", "pytest", "-q"], clean)
+        if baseline.returncode != 0:
+            raise SystemExit(
+                f"the mutation base must be green before anything is broken:\n{baseline.stdout[-2000:]}")
+        probe = clean / "probe.py"
+        clean_print = _run([python, str(probe)], clean).stdout if probe.is_file() else None
 
-    for mutant in mutants:
-        trial = work / mutant["id"]
-        shutil.copytree(fixture_dir, trial)
-        (trial / module).write_text(apply_to(source, mutant), encoding="utf-8")
+        for mutant in mutants:
+            trial = work / mutant["id"]
+            shutil.copytree(fixture_dir, trial)
+            (trial / module).write_text(apply_to(source, mutant), encoding="utf-8")
 
-        suite = _run([python, "-m", "pytest", "-q"], trial)
-        mutant["killed_by_suite"] = suite.returncode != 0
+            suite = _run([python, "-m", "pytest", "-q"], trial)
+            mutant["killed_by_suite"] = suite.returncode != 0
 
-        if clean_print is None:
-            mutant["behaviour_changed"] = None
-        else:
-            out = _run([python, str(trial / "probe.py")], trial)
-            mutant["behaviour_changed"] = (out.stdout != clean_print) or out.returncode != 0
-        shutil.rmtree(trial, ignore_errors=True)
-
-    shutil.rmtree(work, ignore_errors=True)
+            if clean_print is None:
+                mutant["behaviour_changed"] = None
+            else:
+                out = _run([python, str(trial / "probe.py")], trial)
+                mutant["behaviour_changed"] = (out.stdout != clean_print) or out.returncode != 0
+            shutil.rmtree(trial, ignore_errors=True)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
     # Disjoint buckets, killed first: a mutant the suite catches is out of the
     # recall population whatever the probe says about it.

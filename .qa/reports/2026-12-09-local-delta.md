@@ -12,7 +12,7 @@ The project's tests ran: 3,779 passed, 23 skipped. New this run, 1 problem: VERD
 
 - Range: `c22bb92..48f557d` · 43 files changed, 2013 insertions(+), 1270 deletions(-)
 - Branch: `qa/run-24` · measured 2026-12-09T08:54:13Z
-- Harness: verdict-qa-mcp 0.96.2 · prompt 62d2a7d0a9cc · `/Users/artjack/Projects/verdict/.claude/worktrees/qa-run-24/src/verdict_mcp/harness.py`
+- Harness: verdict-qa-mcp 0.96.2 · prompt 62d2a7d0a9cc · `~/Projects/verdict/.claude/worktrees/qa-run-24/src/verdict_mcp/harness.py`
 - Judge: verdict-local · model `local:chat-120b` · 52 call(s), 77390 token(s) · 5 question(s) unanswered · no Claude tokens spent
 - Evidence drift: 1 of 1 anchored open findings cite code that moved or changed since the evidence was written (VERDICT-F-74)
 - Isolation check: **pass** — measured before the gates: no plaintext .env file at the checkout root. The profile's own isolation steps were not executed: this engine runs the profile's gates and reads code, and writes nothing outside the QA root
@@ -68,7 +68,7 @@ The run-history chain's anti-fabrication signal can still be shed by deleting da
 ### VERDICT-F-89 — NEW — Major/P1 — REAL_DEFECT
 
 Function _qa_root_for ignores 'repo' argument, producing identical QA roots for different repos
-- COUNTERFACTUAL (both runs in the scratch copy at /var/folders/95/670m4j2n4738g9pq1tq1mq8c0000gn/T/verdict-cf-ne9rsyw7/tree, PYTHONDONTWRITEBYTECODE=1, __pycache__ swept, import verified inside the scratch, environment allowlisted): `m._qa_root_for('proj', 'repo')` returns "PosixPath('/Users/artjack/.claude/verdict/proj')" at HEAD; with src/verdict_mcp/runner.py:203 changed from `return state_home() / project       # first run: the agent will create it` to `return state_home() / project / repo  # first run: the agent will create it` it returns "PosixPath('/Users/artjack/.claude/verdict/proj/repo')". the value follows the line: flipping it changed the result.
+- COUNTERFACTUAL (both runs in the scratch copy at /var/folders/95/670m4j2n4738g9pq1tq1mq8c0000gn/T/verdict-cf-ne9rsyw7/tree, PYTHONDONTWRITEBYTECODE=1, __pycache__ swept, import verified inside the scratch, environment allowlisted): `m._qa_root_for('proj', 'repo')` returns "PosixPath('~/.claude/verdict/proj')" at HEAD; with src/verdict_mcp/runner.py:203 changed from `return state_home() / project       # first run: the agent will create it` to `return state_home() / project / repo  # first run: the agent will create it` it returns "PosixPath('~/.claude/verdict/proj/repo')". the value follows the line: flipping it changed the result.
 - src/verdict_mcp/runner.py:199 — read against the function's own contract
 - excerpt:
 def _qa_root_for(project, repo) -> Path:

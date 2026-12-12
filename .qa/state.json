@@ -11,7 +11,7 @@
     "diff_stat": "43 files changed, 2013 insertions(+), 1270 deletions(-)",
     "harness": {
       "version": "0.96.2",
-      "path": "/Users/artjack/Projects/verdict/.claude/worktrees/qa-run-24/src/verdict_mcp/harness.py",
+      "path": "~/Projects/verdict/.claude/worktrees/qa-run-24/src/verdict_mcp/harness.py",
       "prompt_sha256": "62d2a7d0a9cc21086fdbfe4fd5a110c45627737e5369204d0c95dcf25ef35ec0"
     },
     "model": "local:chat-120b",
@@ -73,7 +73,7 @@
       "failure_classification": "REAL_DEFECT",
       "confidence": "proven",
       "evidence": [
-        "COUNTERFACTUAL (both runs in the scratch copy at /var/folders/95/670m4j2n4738g9pq1tq1mq8c0000gn/T/verdict-cf-ne9rsyw7/tree, PYTHONDONTWRITEBYTECODE=1, __pycache__ swept, import verified inside the scratch, environment allowlisted): `m._qa_root_for('proj', 'repo')` returns \"PosixPath('/Users/artjack/.claude/verdict/proj')\" at HEAD; with src/verdict_mcp/runner.py:203 changed from `return state_home() / project       # first run: the agent will create it` to `return state_home() / project / repo  # first run: the agent will create it` it returns \"PosixPath('/Users/artjack/.claude/verdict/proj/repo')\". the value follows the line: flipping it changed the result.",
+        "COUNTERFACTUAL (both runs in the scratch copy at /var/folders/95/670m4j2n4738g9pq1tq1mq8c0000gn/T/verdict-cf-ne9rsyw7/tree, PYTHONDONTWRITEBYTECODE=1, __pycache__ swept, import verified inside the scratch, environment allowlisted): `m._qa_root_for('proj', 'repo')` returns \"PosixPath('~/.claude/verdict/proj')\" at HEAD; with src/verdict_mcp/runner.py:203 changed from `return state_home() / project       # first run: the agent will create it` to `return state_home() / project / repo  # first run: the agent will create it` it returns \"PosixPath('~/.claude/verdict/proj/repo')\". the value follows the line: flipping it changed the result.",
         "src/verdict_mcp/runner.py:199 \u2014 read against the function's own contract",
         "excerpt:\ndef _qa_root_for(project, repo) -> Path:\n    root = resolve_root(project)\n    if root is not None:\n        return root\n    return state_home() / project       # first run: the agent will create it"
       ],

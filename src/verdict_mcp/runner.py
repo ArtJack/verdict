@@ -64,11 +64,13 @@ try:
     from .state import is_path_like, resolve_root
     from . import clock
     from . import escalate
+    from . import tmp_scratch
     from .gitenv import git_env
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import escalate
+    import tmp_scratch
     from gate import evaluate, news_line
     from project_key import derive_key
     from state import home as state_home
@@ -526,6 +528,7 @@ def main(argv=None) -> int:
     packet, refused = start_escalation(repo, qa_root, args, env, base_url, token, cap)
     if refused is not None:
         return refused
+    tmp_before = tmp_scratch.snapshot()     # what /tmp held before the tester (LEG-I4)
     named = True
     attempt = 0
     while attempt < 2:
@@ -567,6 +570,8 @@ def main(argv=None) -> int:
         break
 
     settle_bill(qa_root, before, sessions, env.get("CLAUDE_CONFIG_DIR"))
+    tmp_scratch.settle(tmp_before, sessions, env.get("CLAUDE_CONFIG_DIR"),
+                       finished=_read_run_number(qa_root) > before)
     result = evaluate(project, args.fail_on, args.max_age_hours, before + 1,
                       require_harness=args.require_harness,
                       max_commits_behind=args.max_commits_behind)

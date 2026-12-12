@@ -6,7 +6,7 @@
 
 - Range: `97e3da38880f07ea31464e53d0cb878f7f20e4bd..79c603bee93f08fd4ce366baa7c21be365268e8d` · 136 files changed, 22064 insertions(+), 12825 deletions(-)
 - Branch: `qa/run-19` · measured 2026-11-20T10:21:45Z
-- Harness: verdict-qa-mcp 0.94.0 · prompt 1bd07f7fdc6a · `/Users/artjack/Projects/verdict/.claude/worktrees/qa-run-19/src/verdict_mcp/harness.py`
+- Harness: verdict-qa-mcp 0.94.0 · prompt 1bd07f7fdc6a · `~/Projects/verdict/.claude/worktrees/qa-run-19/src/verdict_mcp/harness.py`
 - Judge: verdict-local · model `local:chat-120b` · 42 call(s), 46710 token(s) · 3 question(s) unanswered · no Claude tokens spent
 - Evidence drift: 4 of 10 anchored open findings cite code that moved or changed since the evidence was written (VERDICT-F-82, VERDICT-F-84, VERDICT-F-85, VERDICT-F-74)
 - Isolation check: **pass** — measured before the gates: no plaintext .env file at the checkout root. The profile's own isolation steps were not executed: this engine runs the profile's gates and reads code, and writes nothing outside the QA root

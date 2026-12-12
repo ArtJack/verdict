@@ -16,6 +16,8 @@ Fixtures (--fixture):
              policies, a price the browser sets; mode: baseline
   spec       the shift-left refund-spec PRD, driven through the shipped
              /spec command file; mode: baseline
+  front-door the pricer at rev-A, driven through the shipped /run command file,
+             the one a newcomer types; mode: baseline
 
 Pricer modes:
   baseline  one model run on rev-A; scored against eval/expected.json
@@ -80,6 +82,7 @@ REPO = EVAL_DIR.parent
 
 sys.path.insert(0, str(EVAL_DIR))
 import usage as usage_mod  # noqa: E402  (the run's own bill, from the transcript)
+from verdict_mcp import tmp_scratch  # noqa: E402  (`usage` put src/ on the path)
 
 # Who the checkout says wrote it, and what its commits say. Both are read by the
 # tester — `git log` is the first thing a delta run opens — so neither may name the
@@ -159,6 +162,15 @@ FIXTURES = {
         "command_file": "spec.md",
         "prompt": "/spec SPEC.md",
         "expected_baseline": "expected-spec.json",
+    },
+    # The front door: no state, so /run must route to a baseline, and the pricer's
+    # baseline key scores it. With `--pair`, the control arm also gets run.md at the ref.
+    "front-door": {
+        "dir": "pricer",
+        "modes": ("baseline",),
+        "command_file": "run.md",
+        "prompt": "/run a QA review of the pricer module",
+        "expected_baseline": "expected.json",
     },
 }
 
@@ -353,6 +365,18 @@ def prompt_at(ref: str | None) -> str:
     return proc.stdout
 
 
+def command_at(ref: str | None, name: str) -> str:
+    """A command file at a git revision, or the working tree's when `ref` is None. A
+    paired run of a command-driven fixture compares the command too: `/run` naming its
+    agent is a change to the command file, and the agent prompt is the same in both arms."""
+    if ref is None:
+        return (REPO / "commands" / name).read_text(encoding="utf-8")
+    proc = sh(["git", "show", f"{ref}:commands/{name}"], cwd=REPO)
+    if proc.returncode != 0:
+        raise SystemExit(f"eval: no commands/{name} at {ref!r}: {proc.stderr.strip()}")
+    return proc.stdout
+
+
 def provision(checkout: Path, fixture: dict, prompt_text: str | None = None):
     """Project-local agent, scope-guard hooks, and (if any) the command file.
 
@@ -384,7 +408,7 @@ def provision(checkout: Path, fixture: dict, prompt_text: str | None = None):
             raise SystemExit(
                 f"eval: command_file {src.name!r} is provisioned as /{stem}, but the "
                 f"prompt invokes {invoked!r} — rename desync")
-        cmd = src.read_text(encoding="utf-8")
+        cmd = command_at(fixture.get("command_ref"), fixture["command_file"])
         cmd = cmd.replace("the `verdict` agent", "the `verdict-rc` agent")
         cdir = checkout / ".claude" / "commands"
         cdir.mkdir(parents=True, exist_ok=True)
@@ -599,6 +623,7 @@ def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=No
     same prompt on another model. Either way the arms are interleaved and the
     run's own token bill is read back from its transcript."""
     model = model or args.model
+    tmp_before = tmp_scratch.snapshot()
     workdir = scratch_dir()
     checkout = workdir / checkout_name(fixture)
     qa_home = workdir / "qa-home"
@@ -612,6 +637,9 @@ def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=No
                "prompt_sha256": hashlib.sha256(
                    (prompt_text if prompt_text is not None else prompt_at(None))
                    .encode("utf-8")).hexdigest()}
+    if fixture.get("command_file"):
+        results["command_sha256"] = hashlib.sha256(command_at(
+            fixture.get("command_ref"), fixture["command_file"]).encode("utf-8")).hexdigest()
     if getattr(args, "task_note", None):
         results["task_note"] = args.task_note
     if arm:
@@ -661,6 +689,12 @@ def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=No
     except OSError as exc:                      # a bill is never worth a crash
         results["usage"] = None
         results["usage_error"] = str(exc)
+    # The /tmp/verdict-* copies the tester made go into the workdir, and with it (LEG-I4).
+    # The transcripts are the ones usage reads: this checkout's, so this run's alone.
+    mine = tmp_scratch.own(tmp_before, usage_mod.session_files(
+        checkout, config_dir=base_env.get("CLAUDE_CONFIG_DIR")))
+    if mine:
+        results["tmp_scratch"] = tmp_scratch.tidy(mine, into=workdir / "tmp-scratch")
     if failed or args.keep:
         print(f"workdir kept for inspection: {workdir}", file=sys.stderr)
     return failed, results, qa_root, workdir
@@ -693,6 +727,9 @@ def paired_summary(args, mode, head_runs, control_runs) -> dict:
            "arm_model": {"head": args.model, "control": args.pair_model or args.model},
            "prompt_sha256": {"head": head_runs[0]["prompt_sha256"] if head_runs else None,
                              "control": control_runs[0]["prompt_sha256"] if control_runs else None},
+           "command_sha256": {"head": head_runs[0].get("command_sha256") if head_runs else None,
+                              "control": (control_runs[0].get("command_sha256")
+                                          if control_runs else None)},
            "usage": {"head": bill(head_runs), "control": bill(control_runs)},
            "task_note": getattr(args, "task_note", None),
            "phases": {}}
@@ -793,6 +830,7 @@ def main() -> int:
         print(f"eval: endpoint {base_env.get('ANTHROPIC_BASE_URL', 'anthropic')}",
               file=sys.stderr)
     control_prompt = prompt_at(args.pair) if args.pair else None
+    control_fixture = dict(fixture, command_ref=args.pair) if args.pair else fixture
     paired = bool(args.pair or args.pair_model)
     runs, control_runs, any_failed, archived = [], [], False, False
     for i in range(args.repeat):
@@ -809,8 +847,8 @@ def main() -> int:
             # Interleaved, not batched: a rate limit or a bad hour then lands on
             # both arms alike instead of on whichever ran second.
             failed_c, results_c, _, workdir_c = run_once(
-                args, fixture, mode, base_env, prompt_text=control_prompt, arm="control",
-                model=args.pair_model)
+                args, control_fixture, mode, base_env, prompt_text=control_prompt,
+                arm="control", model=args.pair_model)
             control_runs.append(results_c)
             any_failed |= failed_c
             if not failed_c and not args.keep:

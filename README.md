@@ -2,8 +2,8 @@
 
 [CI](https://github.com/ArtJack/verdict/actions/workflows/ci.yml) ·
 [verdict on itself](https://github.com/ArtJack/verdict/blob/main/.qa/reports/INDEX.md) ·
-[eval: 8/8 seeded defects](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
-[pinned rules: 801/801 killed](https://github.com/ArtJack/verdict/blob/main/eval/README.md#suite-fault-detection-power--mutation-testing-on-ourselves) ·
+[eval: 61/62 answer-key rows, 8 fixtures (2026-12-09)](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
+[pinned rules: 850, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
 [PyPI: verdict-qa-mcp](https://pypi.org/project/verdict-qa-mcp/) ·
 [OpenSSF Best Practices: passing](https://www.bestpractices.dev/projects/16149) ·
 [MIT license](https://github.com/ArtJack/verdict/blob/main/LICENSE)
@@ -651,10 +651,15 @@ real run broke it.
 Four layers: (1) the agent has no `Edit` tool; (2) its contract confines `Write` to the QA
 root; (3) a PreToolUse hook blocks out-of-scope `Write`/`Edit` calls; (4) a second hook
 closes the common Bash write channels — output redirection (`>`, `>>`, `&>`, `>&file`,
-`N<>`), `tee`, `sed -i`/`perl -i`, `rm`/`mv`/`cp` and friends, mutating `git` verbs and a
-read verb's `--output`, formatters in their writing shape (`black .`, `ruff format`,
+`N<>`), `tee`, `sed -i`/`perl -i`, `rm`/`mv`/`cp` and friends, mutating `git` verbs, a
+read verb's `--output`, and a command git takes from a setting, a variable or an option
+(`-c alias.x='!…'`, `GIT_EXTERNAL_DIFF`, `difftool -x`), what a sed or awk script on the
+line writes or runs (`w FILE`, `print > "FILE"`, `system()`), `uniq`'s output, `openssl
+-out`, a `sqlite3` database opened without `-readonly`, `xattr -w`, an editor run from the
+shell, formatters in their writing shape (`black .`, `ruff format`,
 `prettier --write`), in-place compressors, `find -exec` and `xargs` on any of those — each
-target resolved against the QA root. Both hooks are armed when the platform names the verdict
+target resolved against the QA root. Inside the checkout under test that root is its `.qa/`
+alone, wherever `$VERDICT_HOME` points, as the harness rules below. Both hooks are armed when the platform names the verdict
 agent as the caller (Claude Code sends `agent_type` in every hook input fired inside a
 subagent) and under `VERDICT_STRICT=1`, which headless, CI and scheduled runs set because
 there the whole session IS the QA run. Your own edits and your own shell are not guarded:
@@ -677,7 +682,10 @@ The Bash guard is a heuristic over a command string, not a sandbox, and the 2026
 measured where it stops: it does **not** stop a program that writes through its own code — an
 interpreter (`python3 -c`, `node -e`), a build or package step (`pip`, `npm`, `cargo`,
 `pytest`'s own cache and `.coverage`), a task runner (`npm run format`, `make fmt`), a script
-read from a file or a pipe, a shell function or alias. Unknown commands run, because a QA
+read from a file or a pipe (`sed -f`, `awk -f`, an editor's keys on stdin), a shell function
+or alias, or a config file the command points git at (`--git-dir`, `GIT_DIR`, a `HOME`
+holding its own `.gitconfig`). A file or a command that an awk program builds while it runs
+is refused, because the line does not say what it is. Unknown commands run, because a QA
 pass needs pytest, coverage and linters. The real boundary is OS-level sandboxing or running
 the tester against a throwaway copy; the guard raises the cost of the *accidental* mutation.
 
@@ -729,8 +737,12 @@ your CI. Everything below the model is plain files and stdlib Python.
 finding cites has moved — two seconds, and it says so. **A small local model:**
 `verdict-local` inverts the control — the harness measures, slices the code and proves claims
 in a scratch copy, and the model answers one bounded question at a time. Measured with
-`qwen3:8b` behind LiteLLM and Ollama: 9/10 · 9/10 · 10/10 on the baseline fixture, about thirty
-calls and seven thousand input tokens a run. Since 0.90.0 it is a **delta** as well as a first
+`qwen3:8b` behind LiteLLM and Ollama (2026-09-17/18): 9/10 · 9/10 · 10/10 on the baseline fixture,
+about thirty calls and seven thousand input tokens a run. On a codebase it was not written
+against, it caught none of 12 regressions: 24 Django commits gated on gpt-oss-120b on
+2026-12-10, where only the suite ever blocked a gate
+([the replay](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-local-tier-on-a-strangers-codebase--24-django-commits-2026-12-10)).
+Since 0.90.0 it is a **delta** as well as a first
 pass, and safe over a project that already has state: every prior open finding is resolved by a
 measured fail→pass on a test somebody chose, carried by id, or re-filed under its own id with
 the drift that moved it — never left unmentioned, because the harness reads silence as

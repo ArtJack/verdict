@@ -14,6 +14,8 @@ import pathlib
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
 
 import pin_check  # noqa: E402
@@ -74,23 +76,40 @@ def test_only_the_final_summary_line_counts():
     assert classify(1, "1 failed in 0.10s\n795 passed in 70.00s\n") == "error"
 
 
+def test_a_filter_given_twice_selects_either(capsys):
+    """One control run, then the entries a change added and the ones whose anchors it
+    moved: `--filter` repeats, and a label matching any of them is measured."""
+    catalogue = json.loads(pin_check.CATALOGUE.read_text(encoding="utf-8"))
+    one, two = catalogue[0]["label"], catalogue[-1]["label"]
+    assert pin_check.main(["--list", "--filter", one, "--filter", two]) == 0
+    listed = capsys.readouterr().out.splitlines()
+    assert len(listed) == 2 and one in listed[0] and two in listed[1], listed
+    assert pin_check.main(["--list", "--filter", one]) == 0
+    assert len(capsys.readouterr().out.splitlines()) == 1
+
+
 def test_the_readme_badge_states_the_catalogue_size():
     """A badge that goes stale is a claim that quietly stops being true: the
     README carried "mutation kill 66.4%" from an early campaign long after the
     suite had tripled. The pinned-rules entry on the status line states the
     catalogue's scored size, and any change to the catalogue must move it. It is
     text, not an image, since 0.90.5: the plugin page in Claude does not load
-    images (tests/test_listing_render.py)."""
+    images (tests/test_listing_render.py).
+
+    Until 2026-12-12 it read "N/N killed", which says the whole catalogue was run.
+    It never has been: each release measures the entries it adds. So it says that."""
     import json
     import re
     root = Path(__file__).resolve().parent.parent
     catalogue = json.loads((root / "eval" / "pinned_mutants.json").read_text(encoding="utf-8"))
     scored = sum(1 for m in catalogue if not m.get("equivalent"))
     readme = (root / "README.md").read_text(encoding="utf-8")
-    m = re.search(r"pinned rules: (\d+)/(\d+) killed", readme)
+    m = re.search(r"pinned rules: (\d+), each killed when pinned", readme)
     assert m, "the README's status line has no pinned-rules entry"
-    assert (int(m.group(1)), int(m.group(2))) == (scored, scored), (
-        f"the README says {m.group(1)}/{m.group(2)}, the catalogue scores {scored}")
+    assert int(m.group(1)) == scored, (
+        f"the README says {m.group(1)}, the catalogue scores {scored}")
+    assert not re.search(r"pinned rules: \d+/\d+", readme), (
+        "N/N says the whole catalogue was run, and no run of it has been published")
 
 
 def test_every_catalogue_anchor_matches_exactly_once():
@@ -213,6 +232,66 @@ def test_the_restorer_is_constructible_where_a_signal_is_missing(monkeypatch):
         signal.signal(getattr(signal, name), handler)
 
 
+# A green "suite" that writes down the temp directory it was given, and leaves a directory
+# in it the way a mutant that breaks a clean-up would.
+RECORD_TEMP = ("import pathlib, sys, tempfile; d = tempfile.gettempdir(); "
+               "tempfile.mkdtemp(prefix='left-behind-'); "
+               "pathlib.Path(sys.argv[1]).open('a', encoding='utf-8').write(d + '\\n')")
+
+
+def test_a_suite_run_has_a_temp_directory_of_its_own_and_it_goes_with_the_run(tmp_path):
+    """On 2026-12-12 the system's temp directory held 298 census copies and 310 replay
+    checkouts that suites had left, and a suite under a mutant that breaks a clean-up
+    leaves one every time. So each run gets a temp directory of its own under the root
+    it is given, and the run takes it along when it ends."""
+    system = tmp_path / "system-temp"
+    system.mkdir()
+    seen, under = tmp_path / "seen.txt", tmp_path / "scratch" / "tmp"
+    env = {**os.environ, "TMPDIR": str(system), "TEMP": str(system), "TMP": str(system)}
+    proc = pin_check.run_suite(env, tmp_path, under,
+                               suite=[sys.executable, "-c", RECORD_TEMP, str(seen)])
+    assert proc.returncode == 0, proc.stderr
+    (given,) = [Path(t) for t in seen.read_text(encoding="utf-8").split()]
+    assert given.parent == under, given
+    assert not given.exists() and list(under.iterdir()) == []
+    assert list(system.iterdir()) == [], "the suite wrote to the temp directory it inherited"
+
+
+def test_pytest_s_basetemp_stays_in_the_suite_s_own_temp_directory(tmp_path):
+    """On 2026-12-12 five or six suites shared one `pytest-of-<user>`, and one session lost
+    its basetemp partway through: 497 FileNotFoundErrors, which `classify` scores as a kill.
+    A suite pin_check runs keeps pytest's basetemp in its own temp directory, even when the
+    caller's environment names another root with PYTEST_DEBUG_TEMPROOT."""
+    system = tmp_path / "system-temp"
+    system.mkdir()
+    project, seen, under = tmp_path / "project", tmp_path / "basetemp.txt", tmp_path / "scratch" / "tmp"
+    project.mkdir()
+    (project / "test_where.py").write_text(
+        "def test_where(tmp_path_factory):\n"
+        f"    open({str(seen)!r}, 'w', encoding='utf-8').write(str(tmp_path_factory.getbasetemp()))\n",
+        encoding="utf-8")
+    env = {**os.environ, "TMPDIR": str(system), "TEMP": str(system), "TMP": str(system),
+           "PYTEST_DEBUG_TEMPROOT": str(system)}
+    proc = pin_check.run_suite(env, project, under, suite=[
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
+        "test_where.py"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    basetemp = Path(seen.read_text(encoding="utf-8"))
+    assert basetemp.resolve().is_relative_to(under.resolve()), basetemp
+    assert not basetemp.exists() and list(under.iterdir()) == []
+    assert list(system.iterdir()) == [], "pytest kept its basetemp in the shared temp directory"
+
+
+def test_a_clean_up_never_reaches_above_the_scratch_copy(tmp_path):
+    """A run removes the `pin_check-*` directory its copy is in, and only that: a path that
+    is not a scratch copy raises instead of having its parent removed."""
+    base = tmp_path / "pin_check-abc123"
+    assert pin_check.scratch_base(base / "tree") == base
+    for stray in (tmp_path / "tree", base, base / "tree" / "pkg", tmp_path / "pin_check-x" / "src"):
+        with pytest.raises(ValueError, match="not a scratch copy"):
+            pin_check.scratch_base(stray)
+
+
 def _fake_repo(tmp_path):
     root = tmp_path / "repo"
     (root / "pkg").mkdir(parents=True)
@@ -262,8 +341,10 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
     """Run 14's runner, adopted: the mutant lands in a scratch copy of the
     tree and the real file is not written at all — not swapped, not restored,
     not read while mutated. The copy is what gets measured, and it is gone
-    afterwards."""
+    afterwards. Each suite ran with a temp directory of its own beside the copy,
+    and that is gone as soon as the suite is."""
     root, target, original, catalogue = _fake_repo(tmp_path)
+    seen = tmp_path / "suite-temp-dirs.txt"
     inode = target.stat().st_ino
     written, copies = {}, []
     real_write, real_copy = pin_check.write_atomic, pin_check.scratch_copy
@@ -278,7 +359,7 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pin_check, "ROOT", root)
     monkeypatch.setattr(pin_check, "CATALOGUE", catalogue)
-    monkeypatch.setattr(pin_check, "SUITE", [sys.executable, "-c", "pass"])   # a green "suite"
+    monkeypatch.setattr(pin_check, "SUITE", [sys.executable, "-c", RECORD_TEMP, str(seen)])  # green
     monkeypatch.setattr(pin_check, "write_atomic", spy)
     monkeypatch.setattr(pin_check, "scratch_copy", remember)
     # Inside the scratch the import must resolve to the scratch; the fake repo
@@ -295,6 +376,10 @@ def test_the_default_campaign_never_touches_the_tree(tmp_path, monkeypatch):
     assert [t.count("False") for t in written.get(scratch_target, [])] == [1, 0], (
         "expected the mutant applied to the copy, then the copy put back")
     assert not (root / ".pin_check.lock").exists(), "the scratch mode needs no tree lock"
+    temps = [Path(t) for t in seen.read_text(encoding="utf-8").split()]
+    assert len(temps) == 2, temps                        # the control and the one mutant
+    assert all(t.parent == copies[0].parent / "tmp" for t in temps), temps
+    assert not any(t.exists() for t in temps), "a suite's temp directory outlived it"
 
 
 def test_a_scratch_that_runs_the_original_checkout_is_refused(tmp_path, monkeypatch, capsys):
@@ -365,4 +450,4 @@ def test_the_scratch_copy_is_the_working_tree_not_the_last_commit(tmp_path):
         assert sorted(x for x in git("ls-files") if x) == [".gitignore", "new.py", "tracked.py"]
     finally:
         import shutil
-        shutil.rmtree(scratch, ignore_errors=True)
+        shutil.rmtree(pin_check.scratch_base(scratch), ignore_errors=True)

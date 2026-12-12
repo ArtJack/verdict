@@ -11,7 +11,8 @@ validator couldn't inspect". The limit is most likely 256 KiB.
 
 ### Unreleased
 
-Not in a release yet. The release commit moves these under the version's own heading.
+Merged after 0.96.3. Each line is written by the change it describes; the release that
+ships them moves them under its own heading.
 
 - **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
   gate's `uv run` could not reach the package index from inside the box and exited 2 before
@@ -130,6 +131,121 @@ Not in a release yet. The release commit moves these under the version's own hea
   runs with a narrower list, which now keeps those two and nothing else of the caller's.
   Before, a repro that asked for the user died on "OSError: No username set in the
   environment".
+- **The status line says what was measured.** The eval entry read "8/8 seeded defects", a
+  pricer row of August that no current run is about; it now reads the newest run over all
+  eight fixtures: 61/62 answer-key rows, 2026-12-09. The pinned entry read "760/760
+  killed", which says the whole catalogue was run, and it never has been: each release
+  measures the entries it adds. It reads "760, each killed when pinned" now, and the test
+  that ties it to the catalogue refuses an N/N again.
+- **A tar path held in a variable is judged where it points.** The guard tested a `-C`, `-f`
+  or operand word for being absolute before the shell's expansion was applied, so `D=<the
+  checkout>/src; tar -xf x.tar -C $D` was judged as `<cwd>/$D`, a path inside nothing, and
+  allowed from inside the QA root while tar extracted into the checkout. The literal
+  spelling was refused. `~` and `$PWD` took the same road, and `D=<the QA root>/x; tar … -C
+  $D` was refused the other way. Each word is now expanded first; a word that cannot be is
+  refused by name, as before. A real tar runs the shape in the tests.
+- **`pin_check --filter` repeats**, so a change measures the entries it adds and the ones
+  whose anchors it moved behind one control run.
+- **`chgrp` is a write, and so is a mode taken from a reference file.** `chgrp` was the one
+  ownership command missing from the guard's mutators, though the table that skips its
+  group operand already named it. And under GNU's `--reference=FILE` there is no mode, owner
+  or group operand, so `chmod --reference=.qa/x src/app.py` had its only file skipped as the
+  mode.
+- **A repro's python options are read the way python reads them.** The harness replays a
+  repro unattended only as one interpreter call, and `-m` only for pytest, unittest and
+  doctest. It matched options as whole words, so `python -mpip install x`, one word, was a
+  flag to step over, `install` was taken for a script in the fresh checkout, and pip would
+  have run unattended. It now reads a word of options letter by letter, as CPython does:
+  `-mpip` and `-Impip` are `-m pip` and are refused, `-c'…'` is a `-c` string, and
+  `-Wignore` no longer swallows the script after it.
+- **The Bash guard reads the commands git takes from its settings.** `git -c
+  alias.x='!rm src/app.py' x` deletes a file, and so do an external diff (`-c
+  diff.external=…`, `GIT_EXTERNAL_DIFF=… git diff`), `git difftool -x …`, `git grep -O…`, an
+  fsmonitor hook on `git status`, and a hooks directory whose post-index-change hook a plain
+  `git status` runs. Measured on git 2.54, each deleted the file, and the guard allowed every
+  one: it took each `-c` value for an option's argument and never saw the assignments in
+  front of a command. It now reads a list of the keys and variables that take a command, in
+  `-c`, `--config-env`, `GIT_CONFIG_COUNT`/`GIT_CONFIG_PARAMETERS`, `NAME=… git`, `env NAME=…
+  git` and the line's own `export`. A command it finds is judged like any other, from the
+  top of the working tree where git runs it, with what git appends to it. `git -c
+  color.ui=never log` and a pager that only reads still run. A hooks directory, an included
+  config file and `GIT_CONFIG_GLOBAL` are refused unless they are `/dev/null`. A config file
+  the command points git at another way (`--git-dir`, `GIT_DIR`, `HOME`) is not read, and the
+  README says so.
+- **A sed or awk script's own writes are judged, and so are six tools that write by a rule
+  of their own.** The guard read sed and awk only for their in-place option. So `sed -n 'w
+  src/app.py'`, `sed 's/a/b/w src/app.py'`, `awk '{print > "src/app.py"}'` and `awk 'BEGIN {
+  system("rm src/app.py") }'` were allowed. So were `uniq IN OUT`, `openssl … -out FILE`,
+  `sqlite3 DB`, `xattr -w`/`-d`/`-c`, `ex -sc wq FILE`, `ed FILE` and `busybox rm FILE`.
+  Each was one of the eighteen lines the 2026-11-15 probes measured, and the tools on this
+  Mac carry out the ones the tests run. The script is a word on the line, so the guard now
+  reads it. A file it names is judged like a redirection, and a command it runs like any
+  command, from where the tool runs it. A target an awk program computes while it runs is
+  refused. `sed -n '1,5p'`, `awk '{print $1}'`, `awk '{print | "sort"}'` and `sqlite3
+  -readonly` still run, and so do writes into the QA root. A script read from a file (`sed
+  -f`, `awk -f`) is still not read, as the README's limits already said.
+- **A solo home around the checkout does not make the checkout the tester's.** Both guards
+  allowed every write under `$VERDICT_HOME`. So `VERDICT_HOME=..` or `VERDICT_HOME=.` put
+  every file in the checkout in scope, and `echo x > src/app.py` and a Write to it were
+  allowed. The harness has refused a QA root there since `state.misplaced_root`. The guards
+  now rule the same: inside the checkout under test only its `.qa/` counts, wherever the
+  solo home is. They find that checkout from `$CLAUDE_PROJECT_DIR`, which Claude Code sets
+  for every hook, and from the event's `cwd`, each walked up to its `.git`. A checkout that
+  neither names, sitting under the solo home, is still the solo home's.
+- **`/verdict:run` hands the work to the agent.** The front door was the one command that
+  named no agent. So `/verdict:run` ran in the caller's own thread, where the guards arm
+  only under `VERDICT_STRICT`, and where the agent's contract was never loaded. Its first
+  line now reads like the other eight: "Use the `verdict` agent to run Verdict on this
+  repository". A test holds every command but `status` to it, and `status` to the opposite.
+  Command text is eval-paid. The `front-door` fixture drives the pricer through `/run`, and
+  `--pair` now provisions a command file at the ref as well as the prompt. The paired run
+  that measures this change has not been paid for yet.
+- **The record names where the harness ran, not whose machine it was.** `last_run.harness.path`
+  was the harness file's absolute path. In team mode the record is committed, so seventeen of
+  Verdict's own `.qa/` files carried the maintainer's home directory. They include this
+  state's harness path, a quoted error in VERDICT-F-89, the profile's `Repo-Path`, and
+  fourteen reports. The path is now written with the home directory as `~`. The committed
+  files are scrubbed the same way, in a commit of their own, and history is not rewritten.
+  `Repo-Path` is read through `expanduser`, so `~/…` still resolves.
+- **The tester's `/tmp` scratch goes when its run is over.** The tester makes its copies
+  under `/tmp` and names them itself, as in `/tmp/verdict-pricer-run3`. Nothing removed
+  them: eleven entries, 154 MB, from the 2026-12-09 pricer evals were still there two days
+  later. A run's own entries are the `/tmp/verdict-*` ones that were not there when its
+  session started and that its transcripts name. `verdict-run` removes them once the run
+  has written its state. When it has not, it keeps them and prints where they are. The
+  eval moves them into the run's workdir, which goes with the run unless the run is kept.
+  Every other entry under `/tmp` stays, including those from before this change: removing
+  them is the owner's call. Not covered: a tester that nothing wraps, such as an agent a
+  desktop session spawns. The mutation census also removes its copy of the fixture when
+  the base is red, not only when the census finishes.
+- **The local tier's number on a stranger's codebase is published.** The README's only number
+  for the local tier was September's fixture run on `qwen3:8b`. The 2026-12-10 replay gated
+  24 Django commits on gpt-oss-120b. On 0.96.3 it caught none of their 12 regressions: only
+  the suite ever blocked a gate, and each block was noise. The replay is in `eval/README.md`,
+  and the README links to it beside the fixture number, which now carries its date.
+- **Each suite `pin_check` runs has a temp directory of its own, and it goes with the
+  run.** A mutant that breaks a clean-up left its files in the system's temp directory,
+  which on 2026-12-12 held 298 census copies and 310 replay checkouts. The scratch
+  directory now holds the copy in `tree/` and each suite's temp directory beside it in
+  `tmp/`, outside the copy's repository, and a suite's directory is removed when the suite
+  ends. The mutation sweep's suites run the same way. An in-tree run's suites get theirs
+  from the system and remove it the same way. pytest's basetemp goes there too, by
+  `PYTEST_DEBUG_TEMPROOT`. Suites that shared one `pytest-of-<user>` lost each other's
+  basetemp, and a session that ended in 497 FileNotFoundErrors scored as a kill. A run
+  removes only the `pin_check-*` directory it made, never anything above it. Five new
+  pinned rules (`suite temp 1`–`5`).
+- **The SWE-bench ledgers write the home directory as `~`.** `results.jsonl` and
+  `results-plain.jsonl` are committed. Their rows named the maintainer's home directory in
+  the run's archive and log, the plugin root, the instruction files a session loaded, the
+  test command and tracebacks quoted in a note. Both writers now go through `ledger_line`,
+  and the rescore, the one reader that opens a path from a row, expands `~` back. Four
+  new pinned rules (`home ledger 1`–`4`).
+- **A test keeps home paths out of the committed record and the eval's ledgers.** No file
+  that `git ls-files .qa` lists, and no `eval/**/*.jsonl`, may name `/Users/<name>/` or
+  `/home/<name>/`. On the 0.96.3 release gate's record branch (PR #231) it fails on 24
+  lines, three of them new in that branch. The SWE-bench ledgers' 94 such lines now read
+  `~/…`. Each is the line the writer writes today, and the tables made from them are
+  unchanged.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
