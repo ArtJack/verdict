@@ -74,6 +74,26 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOGUE = ROOT / "eval" / "pinned_mutants.json"
+
+
+def catalogue_files() -> list:
+    """`CATALOGUE`, then the files that continue it, `<stem>-2.json`, `-3`, … in number order.
+
+    One file outgrew what the Claude directory reads (it fails near 256 KiB;
+    tests/test_directory_policy.py holds every shipped file under 240), so the catalogue
+    goes on in numbered files. A new entry goes at the end of the last one."""
+    rest = []
+    for path in CATALOGUE.parent.glob(f"{CATALOGUE.stem}-*.json"):
+        number = path.stem.rsplit("-", 1)[1]
+        if number.isdigit():
+            rest.append((int(number), path))
+    return [CATALOGUE, *(path for _, path in sorted(rest))]
+
+
+def load_catalogue() -> list:
+    """Every entry of every catalogue file, in file order."""
+    return [m for path in catalogue_files() for m in json.loads(path.read_text(encoding="utf-8"))]
+
 # The one test a mutant cannot be measured by: it checks every anchor in this
 # catalogue against the tree, and applying a mutant takes its own anchor out of
 # the tree — for 184 of today's 191 entries, all but the few whose replacement
@@ -355,7 +375,7 @@ def main(argv=None) -> int:
                     help="mutate the real files under a lock instead of a scratch copy")
     args = ap.parse_args(argv)
 
-    mutants = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    mutants = load_catalogue()
     if args.filter:
         mutants = [m for m in mutants
                    if any(f.lower() in m["label"].lower() for f in args.filter)]

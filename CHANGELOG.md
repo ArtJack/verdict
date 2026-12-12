@@ -387,6 +387,11 @@ ships them moves them under its own heading.
     last change filed 8, 3 of them callers of a None their callee could never return.
   - The answer key (`eval/run_eval.py --engine local`, three runs) scored 7 of 9 each time,
     before and after, and at this release's head, with no false green.
+- **The mutant catalogue continues in a second file.** With this batch's 178 entries,
+  `eval/pinned_mutants.json` reached 264 KB, past the 240 KiB every shipped file is held
+  under because the Claude directory stops reading near 256 KiB. The 762 entries it had
+  stay in it; the new ones are in `eval/pinned_mutants-2.json`, and a new entry goes at the
+  end of the last file. `pin_check` and the tests read every file, in number order.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -32,7 +32,9 @@
   compute is never left to the model (`docs/state-schema.md`). Every prompt change is
   eval-paid: `eval/run_eval.py` against a control (`--pair <git ref>`), results published
   in `eval/README.md` with the misses. Every fixed harness rule is pinned as a mutant the
-  suite must kill: `eval/pinned_mutants.json`, checked by `eval/pin_check.py`. Reports to
+  suite must kill: `eval/pinned_mutants.json` and the numbered files that continue it
+  (`pinned_mutants-2.json`, …; a new entry goes at the end of the last), checked by
+  `eval/pin_check.py`. Reports to
   nobody; the ledger is published instead.
 - **What costs money:** `eval/run_eval.py` and `verdict-run` launch model sessions. Do not
   run them without being asked.

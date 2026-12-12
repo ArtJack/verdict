@@ -79,7 +79,7 @@ def test_only_the_final_summary_line_counts():
 def test_a_filter_given_twice_selects_either(capsys):
     """One control run, then the entries a change added and the ones whose anchors it
     moved: `--filter` repeats, and a label matching any of them is measured."""
-    catalogue = json.loads(pin_check.CATALOGUE.read_text(encoding="utf-8"))
+    catalogue = pin_check.load_catalogue()
     one, two = catalogue[0]["label"], catalogue[-1]["label"]
     assert pin_check.main(["--list", "--filter", one, "--filter", two]) == 0
     listed = capsys.readouterr().out.splitlines()
@@ -98,10 +98,9 @@ def test_the_readme_badge_states_the_catalogue_size():
 
     Until 2026-12-12 it read "N/N killed", which says the whole catalogue was run.
     It never has been: each release measures the entries it adds. So it says that."""
-    import json
     import re
     root = Path(__file__).resolve().parent.parent
-    catalogue = json.loads((root / "eval" / "pinned_mutants.json").read_text(encoding="utf-8"))
+    catalogue = pin_check.load_catalogue()
     scored = sum(1 for m in catalogue if not m.get("equivalent"))
     readme = (root / "README.md").read_text(encoding="utf-8")
     m = re.search(r"pinned rules: (\d+), each killed when pinned", readme)
@@ -110,6 +109,25 @@ def test_the_readme_badge_states_the_catalogue_size():
         f"the README says {m.group(1)}, the catalogue scores {scored}")
     assert not re.search(r"pinned rules: \d+/\d+", readme), (
         "N/N says the whole catalogue was run, and no run of it has been published")
+
+
+def test_the_catalogue_continues_in_numbered_files_read_in_number_order(tmp_path, monkeypatch):
+    """The catalogue outgrew one file (`catalogue_files`): every file is read, the first
+    one first and its continuations by number, so `-10` comes after `-2`. A file whose
+    suffix is no number is not part of it."""
+    import json
+    first = tmp_path / "cat.json"
+    for name, label in (("cat.json", "a"), ("cat-2.json", "b"), ("cat-10.json", "c"),
+                        ("cat-old.json", "x")):
+        (tmp_path / name).write_text(json.dumps([{"label": label}]), encoding="utf-8")
+    monkeypatch.setattr(pin_check, "CATALOGUE", first)
+    assert [m["label"] for m in pin_check.load_catalogue()] == ["a", "b", "c"]
+
+
+def test_the_real_catalogue_has_one_entry_per_label_across_its_files():
+    labels = [m["label"] for m in pin_check.load_catalogue()]
+    assert len(pin_check.catalogue_files()) >= 2
+    assert len(labels) == len(set(labels)), "a label appears in more than one entry"
 
 
 def test_every_catalogue_anchor_matches_exactly_once():
@@ -135,7 +153,7 @@ def test_every_catalogue_anchor_matches_exactly_once():
     as a kill.
     """
     stale = []
-    for m in json.loads(pin_check.CATALOGUE.read_text(encoding="utf-8")):
+    for m in pin_check.load_catalogue():
         target = pin_check.ROOT / m["path"]
         if not target.is_file():
             stale.append(f"{m['label']} — {m['path']}: no such file")
