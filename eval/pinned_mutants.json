@@ -4957,5 +4957,101 @@
   "path": "src/verdict_mcp/local_related_ask.py",
   "old": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if r.held\n",
   "new": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if False\n"
+ },
+ {
+  "label": "0.96.4 guard 1: a new way out is said without the condition it is taken under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    return f\"; {GUARDED} `{said}`\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "0.96.4 guard 2: a way out in an else branch is said under the if's own condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                best = (n.lineno, f\"not ({test})\" if negated else test)\n",
+  "new": "                best = (n.lineno, test)\n"
+ },
+ {
+  "label": "0.96.4 guard 3: the outermost if is taken for the one the way out sits under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "(best is None or n.lineno > best[0]):",
+  "new": "(best is None or n.lineno < best[0]):"
+ },
+ {
+  "label": "0.96.4 guard 4: a None that falls off the end is said under an if's condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            (isinstance(n, ast.Return) and _kind(n.value) == kind)\n",
+  "new": "            isinstance(n, ast.Return)\n"
+ },
+ {
+  "label": "0.96.4 guard 5: a caller is not asked whether its call can meet the condition",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said\n"
+ },
+ {
+  "label": "0.96.4 guard 6: a caller is asked about a condition its callee never states",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said + CONDITION\n"
+ },
+ {
+  "label": "0.96.4 unavailable 1: a failed git ls-files is taken for a checkout with no Python",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "        unavailable.append(f\"`git ls-files` failed (exit {proc.returncode}\"\n",
+  "new": "        str(f\"`git ls-files` failed (exit {proc.returncode}\"\n"
+ },
+ {
+  "label": "0.96.4 unavailable 2: a tracked file that cannot be read is passed over in silence",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "            unread.append(f\"{rel} ({exc.strerror or type(exc).__name__})\")\n",
+  "new": "            continue\n"
+ },
+ {
+  "label": "0.96.4 unavailable 3: the run does not say which related reads failed",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        print(f\"verdict-local: related reads unavailable: {reason}\", file=sys.stderr)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "0.96.4 unavailable 4: a related read that failed is not listed as not tested",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    out = [f\"related reads unavailable: {r}\" for r in getattr(plan, \"unavailable\", [])]\n",
+  "new": "    out = []\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 1: every rule goes to every question, named in its code or not",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "            if not (names & words or named_files & files\n",
+  "new": "            if False and not (names & words or named_files & files\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 2: a plain word outside backticks is read as a name",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        if not m or (token not in spans and not _SHAPED.search(token)):\n",
+  "new": "        if not m:\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 3: a module prefix in backticks names the module",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        last = m.group(1).strip(\".\").rsplit(\".\", 1)[-1]      # `pkg.mod.name` names `name`\n",
+  "new": "        last = m.group(1).strip(\".\").split(\".\", 1)[0]\n"
+ },
+ {
+  "label": "0.96.4 seeded list 1: the front matter's seeded list is not read",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    return seeded_paths(text) if listed is None else listed\n",
+  "new": "    return seeded_paths(text)\n"
+ },
+ {
+  "label": "0.96.4 seeded list 2: a bare seeded key is read as no list at all",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    if \"seeded\" not in config:\n",
+  "new": "    if not config.get(\"seeded\"):\n"
+ },
+ {
+  "label": "0.96.4 seeded list 3: a seeded entry outside the repository is dropped in silence",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "        if path is None and item and notes is not None:\n",
+  "new": "        if path is None and item and notes is None:\n"
  }
 ]
