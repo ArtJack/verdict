@@ -4637,8 +4637,8 @@
  {
   "label": "git slots 4: a slot's command is judged where it was typed, not at the top of the tree",
   "path": "hooks/enforce_bash_scope.py",
-  "old": "                for found, target in _check_shell([\"-c\", payload], toplevel(there), depth + 1):\n",
-  "new": "                for found, target in _check_shell([\"-c\", payload], there, depth + 1):\n"
+  "old": "            yield from _nested_shell(what, payload, toplevel(there), depth)\n",
+  "new": "            yield from _nested_shell(what, payload, there, depth)\n"
  },
  {
   "label": "git slots 5: `env NAME=value` drops the assignments it runs the command with",
@@ -4673,7 +4673,7 @@
  {
   "label": "git slots 10: a slot's nested shell wipes the assignments this line made",
   "path": "hooks/enforce_bash_scope.py",
-  "old": "                _SCOPE.clear()\n                _SCOPE.update(saved)\n",
-  "new": "                pass\n"
+  "old": "        _SCOPE.clear()\n        _SCOPE.update(saved)\n",
+  "new": "        pass\n"
  }
 ]

@@ -318,13 +318,18 @@ def _check_git_slots(config, verb, rest, there, depth):
         elif kind == "git":
             yield from _check_git(payload, there, depth + 1, config)
         else:
-            saved = dict(_SCOPE)    # a nested shell starts a scope of its own; this line's stays
-            try:
-                for found, target in _check_shell(["-c", payload], toplevel(there), depth + 1):
-                    yield f"{what}: {found}", target
-            finally:
-                _SCOPE.clear()
-                _SCOPE.update(saved)
+            yield from _nested_shell(what, payload, toplevel(there), depth)
+
+
+def _nested_shell(what, payload, cwd, depth):
+    """`payload` judged as the script of the shell that the command `what` names starts."""
+    saved = dict(_SCOPE)    # a nested shell starts a scope of its own; this line's stays
+    try:
+        for found, target in _check_shell(["-c", payload], cwd, depth + 1):
+            yield f"{what}: {found}", target
+    finally:
+        _SCOPE.clear()
+        _SCOPE.update(saved)
 
 
 def _check_wrapper(head, args, cwd, depth):
