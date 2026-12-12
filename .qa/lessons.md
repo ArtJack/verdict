@@ -291,3 +291,18 @@ findings — VERDICT-F-65 — can never notice that one of its own entries is no
 defect.
 Recorded against VERDICT-F-60; two of its five sampled survivors ((8) and (9), the
 `_ago` boundaries) do survive a real gap and are the ones worth a test.
+
+## 2026-12-12 — a gate whose suite never started is `blocked`, not red and not green
+
+The branch gate on 2026-12-10 ran in a fresh worktree. `uv.lock` is not tracked here and the
+box has no network, so the suite gate's `uv run --group dev` stopped while resolving, exit 2,
+`failed to lookup address information`, before pytest started. The record said `suite: fail`.
+The run went on to judge the change as if its tests had run, and the full suite was measured
+only later, outside the box, on another checkout's environment (VERDICT-F-93).
+Discriminator: before reading a red gate as red, look for its runner's summary. A non-zero exit
+with no counts and a resolver's "no network" words means the environment kept the gate from
+starting. Say what was missing, call the run `blocked`, and file nothing against the suite.
+Since 2026-12-12 the harness does both: the gate is `unavailable`, and a `pass` or `pass with
+risks` over it is `blocked`. This profile also syncs first (`install: uv sync --group dev
+--inexact`, the one gate with the network), so a fresh worktree of this repository runs its
+suite: 3889 passed, 23 skipped inside the box on 2026-12-12.

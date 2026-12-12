@@ -23,6 +23,9 @@ Not in a release yet. The release commit moves these under the version's own hea
   - A `pass` or `pass with risks` over a gate that never started is `blocked`, with
     `verdict_rule.rule: a gate that never started`. A `fail` stands.
   - The next local run starts from the verdict that block held, and its own gates decide again.
+  - This repository's own profile syncs first: `install: uv sync --group dev --inexact` is the
+    one gate with the network. A fresh worktree of it now runs its suite in the box; on
+    2026-12-10 the suite never started there.
   - The suite no longer sees a ranged run's environment. `tests/conftest.py` strips
     `VERDICT_RANGE` and the other variables `verdict-run` exports; without it, one test went red
     inside every ranged gate of this repository.

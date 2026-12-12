@@ -1,10 +1,12 @@
 ---
 gates:
+  install: uv sync --group dev --inexact
   suite: uv run --group dev python -m pytest tests/
   fixture_freshness: python3 eval/fixture_freshness.py
 test_ids_cmd: uv run --group dev python -m pytest tests/ --collect-only -q -o addopts=
 test_one_cmd: uv run --group dev python -m pytest {id} -q -p no:cacheprovider -o addopts=
 coverage_suite_cmd: uv run --group dev python -m coverage run -m pytest tests/ -q -o addopts=
+sandbox_network: install
 ---
 
 # QA profile — verdict
