@@ -104,8 +104,9 @@ def test_a_mixed_diff_ranks_by_lines_added_not_by_language(tmp_path):
         "a file the profile names outright still goes first"
     write(tmp_path, "tools/test_helper.py", "x\n")
     sizes["tools/test_helper.py"] = 900
-    assert small.delta_candidates({}, tmp_path, changed + ["tools/test_helper.py"], sizes)[-1] == \
-        "tools/test_helper.py", "a Python test is read after every source file, however large"
+    assert "tools/test_helper.py" not in small.delta_candidates(
+        {}, tmp_path, changed + ["tools/test_helper.py"], sizes), \
+        "a Python test is the suite's to read, like a test in any other language, however large"
 
 
 def test_a_python_only_diff_is_ranked_exactly_as_before(tmp_path):

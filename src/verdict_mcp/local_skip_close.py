@@ -38,6 +38,7 @@ try:
     from . import clock
     from .local_carry import _CARRY_FIELDS
     from .local_skips import SCAN_EVIDENCE, collected_test_files, skip_scan_files, skips_without_expiry
+    from .local_seeded import without_seeded
     from .local_verdict import gate_failed
     from .state import norm_status
 except ImportError:  # executed as a bare script
@@ -45,6 +46,7 @@ except ImportError:  # executed as a bare script
     import clock
     from local_carry import _CARRY_FIELDS
     from local_skips import SCAN_EVIDENCE, collected_test_files, skip_scan_files, skips_without_expiry
+    from local_seeded import without_seeded
     from local_verdict import gate_failed
     from state import norm_status
 
@@ -59,9 +61,13 @@ _DECORATOR = re.compile(r"^[ \t]*@")
 class SkipScan:
     """One pass of the skip scan: the markers it found, and the files it actually read."""
 
-    def __init__(self, repo: Path, qa_root: Path):
+    def __init__(self, repo: Path, qa_root: Path, exclude=()):
         self.read: set = set()
-        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root), read=self.read)
+        # `exclude`: the paths the profile says hold defects on purpose (local_seeded.py). A skip
+        # marker planted there is the fixture's, and the files are named, not scanned.
+        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)
+        self.left_out: set = set(left_out)
+        self.skips = skips_without_expiry(repo, files, read=self.read)
 
     def hits(self) -> set:
         return {(s["path"], int(s["line"])) for s in self.skips}

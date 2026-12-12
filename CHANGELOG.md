@@ -246,6 +246,147 @@ ships them moves them under its own heading.
   lines, three of them new in that branch. The SWE-bench ledgers' 94 such lines now read
   `~/…`. Each is the line the writer writes today, and the tables made from them are
   unchanged.
+- **The local tier reads the project's lessons.** The agent reads `<qa-root>/lessons.md`
+  before it judges (agents/verdict.md §6), and `verdict-local` never opened it. Each entry
+  there is a judgment a later run overturned. So a correction written after a miss reached
+  neither the nightly nor a gate run on this engine, and the same miss could come back every
+  night.
+  - The rules (`Rule:` and `**Rule for future runs:**` lines) are read newest first, and no
+    one rule takes more than 320 characters. They end the code's, the claim's, the probe's and
+    the sibling and caller questions as "Lessons from earlier runs on this project". The judge
+    that settles a proof never sees them: it is shown only the rule the file states.
+  - **Only where they fit.** A question is handed the rules that name something its code
+    holds: an identifier or a function in backticks, a word shaped like code (`snake_case`,
+    `camelCase`, `name()`), or a file. A command line in backticks (`pytest -rs`), a module
+    prefix (`pkg.__file__`) and a plain word name nothing. The 1,200 characters are spent per
+    question, newest first, on the rules that fit, and a question none fits is asked as it is
+    without lessons. Handed every rule, the stale-row caller question below found the defect
+    0 and 2 times in 6, against 14 in 20 without them: rules about running the suite and
+    grading severity, written for the agent, turned the model towards "handles". With the
+    filter none of that project's 7 rules names anything in it, nor any of another project's
+    27 rules in its three caller questions, and the question is asked as it is (13 and 10 of
+    20, the same prompt sampled twice). Lessons therefore stay on, with no switch.
+  - No file, no section: the questions are what they were, byte for byte. A file that cannot
+    be read is said in the run's output and in `not_tested`, never taken for an empty one.
+- **A file the profile says holds defects on purpose is not read as the project's code
+  (P-64).** On 2026-12-11 a local gate over 89 of Verdict's own commits filed 11 findings, and
+  8 of them cited `eval/fixtures/`: two skip markers the answer key plants, and six "defects"
+  in a fixture whose defects are the point. The profile says so in its prose, and the engine
+  read only its front matter.
+  - A statement in the prose that calls something seeded, planted or intentionally defective
+    names the paths to leave out: one whose last part says fixture or seed, or one the
+    statement puts the defects in ("seeded … under `x/`"). A folder it only lists beside them
+    is not taken: Verdict's `eval/` also holds the scorer.
+  - Those files leave the range's changed files, the reading map, the skip scan and the
+    suite's question. The run names them, with the profile line that said so, in its output
+    and in `not_tested`.
+  - A profile can also say it outright: `seeded: eval/fixtures/, lab/planted.py` in the front
+    matter (or `name: path` lines under a bare `seeded:`). When the key is there its list is
+    the answer and the prose is not read for it; a bare `seeded:` says nothing is seeded;
+    without the key the prose is read as above. An entry outside the repository (`/abs/x`,
+    `../x`) is left out and named in the run's profile notes.
+- **One defect, one finding (P-64).** The harness knows a finding by its cited path and its
+  title, so one defect read twice under two titles was two findings. On 2026-12-11 a local
+  gate filed two at the same line of one web route: the same off-by-one, read in the function
+  and again in the markup excerpt beside it.
+  - A claim at a line this run already filed a finding for, with the same classification, is
+    folded into that finding: its evidence is added there, after a line with its own title. A
+    proven claim is never folded under an unproven one, and a regression keeps its own id.
+  - In a project with a record, where an unproven claim is a lead, one line gives one lead.
+- **A reading this run did not take is printed as carried (P-64).** `verdict-local` and the
+  sweep take no database reading and call no tool. A finding an earlier judging run filed
+  keeps that run's queries and what they returned, and a local night carried it by id and
+  printed it as written: "TWELFTH CONSECUTIVE UNCHANGED READING", over a Critical whose fix
+  had shipped weeks before (audit 2026-12-10).
+  - In a run that took no reading, each evidence line that states what a query or a tool
+    returned is printed behind "_(carried from an earlier run, not measured this run)_", and
+    a count of consecutive readings becomes "a reading carried from an earlier run". A code
+    excerpt that quotes a query is not a reading. A judging run's report is unchanged.
+  - The record does not say which run took a reading, so the report cannot name it.
+    `not_tested` names the open findings whose evidence quotes one.
+- **A changed rule is read beside its siblings, and a changed contract beside its callers.**
+  This engine reads one function at a time, so it could not see a defect that spans two. On
+  2026-12-11 that is where both money-path Majors were that a judging run found in ranges this
+  engine passed. In one, a new code path applied an exclusion list to one field of an item,
+  where the existing path that enforces the same rule checks two. In the other, a guarded update
+  began to return None when nothing changed, and its caller kept
+  `x = guarded_update(...) or old_row`, so a money path went on with a stale row.
+  - **Siblings.** A changed line inside a check (an `if`, a filter, an `assert`, a boolean
+    `return`), or one that reads a value into a local such a check reads, may name a
+    rule-shaped identifier: a constant, or a setting, key or predicate whose name says
+    exclude, allow, block, limit and the like. Every other function that checks the same
+    identifier is then a sibling, up to five. The question shows both functions, each around
+    the line where it checks the rule, and asks whether each checks everything the other does.
+    A pair where one side applies the rule to everything the other does and more is asked
+    first, and the question says what each side applies it to: the first argument of a
+    predicate, or the left side of `in`, with `item.brand`, `item["brand"]` and
+    `brand.lower()` all being `brand`. A pair is asked once, not once from each side, and a
+    builtin such as `max` is never a rule.
+  - **Callers.** A function the range changed that can now return None, an empty value or
+    False, or raise, where its base version could not, makes its callers join the read set.
+    The new outcome is read from the code, from a changed docstring line that says it, or
+    from a return annotation that gained None. A caller that uses the result as if it were
+    always a value (`f() or old`, `f().x`) is asked first. The question asks how it handles
+    the new outcome. Where the line uses `or`, the question says that a None goes on with the
+    value on its right, names that value when the code held it before the call (`old`,
+    `self.row`; not `{}`, a constant or another call's result), and says whether the line
+    predates the new outcome or the range changed it too. Asked of the 2026-12-11 caller alone,
+    the model found the stale row in 5 of 20 answers with the sentence as first written, in 4
+    of 10 with no sentence, and in 14 of 20 with the value named.
+  - **The condition.** A new `return` or `raise` the code takes under an `if` is said with that
+    condition (`not (...)` for an `else`, cut to 160 characters): "line 3 can raise
+    ValueError, which the base version never could; it does so when
+    `not code.startswith(('GIFT-', 'PROMO-'))`". The question then asks the caller first
+    whether the values its own call passes can meet the condition: a call that can never meet
+    it is not affected. On the 2026-12-11 replays 3 of 7 caller findings were callers whose
+    argument the new check accepts. Asked of those three callers, 20 times each: claimed 60
+    of 60 when the question said only "line N can raise", 29 of 60 with the condition shown,
+    0 of 60 with the question about it. A caller whose argument can meet the condition (an
+    amount taken from a request, under a new overdraft check) was claimed 20 of 20 times
+    with it and without it.
+  - **An end Python can reach.** A None that falls off the end of a function is read only
+    where Python can reach the end: not after a `while True:` with no `break` of its own, a
+    `with` whose body returns (unless its manager is `suppress`), or a `try` whose body,
+    handlers and `finally` cannot end. On the first replay of this release's head all three
+    caller findings rested on such a None: one callee had become a retry loop, and the other's
+    last statement an `async with` whose body returns.
+  - The changed code is still read first. Up to half the function cap is held back for these
+    questions while it is read, and they are asked before the tests. A held share that left
+    changed code unread is the reason the run gives for it. Each question is a row in
+    `facts.json` (`related`), with its own answer beside the claim. A claim goes the way every
+    reading goes: the claim's question, then the build's refutation, then a Minor hypothesis
+    or a lead. The claim's question now sees what the first one saw: both functions for a
+    sibling, and for a caller the callee's new outcome and the lines that say so.
+- **A related read that failed is said, never taken for nothing related.** The siblings and
+  callers are looked for in the Python files git tracks. A failed `git ls-files` left the plan
+  empty, and a tracked file that could not be read was passed over, with nothing said either
+  way. Each is now a sentence in the run's output ("related reads unavailable: …"), in
+  `facts.related_unavailable` and in `not_tested`: the exit code and git's first line of error,
+  or the files that could not be read, three named and the rest counted. The files that could
+  be read are still asked about.
+- **Measured on the 2026-12-11 ranges, with the local model (`chat-120b`, which takes no
+  temperature, so each run is one sample).** Before this release neither money-path defect was
+  found: in 1 run on one range and 3 on the other.
+  - The exclusion-list gap was found in each of the 6 runs made from the ranking on, 1 of them
+    with the project's lessons. Before the ranking that pair was the 16th of 178 related
+    questions, and a run asks 12. The last change leaves this range's questions as they were:
+    none of its callers uses `or`.
+  - The stale row was found in 2 of 3 runs at the last change, and in 1 of 3 before it. With
+    the project's lessons it was found in 1 of 3, and the caller question alone, asked 6 times
+    each way, found it 0 and 2 times: on this question the lessons turned the model towards
+    "handles".
+  - On Verdict's own range no finding or lead cited `eval/fixtures/`; the run before this
+    release left 2 leads there, and the 2026-12-11 gate 8 of its 11 findings. On a third range
+    the off-by-one filed twice on 2026-12-11 was filed once, but that run read the line once:
+    the fold is shown by its test.
+  - At this release's head one replay of the range with the exclusion-list gap filed 9
+    findings, each a Minor hypothesis. One is the gap. By our reading 7 are false and 1 could
+    not be settled from the code: 3 came from the code's questions, and 4 from sibling
+    questions, which the callers no longer asked left room for. No caller finding was filed:
+    the three callers of the new check were asked, and none was claimed. The run before the
+    last change filed 8, 3 of them callers of a None their callee could never return.
+  - The answer key (`eval/run_eval.py --engine local`, three runs) scored 7 of 9 each time,
+    before and after, and at this release's head, with no false green.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

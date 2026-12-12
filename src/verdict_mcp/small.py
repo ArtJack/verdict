@@ -124,6 +124,13 @@ try:
                                 resolve_range, set_aside_text, written_verdict)
     from .local_refuted import Refuter
     from .local_owner_summary import owner_summary
+    from .local_lessons import read_lessons
+    from .local_seeded import report_seeded, seeded_of, without_seeded
+    from .local_dedupe import also_claimed, same_defect
+    from .readings import readings_note
+    from .local_related import related_plan
+    from .local_related_ask import (held_for, related_findings, related_not_tested, related_risk,
+                                    related_scope)
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -171,6 +178,13 @@ except ImportError:  # executed as a bare script
                                resolve_range, set_aside_text, written_verdict)
     from local_refuted import Refuter
     from local_owner_summary import owner_summary
+    from local_lessons import read_lessons
+    from local_seeded import report_seeded, seeded_of, without_seeded
+    from local_dedupe import also_claimed, same_defect
+    from readings import readings_note
+    from local_related import related_plan
+    from local_related_ask import (held_for, related_findings, related_not_tested, related_risk,
+                                   related_scope)
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -251,6 +265,9 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
               "it from the checkout under test and run again. Nothing was measured or written.",
               file=sys.stderr)
         return 5
+    # What the profile says holds defects on purpose is not the project's code under test. Read
+    # before the measurement, so a `seeded:` entry it cannot use is among the profile's notes.
+    seeded = seeded_of(qa_root, profile_notes)
     print(f"verdict-local: measuring {repo} · gate {name}", file=sys.stderr)
     facts = measure(repo, qa_root, gates, config, sha_range, profile_notes,
                     reuse=reuse_facts)
@@ -262,7 +279,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     measured_range = (facts.get("last_run") or {}).get("sha_range")
     ranged = bool(measured_range)
-    changed = changed_files(repo, measured_range)
+    changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)
     if ranged:
         cold_by_file = changed_lines_of(facts)
         # A range with nothing in it — the commit the last run measured — has nothing to
@@ -271,15 +288,16 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         # its empty range as too large for the caps.
         sizes = added_lines(repo, measured_range) if any(languages.readable(p) for p in changed) else None
         ranked = delta_candidates(facts, repo, changed, sizes) if changed else []
-        # Coverage names the changed lines no test ran, for Python. For every other language
-        # the diff itself names the changed lines: one question per function they sit in, never
-        # the whole file.
+        # Coverage names the changed lines no test ran, for Python. For every other language,
+        # and for Python where coverage names none, the diff itself names the changed lines:
+        # one question per function they sit in, never the whole file. Read whole, from the
+        # top, Django's base.py spent the cap of 24 above the class its commit changed.
         braced = [rel for rel in ranked[:limit] if languages.language_of(rel) not in (None, "python")]
-        diff_lines = changed_lines_in(repo, measured_range, braced)
-        targets = [(rel, diff_lines.get(rel) if rel in braced else cold_by_file.get(rel))
-                   for rel in ranked[:limit]]
+        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])
+        targets = [(rel, diff_lines.get(rel) if rel in braced
+                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]
     else:
-        ranked = candidates(facts, repo)
+        ranked, seeded_out = without_seeded(candidates(facts, repo), seeded)
         targets = [(rel, None) for rel in ranked[:limit]]
     files = [rel for rel, _ in targets]
     over_limit = len(ranked) > limit
@@ -287,6 +305,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     print(f"verdict-local: {len(files)} file(s) to read, model {model.name}"
           + (f", proving with {python}" if prove else f", {disabled}"), file=sys.stderr)
+    lessons = read_lessons(qa_root)                    # the project's rules from earlier runs
+    lessons.announce()
     prefix = str(facts.get("next_finding_id") or "F-1").rsplit("-", 1)[0]
     number = int(str(facts.get("next_finding_id") or "F-1").rsplit("-", 1)[1] or 1)
 
@@ -305,17 +325,18 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         # One identity, one finding. The harness recognises a finding by its cited path and
         # its title, and refuses a run that files the same identity twice — a refusal that
         # costs the whole night. Anything this run already filed under the same identity is
-        # the same finding: its evidence is added there, and no second file is written.
+        # the same finding: its evidence is added there, and no second file is written. So is a
+        # claim at the line a finding of this run already cites, with its kind (local_dedupe.py).
         prior = None if keep_id else prior_by_hash.get(finding_hash(entry))
         twin = next((f for f in into_list if finding_hash(f) == finding_hash(entry)), None)
+        twin = twin or same_defect(entry, into_list, keep_id)
         if twin is None and prior is not None:
             twin = next((f for f in into_list if str(f.get("id")) == str(prior["id"])), None)
         if twin is not None:
-            twin["evidence"] = list(twin.get("evidence") or []) + [
-                e for e in entry.get("evidence") or [] if e not in (twin.get("evidence") or [])]
+            twin["evidence"] = also_claimed(twin, entry)
             (into / f"{twin['id']}.json").write_text(json.dumps(twin, indent=1),
                                                      encoding="utf-8")
-            print(f"verdict-local: {twin['id']} again — the same identity, folded into it",
+            print(f"verdict-local: {twin['id']} again — the same identity or line, folded into it",
                   file=sys.stderr)
             return
         # The same across nights: an identity the record already holds is that finding.
@@ -411,7 +432,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                 mint(entry, findings_dir, filed)
 
     # 2. Skips with no expiry — a regular expression, no model call at all.
-    skip_scan = SkipScan(repo, qa_root)
+    skip_scan = SkipScan(repo, qa_root, exclude=seeded)
     for skip in group_skips(skip_scan.skips):
         mint((focus_finding if skip.get("kind") == "focus" else skip_finding)(skip, "@"),
              findings_dir, filed)
@@ -426,22 +447,39 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     probe_ledger: list = []                            # every counterfactual, refusals too
     set_aside: list = []                               # claims a fact of this run answers
     asked_functions: set = set()
+    prior_index, refute = PriorIndex(previous), Refuter(repo, facts.get("gates")).check
+    # A changed rule's siblings and a changed contract's callers: asked after the changed code,
+    # before anything else, on a share of the cap held for them while the changed code is read.
+    related, related_ledger = related_plan(repo, measured_range, changed, seeded), []
+    for reason in related.unavailable:              # a failed read is said, never an empty plan
+        print(f"verdict-local: related reads unavailable: {reason}", file=sys.stderr)
+    budget.hold(held_for(budget, related))
     examined, proven, disproven = file_findings(model, repo, targets, mint, findings_dir,
                                                 filed, python, prove, budget,
-                                                prior_index=PriorIndex(previous),
+                                                prior_index=prior_index,
                                                 already_open=already_open, leads=leads,
                                                 probes=probe_ledger, gaps=gap_functions(facts),
                                                 asked=asked_functions, focus=focus_names(facts),
-                                                refute=Refuter(repo, facts.get("gates")).check,
-                                                set_aside=set_aside)
+                                                refute=refute,
+                                                set_aside=set_aside, lessons=lessons)
+    budget.release()
+    asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,
+                                     prior_index=prior_index, already_open=already_open,
+                                     leads=leads, refute=refute, set_aside=set_aside,
+                                     lessons=lessons, asked=asked_functions,
+                                     ledger=related_ledger)
+    examined += asked_related
     # Beside `last_run`, not inside its `local` block: that block is copied into a
     # `usage.jsonl` row every run, and the ledger is a record, not a bill.
     facts["probes"] = probe_ledger
     facts["set_aside"] = set_aside
+    facts["related"] = related_ledger
+    facts["related_unavailable"] = related.unavailable
     suite_files = ([p for p in python_in(changed) if is_test_file(p)] if ranged
-                   else skip_scan_files(repo, qa_root)[:limit])
+                   else without_seeded(skip_scan_files(repo, qa_root), seeded)[0][:limit])
+    suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None
     examined += brittle_findings(model, repo, suite_files, mint, findings_dir, filed, budget,
-                                 leads=leads)
+                                 leads=leads, lines=suite_lines)
 
     # 4. The quarantine, re-measured rather than expired by the calendar.
     carried_quarantine, released, quarantine_notes = requarantine(
@@ -565,6 +603,11 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                                   disabled=disabled, unread_survivors=unread)
     if braced_read:
         not_tested.append(READ_NOT_RUN)
+    not_tested.extend(lessons.not_tested())
+    not_tested.extend(related_not_tested(related, asked_related))
+    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))
+    not_tested.extend(readings_note([f for f in (previous or {}).get("findings") or []
+                                     if isinstance(f, dict) and str(f.get("id")) in still_open_ids]))
     if ranged and (kinds := languages.unread_summary(changed)):
         # Named by kind, so a range that changed styles and copy beside its code says what of it
         # no question looked at: a stylesheet is not program source, and nothing here reads one.
@@ -608,11 +651,12 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
             "scope": (f"{ENGINE}: {examined} function(s) in {len(files)} file(s) read one at a "
                       f"time by {model.name}, each in isolation"
                       + (f", over the range `{measured_range}`" if ranged else "")
+                      + related_scope(asked_related)
                       + ". The harness measured the repository; the model answered bounded "
                         "questions about single functions." + site_scope),
             "risks": ("Every finding read here is a `hypothesis` unless a counterfactual "
-                      "proved it. This mode cannot see a defect that spans two functions, and "
-                      "it reads the suite only where the range touched it."
+                      "proved it. " + related_risk(asked_related) + " It reads the suite only "
+                      "where the range touched it."
                       + (" " + NO_CODE_READ if non_python else "")
                       + (" " + READ_NOT_RUN if braced_read else "")),
             "notes": ("No Claude tokens were spent on this run. The verdict cannot improve on "

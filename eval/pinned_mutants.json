@@ -1661,20 +1661,20 @@
  {
   "label": "0.90.0 P22 local: the prior-finding index is never consulted, so a returning defect is NEW and an open one is filed twice",
   "path": "src/verdict_mcp/small.py",
-  "old": "                                                prior_index=PriorIndex(previous),\n",
-  "new": "                                                prior_index=None,\n"
+  "old": "    prior_index, refute = PriorIndex(previous), Refuter(repo, facts.get(\"gates\")).check\n",
+  "new": "    prior_index, refute = None, Refuter(repo, facts.get(\"gates\")).check\n"
  },
  {
   "label": "0.90.0 P23 local: a resolved finding that comes back is not re-filed under its own id",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\":\n",
-  "new": "            elif False:\n"
+  "old": "    elif status == \"resolved\":\n",
+  "new": "    elif False:\n"
  },
  {
   "label": "0.90.0 P24 local: a claim about an open finding's function is filed again as NEW",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "                if already_open is not None:\n                    already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
-  "new": "                mint(entry, findings_dir, filed)\n"
+  "old": "        if already_open is not None:\n            already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
+  "new": "        mint(entry, findings_dir, filed)\n"
  },
  {
   "label": "0.90.0 P25 local: a common function name links a claim to any finding that mentions it",
@@ -1697,8 +1697,8 @@
  {
   "label": "0.90.0 P28 local: in a delta an unproven reading is filed as a finding, not listed as a lead",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            if False:\n"
+  "old": "    if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    if False:\n"
  },
  {
   "label": "0.90.0 P29 local: a green test a small model calls brittle is filed on a project with a record",
@@ -2177,8 +2177,8 @@
  {
   "label": "0.90.7 local regression 2: an unproven reading re-opens a resolved finding",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            elif status == \"resolved\" and False:\n"
+  "old": "    elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    elif status == \"resolved\" and False:\n"
  },
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
@@ -2363,8 +2363,8 @@
  {
   "label": "0.90.10 skip scan 3: the night's scan ignores the ledger of collected tests",
   "path": "src/verdict_mcp/local_skip_close.py",
-  "old": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root), read=self.read)\n",
-  "new": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root / \"no-ledger\"), read=self.read)\n"
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root / \"no-ledger\"), exclude)\n"
  },
  {
   "label": "0.90.10 bash vars 1: an assignment made earlier in the command is not read",
@@ -2675,8 +2675,8 @@
  {
   "label": "0.91.1 local 2: the census hint never reaches the reader",
   "path": "src/verdict_mcp/local_questions.py",
-  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\"))\n",
-  "new": "    first = model.ask_json(contract_question(chunk))\n"
+  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\")\n",
+  "new": "    first = model.ask_json(contract_question(chunk)\n"
  },
  {
   "label": "0.91.1 gaps 7: a set that fails on the clean tree is not retried test by test",
@@ -3173,8 +3173,8 @@
  {
   "label": "gateway host 4: the Judge line prints the host an older state kept",
   "path": "src/verdict_mcp/report_sections.py",
-  "old": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n",
-  "new": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
+  "old": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n",
+  "new": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
  },
  {
   "label": "0.94.0 box 1: target code gets the caller's whole environment again",
@@ -4331,8 +4331,8 @@
  {
   "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
-  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where)\n",
+  "new": "    errors = Counter(_clean(e, where)\n"
  },
  {
   "label": "0.96.3 failures 3: the home directory reaches the record",
@@ -5113,5 +5113,533 @@
   "path": "eval/swebench.py",
   "old": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid).expanduser() / \"qa\"\n",
   "new": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid) / \"qa\"\n"
+ },
+ {
+  "label": "0.96.4 python range 1: a Python file with no coverage lines is read whole again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 python range 2: the diff's changed lines are measured for other languages only",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])\n",
+  "new": "        diff_lines = changed_lines_in(repo, measured_range, braced)\n"
+ },
+ {
+  "label": "0.96.4 python range 3: the diff's lines outrank the lines no test ran",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else diff_lines.get(rel) or cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
+  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        ids.append(where if where.endswith(\".\" + name) else f\"{where}.{name}\")\n",
+  "new": "        ids.append(f\"{where}.{name}\")\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 4: a chained error is named by its cause",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        last = block.rsplit(_TRACEBACK, 1)\n",
+  "new": "        last = block.split(_TRACEBACK, 1)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "new": "                     for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.4 reply budget 1: a reply cut at its budget is asked again at the same budget",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget\n"
+ },
+ {
+  "label": "0.96.4 reply budget 2: the room a cut reply is given has no ceiling",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget * 3\n"
+ },
+ {
+  "label": "0.96.4 reply budget 3: every unparsed reply gets more room, prose too",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "            if getattr(self, \"last_stop\", None) == \"max_tokens\":\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 reply budget 4: the client forgets why the gateway ended the reply",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "        self.last_stop = doc.get(\"stop_reason\")\n",
+  "new": "        self.last_stop = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 1: a Python test is asked the code's question again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "            if not asked_as_code(rel) or not (repo / rel).is_file():\n",
+  "new": "            if not (repo / rel).is_file():\n"
+ },
+ {
+  "label": "0.96.4 suite reading 2: every test of a changed test file is asked again",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        touched = None if lines is None else lines.get(rel) or set()\n",
+  "new": "        touched = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 3: a ranged run hands the suite's question no changed lines",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None\n",
+  "new": "    suite_lines = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 4: a package's own test helpers are taken for tests again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return False and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 5: a test folder at the top level is taken for shipped helpers",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "        d in (\"test\", \"testing\") for d in dirs[1:])\n",
+  "new": "        d in (\"test\", \"testing\") for d in dirs)\n"
+ },
+ {
+  "label": "0.96.4 suite reading 6: a test by its name in a helper folder is asked as code",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return \"tests\" not in dirs and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 7: a tests folder above a helper folder no longer marks a test",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return not _TEST_NAME.search(str(rel)) and any(\n"
+ },
+ {
+  "label": "0.96.4 lessons 1: the oldest rules go first and the newest are cut",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "for rule in reversed(found)]",
+  "new": "for rule in found]"
+ },
+ {
+  "label": "0.96.4 lessons 2: a run never hands the rules to the questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "set_aside=set_aside, lessons=lessons)",
+  "new": "set_aside=set_aside)"
+ },
+ {
+  "label": "0.96.4 lessons 3: a lessons file that cannot be read is taken for no file",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        return Lessons(\"unreadable\", detail=f\"{type(exc).__name__}: {exc}\"[:200])\n",
+  "new": "        return Lessons(\"none\")\n"
+ },
+ {
+  "label": "0.96.4 lessons 4: the claim's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_questions.py",
+  "old": "classify_question(chunk, mechanism) + fitting(lessons, chunk),",
+  "new": "classify_question(chunk, mechanism),"
+ },
+ {
+  "label": "0.96.4 lessons 5: the probe's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_probes.py",
+  "old": "function=chunk.name) + fitting(lessons, chunk),",
+  "new": "function=chunk.name),"
+ },
+ {
+  "label": "0.96.4 seeded 1: a range reads the files the profile calls seeded",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)\n",
+  "new": "    changed, seeded_out = changed_files(repo, measured_range), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 2: the skip scan files the seeded fixtures' skip markers",
+  "path": "src/verdict_mcp/local_skip_close.py",
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = skip_scan_files(repo, qa_root), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 3: a folder only listed beside the seeded defects is taken for them",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "            if path in placed or \"fixture\" in name or \"seed\" in name:\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 seeded 4: the run leaves seeded files out and never says so",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))\n",
+  "new": "    report_seeded(seeded, [])\n"
+ },
+ {
+  "label": "0.96.4 one defect 1: a second reading of a line this run filed is a second finding",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        twin = twin or same_defect(entry, into_list, keep_id)\n",
+  "new": "        twin = twin or None\n"
+ },
+ {
+  "label": "0.96.4 one defect 2: a proof is folded under a hypothesis and lost",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "        if entry.get(\"confidence\") == \"proven\" and f.get(\"confidence\") != \"proven\":\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 3: one line read twice is two leads",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "    if any((have.get(\"path\"), have.get(\"line\")) == site for have in leads):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 4: a fold drops the second reading's title",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "             if finding_hash(entry) != finding_hash(twin) else [])\n",
+  "new": "             if False else [])\n"
+ },
+ {
+  "label": "0.96.4 readings 1: a local night prints a carried reading as if it took it",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "            out.append(f\"- {as_printed(e, carried_unread)}\")\n",
+  "new": "            out.append(f\"- {e}\")\n"
+ },
+ {
+  "label": "0.96.4 readings 2: a run that took no reading still counts consecutive readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    text = _COUNTED.sub(_COUNT_SAYS, text)\n",
+  "new": "    text = text\n"
+ },
+ {
+  "label": "0.96.4 readings 3: a code excerpt that quotes a query is taken for a reading",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if text.startswith(\"excerpt:\") or \"\\n\" in text:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 readings 4: the run never names the findings that quote old readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if not ids:\n        return []\n",
+  "new": "    if True:\n        return []\n"
+ },
+ {
+  "label": "0.96.4 related 1: a hold keeps nothing back for the functions beside the change",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        if self.used_functions >= self.functions - self.held:\n",
+  "new": "        if self.used_functions >= self.functions:\n"
+ },
+ {
+  "label": "0.96.4 related 2: what a hold kept unread is skipped and never said",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        return self.stopped or (self._held_reason if self.skipped else None)\n",
+  "new": "        return self.stopped\n"
+ },
+ {
+  "label": "0.96.4 related 3: a changed rule's siblings are looked for off the changed lines",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and touched & set(ls)}\n",
+  "new": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and not touched & set(ls)}\n"
+ },
+ {
+  "label": "0.96.4 related 4: a test is indexed as a sibling or a caller",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "        if is_test_file(rel) or is_seeded(rel, seeded):\n",
+  "new": "        if is_seeded(rel, seeded):\n"
+ },
+ {
+  "label": "0.96.4 related 5: a changed contract's callers are never looked for",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    outcome, strength, why = new_ways_out(fn, before.node, touched)\n",
+  "new": "    outcome, strength, why = None, 0, []\n"
+ },
+ {
+  "label": "0.96.4 related 6: an outcome the base version never had is no sign of a new contract",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if kind not in before:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 related 7: a changed docstring that says None is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if line in changed and m:\n",
+  "new": "        if False and m:\n"
+ },
+ {
+  "label": "0.96.4 related 8: the function that misses the rule is taken for the one that keeps it",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    misses, beside, fn = ((changed, sibling, r.other) if verdict == \"first_misses\"\n",
+  "new": "    misses, beside, fn = ((changed, sibling, r.other) if verdict != \"first_misses\"\n"
+ },
+ {
+  "label": "0.96.4 related 9: the claim's question does not see the function it was compared with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "                    BESIDE.format(source=beside.numbered()) + fitting(lessons, changed, sibling))\n",
+  "new": "                    fitting(lessons, changed, sibling))\n"
+ },
+ {
+  "label": "0.96.4 related 10: no share of the cap is held for the related questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    budget.hold(held_for(budget, related))\n",
+  "new": "    budget.hold(0)\n"
+ },
+ {
+  "label": "0.96.4 related 11: the related questions are never asked",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,\n",
+  "new": "    asked_related = related_findings(model, repo, [], mint, findings_dir, filed, budget,\n"
+ },
+ {
+  "label": "0.96.4 related 12: a rule read into a local before its check is not the rule checked",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    for ident, line in _read_into(node, fn.checks):\n",
+  "new": "    for ident, line in []:\n"
+ },
+ {
+  "label": "0.96.4 related 13: a method reached through its imported class has no callers",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                  for part in mod.split(\".\") if part}\n",
+  "new": "                  for part in [mod] if part}\n"
+ },
+ {
+  "label": "0.96.4 related 14: a long sibling is shown from its first line, not where it checks the rule",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    sibling = chunk_of(repo, r.focus, around=r.line or None)\n",
+  "new": "    sibling = chunk_of(repo, r.focus)\n"
+ },
+ {
+  "label": "0.96.4 related 15: a caller is not told that its line goes on through `or`",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        source=caller.numbered(), uses=uses_text(r)) + lessons)\n",
+  "new": "        source=caller.numbered(), uses=\"\") + lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 16: a fallback the range added is said to predate the new outcome",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        when = (\"The range changed that line too.\" if r.line_changed else\n",
+  "new": "        when = (\"The range changed that line too.\" if False else\n"
+ },
+ {
+  "label": "0.96.4 related 17: a pair where one side applies the rule to less is not asked first",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            score = len(shared) + (1 if len(sharers) == 1 else 0) + (2 if wider else 0)\n",
+  "new": "            score = len(shared) + (1 if len(sharers) == 1 else 0)\n"
+ },
+ {
+  "label": "0.96.4 related 18: two changed siblings are asked about each other twice",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "               else (r.kind, frozenset((r.focus.key(), r.other.key()))))\n",
+  "new": "               else (r.kind, r.focus.key(), r.other.key()))\n"
+ },
+ {
+  "label": "0.96.4 related 19: a builtin such as max() is taken for a rule of the project's",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    if len(ident) < 3 or ident in _STOP or ident in _BUILTINS or ident.startswith(\"__\"):\n",
+  "new": "    if len(ident) < 3 or ident in _STOP or ident.startswith(\"__\"):\n"
+ },
+ {
+  "label": "0.96.4 related 20: the sibling question no longer says what each side applies the rule to",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        applied=applied_text(r)) + fitting(lessons, changed, sibling))\n",
+  "new": "        applied=\"\") + fitting(lessons, changed, sibling))\n"
+ },
+ {
+  "label": "0.96.4 related 21: a membership test is not read as applying a rule",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                    if isinstance(op, (ast.In, ast.NotIn)):\n",
+  "new": "                    if False:\n"
+ },
+ {
+  "label": "0.96.4 related 22: a value read through .lower() is not the value",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    while isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) \\\n            and e.func.attr in _SAME_VALUE:\n",
+  "new": "    while False:\n"
+ },
+ {
+  "label": "0.96.4 related 23: two sides applying the rule to different values count as a gap",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "        if x and y and (x < y or y < x):\n",
+  "new": "        if x and y and x != y:\n"
+ },
+ {
+  "label": "0.96.4 related 24: a caller's claim is judged without what the range changed in the callee",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), context + lessons)\n",
+  "new": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 25: an `or`'s fallback the code held before the call is not named",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            out += [(_called(v), v.lineno, \"or\", _held(n.values[-1])) for v in n.values[:-1]\n",
+  "new": "            out += [(_called(v), v.lineno, \"or\", \"\") for v in n.values[:-1]\n"
+ },
+ {
+  "label": "0.96.4 related 26: a constant on the right of `or` is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    return ast.unparse(e) if plain and not name.isupper() else \"\"\n",
+  "new": "    return ast.unparse(e) if plain else \"\"\n"
+ },
+ {
+  "label": "0.96.4 related 27: a value read through another call is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript)) and not any(\n        isinstance(x, ast.Call) for x in ast.walk(e))\n",
+  "new": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript))\n"
+ },
+ {
+  "label": "0.96.4 related 28: the caller question no longer names the fallback it goes on with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if r.held\n",
+  "new": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if False\n"
+ },
+ {
+  "label": "0.96.4 guard 1: a new way out is said without the condition it is taken under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    return f\"; {GUARDED} `{said}`\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "0.96.4 guard 2: a way out in an else branch is said under the if's own condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                best = (n.lineno, f\"not ({test})\" if negated else test)\n",
+  "new": "                best = (n.lineno, test)\n"
+ },
+ {
+  "label": "0.96.4 guard 3: the outermost if is taken for the one the way out sits under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "(best is None or n.lineno > best[0]):",
+  "new": "(best is None or n.lineno < best[0]):"
+ },
+ {
+  "label": "0.96.4 guard 4: a None that falls off the end is said under an if's condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            (isinstance(n, ast.Return) and _kind(n.value) == kind)\n",
+  "new": "            isinstance(n, ast.Return)\n"
+ },
+ {
+  "label": "0.96.4 guard 5: a caller is not asked whether its call can meet the condition",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said\n"
+ },
+ {
+  "label": "0.96.4 guard 6: a caller is asked about a condition its callee never states",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said + CONDITION\n"
+ },
+ {
+  "label": "0.96.4 unavailable 1: a failed git ls-files is taken for a checkout with no Python",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "        unavailable.append(f\"`git ls-files` failed (exit {proc.returncode}\"\n",
+  "new": "        str(f\"`git ls-files` failed (exit {proc.returncode}\"\n"
+ },
+ {
+  "label": "0.96.4 unavailable 2: a tracked file that cannot be read is passed over in silence",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "            unread.append(f\"{rel} ({exc.strerror or type(exc).__name__})\")\n",
+  "new": "            continue\n"
+ },
+ {
+  "label": "0.96.4 unavailable 3: the run does not say which related reads failed",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        print(f\"verdict-local: related reads unavailable: {reason}\", file=sys.stderr)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "0.96.4 unavailable 4: a related read that failed is not listed as not tested",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    out = [f\"related reads unavailable: {r}\" for r in getattr(plan, \"unavailable\", [])]\n",
+  "new": "    out = []\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 1: every rule goes to every question, named in its code or not",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "            if not (names & words or named_files & files\n",
+  "new": "            if False and not (names & words or named_files & files\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 2: a plain word outside backticks is read as a name",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        if not m or (token not in spans and not _SHAPED.search(token)):\n",
+  "new": "        if not m:\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 3: a module prefix in backticks names the module",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        last = m.group(1).strip(\".\").rsplit(\".\", 1)[-1]      # `pkg.mod.name` names `name`\n",
+  "new": "        last = m.group(1).strip(\".\").split(\".\", 1)[0]\n"
+ },
+ {
+  "label": "0.96.4 seeded list 1: the front matter's seeded list is not read",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    return seeded_paths(text) if listed is None else listed\n",
+  "new": "    return seeded_paths(text)\n"
+ },
+ {
+  "label": "0.96.4 seeded list 2: a bare seeded key is read as no list at all",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    if \"seeded\" not in config:\n",
+  "new": "    if not config.get(\"seeded\"):\n"
+ },
+ {
+  "label": "0.96.4 seeded list 3: a seeded entry outside the repository is dropped in silence",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "        if path is None and item and notes is not None:\n",
+  "new": "        if path is None and item and notes is None:\n"
+ },
+ {
+  "label": "0.96.4 reachable 1: a loop that never ends is read as one that can",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 2: a break of the loop's own is not looked for",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return not forever\n"
+ },
+ {
+  "label": "0.96.4 reachable 3: an inner loop's break is taken for the outer loop's",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            stack.extend(n.orelse)          # an inner loop's own `break` ends that loop\n",
+  "new": "            stack.extend(ast.iter_child_nodes(n))\n"
+ },
+ {
+  "label": "0.96.4 reachable 4: a with is read as if its manager swallowed every exception",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 5: suppress is read like any other manager",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 6: a handler that goes on is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                or any(_completes(h.body) for h in last.handlers)) and _completes(last.finalbody)\n",
+  "new": "                or False) and _completes(last.finalbody)\n"
+ },
+ {
+  "label": "0.96.4 reachable 7: an if is read by its first branch alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return _completes(last.body) or _completes(last.orelse)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 8: the end is read by the kind of the last statement alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    if valued and body and _completes(body):      # a None that falls off the end\n",
+  "new": "    if valued and body and not isinstance(body[-1], (ast.Return, ast.Raise)):\n"
  }
 ]

@@ -654,7 +654,7 @@ def test_not_tested_names_the_survivor_functions_no_question_reached():
         name, answered, unanswered, errors = "chat-120b", 3, 0, 0
 
     class B:
-        stopped, skipped = None, 0
+        stopped, skipped, reason = None, 0, None
 
     lines = small.not_tested_lines(M(), ["shop/pay.py"], 1, [], [], [], True, B(), [], False,
                                    unread_survivors=[("shop/pay.py", "charge")])

@@ -100,9 +100,9 @@ def not_tested_lines(model: Model, files: list, examined: int, prior_open: list,
         f"{model.unanswered} question(s) the model did not answer"
         + (f", {model.errors} of which the gateway never received" if model.errors else ""),
     ]
-    if budget.stopped:
+    if budget.reason:
         out.append(f"{budget.skipped} candidate function(s) were never asked about: "
-                   f"{budget.stopped}")
+                   f"{budget.reason}")
     out.extend(f"{path}::{name} — an assertion-gap survivor this run did not read"
                for path, name in (unread_survivors or []))
     if non_python:
@@ -122,7 +122,7 @@ def print_summary(model: Model, files: list, examined: int, filed: list, refiled
         + (f" (this engine's {engine_verdict!r}, capped at finalize by a Critical the "
            "hygiene scan filed)" if engine_verdict and engine_verdict != verdict else ""),
         f"  read       {examined} function(s) in {len(files)} file(s)"
-        + (f", {budget.skipped} skipped — {budget.stopped}" if budget.stopped else ""),
+        + (f", {budget.skipped} skipped — {budget.reason}" if budget.reason else ""),
         f"  filed      {len(filed)} finding(s), {len(refiled)} of them re-filed unread"
         + (f" · {len(set_aside)} claim(s) set aside, answered by the build or a declaration"
            if set_aside else ""),

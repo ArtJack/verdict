@@ -28,6 +28,7 @@ Required flow:
      suite: <the project's real test command, from its own Makefile/CI>
    test_ids_cmd: <command printing one test id per line>
    coverage_cmd: <changed-files coverage command, only if such a tool is already present>
+   seeded: <comma-separated folders or files that hold defects on purpose, only if there are any>
    ---
    ```
 
