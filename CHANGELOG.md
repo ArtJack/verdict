@@ -45,6 +45,17 @@ date.
     folded into that finding: its evidence is added there, after a line with its own title. A
     proven claim is never folded under an unproven one, and a regression keeps its own id.
   - In a project with a record, where an unproven claim is a lead, one line gives one lead.
+- **A reading this run did not take is printed as carried (P-64).** `verdict-local` and the
+  sweep take no database reading and call no tool. A finding an earlier judging run filed
+  keeps that run's queries and what they returned, and a local night carried it by id and
+  printed it as written: "TWELFTH CONSECUTIVE UNCHANGED READING", over a Critical whose fix
+  had shipped weeks before (audit 2026-12-10, SAL-F3).
+  - In a run that took no reading, each evidence line that states what a query or a tool
+    returned is printed behind "_(carried from an earlier run, not measured this run)_", and
+    a count of consecutive readings becomes "a reading carried from an earlier run". A code
+    excerpt that quotes a query is not a reading. A judging run's report is unchanged.
+  - The record does not say which run took a reading, so the report cannot name it.
+    `not_tested` names the open findings whose evidence quotes one.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

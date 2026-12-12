@@ -4765,5 +4765,29 @@
   "path": "src/verdict_mcp/local_dedupe.py",
   "old": "             if finding_hash(entry) != finding_hash(twin) else [])\n",
   "new": "             if False else [])\n"
+ },
+ {
+  "label": "0.96.4 readings 1: a local night prints a carried reading as if it took it",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "            out.append(f\"- {as_printed(e, carried_unread)}\")\n",
+  "new": "            out.append(f\"- {e}\")\n"
+ },
+ {
+  "label": "0.96.4 readings 2: a run that took no reading still counts consecutive readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    text = _COUNTED.sub(_COUNT_SAYS, text)\n",
+  "new": "    text = text\n"
+ },
+ {
+  "label": "0.96.4 readings 3: a code excerpt that quotes a query is taken for a reading",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if text.startswith(\"excerpt:\") or \"\\n\" in text:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 readings 4: the run never names the findings that quote old readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if not ids:\n        return []\n",
+  "new": "    if True:\n        return []\n"
  }
 ]

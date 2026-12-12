@@ -126,6 +126,7 @@ try:
     from .local_lessons import read_lessons
     from .local_seeded import report_seeded, seeded_of, without_seeded
     from .local_dedupe import also_claimed, same_defect
+    from .readings import readings_note
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -175,6 +176,7 @@ except ImportError:  # executed as a bare script
     from local_lessons import read_lessons
     from local_seeded import report_seeded, seeded_of, without_seeded
     from local_dedupe import also_claimed, same_defect
+    from readings import readings_note
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -572,6 +574,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         not_tested.append(READ_NOT_RUN)
     not_tested.extend(lessons.not_tested())
     not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))
+    not_tested.extend(readings_note([f for f in (previous or {}).get("findings") or []
+                                     if isinstance(f, dict) and str(f.get("id")) in still_open_ids]))
     if ranged and (kinds := languages.unread_summary(changed)):
         # Named by kind, so a range that changed styles and copy beside its code says what of it
         # no question looked at: a stylesheet is not program source, and nothing here reads one.
