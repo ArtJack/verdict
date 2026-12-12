@@ -398,6 +398,12 @@ ships them moves them under its own heading.
   `verdict-run` there, after the state was written. Inside the local gate's box that was 29
   red tests; outside it, none. Now nothing is removed and the line says why. Pinned as
   `0.96.4 scratch 1`.
+- **The suite passes where a branch gate runs it:** inside the box, in a checkout the house
+  recipe strips of the committed record. The record guard and the README link check read a
+  tracked file the checkout removed from the index. The scratch tests that make a real `/tmp`
+  entry, and the hook tools' `ed` case, skip inside the box and say why: macOS `ed` keeps its
+  buffer in `/tmp` whatever `TMPDIR` says. The guard's answer to that line is checked there
+  all the same.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
