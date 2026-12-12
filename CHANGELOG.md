@@ -9,6 +9,24 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Unreleased
+
+Not in a release yet. The release commit moves these under the version's own heading.
+
+- **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
+  gate's `uv run` could not reach the package index from inside the box and exited 2 before
+  pytest started. The record said `suite: fail`, and the run went on to a verdict over a suite
+  nobody had run.
+  - A resolver or installer that stops on "no network" now reads as a gate that could not start:
+    `unavailable`, never a red suite. It is read from uv's, pip's, npm's, curl's, Go's and the
+    JVM's own words, and only when the output carries no runner summary.
+  - A `pass` or `pass with risks` over a gate that never started is `blocked`, with
+    `verdict_rule.rule: a gate that never started`. A `fail` stands.
+  - The next local run starts from the verdict that block held, and its own gates decide again.
+  - The suite no longer sees a ranged run's environment. `tests/conftest.py` strips
+    `VERDICT_RANGE` and the other variables `verdict-run` exports; without it, one test went red
+    inside every ranged gate of this repository.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open

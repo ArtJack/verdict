@@ -24,12 +24,37 @@ _WINDOWS_NOT_FOUND = ("is not recognized as an internal or external command",
                       "The system cannot find the path specified")
 
 
+# A resolver or installer that cannot reach the network stops before the command it was asked
+# to run. On 2026-12-10 a branch gate's `uv run` could not reach the package index from inside
+# the box and exited 2 before pytest started, and the record said `suite: fail` over a suite
+# that never ran (VERDICT-F-93). These are the resolvers' own words for "no network": uv's and
+# cargo's, pip's, npm's, curl's, Go's and the JVM's. Read only when the output carries no
+# runner summary: a suite that ran and failed a test that needed the network is red.
+_NO_NETWORK = re.compile(
+    r"failed to lookup address information|nodename nor servname provided|"
+    r"temporary failure in name resolution|name or service not known|"
+    r"getaddrinfo (?:ENOTFOUND|EAI_AGAIN)|could not resolve host|no such host|"
+    r"network is unreachable|UnknownHostException", re.IGNORECASE)
+
+
+def start_failure(returncode, output: str, counted: bool = False) -> str | None:
+    """Why the command never ran, or None when it did: exit 126/127/9009, cmd.exe's
+    not-found message, or a non-zero exit with no runner summary and a resolver's "no
+    network". `counted` says a report file the gate wrote already counted its tests."""
+    if returncode in CANNOT_START_EXITS or (
+            os.name == "nt" and returncode == 1
+            and any(m in (output or "") for m in _WINDOWS_NOT_FOUND)):
+        return f"the command could not start (exit {returncode})"
+    if returncode and not counted and (m := _NO_NETWORK.search(output or "")) \
+            and not _counts(output or "")[0]:
+        return (f"the command stopped before it ran anything (exit {returncode}): it could not "
+                f"reach the network it needs (\"{m.group(0)}\")")
+    return None
+
+
 def cannot_start(returncode, output: str) -> bool:
-    """Did the command never run? Exit 126/127/9009, or cmd.exe's not-found message."""
-    if returncode in CANNOT_START_EXITS:
-        return True
-    return os.name == "nt" and returncode == 1 and any(m in (output or "")
-                                                       for m in _WINDOWS_NOT_FOUND)
+    """Did the command never run? See `start_failure` for the reasons it reads."""
+    return start_failure(returncode, output) is not None
 
 
 # Runner dialects. Each carries a *signature* — a phrase only that runner

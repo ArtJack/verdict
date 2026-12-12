@@ -10,12 +10,14 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_unstarted import block_unstarted
     from .hygiene import is_hygiene
     from .profile import RISK_CLASSES
     from .state import is_open
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_unstarted import block_unstarted
     from hygiene import is_hygiene
     from profile import RISK_CLASSES
     from state import is_open
@@ -94,6 +96,9 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        2026-10-17 django-oscar's baseline said `fail` on a Critical that 22 green tests
        assert the other way and the tracker had tuned on purpose; `profile.md` turns the rule
        off with `contract_rule: off`.
+    4. **A gate that never started blocks a green verdict** (`finalize_unstarted.py`): a
+       `pass` or `pass with risks` over a gate the environment kept from running is
+       `blocked`. Last, so a `fail` the money rule raised stands.
     """
     models = {str(m): int(n) for m, n in ((bill or {}).get("models") or {}).items() if m}
     if len(models) > 1:
@@ -107,6 +112,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
     notes.extend(_money_rule(state, risk_class, in_change, judgment))
+    notes.extend(block_unstarted(state, _overruled(state, judgment)))
     return notes
 
 

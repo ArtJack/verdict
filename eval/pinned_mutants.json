@@ -4573,5 +4573,41 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
   "new": "        said = None\n"
+ },
+ {
+  "label": "never wrong 1 (F-93): a ranged gate's VERDICT_RANGE reaches the suite",
+  "path": "tests/conftest.py",
+  "old": "                 \"VERDICT_RANGE\", \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n",
+  "new": "                 \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n"
+ },
+ {
+  "label": "never wrong 2 (F-93): a resolver with no network reads as a red gate",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode and not counted and (m := _NO_NETWORK.search(output or \"\")) \\\n",
+  "new": "    if False and (m := _NO_NETWORK.search(output or \"\")) \\\n"
+ },
+ {
+  "label": "never wrong 3 (F-93): a suite that ran and failed on the network reads as never started",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "            and not _counts(output or \"\")[0]:\n",
+  "new": "            and True:\n"
+ },
+ {
+  "label": "never wrong 4 (F-93): a green verdict over a gate that never started stands",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(block_unstarted(state, _overruled(state, judgment)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 5 (F-93): a fail over a gate that never started is lowered to blocked",
+  "path": "src/verdict_mcp/finalize_unstarted.py",
+  "old": "    if not idle or state.get(\"verdict\") not in (\"pass\", \"pass with risks\"):\n",
+  "new": "    if not idle:\n"
+ },
+ {
+  "label": "never wrong 6 (F-93): the block a gate that never started made is carried for ever",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        return rule[\"was\"]\n",
+  "new": "        return standing\n"
  }
 ]
