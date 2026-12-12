@@ -19,10 +19,21 @@ date.
   there is a judgment a later run overturned. So a correction written after a miss reached
   neither the nightly nor a gate run on this engine, and the same miss could come back every
   night.
-  - The rules (`Rule:` and `**Rule for future runs:**` lines) are read newest first, inside
-    1,200 characters, and no one rule takes more than 320. They end the code's, the claim's
-    and the probe's questions as "Lessons from earlier runs on this project". The judge that
-    settles a proof never sees them: it is shown only the rule the file states.
+  - The rules (`Rule:` and `**Rule for future runs:**` lines) are read newest first, and no
+    one rule takes more than 320 characters. They end the code's, the claim's, the probe's and
+    the sibling and caller questions as "Lessons from earlier runs on this project". The judge
+    that settles a proof never sees them: it is shown only the rule the file states.
+  - **Only where they fit.** A question is handed the rules that name something its code
+    holds: an identifier or a function in backticks, a word shaped like code (`snake_case`,
+    `camelCase`, `name()`), or a file. A command line in backticks (`pytest -rs`), a module
+    prefix (`pkg.__file__`) and a plain word name nothing. The 1,200 characters are spent per
+    question, newest first, on the rules that fit, and a question none fits is asked as it is
+    without lessons. Handed every rule, the stale-row caller question below found the defect
+    0 and 2 times in 6, against 14 in 20 without them: rules about running the suite and
+    grading severity, written for the agent, turned the model towards "handles". With the
+    filter none of that project's 7 rules names anything in it, nor any of another project's
+    27 rules in its three caller questions, and the question is asked as it is (13 and 10 of
+    20, the same prompt sampled twice). Lessons therefore stay on, with no switch.
   - No file, no section: the questions are what they were, byte for byte. A file that cannot
     be read is said in the run's output and in `not_tested`, never taken for an empty one.
 - **A file the profile says holds defects on purpose is not read as the project's code
@@ -37,6 +48,11 @@ date.
   - Those files leave the range's changed files, the reading map, the skip scan and the
     suite's question. The run names them, with the profile line that said so, in its output
     and in `not_tested`.
+  - A profile can also say it outright: `seeded: eval/fixtures/, lab/planted.py` in the front
+    matter (or `name: path` lines under a bare `seeded:`). When the key is there its list is
+    the answer and the prose is not read for it; a bare `seeded:` says nothing is seeded;
+    without the key the prose is read as above. An entry outside the repository (`/abs/x`,
+    `../x`) is left out and named in the run's profile notes.
 - **One defect, one finding (P-64).** The harness knows a finding by its cited path and its
   title, so one defect read twice under two titles was two findings. On 2026-12-11 a local
   gate filed two at the same line of one web route: the same off-by-one, read in the function
@@ -85,6 +101,23 @@ date.
     predates the new outcome or the range changed it too. Asked of the 2026-12-11 caller alone,
     the model found the stale row in 5 of 20 answers with the sentence as first written, in 4
     of 10 with no sentence, and in 14 of 20 with the value named.
+  - **The condition.** A new `return` or `raise` the code takes under an `if` is said with that
+    condition (`not (...)` for an `else`, cut to 160 characters): "line 3 can raise
+    ValueError, which the base version never could; it does so when
+    `not code.startswith(('GIFT-', 'PROMO-'))`". The question then asks the caller first
+    whether the values its own call passes can meet the condition: a call that can never meet
+    it is not affected. On the 2026-12-11 replays 3 of 7 caller findings were callers whose
+    argument the new check accepts. Asked of those three callers, 20 times each: claimed 60
+    of 60 when the question said only "line N can raise", 29 of 60 with the condition shown,
+    0 of 60 with the question about it. A caller whose argument can meet the condition (an
+    amount taken from a request, under a new overdraft check) was claimed 20 of 20 times
+    with it and without it.
+  - **An end Python can reach.** A None that falls off the end of a function is read only
+    where Python can reach the end: not after a `while True:` with no `break` of its own, a
+    `with` whose body returns (unless its manager is `suppress`), or a `try` whose body,
+    handlers and `finally` cannot end. On the first replay of this release's head all three
+    caller findings rested on such a None: one callee had become a retry loop, and the other's
+    last statement an `async with` whose body returns.
   - The changed code is still read first. Up to half the function cap is held back for these
     questions while it is read, and they are asked before the tests. A held share that left
     changed code unread is the reason the run gives for it. Each question is a row in
@@ -92,10 +125,17 @@ date.
     reading goes: the claim's question, then the build's refutation, then a Minor hypothesis
     or a lead. The claim's question now sees what the first one saw: both functions for a
     sibling, and for a caller the callee's new outcome and the lines that say so.
+- **A related read that failed is said, never taken for nothing related.** The siblings and
+  callers are looked for in the Python files git tracks. A failed `git ls-files` left the plan
+  empty, and a tracked file that could not be read was passed over, with nothing said either
+  way. Each is now a sentence in the run's output ("related reads unavailable: …"), in
+  `facts.related_unavailable` and in `not_tested`: the exit code and git's first line of error,
+  or the files that could not be read, three named and the rest counted. The files that could
+  be read are still asked about.
 - **Measured on the 2026-12-11 ranges, with the local model (`chat-120b`, which takes no
   temperature, so each run is one sample).** Before this release neither money-path defect was
   found: in 1 run on one range and 3 on the other.
-  - The exclusion-list gap was found in each of the 4 runs made from the ranking on, 1 of them
+  - The exclusion-list gap was found in each of the 6 runs made from the ranking on, 1 of them
     with the project's lessons. Before the ranking that pair was the 16th of 178 related
     questions, and a run asks 12. The last change leaves this range's questions as they were:
     none of its callers uses `or`.
@@ -107,8 +147,14 @@ date.
     release left 2 leads there, and the 2026-12-11 gate 8 of its 11 findings. On a third range
     the off-by-one filed twice on 2026-12-11 was filed once, but that run read the line once:
     the fold is shown by its test.
+  - At this release's head one replay of the range with the exclusion-list gap filed 9
+    findings, each a Minor hypothesis. One is the gap. By our reading 7 are false and 1 could
+    not be settled from the code: 3 came from the code's questions, and 4 from sibling
+    questions, which the callers no longer asked left room for. No caller finding was filed:
+    the three callers of the new check were asked, and none was claimed. The run before the
+    last change filed 8, 3 of them callers of a None their callee could never return.
   - The answer key (`eval/run_eval.py --engine local`, three runs) scored 7 of 9 each time,
-    before and after, with no false green.
+    before and after, and at this release's head, with no false green.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
