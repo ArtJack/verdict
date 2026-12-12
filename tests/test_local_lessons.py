@@ -5,9 +5,10 @@ judgment a later run overturned, and it ends on the rule that came out of it. ve
 read the file. A correction written after a miss reached neither the nightly nor any gate this
 engine runs, so the same miss could come back every night.
 
-Now the rules are read newest first, inside a fixed budget, and handed to the questions that judge
-code. No file is no section, and the prompts are what they were. A file that is there and cannot
-be read is said out loud, never taken for an empty one.
+Now the rules are read newest first and handed to the questions that judge code: each question
+gets the ones that name something in its code, inside a fixed budget. No file is no section, and
+the prompts are what they were. A file that is there and cannot be read is said out loud, never
+taken for an empty one.
 """
 
 import json
@@ -72,22 +73,68 @@ def test_the_rules_come_newest_first_without_their_bold(tmp_path):
     got = read_lessons(tmp_path)
     assert got.status == "read" and got.found == 3
     assert got.rules == NEWEST_FIRST
-    block = got.block()
-    assert block.startswith("\n\n" + HEADING)
-    assert "**" not in block and "lowercase prose" not in block
+    assert not [r for r in got.rules if "**" in r or "lowercase prose" in r]
 
 
-def test_the_budget_holds_and_cuts_the_oldest(tmp_path):
-    entries = "".join(f"\n## 2026-01-{i:02d}\nRule: rule number {i} " + "word " * 60 + "\n"
+def test_the_budget_is_spent_on_the_rules_that_fit_newest_first(tmp_path):
+    entries = "".join(f"\n## 2026-01-{i:02d}\nRule: rule {i} reads "
+                      f"`{'kept_total' if i % 2 else 'other_total'}` " + "word " * 60 + "\n"
                       for i in range(1, 21))
     (tmp_path / "lessons.md").write_text(entries, encoding="utf-8")
     got = read_lessons(tmp_path)
-    assert got.found == 20
-    assert sum(len(r) for r in got.rules) <= LESSONS_BUDGET
+    assert got.found == 20 and len(got.rules) == 20, "every rule is read; a question spends"
     assert all(len(r) <= RULE_MAX for r in got.rules)
-    assert got.rules[0].startswith("rule number 20 "), "the newest rule goes first"
-    assert 1 < len(got.rules) < 20, "the budget keeps some rules and cuts the oldest"
-    assert got.rules[-1].startswith(f"rule number {21 - len(got.rules)} ")
+    chunk = small.Chunk("m.py", "f", 1, 2, "def f(kept_total):\n    return kept_total")
+    rules = got.block(chunk).split("\n- ")[1:]
+    assert rules and all("`kept_total`" in r for r in rules), "only the rules that fit"
+    assert sum(len(r) for r in rules) <= LESSONS_BUDGET
+    assert rules[0].startswith("rule 19 "), "the newest rule that fits goes first"
+    assert 1 < len(rules) < 10, "the budget keeps some of them and cuts the oldest"
+    assert rules[-1].startswith(f"rule {21 - 2 * len(rules)} ")
+
+
+# ── which rules a question is handed ─────────────────────────────────────────
+
+CHARGE = small.Chunk("shop/billing.py", "charge", 4, 6,
+                     "def charge(rows, order_id, old):\n"
+                     "    row = mark_paid(rows, order_id) or old\n"
+                     "    return row[\"total\"]")
+
+
+def lessons_of(*rules):
+    return local_lessons.Lessons("read", list(rules), len(rules))
+
+
+def test_a_rule_reaches_a_question_only_when_it_names_something_in_its_code():
+    lessons = lessons_of(
+        "read every caller of `mark_paid` when it can return None.",        # a name it calls
+        "a total in billing.py is money; read its rounding.",                # its file
+        "compare `charge()` with the refund path.",                          # its function
+        "when price_floor changes, read every listing it guards.",           # a name it lacks
+        "compare a new path with the old one field by field.")              # names nothing
+    block = local_lessons.fitting(lessons, CHARGE)
+    assert block.startswith("\n\n" + HEADING)
+    assert [r for r in lessons.rules if r in block] == lessons.rules[:3]
+    assert local_lessons.fitting(lessons_of(*lessons.rules[3:]), CHARGE) == "", \
+        "no rule fits: no section, and the question is what it was"
+
+
+def test_a_command_a_module_prefix_or_a_plain_word_names_nothing():
+    chunk = small.Chunk("shop/sync.py", "sync", 1, 4,
+                        "from shop import store\n\n\ndef sync(status):\n"
+                        "    return store.push(status, value=SYNC_TARGETS)")
+    lessons = lessons_of(
+        "compare `git status -s` before and after each probe.",
+        "log `shop.__version__` with every probe's output.",
+        "the store that sync pushes to is the source of truth.",
+        "a `value or <default>` read on a payment path is worth a finding.")
+    assert lessons.block(chunk) == ""
+    assert lessons_of("check `SYNC_TARGETS` before a sync.").block(chunk), "a name it holds"
+
+
+def test_a_section_already_chosen_is_passed_on_as_it_is():
+    assert local_lessons.fitting("\n\nCHOSEN", CHARGE) == "\n\nCHOSEN"
+    assert local_lessons.fitting(None, CHARGE) == "" and local_lessons.fitting("", CHARGE) == ""
 
 
 def test_one_long_rule_is_cut_and_never_takes_the_whole_budget(tmp_path):
@@ -165,16 +212,56 @@ MISMATCH = {"verdict": "mismatch", "line": 2, "mechanism": "adds two where the n
 REAL = {"is_real": True, "severity": "Minor", "title": "kept adds two"}
 
 
-def test_a_run_hands_the_rules_to_the_code_and_claim_questions(tmp_path, capsys):
+FITTING = """# Lessons
+
+## 2026-01-02
+Rule: read `kept` beside the tests that pin its result.
+
+## 2026-02-03
+Rule: when `price_floor` changes, read every listing it guards.
+"""
+
+
+def test_a_run_hands_a_rule_only_to_the_questions_whose_code_it_names(tmp_path, capsys):
     repo, sha_range = changed_repo(tmp_path)
-    qa = qa_with(tmp_path, LESSONS)
+    qa = qa_with(tmp_path, FITTING)
     model = _ByPrompt([(CODE_Q, MISMATCH), (CLAIM_Q, REAL)])
     assert gate_run(repo, qa, sha_range, model=model) == 0
     judged = [p for p in model.prompts if CODE_Q in p or CLAIM_Q in p]
     assert len(judged) == 2
     for prompt in judged:
-        assert HEADING in prompt and NEWEST_FIRST[0] in prompt
-    assert "3 of the 3 rule(s) in lessons.md" in capsys.readouterr().err
+        assert HEADING in prompt and "read `kept` beside" in prompt and "price_floor" not in prompt
+    assert ("2 rule(s) in lessons.md: a question about code is handed the ones that name "
+            "something in its code") in capsys.readouterr().err
+
+
+def test_rules_that_name_nothing_in_the_code_reach_no_question(tmp_path, capsys):
+    repo, sha_range = changed_repo(tmp_path)
+    qa = qa_with(tmp_path, LESSONS)
+    model = _ByPrompt([(CODE_Q, MISMATCH), (CLAIM_Q, REAL)])
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    judged = [p for p in model.prompts if CODE_Q in p or CLAIM_Q in p]
+    assert len(judged) == 2 and not [p for p in judged if HEADING in p]
+    assert "3 rule(s) in lessons.md" in capsys.readouterr().err
+
+
+def test_the_sibling_and_caller_questions_are_handed_the_rules_that_name_their_code(tmp_path):
+    from test_local_related import (BILLING, CALLER, EXPORT, GUARDED, LISTING, RULES, SIBLING,
+                                    STORE, Reader, repo_with)
+    rules = ("Rule: a caller of `mark_paid` must not go on with an old row.\n\n"
+             "Rule: `is_excluded` applies to every field a listing shows.\n\n"
+             "Rule: `refund_all` is money.\n")
+    for name, base, head, key in (
+            ("Shop", {"store.py": STORE, "billing.py": BILLING}, {"store.py": GUARDED}, CALLER),
+            ("Rules", {"rules.py": RULES, "listing.py": LISTING}, {"export.py": EXPORT}, SIBLING)):
+        repo, sha_range = repo_with(tmp_path, base, head, name=name)
+        (tmp_path / f"{name}-qa").mkdir()
+        qa = qa_with(tmp_path / f"{name}-qa", rules)
+        model = Reader({})
+        assert gate_run(repo, qa, sha_range, model=model) == 0
+        [question] = [model.prompts[i] for i in model.asked(key)]
+        fits = "`mark_paid` must not" if key == CALLER else "`is_excluded` applies"
+        assert fits in question and "refund_all" not in question, question[-400:]
 
 
 def test_a_run_with_no_lessons_asks_what_it_asked_before(tmp_path, capsys):

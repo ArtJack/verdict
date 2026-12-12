@@ -18,10 +18,12 @@ try:
     from .local_chunks import MAX_SOURCE_LINES, Chunk
     from .local_findings import settle
     from .local_questions import claimed, finding_of
+    from .local_lessons import fitting
 except ImportError:  # executed as a bare script
     from local_chunks import MAX_SOURCE_LINES, Chunk
     from local_findings import settle
     from local_questions import claimed, finding_of
+    from local_lessons import fitting
 
 SIBLING_Q = """You are a software tester comparing two functions that enforce the same rule. Both \
 check it through: {shared}.
@@ -133,7 +135,7 @@ def chunk_of(repo: Path, fn, around: int | None = None) -> Chunk | None:
     return Chunk(fn.path, fn.name, start, end, "\n".join(lines[start - 1:end]))
 
 
-def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
+def ask_sibling(model, repo: Path, r, lessons="") -> tuple:
     """(claim or None, the chunk it is about, what was compared, the question's own answer)."""
     changed = chunk_of(repo, r.other, around=r.other_line or None)
     sibling = chunk_of(repo, r.focus, around=r.line or None)
@@ -143,7 +145,7 @@ def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
     answer = model.ask_json(SIBLING_Q.format(
         shared=shared, a_name=r.other.qual, a_path=r.other.path, a_source=changed.numbered(),
         b_name=r.focus.qual, b_path=r.focus.path, b_source=sibling.numbered(),
-        applied=applied_text(r)) + lessons)
+        applied=applied_text(r)) + fitting(lessons, changed, sibling))
     verdict = str((answer or {}).get("verdict"))
     if verdict not in ("first_misses", "second_misses"):
         return None, sibling, "", verdict
@@ -153,16 +155,17 @@ def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
     how = (f"read beside `{other.qual}` ({other.path}:{other.start}), which checks the same rule "
            f"through {shared}; a comparison of two functions, not executed")
     claim = claimed(model, misses, answer.get("mechanism"), answer.get("line"),
-                    BESIDE.format(source=beside.numbered()) + lessons)
+                    BESIDE.format(source=beside.numbered()) + fitting(lessons, changed, sibling))
     return claim, misses, how, verdict
 
 
-def ask_caller(model, repo: Path, r, lessons: str = "") -> tuple:
+def ask_caller(model, repo: Path, r, lessons="") -> tuple:
     """(claim or None, the caller's chunk, what was read, the question's own answer)."""
     caller = chunk_of(repo, r.focus, around=r.line)
     if caller is None:
         return None, None, "", "unreadable"
     why = "\n".join(f"- {text}" for _line, text in r.why)
+    lessons = fitting(lessons, caller, r.other.qual, why)
     answer = model.ask_json(CALLER_Q.format(
         callee=r.other.qual, callee_path=r.other.path, outcome=r.outcome, why=why,
         caller=r.focus.qual, caller_path=r.focus.path, line=r.line,
@@ -187,7 +190,7 @@ def held_for(budget, plan: list) -> int:
 def related_findings(model, repo: Path, plan: list, mint, findings_dir: Path, filed: list,
                      budget, prior_index=None, already_open: list | None = None,
                      leads: list | None = None, refute=None, set_aside: list | None = None,
-                     lessons: str = "", asked: set | None = None,
+                     lessons="", asked: set | None = None,
                      ledger: list | None = None) -> int:
     """Ask the planned questions, best first, while the budget lasts. Returns how many were
     asked; `ledger` collects one row per question for facts.json."""

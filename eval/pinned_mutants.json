@@ -2675,8 +2675,8 @@
  {
   "label": "0.91.1 local 2: the census hint never reaches the reader",
   "path": "src/verdict_mcp/local_questions.py",
-  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\") + lessons)\n",
-  "new": "    first = model.ask_json(contract_question(chunk) + lessons)\n"
+  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\")\n",
+  "new": "    first = model.ask_json(contract_question(chunk)\n"
  },
  {
   "label": "0.91.1 gaps 7: a set that fails on the clean tree is not retried test by test",
@@ -4691,13 +4691,13 @@
  {
   "label": "0.96.4 lessons 1: the oldest rules go first and the newest are cut",
   "path": "src/verdict_mcp/local_lessons.py",
-  "old": "    for rule in reversed(found):\n",
-  "new": "    for rule in found:\n"
+  "old": "for rule in reversed(found)]",
+  "new": "for rule in found]"
  },
  {
   "label": "0.96.4 lessons 2: a run never hands the rules to the questions",
   "path": "src/verdict_mcp/small.py",
-  "old": "set_aside=set_aside, lessons=lessons.block())",
+  "old": "set_aside=set_aside, lessons=lessons)",
   "new": "set_aside=set_aside)"
  },
  {
@@ -4709,14 +4709,14 @@
  {
   "label": "0.96.4 lessons 4: the claim's question is asked without the lessons",
   "path": "src/verdict_mcp/local_questions.py",
-  "old": "classify_question(chunk, mechanism) + lessons,",
+  "old": "classify_question(chunk, mechanism) + fitting(lessons, chunk),",
   "new": "classify_question(chunk, mechanism),"
  },
  {
   "label": "0.96.4 lessons 5: the probe's question is asked without the lessons",
   "path": "src/verdict_mcp/local_probes.py",
-  "old": "function=chunk.name) + lessons, max_tokens=800)",
-  "new": "function=chunk.name), max_tokens=800)"
+  "old": "function=chunk.name) + fitting(lessons, chunk),",
+  "new": "function=chunk.name),"
  },
  {
   "label": "0.96.4 seeded 1: a range reads the files the profile calls seeded",
@@ -4841,8 +4841,8 @@
  {
   "label": "0.96.4 related 9: the claim's question does not see the function it was compared with",
   "path": "src/verdict_mcp/local_related_ask.py",
-  "old": "                    BESIDE.format(source=beside.numbered()) + lessons)\n",
-  "new": "                    lessons)\n"
+  "old": "                    BESIDE.format(source=beside.numbered()) + fitting(lessons, changed, sibling))\n",
+  "new": "                    fitting(lessons, changed, sibling))\n"
  },
  {
   "label": "0.96.4 related 10: no share of the cap is held for the related questions",
@@ -4907,8 +4907,8 @@
  {
   "label": "0.96.4 related 20: the sibling question no longer says what each side applies the rule to",
   "path": "src/verdict_mcp/local_related_ask.py",
-  "old": "        applied=applied_text(r)) + lessons)\n",
-  "new": "        applied=\"\") + lessons)\n"
+  "old": "        applied=applied_text(r)) + fitting(lessons, changed, sibling))\n",
+  "new": "        applied=\"\") + fitting(lessons, changed, sibling))\n"
  },
  {
   "label": "0.96.4 related 21: a membership test is not read as applying a rule",

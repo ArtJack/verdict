@@ -342,12 +342,12 @@ def test_the_project_lessons_reach_the_related_questions(tmp_path):
     repo, sha_range = repo_with(tmp_path, {"store.py": STORE, "billing.py": BILLING},
                                 {"store.py": GUARDED})
     qa = throwaway_root(tmp_path)
-    (qa / "lessons.md").write_text("## run 3\n\nRule: read every caller of a guarded update.\n",
+    (qa / "lessons.md").write_text("## run 3\n\nRule: read every caller of `mark_paid`.\n",
                                    encoding="utf-8")
     model = Reader({})
     assert gate_run(repo, qa, sha_range, model=model) == 0
     [question] = [model.prompts[i] for i in model.asked(CALLER)]
-    assert question.rstrip().endswith("- read every caller of a guarded update."), question[-300:]
+    assert question.rstrip().endswith("- read every caller of `mark_paid`."), question[-300:]
 
 
 def test_a_name_many_functions_call_keeps_only_the_callers_that_import_its_module(tmp_path):

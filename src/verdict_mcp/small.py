@@ -458,12 +458,12 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                                                 probes=probe_ledger, gaps=gap_functions(facts),
                                                 asked=asked_functions, focus=focus_names(facts),
                                                 refute=refute,
-                                                set_aside=set_aside, lessons=lessons.block())
+                                                set_aside=set_aside, lessons=lessons)
     budget.release()
     asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,
                                      prior_index=prior_index, already_open=already_open,
                                      leads=leads, refute=refute, set_aside=set_aside,
-                                     lessons=lessons.block(), asked=asked_functions,
+                                     lessons=lessons, asked=asked_functions,
                                      ledger=related_ledger)
     examined += asked_related
     # Beside `last_run`, not inside its `local` block: that block is copied into a
