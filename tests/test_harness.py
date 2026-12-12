@@ -558,13 +558,25 @@ def test_facts_name_the_harness_that_measured_them(repo, qa_root):
     from verdict_mcp.harness import collect, merge, render_report
     facts = collect(repo, qa_root, [])
     who = facts["last_run"]["harness"]
-    assert who["path"].endswith("harness.py") and Path(who["path"]).is_file(), who
+    assert who["path"].endswith("harness.py") and Path(who["path"]).expanduser().is_file(), who
     assert who["version"] and who["version"] != "0+unknown", who
     state = merge(facts, {"verdict": "pass", "findings": [], "not_tested": ["x"],
                           "report": "reports/r.md"}, None)
     assert state["last_run"]["harness"] == who
     report = render_report(state)
     assert f"- Harness: verdict-qa-mcp {who['version']}" in report and who["path"] in report
+
+
+def test_the_harness_path_does_not_name_the_home_directory(repo, qa_root):
+    """Where the harness ran is the fact; whose machine it ran on is not. A team-mode
+    record is committed, and 17 of Verdict's own `.qa/` files carried the maintainer's
+    home path, the state's `last_run.harness.path` among them (VRD-F5)."""
+    from verdict_mcp import harness
+    who = harness.collect(repo, qa_root, [])["last_run"]["harness"]
+    home = str(Path.home())
+    assert not who["path"].startswith(home + os.sep), who["path"]
+    if str(Path(harness.__file__).resolve()).startswith(home + os.sep):
+        assert who["path"].startswith("~" + os.sep), who["path"]
 
 
 def test_colour_codes_do_not_change_which_runner_is_read():

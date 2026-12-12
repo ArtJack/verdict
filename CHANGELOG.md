@@ -83,6 +83,13 @@ ships them moves them under its own heading.
   Command text is eval-paid. The `front-door` fixture drives the pricer through `/run`, and
   `--pair` now provisions a command file at the ref as well as the prompt. The paired run
   that measures this change has not been paid for yet.
+- **The record names where the harness ran, not whose machine it was.** `last_run.harness.path`
+  was the harness file's absolute path. In team mode the record is committed, so seventeen of
+  Verdict's own `.qa/` files carried the maintainer's home directory. They include this
+  state's harness path, a quoted error in VERDICT-F-89, the profile's `Repo-Path`, and
+  fourteen reports. The path is now written with the home directory as `~`. The committed
+  files are scrubbed the same way, in a commit of their own, and history is not rewritten.
+  `Repo-Path` is read through `expanduser`, so `~/…` still resolves.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
