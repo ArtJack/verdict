@@ -53,6 +53,12 @@ validator couldn't inspect". The limit is most likely 256 KiB.
   - Checked against Claude Code 2.1.332's settings schema, not in a session.
   - A harness command the tester runs in a shape Claude Code does not exclude (after a `cd`,
     inside a `$(…)`) runs inside that sandbox and can no longer add a worktree there.
+- **A worktree the box will not let git add is said as that, not as a missing commit.** A
+  harness command the tester runs nested in Claude Code's sandbox may not write the git
+  directory, so fix verification could not add its scratch worktree there, and the note read
+  "previous commit … is not in this repository". It now reads "could not add a worktree
+  inside the box:" with git's reason. A commit that is really missing still reads as
+  missing.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

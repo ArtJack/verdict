@@ -4615,5 +4615,23 @@
   "path": "src/verdict_mcp/runner_provision.py",
   "old": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": sorted(unwritable),\n",
   "new": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": [],\n"
+ },
+ {
+  "label": "box worktree note 1: a worktree git would not add reads as a commit missing from the repository",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        raise NoWorktree(reason[:240])\n",
+  "new": "        return None\n"
+ },
+ {
+  "label": "box worktree note 2: the note leaves out that the harness runs inside the box",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    where = \" inside the box\" if nested else \"\"\n",
+  "new": "    where = \"\"\n"
+ },
+ {
+  "label": "box worktree note 3: a commit missing from the repository reads as a worktree git would not add",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if known.returncode != 0:\n        return None\n",
+  "new": ""
  }
 ]

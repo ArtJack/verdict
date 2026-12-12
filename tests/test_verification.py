@@ -13,11 +13,13 @@ from datetime import datetime, timezone
 
 import verdict_mcp.facts_verify as facts_verify
 import verdict_mcp.harness as h
+from verdict_mcp import sandbox
 from verdict_mcp.harness import (cited_tests, collect, merge, render_report,
                                  resolve_test_id, select_test)
 from verdict_mcp.validate import validate_judgment
 
 from conftest import judgment
+from test_sandbox import MAC_BOX
 
 CMD = f'"{sys.executable}" -m pytest {{id}} -q -p no:cacheprovider'
 
@@ -381,6 +383,48 @@ def test_a_missing_previous_commit_still_measures_head(tmp_path):
     assert rec["at_previous"] == "unavailable" and rec["at_head"] == "fail"
     assert any("not in this repository" in n for n in facts["verification_notes"])
     assert merge(facts, resolved(), prev)["findings"][0]["delta"] == "STILL_OPEN"
+
+
+def test_a_worktree_git_would_not_add_is_said_as_that_not_as_a_missing_commit(tmp_path):
+    """A harness command the tester runs nested in Claude Code's sandbox may not write the git
+    directory (`runner.tester_sandbox`), so `git worktree add` fails there for a commit the
+    repository has. The note said "previous commit … is not in this repository". Here git
+    fails the same way because the place it records worktrees is a file."""
+    repo, sha_a = bugged_repo(tmp_path)
+    (repo / "pkg.py").write_text(FIXED, encoding="utf-8")
+    commit(repo, "fix")
+    qa = tmp_path / "qa"
+    previous_state(qa, sha_a, verification_test=CITED)
+    (repo / ".git" / "worktrees").write_text("", encoding="utf-8")
+    facts = collect(repo, qa, [], test_one_cmd=CMD)
+    rec, notes = facts["verification"]["P-F-1"], facts["verification_notes"]
+    assert rec["at_previous"] == "unavailable" and rec["at_head"] == "pass", rec
+    said = "could not add a worktree" + (" inside the box" if sandbox.nested() else "") + ": "
+    hits = [n for n in notes if n.startswith(said)]
+    assert hits and "worktrees" in hits[0] and hits[0].endswith("HEAD only"), notes
+    assert not any("not in this repository" in n for n in notes), notes
+    assert facts_verify.worktree_note("why", True) == (
+        "could not add a worktree inside the box: why — verification ran at HEAD only")
+    assert facts_verify.worktree_note("why", False).startswith("could not add a worktree: why")
+
+
+@MAC_BOX
+def test_in_a_box_that_denies_the_git_directory_the_note_says_the_box_refused(tmp_path):
+    """The real shape of the case above: git in a sandbox that may not write the git
+    directory, and a harness that can tell it runs nested."""
+    repo, sha_a = bugged_repo(tmp_path)
+    code = ("import json, sys\nfrom pathlib import Path\nfrom verdict_mcp import facts_verify, sandbox\n"
+            "try:\n    tmp = facts_verify._scratch_checkout(Path(sys.argv[1]), sys.argv[2])\n"
+            "    print(json.dumps({'returned': str(tmp)}))\n"
+            "except facts_verify.NoWorktree as exc:\n"
+            "    print(json.dumps({'note': facts_verify.worktree_note(exc, sandbox.nested())}))\n")
+    deny = f'(version 1)(allow default)(deny file-write* (subpath "{(repo / ".git").resolve()}"))'
+    proc = subprocess.run([sandbox.SANDBOX_EXEC, "-p", deny, sys.executable, "-c", code, str(repo),
+                           sha_a], capture_output=True, text=True, timeout=60)
+    seen = json.loads(proc.stdout or "{}")
+    note = seen.get("note", "")
+    assert note.startswith("could not add a worktree inside the box: ") and (
+        "Operation not permitted" in note), (seen, proc.stderr[-400:])
 
 
 def test_verification_is_bounded(tmp_path, monkeypatch):
