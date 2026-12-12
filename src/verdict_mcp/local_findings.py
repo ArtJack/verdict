@@ -151,7 +151,7 @@ def file_findings(model: Model, repo: Path, targets: list, mint, findings_dir: P
                   prior_index: PriorIndex | None = None, already_open: list | None = None,
                   leads: list | None = None, probes: list | None = None,
                   gaps: dict | None = None, asked: set | None = None, focus=(),
-                  refute=None, set_aside: list | None = None) -> tuple:
+                  refute=None, set_aside: list | None = None, lessons: str = "") -> tuple:
     """Read the source, one function at a time, and try to prove each claim by flipping
     the line in a scratch copy. Returns (examined, proven, disproven).
 
@@ -166,6 +166,9 @@ def file_findings(model: Model, repo: Path, targets: list, mint, findings_dir: P
     `probes`, when given, collects one row per counterfactual attempted — the
     expression, where it ran, the status and the reason — so `facts.json` says what
     was executed this run, refusals included (audit 2026-10-02, O-S-1 (5)).
+
+    `lessons`, the project's rules from earlier runs, ends the code's, the claim's and the
+    probe's questions (local_lessons.py).
     """
     examined = proven = disproven = 0
     for rel, lines in targets:
@@ -176,7 +179,8 @@ def file_findings(model: Model, repo: Path, targets: list, mint, findings_dir: P
             examined += 1
             if asked is not None:
                 asked.add((rel, chunk.name))
-            claim = examine(model, chunk, gap_hint(named[chunk.name]) if chunk.name in named else None)
+            claim = examine(model, chunk, gap_hint(named[chunk.name]) if chunk.name in named else None,
+                            lessons=lessons)
             if not claim:
                 continue
             aside = refute(claim, chunk) if refute else None
@@ -190,7 +194,7 @@ def file_findings(model: Model, repo: Path, targets: list, mint, findings_dir: P
             # of the probe budget is spent.
             unprovable = (NO_PROBE.format(language=languages.name_of(chunk.lang))
                           if chunk.lang != "python" else None)
-            proof = (counterfactual(model, repo, chunk, claim, python)
+            proof = (counterfactual(model, repo, chunk, claim, python, lessons=lessons)
                      if prove and not unprovable and budget.take_probe() else None)
             if proof is not None and probes is not None:
                 probes.append({"path": chunk.path, "function": chunk.name,

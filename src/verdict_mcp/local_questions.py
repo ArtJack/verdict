@@ -200,11 +200,13 @@ def _brace_fields(chunk: Chunk) -> dict:
             "relied": reach.block(getattr(chunk, "reached", []) or [], fence)}
 
 
-def examine(model: Model, chunk: Chunk, hint: str | None = None) -> dict | None:
+def examine(model: Model, chunk: Chunk, hint: str | None = None,
+            lessons: str = "") -> dict | None:
     """Two bounded calls: is it wrong, and if so how bad. Neither sees the other's
     context — the second is given the claim as text, not as history. `hint` is what the
-    assertion-gap census measured about this function, appended to the first question."""
-    first = model.ask_json(contract_question(chunk) + (f"\n\n{hint}" if hint else ""))
+    assertion-gap census measured about this function, appended to the first question;
+    `lessons` is the project's rules from earlier runs (local_lessons.py), appended to both."""
+    first = model.ask_json(contract_question(chunk) + (f"\n\n{hint}" if hint else "") + lessons)
     if not first or str(first.get("verdict")) != "mismatch":
         return None
     mechanism = str(first.get("mechanism") or "").strip()
@@ -213,7 +215,7 @@ def examine(model: Model, chunk: Chunk, hint: str | None = None) -> dict | None:
     line = first.get("line")
     line = int(line) if isinstance(line, (int, float)) and chunk.start <= line <= chunk.end \
         else chunk.start
-    second = model.ask_json(classify_question(chunk, mechanism), max_tokens=600)
+    second = model.ask_json(classify_question(chunk, mechanism) + lessons, max_tokens=600)
     if not second or second.get("is_real") is not True:
         return None
     severity = str(second.get("severity") or "Minor")

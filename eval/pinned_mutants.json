@@ -2675,8 +2675,8 @@
  {
   "label": "0.91.1 local 2: the census hint never reaches the reader",
   "path": "src/verdict_mcp/local_questions.py",
-  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\"))\n",
-  "new": "    first = model.ask_json(contract_question(chunk))\n"
+  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\") + lessons)\n",
+  "new": "    first = model.ask_json(contract_question(chunk) + lessons)\n"
  },
  {
   "label": "0.91.1 gaps 7: a set that fails on the clean tree is not retried test by test",
@@ -4687,5 +4687,35 @@
   "path": "src/verdict_mcp/local_candidates.py",
   "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
   "new": "    return not _TEST_NAME.search(str(rel)) and any(\n"
+ },
+ {
+  "label": "0.96.4 lessons 1: the oldest rules go first and the newest are cut",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "    for rule in reversed(found):\n",
+  "new": "    for rule in found:\n"
+ },
+ {
+  "label": "0.96.4 lessons 2: a run never hands the rules to the questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "set_aside=set_aside, lessons=lessons.block())",
+  "new": "set_aside=set_aside)"
+ },
+ {
+  "label": "0.96.4 lessons 3: a lessons file that cannot be read is taken for no file",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        return Lessons(\"unreadable\", detail=f\"{type(exc).__name__}: {exc}\"[:200])\n",
+  "new": "        return Lessons(\"none\")\n"
+ },
+ {
+  "label": "0.96.4 lessons 4: the claim's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_questions.py",
+  "old": "classify_question(chunk, mechanism) + lessons,",
+  "new": "classify_question(chunk, mechanism),"
+ },
+ {
+  "label": "0.96.4 lessons 5: the probe's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_probes.py",
+  "old": "function=chunk.name) + lessons, max_tokens=800)",
+  "new": "function=chunk.name), max_tokens=800)"
  }
 ]

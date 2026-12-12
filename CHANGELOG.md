@@ -9,6 +9,23 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.4 · "the local tier reads the project's lessons"
+
+Not released. The manifests still say 0.96.3; the release sets this section's version and
+date.
+
+- **The local tier reads the project's lessons.** The agent reads `<qa-root>/lessons.md`
+  before it judges (agents/verdict.md §6), and `verdict-local` never opened it. Each entry
+  there is a judgment a later run overturned. So a correction written after a miss reached
+  neither the nightly nor a gate run on this engine, and the same miss could come back every
+  night.
+  - The rules (`Rule:` and `**Rule for future runs:**` lines) are read newest first, inside
+    1,200 characters, and no one rule takes more than 320. They end the code's, the claim's
+    and the probe's questions as "Lessons from earlier runs on this project". The judge that
+    settles a proof never sees them: it is shown only the rule the file states.
+  - No file, no section: the questions are what they were, byte for byte. A file that cannot
+    be read is said in the run's output and in `not_tested`, never taken for an empty one.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open

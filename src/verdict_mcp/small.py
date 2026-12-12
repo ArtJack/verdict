@@ -123,6 +123,7 @@ try:
                                 resolve_range, set_aside_text, written_verdict)
     from .local_refuted import Refuter
     from .local_owner_summary import owner_summary
+    from .local_lessons import read_lessons
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -169,6 +170,7 @@ except ImportError:  # executed as a bare script
                                resolve_range, set_aside_text, written_verdict)
     from local_refuted import Refuter
     from local_owner_summary import owner_summary
+    from local_lessons import read_lessons
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -286,6 +288,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     print(f"verdict-local: {len(files)} file(s) to read, model {model.name}"
           + (f", proving with {python}" if prove else f", {disabled}"), file=sys.stderr)
+    lessons = read_lessons(qa_root)                    # the project's rules from earlier runs
+    lessons.announce()
     prefix = str(facts.get("next_finding_id") or "F-1").rsplit("-", 1)[0]
     number = int(str(facts.get("next_finding_id") or "F-1").rsplit("-", 1)[1] or 1)
 
@@ -432,7 +436,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                                                 probes=probe_ledger, gaps=gap_functions(facts),
                                                 asked=asked_functions, focus=focus_names(facts),
                                                 refute=Refuter(repo, facts.get("gates")).check,
-                                                set_aside=set_aside)
+                                                set_aside=set_aside, lessons=lessons.block())
     # Beside `last_run`, not inside its `local` block: that block is copied into a
     # `usage.jsonl` row every run, and the ledger is a record, not a bill.
     facts["probes"] = probe_ledger
@@ -559,6 +563,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                                   disabled=disabled, unread_survivors=unread)
     if braced_read:
         not_tested.append(READ_NOT_RUN)
+    not_tested.extend(lessons.not_tested())
     if ranged and (kinds := languages.unread_summary(changed)):
         # Named by kind, so a range that changed styles and copy beside its code says what of it
         # no question looked at: a stylesheet is not program source, and nothing here reads one.

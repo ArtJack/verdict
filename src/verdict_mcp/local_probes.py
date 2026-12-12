@@ -395,7 +395,7 @@ def run_probe(python: str, root: Path, module: str, expression: str,
 
 
 def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
-                   python: str) -> dict | None:
+                   python: str, lessons: str = "") -> dict | None:
     """Flip the suspected line in a scratch copy and watch the value follow.
 
     Four outcomes, all of them useful: the value does not move (`disproven` — the claim is
@@ -420,9 +420,11 @@ def counterfactual(model: Model, repo: Path, chunk: Chunk, claim: dict,
     root_rel, module = probe_root(repo, chunk.path)
     if not module:
         return refused(f"{chunk.path} is not importable from the repository root")
+    # `lessons`: the project's rules from earlier runs. The judge below never sees them: it is
+    # shown only the rule the file states (local_oracle.py).
     answer = model.ask_json(PROBE_Q.format(path=chunk.path, source=chunk.numbered(),
                                            mechanism=claim["mechanism"], module=module,
-                                           function=chunk.name), max_tokens=800)
+                                           function=chunk.name) + lessons, max_tokens=800)
     if not answer:
         return refused("the model did not answer with JSON")
     expression = str(answer.get("expression") or "").strip()
