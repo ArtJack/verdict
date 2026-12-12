@@ -92,6 +92,23 @@ date.
     reading goes: the claim's question, then the build's refutation, then a Minor hypothesis
     or a lead. The claim's question now sees what the first one saw: both functions for a
     sibling, and for a caller the callee's new outcome and the lines that say so.
+- **Measured on the 2026-12-11 ranges, with the local model (`chat-120b`, which takes no
+  temperature, so each run is one sample).** Before this release neither money-path defect was
+  found: in 1 run on one range and 3 on the other.
+  - The exclusion-list gap was found in each of the 4 runs made from the ranking on, 1 of them
+    with the project's lessons. Before the ranking that pair was the 16th of 178 related
+    questions, and a run asks 12. The last change leaves this range's questions as they were:
+    none of its callers uses `or`.
+  - The stale row was found in 2 of 3 runs at the last change, and in 1 of 3 before it. With
+    the project's lessons it was found in 1 of 3, and the caller question alone, asked 6 times
+    each way, found it 0 and 2 times: on this question the lessons turned the model towards
+    "handles".
+  - On Verdict's own range no finding or lead cited `eval/fixtures/`; the run before this
+    release left 2 leads there, and the 2026-12-11 gate 8 of its 11 findings. On a third range
+    the off-by-one filed twice on 2026-12-11 was filed once, but that run read the line once:
+    the fold is shown by its test.
+  - The answer key (`eval/run_eval.py --engine local`, three runs) scored 7 of 9 each time,
+    before and after, with no false green.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
