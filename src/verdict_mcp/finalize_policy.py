@@ -10,14 +10,16 @@ import sys
 from pathlib import Path
 
 try:
-    from .finalize_unstarted import block_unstarted
+    from .finalize_if_green import hold_if_green
+    from .finalize_unstarted import after, block_unstarted
     from .hygiene import is_hygiene
     from .profile import RISK_CLASSES
     from .state import is_open
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from finalize_unstarted import block_unstarted
+    from finalize_if_green import hold_if_green
+    from finalize_unstarted import after, block_unstarted
     from hygiene import is_hygiene
     from profile import RISK_CLASSES
     from state import is_open
@@ -90,7 +92,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        (`fix_breaks_tests` > 0) is marked `contract_dispute`, capped at Major, taken out of
        the release blockers, and a question is parked for the maintainer: the tests are
        evidence of intent, and a documented-versus-tested disagreement is theirs to settle.
-       If the judgment's `fail` rested on it alone, the verdict becomes `pass with risks`.
+       If the judgment's `fail` rested on it alone, the verdict becomes `pass with risks`; never
+       over a gate that went red, which is a cause of its own (VERDICT-F-95).
        Inside a money or security gate's own range the money rule keeps precedence: a defect
        the change made is judged as the change, not as the project's contract. On
        2026-10-17 django-oscar's baseline said `fail` on a Critical that 22 green tests
@@ -99,6 +102,10 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     4. **A gate that never started blocks a green verdict** (`finalize_unstarted.py`): a
        `pass` or `pass with risks` over a gate the environment kept from running is
        `blocked`. Last, so a `fail` the money rule raised stands.
+
+    Between rules 2 and 4 the money rule also reads the verdict a red-gates `fail` recorded for
+    green gates (`finalize_if_green.py`, VERDICT-F-94). A rule that sets the verdict over one
+    that set it first keeps that one's record under `after` (VERDICT-F-91).
     """
     models = {str(m): int(n) for m, n in ((bill or {}).get("models") or {}).items() if m}
     if len(models) > 1:
@@ -112,6 +119,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
     notes.extend(_money_rule(state, risk_class, in_change, judgment))
+    notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,
+                                                                None)))
     notes.extend(block_unstarted(state, _overruled(state, judgment)))
     return notes
 
@@ -148,7 +157,8 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
     state["verdict"] = "fail"
     state["verdict_rule"] = {"rule": f"risk_class {risk_class}: a proven defect the change made "
                                      "blocks",
-                             **overruled, "raised_by": [str(f.get("id")) for f in proven]}
+                             **overruled, "raised_by": [str(f.get("id")) for f in proven],
+                             **after(state)}
     return [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
             f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
 
@@ -198,6 +208,12 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
     still = [f for f in state.get("findings") or []
              if is_open(f) and not is_hygiene(f)
              and str(f.get("severity") or "") in ("Blocker", "Critical")]
+    # A red gate names no blocker and no finding, and it is a cause of its own (VERDICT-F-95).
+    red = sorted(name for name, g in (state.get("gates") or {}).items()
+                 if isinstance(g, dict) and g.get("result") == "fail")
+    if was == "fail" and red:
+        return [f"contract dispute: {', '.join(ids)} capped at {_SEVERITY_CAP} and taken out of "
+                f"the blockers; the verdict stays 'fail': gate {', '.join(red)} went red"]
     if was == "fail" and not blockers and not still:
         state["verdict"] = "pass with risks"
         state["verdict_rule"] = {"rule": "contract dispute", **overruled, "capped": ids}

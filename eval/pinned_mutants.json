@@ -4639,5 +4639,47 @@
   "path": "src/verdict_mcp/runner_sweep.py",
   "old": "    if gates and not any(runner_counts(g) for g in gates.values()):\n",
   "new": "    if gates and not any(g.get(\"counts\") for g in gates.values()):\n"
+ },
+ {
+  "label": "never wrong 12 (F-95): a contract dispute lowers a fail over a gate that went red",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if was == \"fail\" and red:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 13 (F-94): the money rule never reads a red night's green verdict (call site)",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,\n                                                                None)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 14 (F-94): a green verdict the money rule fails stays in the record",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    kept = {k: v for k, v in local.items() if k != \"verdict_if_green\"}\n",
+  "new": "    kept = dict(local)\n"
+ },
+ {
+  "label": "never wrong 15 (F-94): the defect that holds a red night's fail joins no blocker",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    state[\"release_blockers\"] = green[\"release_blockers\"]\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 16 (F-91): the money rule forgets the rule that set the verdict before it",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "\"raised_by\": [str(f.get(\"id\")) for f in proven],\n                             **after(state)}",
+  "new": "\"raised_by\": [str(f.get(\"id\")) for f in proven]}"
+ },
+ {
+  "label": "never wrong 17 (F-91): the report blames the hygiene scan for the contract dispute's verdict",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if after:\n        return f\"{_said(after)}",
+  "new": "    if False:\n        return f\"{_said(after)}"
+ },
+ {
+  "label": "never wrong 18 (F-91): the report names no finding the contract dispute capped",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if rule.get(\"capped\"):\n",
+  "new": "    if False:\n"
  }
 ]

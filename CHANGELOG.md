@@ -39,6 +39,25 @@ Not in a release yet. The release commit moves these under the version's own hea
     the local tier, the sweep or the validator.
   - A pytest summary is read off the run's last summary line. A line with errors alone is
     pytest's only when it ends on pytest's time (`2 errors in 0.31s`).
+- **A `fail` is never lowered past red gates or lifted past the money rule, and the report says
+  which rule set it (VERDICT-F-95, F-94, F-91).**
+  - The contract dispute rule lowered a `fail` to `pass with risks` whenever nothing else
+    blocked. A red suite names no blocker, so a suite with failing tests could end
+    `pass with risks`. The rule still caps the disputed finding, but a `fail` over a gate that
+    went red now stays (F-95).
+  - A red night records the verdict it would have had with green gates
+    (`last_run.local.verdict_if_green`), and the next green night starts from it. That verdict
+    was counted before the money rule ran, and over a `fail` the rule does not run at all. So
+    under `risk_class: money` a proven defect the change made, landing on a red night, was
+    lifted away the night after. Finalize now runs the money rule on that verdict too. If the
+    rule fails it, the green verdict goes (`held_if_green` says which and why), the defect joins
+    the release blockers, and the next night starts from the `fail` (F-94).
+  - When the contract dispute rule lowered a judged `fail` and the money rule raised it back,
+    the record kept only the money rule, and the report said the hygiene scan had capped the
+    verdict. The scan had filed nothing. A rule that sets the verdict over another now keeps
+    the other's record under `verdict_rule.after`, and the report names both rules. The
+    contract dispute rule, alone, names the findings it capped; before, its line ended on an
+    empty reason (F-91).
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

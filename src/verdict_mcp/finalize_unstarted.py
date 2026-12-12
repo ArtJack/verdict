@@ -22,6 +22,15 @@ from __future__ import annotations
 RULE = "a gate that never started"
 
 
+def after(state: dict) -> dict:
+    """`{"after": <the rule that set the verdict first>}`, or {} when none did: a rule that sets
+    the verdict over another keeps the other's record. Before, the money rule replaced the
+    contract dispute's, and the report blamed the hygiene scan for the verdict the dispute had
+    lowered (VERDICT-F-91)."""
+    earlier = state.get("verdict_rule")
+    return {"after": earlier} if isinstance(earlier, dict) else {}
+
+
 def never_started(state: dict) -> list[tuple[str, str]]:
     """`(name, why)` for every gate in the state that could not start."""
     gates = state.get("gates") if isinstance(state.get("gates"), dict) else {}
@@ -40,5 +49,5 @@ def block_unstarted(state: dict, overruled: dict) -> list[str]:
     reason = ("; ".join(f"gate {name} never started: {why}" for name, why in idle)
               + f" — nothing {'it checks' if len(idle) == 1 else 'they check'} was measured")
     state["verdict"] = "blocked"
-    state["verdict_rule"] = {"rule": RULE, **overruled, "reason": reason}
+    state["verdict_rule"] = {"rule": RULE, **overruled, "reason": reason, **after(state)}
     return [f"verdict lowered from {was!r} to 'blocked': {reason}"]
