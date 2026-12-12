@@ -4681,5 +4681,59 @@
   "path": "src/verdict_mcp/report_rule.py",
   "old": "    if rule.get(\"capped\"):\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 19 (SB-F1): the local tier never reads a stuck fail's history (call site)",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        prior_verdict = lifted[\"verdict\"] or prior_verdict\n",
+  "new": "        prior_verdict = prior_verdict\n"
+ },
+ {
+  "label": "never wrong 20 (SB-F1): an unchanged night repeats a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_recheck.py",
+  "old": "    return changes(recorded, fresh) or ([due] if due else []), detail\n",
+  "new": "    return changes(recorded, fresh), detail\n"
+ },
+ {
+  "label": "never wrong 21 (SB-F1): a sweep carries a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if due:\n        why.append(due)\n",
+  "new": "    if False:\n        why.append(due)\n"
+ },
+ {
+  "label": "never wrong 22 (SB-F1): a fail whose first run counted no failing test is read as red gates",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and isinstance(failed, int) and failed > 0\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 23 (SB-F1): a fail a model judged is lifted from the history",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if not (str(first.get(\"model\") or \"\").startswith(LOCAL) and local_rows\n",
+  "new": "    if not (True\n"
+ },
+ {
+  "label": "never wrong 24 (SB-F1): a fail with a Blocker open on its history is lifted",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and not any(_blockers_open(r) for r in streak)\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 25 (SB-F1): a lift goes above pass with risks",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    return {\"verdict\": \"pass with risks\" if was == \"pass\" else was,\n",
+  "new": "    return {\"verdict\": was,\n"
+ },
+ {
+  "label": "never wrong 26 (SB-F1): the money rule never reads the runs a lift steps over",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class:\n        in_change = change_lines(repo, found[\"range\"])\n",
+  "new": "    if False:\n        in_change = change_lines(repo, found[\"range\"])\n"
+ },
+ {
+  "label": "never wrong 27 (SB-F1): the defect that holds a lift joins no blocker",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                       + list((lifted or {}).get(\"held\") or []))\n",
+  "new": "                       )\n"
  }
 ]

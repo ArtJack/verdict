@@ -110,6 +110,7 @@ try:
     from .local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
                                 local_verdict, standing_verdict, unexercised_diff,
                                 verdict_for as verdict_for)
+    from .standing_lift import lift_standing
     from .local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                               NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
     from .local_budget import Budget, MAX_FUNCTIONS
@@ -157,6 +158,7 @@ except ImportError:  # executed as a bare script
     from local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
                                local_verdict, standing_verdict, unexercised_diff,
                                verdict_for as verdict_for)
+    from standing_lift import lift_standing
     from local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                              NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
     from local_budget import Budget, MAX_FUNCTIONS
@@ -513,6 +515,11 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     # means "baseline", which would hand this run the freedom a baseline has. A `fail` that
     # red gates alone made stands at what it was without them (`standing_verdict`).
     prior_verdict = standing_verdict(previous)
+    # A `fail` red gates alone made before the record could say so: its history says (SB-F1).
+    lifted = lift_standing(previous, qa_root, repo, config) if prior_verdict == "fail" else None
+    if lifted:
+        print(f"verdict-local: {lifted['note']}", file=sys.stderr)
+        prior_verdict = lifted["verdict"] or prior_verdict
     braced_read = examined > 0 and any(languages.language_of(rel) not in (None, "python")
                                        for rel in files)
     gates_red = gate_failed(facts)
@@ -530,7 +537,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     blockers = _unique([b for b in (previous or {}).get("release_blockers") or []
                         if not any(str(b).startswith(fid) for fid in resolved_ids)]
-                       + [f["id"] for f in filed if f.get("severity") == "Blocker"])
+                       + [f["id"] for f in filed if f.get("severity") == "Blocker"]
+                       + list((lifted or {}).get("held") or []))
     # Deduplicated, and this run's lines first: a nightly that appends its own
     # focus to the previous run's forever ends up with a list nobody reads, which
     # is the same as having none.
@@ -614,6 +622,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                       "same gates pass again."
                       + (" " + CARRIED_BLOCKED[0].upper() + CARRIED_BLOCKED[1:] + "."
                          if carried_blocked else "")
+                      + (" " + lifted["note"] if lifted else "")
                       + site_notes + closed_text(closed) + leads_text(leads)
                       + set_aside_text(set_aside)),
             **({"summary": summary} if summary else {}),
@@ -642,6 +651,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "functions_read": examined, "functions_skipped": budget.skipped,
         "seconds": round(budget.elapsed_s(), 1),
         **({"verdict_if_green": if_green} if if_green in LIFTABLE else {}),
+        **({"lifted": lifted["record"]} if lifted and lifted.get("record") else {}),
     }
     if owed:
         facts["needs_claude"] = owed

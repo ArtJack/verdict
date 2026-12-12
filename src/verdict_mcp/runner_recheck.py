@@ -20,10 +20,12 @@ from pathlib import Path
 try:
     from .gate_outcome import changes, describe
     from .runner_sweep import _harness
+    from .standing_lift import lift_due
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from gate_outcome import changes, describe
     from runner_sweep import _harness
+    from standing_lift import lift_due
 
 
 def recheck(repo, qa_root) -> tuple[list[str] | None, str]:
@@ -51,7 +53,10 @@ def recheck(repo, qa_root) -> tuple[list[str] | None, str]:
     if unrun:
         detail += (f" · not run again: {', '.join(unrun)} (the record has it and the profile "
                    "does not name it)")
-    return changes(recorded, fresh), detail
+    # Ended as recorded, and still news: a `fail` red gates alone made, which the record could
+    # not say, is not repeated over gates that pass (standing_lift.py, SB-F1).
+    due = lift_due(state, qa_root, fresh)
+    return changes(recorded, fresh) or ([due] if due else []), detail
 
 
 def settle(repo, qa_root, run_number) -> tuple[bool, str]:

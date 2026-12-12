@@ -58,6 +58,23 @@ Not in a release yet. The release commit moves these under the version's own hea
     the other's record under `verdict_rule.after`, and the report names both rules. The
     contract dispute rule, alone, names the findings it capped; before, its line ended on an
     empty reason (F-91).
+- **A `fail` red gates alone made before the record could say so now lifts (SB-F1).** Since
+  2026-12-09 a red night records what it would have said with green gates. A record written
+  before that had no such marker, and its `fail` stayed for good: a local night kept it, a sweep
+  carried it, and a night on an unchanged head repeated it over green gates. One nightly record
+  needed a paid re-baseline twice for this, and was stuck again the night after.
+  - The local tier now reads the run history (`runs.jsonl`). A local run with failing tests
+    turned the record red after a `pass`, `pass with risks` or `blocked`; only local runs and
+    sweeps followed; no release blocker and no open Blocker stands. Then the next local run
+    starts from that verdict, never above `pass with risks`, says so, and records
+    `last_run.local.lifted`. Its own gates still decide.
+  - A run a model judged, a Blocker on any row since, or a red run that counted no failing test
+    keeps the `fail`.
+  - Under `risk_class: money` or `security` the money rule first reads the runs the lift steps
+    over, which no red night ran. A proven defect they made holds the `fail` and joins the
+    release blockers.
+  - A night on an unchanged head counts such a record as news, and a sweep does not carry it,
+    so the local tier gets to run.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
