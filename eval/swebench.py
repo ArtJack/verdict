@@ -1611,13 +1611,19 @@ def cmd_run(args) -> int:
     return 0
 
 
-def rewrite_result(row: dict) -> None:
+def rewrite_result(row: dict, path: Path | None = None) -> None:
     """Replace the instance's row in the ledger (the rescore path)."""
-    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()
+    ledger = path or RESULTS
+    rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()
             if line.strip()]
     out = [r for r in rows if r.get("instance_id") != row["instance_id"]] + [row]
-    RESULTS.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in out),
-                       encoding="utf-8")
+    ledger.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in out),
+                      encoding="utf-8")
+
+
+def archived_qa(row: dict, iid: str) -> Path:
+    """The QA root a ledger row's run was archived with, or the default archive's."""
+    return Path(row.get("archive") or CACHE / "runs" / iid) / "qa"
 
 
 def cmd_rescore(args) -> int:
@@ -1632,7 +1638,7 @@ def cmd_rescore(args) -> int:
         if row is None or inst is None:
             print(f"  {iid}: no result row or not in the set — skipped", file=sys.stderr)
             continue
-        qa = Path(row.get("archive") or CACHE / "runs" / iid) / "qa"
+        qa = archived_qa(row, iid)
         if not qa.is_dir():
             print(f"  {iid}: no archived QA root — skipped", file=sys.stderr)
             continue
