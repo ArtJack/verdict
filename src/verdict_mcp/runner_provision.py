@@ -64,7 +64,7 @@ def plugin_root(explicit=None):
 # fresh worktrees in the repository's git directory and box the project's code themselves
 # (`sandbox.py`), which macOS will not do from inside another sandbox. So they run outside the
 # tester's, by name. A redirect, a `cd` or a `$(…)` keeps a call inside; the harness then finds
-# itself nested and leans on the outer box (`sandbox.nested`).
+# itself nested and leans on the outer box (`sandbox.nested`), where it cannot add a worktree.
 HARNESS_COMMANDS = ("verdict-facts", "verdict-finalize", "verdict-gate", "verdict-validate",
                     "verdict-replay")
 
@@ -85,6 +85,12 @@ def tester_sandbox(repo: Path, qa_root: Path, env: dict, mode: str) -> list:
 
     `failIfUnavailable` only under `sandbox: required`. Elsewhere a machine with no sandbox
     runs the tester as before, and the facts say what boxed the project's code.
+
+    The repository's git directory is not the tester's to write (`denyWrite`, which outranks
+    every allowance). Until 2026-12-12 it was in `allowWrite`, so a `conftest.py` the tester's
+    pytest ran could plant a hook or a `core.fsmonitor` line that runs outside every box on the
+    owner's next git command. In a worktree run that directory is the main checkout's, outside
+    the working directory, where Claude Code's own guard on `.git/hooks` does not reach.
     """
     if mode == "off":
         return []
@@ -92,12 +98,12 @@ def tester_sandbox(repo: Path, qa_root: Path, env: dict, mode: str) -> list:
     def real(path) -> str:
         return os.path.realpath(str(path))
 
-    writable = {real(qa_root)}
+    writable, unwritable = {real(qa_root)}, {real(Path(repo) / ".git")}
     common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"],
                             capture_output=True, text=True, env=git_env())
     if common.returncode == 0 and common.stdout.strip():
         git_dir = Path(common.stdout.strip())
-        writable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))
+        unwritable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))
     deny_read = ["~/" + p for p in sandbox.SECRET_PATHS] + env_files()
     if env.get("CLAUDE_CONFIG_DIR"):
         deny_read.append(real(Path(env["CLAUDE_CONFIG_DIR"]).expanduser()))
@@ -109,8 +115,8 @@ def tester_sandbox(repo: Path, qa_root: Path, env: dict, mode: str) -> list:
         "autoAllowBashIfSandboxed": True,
         "excludedCommands": [*HARNESS_COMMANDS, *(f"{c} *" for c in HARNESS_COMMANDS)],
         "network": {"strictAllowlist": True, "allowedDomains": []},
-        "filesystem": {"allowWrite": sorted(writable), "denyRead": deny_read,
-                       "allowRead": [real(qa_root)]},
+        "filesystem": {"allowWrite": sorted(writable), "denyWrite": sorted(unwritable),
+                       "denyRead": deny_read, "allowRead": [real(qa_root)]},
         "credentials": {"envVars": [{"name": n, "mode": "deny"} for n in hidden]},
     }}
     env[sandbox.OUTER_ENV] = "claude-code"   # a harness nested in this box knows it is ours

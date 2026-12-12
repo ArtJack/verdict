@@ -44,6 +44,15 @@ validator couldn't inspect". The limit is most likely 256 KiB.
   - Not measured, and expected to fail inside: a suite that starts a browser or another
     program that needs a system service, and TLS checked by the system's trust store on a
     network gate, as Go's is.
+- **The tester's sandbox cannot write the repository's git directory (audit, 2026-12-10).**
+  `verdict-run` put it in Claude Code's `allowWrite`. A `conftest.py` the tester's pytest ran
+  could then plant a hook or a `core.fsmonitor` line, which runs outside every box on the
+  owner's next git command. In a worktree run that directory is the main checkout's, outside
+  the working directory, where Claude Code's own guard on `.git/hooks` does not reach.
+  - It is now in `denyWrite`, which outranks every allowance, with the checkout's own `.git`.
+  - Checked against Claude Code 2.1.332's settings schema, not in a session.
+  - A harness command the tester runs in a shape Claude Code does not exclude (after a `cd`,
+    inside a `$(…)`) runs inside that sandbox and can no longer add a worktree there.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

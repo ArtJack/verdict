@@ -34,7 +34,9 @@ tester's own Bash in Claude Code's sandbox:
 - no network: the allowlist is strict, because in bypass mode an unlisted host otherwise goes
   through;
 - every variable that looks like a credential denied;
-- writes kept to the checkout, the QA root and the repository's git directory.
+- writes kept to the checkout and the QA root, never the repository's git directory (in a
+  worktree run, the main checkout's): a hook planted there would run outside every box on
+  the owner's next git command.
 
 Before 0.94.0 a stranger's `conftest.py` ran with whatever the caller held: the API key under
 `verdict-paid`, the network, `~/.ssh`.

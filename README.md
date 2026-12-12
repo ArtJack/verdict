@@ -693,7 +693,8 @@ From 0.94.0 that OS boundary is in place in two places.
   - no reads of the owner's credential stores;
   - an environment built from an allowlist.
 - **The tester's Bash under `verdict-run`**, which runs inside Claude Code's own sandbox
-  (strict network allowlist, credential-like variables denied).
+  (strict network allowlist, credential-like variables denied, no writes to the repository's
+  git directory).
 
 `verdict-run --sandbox required` is the setting for a repository you do not trust. The
 project's code then runs only inside a box, and a profile the repository ships cannot loosen
