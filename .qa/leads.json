@@ -3,52 +3,76 @@
  "model": "chat-120b",
  "leads": [
   {
-   "path": "src/verdict_mcp/runner.py",
-   "line": 513,
-   "function": "launch",
-   "title": "Zero call limit ignored in launch() due to falsy `or` check",
+   "path": "hooks/bash_scope_formatters.py",
+   "line": 110,
+   "function": "_python_module",
+   "title": "Permissive '-*m' detection misidentifies non -m options as module flag",
    "severity": "Major",
    "why": "the model did not answer with JSON"
   },
   {
-   "path": "src/verdict_mcp/runner_bill.py",
+   "path": "hooks/bash_scope_formatters.py",
+   "line": 204,
+   "function": "_check_formatter",
+   "title": "Operand filtering assumes strings, causing AttributeError on Path objects",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "hooks/bash_scope_lex.py",
+   "line": 130,
+   "function": "_mask_quoted",
+   "title": "Unterminated heredoc not marked as unbalanced, balanced flag remains true",
+   "severity": "Critical",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "hooks/bash_scope_trail.py",
+   "line": 33,
+   "function": "_cd_target",
+   "title": "_cd_target returns None for bare `cd` instead of resolving to HOME directory",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "hooks/bash_scope_trail.py",
+   "line": 162,
+   "function": "_assign",
+   "title": "Export handling bypasses assignment\u2011only check, recording variables when a command follows",
+   "severity": "Major",
+   "why": "probe failed on the original: ModuleNotFoundError: No module named 'bash_scope_lex'"
+  },
+  {
+   "path": "hooks/bash_scope_trail.py",
+   "line": 180,
+   "function": "_step",
+   "title": "popd with arguments incorrectly treated as a stack pop, breaking directory tracking",
+   "severity": "Major",
+   "why": "the model did not answer with JSON"
+  },
+  {
+   "path": "tests/test_anchors.py",
    "line": 81,
-   "function": "_unknown_row",
-   "title": "Comparison uses '>' instead of '<' causing later runs to be selected as 'above' the given run",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "function": "test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing",
+   "title": "test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing may assert something incidental: asserts that the error reason contains the exact phrase \"beyond the end\", which is an inciden",
+   "severity": "Minor",
+   "why": "an opinion about a passing test"
   },
   {
-   "path": "hooks/report_open_findings.py",
-   "line": 82,
-   "function": "_has_tests",
-   "title": "UnicodeDecodeError propagates from pyproject.toml read, breaking cheap test detection",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "path": "tests/test_anchors.py",
+   "line": 126,
+   "function": "test_the_ids_still_open_can_carry_are_named_when_facts_end",
+   "title": "test_the_ids_still_open_can_carry_are_named_when_facts_end may assert something incidental: asserts an exact error message string (including specific wording and ID order), which can break on harmless",
+   "severity": "Minor",
+   "why": "an opinion about a passing test"
   },
   {
-   "path": "hooks/report_open_findings.py",
-   "line": 296,
-   "function": "_say_json",
-   "title": "Swallowed stdout reconfigure errors can cause UnicodeEncodeError, breaking UTF\u20118 JSON guarantee",
-   "severity": "Major",
-   "why": "the model did not answer with JSON"
-  },
-  {
-   "path": "src/verdict_mcp/finalize_carry.py",
-   "line": 95,
-   "function": "_apply_replay",
-   "title": "Missing early return for absent isolated flag causes non\u2011silence handling",
-   "severity": "Major",
-   "why": "the proof budget was spent"
-  },
-  {
-   "path": "src/verdict_mcp/finalize_carry.py",
-   "line": 292,
-   "function": "_fold_accepted",
-   "title": "Falsy ID (e.g., 0) is treated as missing in ledger lookup",
-   "severity": "Major",
-   "why": "the proof budget was spent"
+   "path": "tests/test_anchors.py",
+   "line": 152,
+   "function": "test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
+   "title": "test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried may assert something incidental: It asserts exact wording and ordering in the output string (\"25 open finding(s)\" and \"P-F-20 a",
+   "severity": "Minor",
+   "why": "an opinion about a passing test"
   }
  ]
 }
