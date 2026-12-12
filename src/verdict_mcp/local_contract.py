@@ -95,6 +95,7 @@ def _annotated_none(node) -> bool:
 
 _STRENGTH = {"docstring": 3, "never": 3, "annotation": 3, "changed": 1}
 GUARD_MAX = 160                 # the condition, cut to one short line
+GUARDED = "it does so when"     # how a why says the condition; the caller question reads it
 
 
 def _guard(node, line: int, kind: str) -> str:
@@ -117,7 +118,7 @@ def _guard(node, line: int, kind: str) -> str:
         return ""
     said = " ".join(best[1].split())
     said = said if len(said) <= GUARD_MAX else said[:GUARD_MAX - 1] + "…"
-    return f"; it does so when `{said}`"
+    return f"; {GUARDED} `{said}`"
 
 
 def new_ways_out(head, base_node, changed: set) -> tuple:

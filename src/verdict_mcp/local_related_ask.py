@@ -19,11 +19,13 @@ try:
     from .local_findings import settle
     from .local_questions import claimed, finding_of
     from .local_lessons import fitting
+    from .local_contract import GUARDED
 except ImportError:  # executed as a bare script
     from local_chunks import MAX_SOURCE_LINES, Chunk
     from local_findings import settle
     from local_questions import claimed, finding_of
     from local_lessons import fitting
+    from local_contract import GUARDED
 
 SIBLING_Q = """You are a software tester comparing two functions that enforce the same rule. Both \
 check it through: {shared}.
@@ -73,7 +75,22 @@ USES = {
 }
 
 
+# A new way out the code takes under a condition: whether a caller can reach it is a question of
+# the values its own call passes. Asked of three callers whose argument the condition never
+# meets, the claim fell from 29 of 60 trials to 0 of 60; a caller whose argument can meet it was
+# still claimed 20 times in 20 (2026-12-12).
+CONDITION = ("It does so only when that condition holds: first read whether the values this call "
+             "passes can meet it. A call that can never meet it is not affected by the change.\n")
+
+
 def uses_text(r) -> str:
+    """What the harness measured about the caller's line, and the condition its callee's new way
+    out is taken under, said in the question and beside the claim."""
+    said = _used(r)
+    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said
+
+
+def _used(r) -> str:
     if r.uses == "or" and r.outcome.startswith("return "):
         # A fact only of a line the range left alone: a fallback added beside the new outcome
         # was written knowing it.
