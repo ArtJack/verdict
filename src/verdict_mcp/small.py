@@ -492,7 +492,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                    else without_seeded(skip_scan_files(repo, qa_root), seeded)[0][:limit])
     suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None
     examined += brittle_findings(model, repo, suite_files, mint, findings_dir, filed, budget,
-                                 leads=leads, lines=suite_lines)
+                                 leads=leads, lines=suite_lines, lessons=lessons)
 
     # 4. The quarantine, re-measured rather than expired by the calendar.
     carried_quarantine, released, quarantine_notes = requarantine(

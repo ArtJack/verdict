@@ -1102,5 +1102,17 @@
   "path": "src/verdict_mcp/local_suite.py",
   "old": "        if name == \"suite\":\n",
   "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 lessons 1: the brittle-test question is asked without the lessons",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered())\n                                    + fitting(lessons, chunk), max_tokens=600)\n",
+  "new": "            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered()),\n                                    max_tokens=600)\n"
+ },
+ {
+  "label": "0.96.4 lessons 2: the run keeps its lessons from the brittle-test question",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                                 leads=leads, lines=suite_lines, lessons=lessons)\n",
+  "new": "                                 leads=leads, lines=suite_lines)\n"
  }
 ]

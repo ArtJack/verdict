@@ -412,6 +412,10 @@ ships them moves them under its own heading.
   ran no probe, so no reading could be proven; a rerun repeated the sync. The probe's
   interpreter and the rerun now come from the gate named `suite`, else the first that
   writes a report, else the first. Pinned as `0.96.4 suite gate 1`–`3`.
+- **The question about a passing test is handed the lessons too.** It was the one question
+  the local tier asked without them. On two runs it called four assertions incidental in a
+  file a rule names, each the rule its test is named for, and the rule could not reach it.
+  Pinned as `0.96.4 lessons 1`–`2`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

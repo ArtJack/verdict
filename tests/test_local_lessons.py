@@ -193,6 +193,31 @@ def test_the_probe_question_carries_the_lessons(tmp_path):
     assert model.asked[0].endswith("LESSONS-BLOCK")
 
 
+
+def test_the_brittle_test_question_is_handed_the_rules_that_name_its_test(tmp_path):
+    """The question about a passing test was the one asked without the lessons. On 2026-12-12
+    it called four assertions incidental, on two runs, in a file whose rule it never saw: each
+    assertion was the rule its test is named for."""
+    from verdict_mcp.local_budget import Budget
+    from verdict_mcp.local_suite import BRITTLE_Q, brittle_findings
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "test_counts.py").write_text(
+        "def test_a_checker_is_not_a_test():\n    assert counted('ruff') == 0\n", encoding="utf-8")
+    qa = qa_with(tmp_path, "Rule: in tests/test_counts.py each asserted count is the rule its "
+                           "test's name states.\n\nRule: `refund_all` is money.\n")
+    asked = {}
+    for name, lessons in (("with", read_lessons(qa)), ("without", "")):
+        model = FakeModel([None])
+        brittle_findings(model, repo, ["tests/test_counts.py"], mint=None,
+                         findings_dir=tmp_path, filed=[], budget=Budget(), lessons=lessons)
+        [asked[name]] = model.asked
+    head = BRITTLE_Q.split("{", 1)[0]
+    assert asked["with"].startswith(head) and HEADING in asked["with"]
+    assert "each asserted count is the rule" in asked["with"]
+    assert "refund_all" not in asked["with"], "a rule naming other code stays out"
+    assert HEADING not in asked["without"] and asked["with"].startswith(asked["without"])
+
 # ── a run ────────────────────────────────────────────────────────────────────
 
 def changed_repo(tmp_path):
@@ -263,6 +288,27 @@ def test_the_sibling_and_caller_questions_are_handed_the_rules_that_name_their_c
         fits = "`mark_paid` must not" if key == CALLER else "`is_excluded` applies"
         assert fits in question and "refund_all" not in question, question[-400:]
 
+
+
+def test_a_run_hands_the_brittle_test_question_its_rules(tmp_path):
+    from verdict_mcp.local_suite import BRITTLE_Q
+    repo = tmp_path / "Counts"
+    (repo / "tests").mkdir(parents=True)
+    git(repo, "init", "-qb", "main")
+    test = repo / "tests" / "test_counts.py"
+    test.write_text("def test_none_counted():\n    assert 0 == 0\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "base")
+    base = git(repo, "rev-parse", "HEAD")
+    test.write_text("def test_none_counted():\n    assert 1 - 1 == 0\n", encoding="utf-8")
+    git(repo, "commit", "-qam", "the change")
+    qa = qa_with(tmp_path, "Rule: in tests/test_counts.py each asserted count is the rule its "
+                           "test's name states.\n")
+    head = BRITTLE_Q.split("{", 1)[0]
+    model = _ByPrompt([(head, {"brittle": False})])
+    assert gate_run(repo, qa, f"{base}..HEAD", model=model) == 0
+    [question] = [p for p in model.prompts if p.startswith(head)]
+    assert "each asserted count is the rule" in question, question[-300:]
 
 def test_a_run_with_no_lessons_asks_what_it_asked_before(tmp_path, capsys):
     repo, sha_range = changed_repo(tmp_path)
