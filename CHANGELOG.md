@@ -55,6 +55,18 @@ ships them moves them under its own heading.
   config file and `GIT_CONFIG_GLOBAL` are refused unless they are `/dev/null`. A config file
   the command points git at another way (`--git-dir`, `GIT_DIR`, `HOME`) is not read, and the
   README says so.
+- **A sed or awk script's own writes are judged, and so are six tools that write by a rule
+  of their own.** The guard read sed and awk only for their in-place option. So `sed -n 'w
+  src/app.py'`, `sed 's/a/b/w src/app.py'`, `awk '{print > "src/app.py"}'` and `awk 'BEGIN {
+  system("rm src/app.py") }'` were allowed. So were `uniq IN OUT`, `openssl … -out FILE`,
+  `sqlite3 DB`, `xattr -w`/`-d`/`-c`, `ex -sc wq FILE`, `ed FILE` and `busybox rm FILE`.
+  Each was one of the eighteen lines the 2026-11-15 probes measured, and the tools on this
+  Mac carry out the ones the tests run. The script is a word on the line, so the guard now
+  reads it. A file it names is judged like a redirection, and a command it runs like any
+  command, from where the tool runs it. A target an awk program computes while it runs is
+  refused. `sed -n '1,5p'`, `awk '{print $1}'`, `awk '{print | "sort"}'` and `sqlite3
+  -readonly` still run, and so do writes into the QA root. A script read from a file (`sed
+  -f`, `awk -f`) is still not read, as the README's limits already said.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

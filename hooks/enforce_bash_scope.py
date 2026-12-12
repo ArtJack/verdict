@@ -67,6 +67,7 @@ from bash_scope_lex import (_HEREDOC, _UNKNOWABLE, _Words, _command_string_flag,
 from bash_scope_gitslots import _environment, setting, slot_commands, toplevel
 from bash_scope_paths import _SCOPE, _anchor, _is_relative, _target_ok
 from bash_scope_pens import _PEN, _PENS, _check_pen, _python_pen
+from bash_scope_scripts import awk_found, sed_found
 from bash_scope_tables import (_COPIERS, _MAX_DEPTH, _MODE_FIRST, _MOVERS, _MUTATORS,
                                _MUTATOR_VALUE_OPTS, _PYTHON, _RUNNERS, _SHELLS, _SHELL_VALUE_FLAGS,
                                _WRAPPERS)
@@ -321,6 +322,18 @@ def _check_git_slots(config, verb, rest, there, depth):
             yield from _nested_shell(what, payload, toplevel(there), depth)
 
 
+def _check_script_text(found, cwd, depth):
+    """The files a sed or awk script on the line writes and the commands it runs
+    (bash_scope_scripts), judged as the writes and the commands they are."""
+    for what, kind, payload in found:
+        if kind == "write":
+            yield what, payload
+        elif kind == "hidden" or depth >= _MAX_DEPTH:
+            yield what, _UNKNOWABLE
+        else:
+            yield from _nested_shell(what, payload, cwd, depth)
+
+
 def _nested_shell(what, payload, cwd, depth):
     """`payload` judged as the script of the shell that the command `what` names starts."""
     saved = dict(_SCOPE)    # a nested shell starts a scope of its own; this line's stays
@@ -472,10 +485,13 @@ def _check_segment(toks, cwd, depth=0):
                 yield "dd of=", t[3:]
     elif head in ("sed", "gsed", "perl"):
         yield from _check_stream_editor(head, args)
+        if head != "perl":
+            yield from _check_script_text(sed_found(head, args), cwd, depth)
     elif head == "git":
         yield from _check_git(args, cwd, depth)
-    elif head in ("awk", "gawk"):
+    elif head in ("awk", "gawk", "mawk", "nawk"):
         yield from _check_awk(args)
+        yield from _check_script_text(awk_found(head, args), cwd, depth)
     elif head in ("tar", "gtar", "bsdtar"):
         # By every name it is installed under. On macOS `/usr/bin/tar` is
         # bsdtar, which cannot `--remove-files` at all, and the GNU tar that

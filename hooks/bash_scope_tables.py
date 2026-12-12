@@ -76,6 +76,9 @@ _WRAPPERS = {
     "chrt": ("TPD", ("--sched-runtime", "--sched-period", "--sched-deadline"), 1),  # PRIORITY
     "taskset": ("", (), 1),                                   # then MASK, or after -c a LIST
     "caffeinate": ("tw", (), 0),
+    # A multi-call binary runs its first operand as the applet: `busybox rm f` is `rm f`.
+    "busybox": ("", (), 0),
+    "toybox": ("", (), 0),
 }
 # Runners that start a program out of the project's own environment: (the
 # sub-commands that run something — () when the runner itself does — then value

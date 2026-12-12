@@ -4675,5 +4675,107 @@
   "path": "hooks/enforce_bash_scope.py",
   "old": "        _SCOPE.clear()\n        _SCOPE.update(saved)\n",
   "new": "        pass\n"
+ },
+ {
+  "label": "scripts 1: sed's w and W commands are not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "            if c in \"wW\":\n                yield \"write\", rest\n",
+  "new": "            if False:\n                yield \"write\", rest\n"
+ },
+ {
+  "label": "scripts 2: sed's s///w flag is not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                elif flag == \"w\":\n",
+  "new": "                elif False:\n"
+ },
+ {
+  "label": "scripts 3: awk's print and printf redirections are not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                found = _print_target(head, t, _statement(tokens, i + 1))\n",
+  "new": "                found = None\n"
+ },
+ {
+  "label": "scripts 4: awk's system() is not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "            elif t == \"system\" and tokens[i + 1:i + 2] == [\"(\"]:\n",
+  "new": "            elif False:\n"
+ },
+ {
+  "label": "scripts 5: a file an awk program names while it runs passes",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                return f\"{head} {word} {s} (a file named while awk runs)\", \"hidden\", None\n",
+  "new": "                return None\n"
+ },
+ {
+  "label": "scripts 6: a command a sed or awk script runs is judged nowhere",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "            yield from _nested_shell(what, payload, cwd, depth)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "scripts 7: the guard never reads a sed script",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if head != \"perl\":\n            yield from _check_script_text(sed_found(head, args), cwd, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "scripts 8: the guard never reads an awk program",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        yield from _check_script_text(awk_found(head, args), cwd, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "tools 1: uniq's output operand is not read",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if len(operands) > 1:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 2: openssl's -out and its kin are not read",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        if word in _OPENSSL_WRITES:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tools 3: sqlite3's database is not a write without -readonly",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if operands and not readonly:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 4: sqlite3's dot commands and file functions pass",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if any(_SQLITE_REACH.search(text) for text in sql + operands[1:]):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 5: xattr -w, -d and -c are reads",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    skip = 2 if \"w\" in letters else 1 if \"d\" in letters else 0 if \"c\" in letters else None\n",
+  "new": "    skip = None\n"
+ },
+ {
+  "label": "tools 6: the file an editor opens is not a write",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        elif not word.startswith(\"-\") and not (family != \"ed\" and word.startswith(\"+\")):\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "tools 7: a command on an editor's line passes",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        if _editor_runs(word, family):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tools 8: the tool handlers are never consulted",
+  "path": "hooks/bash_scope_writers.py",
+  "old": "_HANDLERS.update(TOOL_HANDLERS)     # uniq, openssl, sqlite3, xattr, editors (V-5)\n",
+  "new": ""
+ },
+ {
+  "label": "tools 9: busybox is not a wrapper, so the applet it runs is never judged",
+  "path": "hooks/bash_scope_tables.py",
+  "old": "    \"busybox\": (\"\", (), 0),\n",
+  "new": ""
  }
 ]
