@@ -22,6 +22,7 @@ try:
     from .local_probes import counterfactual
     from .local_leads import NO_PROBE
     from .local_budget import Budget
+    from .local_dedupe import add_lead
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import languages
@@ -34,6 +35,7 @@ except ImportError:  # executed as a bare script
     from local_probes import counterfactual
     from local_leads import NO_PROBE
     from local_budget import Budget
+    from local_dedupe import add_lead
 
 
 # ── a finding that already exists ─────────────────────────────────────────────
@@ -235,8 +237,8 @@ def settle(entry: dict, claim: dict, chunk, repo: Path, mint, findings_dir: Path
         # 27 unproven Minor readings in one night, on top of 69 open findings. What a
         # small model read and could not prove is a lead for the next run that can
         # judge it — listed in the report, not added to the record.
-        leads.append({"path": chunk.path, "line": claim["line"], "function": chunk.name,
-                      "title": claim["title"], "severity": claim["severity"], "why": why})
+        add_lead(leads, {"path": chunk.path, "line": claim["line"], "function": chunk.name,
+                         "title": claim["title"], "severity": claim["severity"], "why": why})
     elif prior is None:
         mint(entry, findings_dir, filed)
     elif any(str(f.get("id")) == str(prior["id"]) for f in filed):

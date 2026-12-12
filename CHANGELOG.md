@@ -37,6 +37,14 @@ date.
   - Those files leave the range's changed files, the reading map, the skip scan and the
     suite's question. The run names them, with the profile line that said so, in its output
     and in `not_tested`.
+- **One defect, one finding (P-64).** The harness knows a finding by its cited path and its
+  title, so one defect read twice under two titles was two findings. On 2026-12-11 a local
+  gate filed two at the same line of one web route: the same off-by-one, read in the function
+  and again in the markup excerpt beside it.
+  - A claim at a line this run already filed a finding for, with the same classification, is
+    folded into that finding: its evidence is added there, after a line with its own title. A
+    proven claim is never folded under an unproven one, and a regression keeps its own id.
+  - In a project with a record, where an unproven claim is a lead, one line gives one lead.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -125,6 +125,7 @@ try:
     from .local_owner_summary import owner_summary
     from .local_lessons import read_lessons
     from .local_seeded import report_seeded, seeded_of, without_seeded
+    from .local_dedupe import also_claimed, same_defect
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -173,6 +174,7 @@ except ImportError:  # executed as a bare script
     from local_owner_summary import owner_summary
     from local_lessons import read_lessons
     from local_seeded import report_seeded, seeded_of, without_seeded
+    from local_dedupe import also_claimed, same_defect
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -312,17 +314,18 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         # One identity, one finding. The harness recognises a finding by its cited path and
         # its title, and refuses a run that files the same identity twice — a refusal that
         # costs the whole night. Anything this run already filed under the same identity is
-        # the same finding: its evidence is added there, and no second file is written.
+        # the same finding: its evidence is added there, and no second file is written. So is a
+        # claim at the line a finding of this run already cites, with its kind (local_dedupe.py).
         prior = None if keep_id else prior_by_hash.get(finding_hash(entry))
         twin = next((f for f in into_list if finding_hash(f) == finding_hash(entry)), None)
+        twin = twin or same_defect(entry, into_list, keep_id)
         if twin is None and prior is not None:
             twin = next((f for f in into_list if str(f.get("id")) == str(prior["id"])), None)
         if twin is not None:
-            twin["evidence"] = list(twin.get("evidence") or []) + [
-                e for e in entry.get("evidence") or [] if e not in (twin.get("evidence") or [])]
+            twin["evidence"] = also_claimed(twin, entry)
             (into / f"{twin['id']}.json").write_text(json.dumps(twin, indent=1),
                                                      encoding="utf-8")
-            print(f"verdict-local: {twin['id']} again — the same identity, folded into it",
+            print(f"verdict-local: {twin['id']} again — the same identity or line, folded into it",
                   file=sys.stderr)
             return
         # The same across nights: an identity the record already holds is that finding.

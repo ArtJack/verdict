@@ -4741,5 +4741,29 @@
   "path": "src/verdict_mcp/small.py",
   "old": "    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))\n",
   "new": "    report_seeded(seeded, [])\n"
+ },
+ {
+  "label": "0.96.4 one defect 1: a second reading of a line this run filed is a second finding",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        twin = twin or same_defect(entry, into_list, keep_id)\n",
+  "new": "        twin = twin or None\n"
+ },
+ {
+  "label": "0.96.4 one defect 2: a proof is folded under a hypothesis and lost",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "        if entry.get(\"confidence\") == \"proven\" and f.get(\"confidence\") != \"proven\":\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 3: one line read twice is two leads",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "    if any((have.get(\"path\"), have.get(\"line\")) == site for have in leads):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 4: a fold drops the second reading's title",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "             if finding_hash(entry) != finding_hash(twin) else [])\n",
+  "new": "             if False else [])\n"
  }
 ]
