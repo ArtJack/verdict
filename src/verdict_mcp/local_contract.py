@@ -10,6 +10,10 @@ model, from the function at the base and at the head of the range:
   - a changed docstring line that says it ("Returns None when nothing changed", "Raises …");
   - a return annotation that gained None.
 
+A None that falls off the end is one only where Python can reach the end: on 2026-12-12 all three
+caller findings of a replay rested on one their callee could never return, a `while True:` retry
+loop and an `async with` whose body returns.
+
 A way out in the code is said with the condition of the `if` it sits under: a caller is asked
 whether it handles the new outcome, and it can only answer that by holding its own arguments
 against the condition. Without it, three of seven caller findings on 2026-12-11 were callers
@@ -58,6 +62,49 @@ def _exc(n: ast.Raise) -> str | None:
     return f"raise {name}" if name else None
 
 
+def _breaks(stmts) -> bool:
+    """Whether a `break` in these statements ends the loop whose body they are."""
+    stack = list(stmts)
+    while stack:
+        n = stack.pop()
+        if isinstance(n, ast.Break):
+            return True
+        if isinstance(n, (ast.For, ast.AsyncFor, ast.While)):
+            stack.extend(n.orelse)          # an inner loop's own `break` ends that loop
+        elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            stack.extend(ast.iter_child_nodes(n))
+    return False
+
+
+def _suppresses(item) -> bool:
+    e = item.context_expr.func if isinstance(item.context_expr, ast.Call) else item.context_expr
+    return (e.id if isinstance(e, ast.Name) else getattr(e, "attr", "")) == "suppress"
+
+
+def _completes(stmts) -> bool:
+    """Whether running these statements can reach their end, by Python's reachability kept
+    simple. A `return` or a `raise` cannot, nor an `if` neither branch of which can, nor a
+    `while True:` with no `break` of its own. A `with` is read by its body: the manager that
+    swallows the exception is `suppress`. A `try` is read by its body and `else`, its handlers
+    and its `finally`. A `for` or a `while` on a condition always can."""
+    if not stmts:
+        return True
+    last = stmts[-1]
+    if isinstance(last, (ast.Return, ast.Raise)):
+        return False
+    if isinstance(last, ast.If):
+        return _completes(last.body) or _completes(last.orelse)
+    if isinstance(last, (ast.With, ast.AsyncWith)):
+        return any(_suppresses(i) for i in last.items) or _completes(last.body)
+    if isinstance(last, ast.While):
+        forever = isinstance(last.test, ast.Constant) and bool(last.test.value)
+        return not forever or _breaks(last.body)
+    if isinstance(last, (ast.Try, getattr(ast, "TryStar", ast.Try))):
+        return ((_completes(last.body) and _completes(last.orelse))
+                or any(_completes(h.body) for h in last.handlers)) and _completes(last.finalbody)
+    return True
+
+
 def outcomes(node) -> dict:
     """{outcome: [line]}: each way out of a function other than its ordinary value."""
     out: dict = {}
@@ -73,7 +120,7 @@ def outcomes(node) -> dict:
         elif isinstance(n, (ast.Yield, ast.YieldFrom)):
             return {}
     body = getattr(node, "body", [])
-    if valued and body and not isinstance(body[-1], (ast.Return, ast.Raise)):
+    if valued and body and _completes(body):      # a None that falls off the end
         out.setdefault("return None", []).append(getattr(body[-1], "end_lineno", node.lineno))
     return out
 

@@ -5053,5 +5053,53 @@
   "path": "src/verdict_mcp/local_seeded.py",
   "old": "        if path is None and item and notes is not None:\n",
   "new": "        if path is None and item and notes is None:\n"
+ },
+ {
+  "label": "0.96.4 reachable 1: a loop that never ends is read as one that can",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 2: a break of the loop's own is not looked for",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return not forever\n"
+ },
+ {
+  "label": "0.96.4 reachable 3: an inner loop's break is taken for the outer loop's",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            stack.extend(n.orelse)          # an inner loop's own `break` ends that loop\n",
+  "new": "            stack.extend(ast.iter_child_nodes(n))\n"
+ },
+ {
+  "label": "0.96.4 reachable 4: a with is read as if its manager swallowed every exception",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 5: suppress is read like any other manager",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 6: a handler that goes on is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                or any(_completes(h.body) for h in last.handlers)) and _completes(last.finalbody)\n",
+  "new": "                or False) and _completes(last.finalbody)\n"
+ },
+ {
+  "label": "0.96.4 reachable 7: an if is read by its first branch alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return _completes(last.body) or _completes(last.orelse)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 8: the end is read by the kind of the last statement alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    if valued and body and _completes(body):      # a None that falls off the end\n",
+  "new": "    if valued and body and not isinstance(body[-1], (ast.Return, ast.Raise)):\n"
  }
 ]
