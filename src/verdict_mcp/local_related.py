@@ -249,10 +249,20 @@ def functions_in(path: str, text: str) -> list:
     return out
 
 
-def index_of(repo: Path, seeded=()) -> dict:
-    """{path: ([Fn], imported names)} of the checkout's own Python, less tests and seeded files."""
+class Plan(list):
+    """The questions, best first, and `unavailable`: each read that failed while looking for
+    them. A plan that could not look is said to be one, never taken for an empty range."""
+
+    def __init__(self, questions=(), unavailable=()):
+        super().__init__(questions)
+        self.unavailable = list(unavailable)
+
+
+def index_of(repo: Path, seeded=(), unavailable: list | None = None) -> dict:
+    """{path: ([Fn], imported names)} of the checkout's own Python, less tests and seeded files;
+    a read that failed is said in `unavailable`."""
     out = {}
-    for rel, text in sources_of(repo, seeded).items():
+    for rel, text in sources_of(repo, seeded, [] if unavailable is None else unavailable).items():
         imported = set(re.findall(r"^\s*(?:from\s+[\w.]+\s+)?import\s+([\w., ()]+)", text, re.M))
         names = {w for chunk in imported for w in re.findall(r"\w+", chunk)}
         # `from shop.store import Store` imports `store` too: a method's call is found by it.
@@ -283,14 +293,16 @@ class Index:
         return (self.files.get(rel) or ([], set()))[1]
 
 
-def related_plan(repo: Path, sha_range: str | None, changed, seeded=()) -> list:
-    """Every sibling and caller question the range raises, best first. [] without a range."""
+def related_plan(repo: Path, sha_range: str | None, changed, seeded=()) -> Plan:
+    """Every sibling and caller question the range raises, best first, and each read that failed
+    while looking for them. Empty without a range."""
     code = [p for p in changed or [] if p.endswith(".py") and not is_test_file(p)
             and not is_seeded(p, seeded)]
     if not sha_range or not code:
-        return []
+        return Plan()
+    unavailable: list = []
     lines = changed_lines_in(repo, sha_range, code)
-    index = Index(index_of(repo, seeded))
+    index = Index(index_of(repo, seeded, unavailable))
     base = sha_range.split("..", 1)[0]
     plan: list = []
     for rel in code:
@@ -303,7 +315,7 @@ def related_plan(repo: Path, sha_range: str | None, changed, seeded=()) -> list:
         for fn, touched in touched_fns:
             plan += _siblings(fn, touched, index)
             plan += _callers(rel, fn, before.get(fn.qual), touched, index, lines)
-    return _ranked(plan)
+    return Plan(_ranked(plan), unavailable)
 
 
 def _siblings(fn: Fn, touched: set, index: Index) -> list:

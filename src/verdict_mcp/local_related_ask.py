@@ -229,10 +229,11 @@ def related_findings(model, repo: Path, plan: list, mint, findings_dir: Path, fi
 
 
 def related_not_tested(plan: list, asked: int) -> list:
-    if len(plan) <= asked:
-        return []
-    return [f"{len(plan) - asked} of {len(plan)} question(s) about a changed rule's siblings or a "
-            "changed contract's callers were left at the cap"]
+    out = [f"related reads unavailable: {r}" for r in getattr(plan, "unavailable", [])]
+    if len(plan) > asked:
+        out.append(f"{len(plan) - asked} of {len(plan)} question(s) about a changed rule's "
+                   "siblings or a changed contract's callers were left at the cap")
+    return out
 
 
 def related_scope(asked: int) -> str:

@@ -448,6 +448,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     # A changed rule's siblings and a changed contract's callers: asked after the changed code,
     # before anything else, on a share of the cap held for them while the changed code is read.
     related, related_ledger = related_plan(repo, measured_range, changed, seeded), []
+    for reason in related.unavailable:              # a failed read is said, never an empty plan
+        print(f"verdict-local: related reads unavailable: {reason}", file=sys.stderr)
     budget.hold(held_for(budget, related))
     examined, proven, disproven = file_findings(model, repo, targets, mint, findings_dir,
                                                 filed, python, prove, budget,
@@ -469,6 +471,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     facts["probes"] = probe_ledger
     facts["set_aside"] = set_aside
     facts["related"] = related_ledger
+    facts["related_unavailable"] = related.unavailable
     suite_files = ([p for p in python_in(changed) if is_test_file(p)] if ranged
                    else without_seeded(skip_scan_files(repo, qa_root), seeded)[0][:limit])
     suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None
