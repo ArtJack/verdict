@@ -409,3 +409,23 @@ def test_a_long_sibling_is_shown_where_it_checks_the_rule_not_from_its_first_lin
     [question] = [model.prompts[i] for i in model.asked(SIBLING)]
     assert 'is_excluded(item.get("notes"))' in question, "the sibling's check is not in view"
     assert 'is_excluded(item.get("title")):' in question, "the changed check is in view"
+
+
+def test_a_caller_that_goes_on_through_or_is_told_what_that_line_does(tmp_path):
+    """The harness knows the call's result is used through `or`: it says so, with the fact that
+    the line was written when the callee could not return None. A caller that calls it plainly
+    is told nothing of the kind."""
+    plain = BILLING.replace("def charge", "def charge_plain").replace(
+        "    row = mark_paid(rows, order_id) or old\n", "    row = mark_paid(rows, order_id)\n")
+    repo, sha_range = repo_with(tmp_path, {"store.py": STORE, "billing.py": BILLING,
+                                           "plain.py": plain}, {"store.py": GUARDED})
+    qa = throwaway_root(tmp_path)
+    model = Reader({})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    questions = {("def charge_plain" in model.prompts[i]): model.prompts[i]
+                 for i in model.asked(CALLER)}
+    told = questions[False]
+    assert ("Line 6 uses the result through `or`: when `mark_paid` returns None or another false "
+            "value, the line goes on with the value on the right of `or`.") in told, told
+    assert "written when `mark_paid` could not return None" in told
+    assert "uses the result through `or`" not in questions[True]

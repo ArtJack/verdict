@@ -72,8 +72,8 @@ class Fn:
     end: int
     checks: dict = field(default_factory=dict)      # identifier → [line]
     calls: dict = field(default_factory=dict)       # called name → [line]
-    trusting: dict = field(default_factory=dict)    # called name → [line] its result is
-    #                                                 used as if it were always a value
+    trusting: dict = field(default_factory=dict)    # called name → [(line, how)] its result
+    #                                     is used as if it were always a value: "or", "attribute"
     node: ast.AST | None = field(default=None, repr=False)
 
     def key(self) -> tuple:
@@ -92,6 +92,7 @@ class Related:
     why: list = field(default_factory=list)         # caller: (line, text) that says so
     line: int = 0                   # where in `focus` to look: the call, or its check of the rule
     other_line: int = 0             # sibling: where in `other` the changed check is
+    uses: str = ""                  # caller: how `line` uses the result ("or", "attribute", …)
     score: int = 0
 
 
@@ -144,16 +145,17 @@ def _called(n: ast.Call) -> str | None:
 
 
 def _trusting(node) -> list:
-    """(name, line) of the calls whose result is used as if it were always a value: `f() or
+    """(name, line, how) of the calls whose result is used as if it were always a value: `f() or
     other` (a None or an empty result quietly becomes the other), `f().attr` and `f()[key]`."""
     out = []
     for n in ast.walk(node):
         if isinstance(n, ast.BoolOp) and isinstance(n.op, ast.Or):
-            out += [(_called(v), v.lineno) for v in n.values[:-1]
+            out += [(_called(v), v.lineno, "or") for v in n.values[:-1]
                     if isinstance(v, ast.Call) and _called(v)]
         elif isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.value, ast.Call) \
                 and _called(n.value):
-            out.append((_called(n.value), n.value.lineno))
+            how = "attribute" if isinstance(n, ast.Attribute) else "subscript"
+            out.append((_called(n.value), n.value.lineno, how))
     return out
 
 
@@ -180,8 +182,8 @@ def _fn(path: str, qual: str, node) -> Fn:
     for n in ast.walk(node):
         if isinstance(n, ast.Call) and _called(n):
             fn.calls.setdefault(_called(n), []).append(n.lineno)
-    for name, line in _trusting(node):
-        fn.trusting.setdefault(name, []).append(line)
+    for name, line, how in _trusting(node):
+        fn.trusting.setdefault(name, []).append((line, how))
     return fn
 
 
@@ -323,8 +325,9 @@ def _callers(rel: str, fn: Fn, before: Fn | None, touched: set, index: Index,
         # A caller the range left alone still assumes the old contract; one that uses the
         # result as if it were always a value (`f() or old`, `f().x`) assumes it in so many words.
         score = strength + (1 if unchanged else 0) + (2 if trusted else 0)
-        line = (trusted or g.calls[fn.name])[0]
-        out.append(Related("caller", g, fn, outcome=outcome, why=why, line=line, score=score))
+        line, uses = trusted[0] if trusted else (g.calls[fn.name][0], "")
+        out.append(Related("caller", g, fn, outcome=outcome, why=why, line=line, uses=uses,
+                           score=score))
     return out
 
 

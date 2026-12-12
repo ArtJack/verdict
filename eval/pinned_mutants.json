@@ -4873,5 +4873,11 @@
   "path": "src/verdict_mcp/local_related_ask.py",
   "old": "    sibling = chunk_of(repo, r.focus, around=r.line or None)\n",
   "new": "    sibling = chunk_of(repo, r.focus)\n"
+ },
+ {
+  "label": "0.96.4 related 15: a caller is not told that its line goes on through `or`",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        source=caller.numbered(), uses=uses_text(r)) + lessons)\n",
+  "new": "        source=caller.numbered(), uses=\"\") + lessons)\n"
  }
 ]

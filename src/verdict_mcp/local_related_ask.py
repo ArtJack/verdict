@@ -51,13 +51,34 @@ CALLER_Q = """You are a software tester. The range under review changed `{callee
 ```python
 {source}
 ```
-
+{uses}
 When `{callee}` does {outcome}, does this caller still do the right thing, or does it go on as \
 if it had a value: an older value through `or`, an attribute of None, an exception nobody \
 catches? Name a problem only if the code shows it.
 
 Answer with JSON only: {{"verdict": "handles" | "mishandles", "line": <the line in this caller \
 where it goes wrong>, "mechanism": "<what goes wrong when it happens>"}}"""
+
+# What the harness measured about how the caller's line uses the result, said in the question.
+# Only where it bears on the new outcome: `or` does not catch an exception.
+USES = {
+    "or": ("Line {line} uses the result through `or`: when `{callee}` returns None or another "
+           "false value, the line goes on with the value on the right of `or`. The line was "
+           "written when `{callee}` could not {outcome}.\n"),
+    "attribute": ("Line {line} reads an attribute of the result straight away, which fails when "
+                  "the result is None.\n"),
+    "subscript": ("Line {line} indexes the result straight away, which fails when the result is "
+                  "None.\n"),
+}
+
+
+def uses_text(r) -> str:
+    if r.uses == "or" and r.outcome.startswith("return "):
+        return USES["or"].format(line=r.line, callee=r.other.qual, outcome=r.outcome)
+    if r.uses in ("attribute", "subscript") and r.outcome == "return None":
+        return USES[r.uses].format(line=r.line)
+    return ""
+
 
 BESIDE = """
 
@@ -114,7 +135,7 @@ def ask_caller(model, repo: Path, r, lessons: str = "") -> tuple:
     answer = model.ask_json(CALLER_Q.format(
         callee=r.other.qual, callee_path=r.other.path, outcome=r.outcome, why=why,
         caller=r.focus.qual, caller_path=r.focus.path, line=r.line,
-        source=caller.numbered()) + lessons)
+        source=caller.numbered(), uses=uses_text(r)) + lessons)
     if str((answer or {}).get("verdict")) != "mishandles":
         return None, caller, ""
     how = (f"read as a caller of `{r.other.qual}` ({r.other.path}:{r.other.start}), which this "
