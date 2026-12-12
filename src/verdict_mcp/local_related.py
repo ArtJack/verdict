@@ -8,8 +8,9 @@ began to return None. Both are found here without a model:
   - A changed line inside a check (an `if`, a `while`, an `assert`, a comprehension's filter, a
     boolean `return`) that names a rule-shaped identifier (a constant, or a name that says
     exclude, allow, block, limit and the like) makes every other function that checks it a
-    sibling, unless more than MAX_SHARERS do. A pair where one side applies the rule to a value
-    the other never does is asked first: one field where the other checks two is the gap itself.
+    sibling, unless more than MAX_SHARERS do. A pair where one side applies the rule to
+    everything the other does and more is asked first: one field where the other checks two is
+    the gap itself.
   - A function that existed at the base and has a new way out (None, an empty value, False, an
     exception: local_contract.py) makes every function that calls it a caller.
 
