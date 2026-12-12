@@ -4843,5 +4843,29 @@
   "path": "eval/pin_check.py",
   "old": "    if tree.name != \"tree\" or not tree.parent.name.startswith(\"pin_check-\"):\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "home ledger 1: a ledger row names the home directory again",
+  "path": "eval/swebench.py",
+  "old": "    return line.replace(home + \"/\", \"~/\") if home not in (\"\", \"/\") else line\n",
+  "new": "    return line\n"
+ },
+ {
+  "label": "home ledger 2: an appended row is written without ledger_line",
+  "path": "eval/swebench.py",
+  "old": "        fh.write(ledger_line(row) + \"\\n\")\n",
+  "new": "        fh.write(json.dumps(row, sort_keys=True) + \"\\n\")\n"
+ },
+ {
+  "label": "home ledger 3: a rescore rewrites the ledger with the home directory in it",
+  "path": "eval/swebench.py",
+  "old": "    ledger.write_text(\"\".join(ledger_line(r) + \"\\n\" for r in out), encoding=\"utf-8\")\n",
+  "new": "    ledger.write_text(\"\".join(json.dumps(r, sort_keys=True) + \"\\n\" for r in out), encoding=\"utf-8\")\n"
+ },
+ {
+  "label": "home ledger 4: rescore looks for an archive at a literal ~ path",
+  "path": "eval/swebench.py",
+  "old": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid).expanduser() / \"qa\"\n",
+  "new": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid) / \"qa\"\n"
  }
 ]

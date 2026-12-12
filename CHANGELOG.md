@@ -117,6 +117,12 @@ ships them moves them under its own heading.
   basetemp, and a session that ended in 497 FileNotFoundErrors scored as a kill. A run
   removes only the `pin_check-*` directory it made, never anything above it. Five new
   pinned rules (`suite temp 1`–`5`).
+- **The SWE-bench ledgers write the home directory as `~`.** `results.jsonl` and
+  `results-plain.jsonl` are committed. Their rows named the maintainer's home directory in
+  the run's archive and log, the plugin root, the instruction files a session loaded, the
+  test command and tracebacks quoted in a note. Both writers now go through `ledger_line`,
+  and the rescore, the one reader that opens a path from a row, expands `~` back. Four
+  new pinned rules (`home ledger 1`–`4`).
 - **A test keeps home paths out of the committed record.** No file that `git ls-files .qa`
   lists may name `/Users/<name>/` or `/home/<name>/`. On the 0.96.3 release gate's record
   branch (PR #231) it fails on 24 lines, three of them new in that branch, and it passes on
