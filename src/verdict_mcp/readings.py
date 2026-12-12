@@ -5,7 +5,7 @@ reading or calls an MCP tool. A finding an earlier judging run filed keeps that 
 its evidence: a query and what it returned, and sometimes a title that counts the nights the number
 held. A local night carries the finding by id and printed all of it as written. So its report said
 "TWELFTH CONSECUTIVE UNCHANGED READING" over a Critical whose fix had shipped weeks before, and
-quoted a query result that production no longer gave (audit 2026-12-10, SAL-F3; P-64).
+quoted a query result that production no longer gave (audit 2026-12-10, P-64).
 
 The record does not say which run took a reading, so the report cannot name that run. In a run
 that took none it says so on each reading line, and it never counts readings: "the Nth consecutive

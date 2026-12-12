@@ -49,7 +49,7 @@ date.
   sweep take no database reading and call no tool. A finding an earlier judging run filed
   keeps that run's queries and what they returned, and a local night carried it by id and
   printed it as written: "TWELFTH CONSECUTIVE UNCHANGED READING", over a Critical whose fix
-  had shipped weeks before (audit 2026-12-10, SAL-F3).
+  had shipped weeks before (audit 2026-12-10).
   - In a run that took no reading, each evidence line that states what a query or a tool
     returned is printed behind "_(carried from an earlier run, not measured this run)_", and
     a count of consecutive readings becomes "a reading carried from an earlier run". A code

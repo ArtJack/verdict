@@ -1,6 +1,6 @@
 """A database reading is this run's measurement, or it says it was carried.
 
-Audit 2026-12-10, SAL-F3 (P-64): a local night printed "TWELFTH CONSECUTIVE UNCHANGED READING" and
+Audit 2026-12-10 (P-64): a local night printed "TWELFTH CONSECUTIVE UNCHANGED READING" and
 a query result over a Critical whose fix had shipped weeks before. `verdict-local` takes no
 database reading; the text was an earlier run's, carried by id and printed as if measured.
 """
