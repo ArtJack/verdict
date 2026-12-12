@@ -4810,7 +4810,7 @@
  },
  {
   "label": "0.96.4 related 4: a test is indexed as a sibling or a caller",
-  "path": "src/verdict_mcp/local_related.py",
+  "path": "src/verdict_mcp/local_related_sources.py",
   "old": "        if is_test_file(rel) or is_seeded(rel, seeded):\n",
   "new": "        if is_seeded(rel, seeded):\n"
  },

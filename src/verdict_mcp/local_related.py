@@ -19,22 +19,21 @@ from __future__ import annotations
 import ast
 import builtins
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
 try:
-    from .gitenv import git_env
     from .harness import is_test_file
     from .local_candidates import changed_lines_in
     from .local_seeded import is_seeded
     from .local_contract import new_ways_out
+    from .local_related_sources import base_text, sources_of
 except ImportError:  # executed as a bare script
-    from gitenv import git_env
     from harness import is_test_file
     from local_candidates import changed_lines_in
     from local_seeded import is_seeded
     from local_contract import new_ways_out
+    from local_related_sources import base_text, sources_of
 
 MAX_SHARERS = 5             # more functions than this check it: a common word, not a rule
 PER_TRIGGER = 3             # questions one changed function may raise
@@ -250,24 +249,10 @@ def functions_in(path: str, text: str) -> list:
     return out
 
 
-def _tracked_python(repo: Path) -> list:
-    proc = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--", "*.py"],
-                          capture_output=True, env=git_env())
-    if proc.returncode != 0:
-        return []
-    return sorted(n for n in proc.stdout.decode("utf-8", "replace").split("\0") if n)
-
-
 def index_of(repo: Path, seeded=()) -> dict:
     """{path: ([Fn], imported names)} of the checkout's own Python, less tests and seeded files."""
     out = {}
-    for rel in _tracked_python(repo):
-        if is_test_file(rel) or is_seeded(rel, seeded):
-            continue
-        try:
-            text = (repo / rel).read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
+    for rel, text in sources_of(repo, seeded).items():
         imported = set(re.findall(r"^\s*(?:from\s+[\w.]+\s+)?import\s+([\w., ()]+)", text, re.M))
         names = {w for chunk in imported for w in re.findall(r"\w+", chunk)}
         # `from shop.store import Store` imports `store` too: a method's call is found by it.
@@ -275,12 +260,6 @@ def index_of(repo: Path, seeded=()) -> dict:
                   for part in mod.split(".") if part}
         out[rel] = (functions_in(rel, text), names)
     return out
-
-
-def _git_show(repo: Path, ref: str, rel: str) -> str | None:
-    proc = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:{rel}"], capture_output=True,
-                          text=True, errors="replace", env=git_env())
-    return proc.stdout if proc.returncode == 0 else None
 
 
 class Index:
@@ -320,7 +299,7 @@ def related_plan(repo: Path, sha_range: str | None, changed, seeded=()) -> list:
         touched_fns = [(fn, t) for fn, t in touched_fns if t]
         if not touched_fns:
             continue
-        before = {g.qual: g for g in functions_in(rel, _git_show(repo, base, rel) or "")}
+        before = {g.qual: g for g in functions_in(rel, base_text(repo, base, rel) or "")}
         for fn, touched in touched_fns:
             plan += _siblings(fn, touched, index)
             plan += _callers(rel, fn, before.get(fn.qual), touched, index, lines)
