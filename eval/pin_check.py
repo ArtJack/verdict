@@ -52,6 +52,7 @@ a lock and restores every file, and while it runs the tree is not yours.
 Usage:
     python3 eval/pin_check.py                    # every mutant, in a scratch copy
     python3 eval/pin_check.py --filter tar       # substring match on the label
+    python3 eval/pin_check.py --filter T09 --filter "S3 F-70"   # either one, one control
     python3 eval/pin_check.py --list             # names only, no runs
     python3 eval/pin_check.py --in-tree          # the old way: mutate the real files
 """
@@ -312,7 +313,10 @@ def main(argv=None) -> int:
             except (ValueError, OSError):
                 pass
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--filter", default="", help="substring match on the label")
+    # More than once: a change that adds entries and moves the anchors of others measures
+    # them all behind one control run, which costs as much as a mutant.
+    ap.add_argument("--filter", action="append", default=[],
+                    help="substring match on the label; repeat it to match any of several")
     ap.add_argument("--list", action="store_true", help="print the catalogue and stop")
     ap.add_argument("--in-tree", action="store_true",
                     help="mutate the real files under a lock instead of a scratch copy")
@@ -320,7 +324,8 @@ def main(argv=None) -> int:
 
     mutants = json.loads(CATALOGUE.read_text(encoding="utf-8"))
     if args.filter:
-        mutants = [m for m in mutants if args.filter.lower() in m["label"].lower()]
+        mutants = [m for m in mutants
+                   if any(f.lower() in m["label"].lower() for f in args.filter)]
     if args.list:
         for m in mutants:
             print(f"{m['path']:34} {m['label']}")

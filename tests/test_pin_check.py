@@ -74,6 +74,18 @@ def test_only_the_final_summary_line_counts():
     assert classify(1, "1 failed in 0.10s\n795 passed in 70.00s\n") == "error"
 
 
+def test_a_filter_given_twice_selects_either(capsys):
+    """One control run, then the entries a change added and the ones whose anchors it
+    moved: `--filter` repeats, and a label matching any of them is measured."""
+    catalogue = json.loads(pin_check.CATALOGUE.read_text(encoding="utf-8"))
+    one, two = catalogue[0]["label"], catalogue[-1]["label"]
+    assert pin_check.main(["--list", "--filter", one, "--filter", two]) == 0
+    listed = capsys.readouterr().out.splitlines()
+    assert len(listed) == 2 and one in listed[0] and two in listed[1], listed
+    assert pin_check.main(["--list", "--filter", one]) == 0
+    assert len(capsys.readouterr().out.splitlines()) == 1
+
+
 def test_the_readme_badge_states_the_catalogue_size():
     """A badge that goes stale is a claim that quietly stops being true: the
     README carried "mutation kill 66.4%" from an early campaign long after the
