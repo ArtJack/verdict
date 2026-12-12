@@ -4615,5 +4615,65 @@
   "path": "src/verdict_mcp/repro_shape.py",
   "old": "                if not value:\n                    i += 1\n",
   "new": "                if True:\n                    i += 1\n"
+ },
+ {
+  "label": "git slots 1: the commands git takes from settings, variables and options are never judged",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    yield from _check_git_slots(config, verb, rest, there, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "git slots 2: a -c value is skipped as an option's argument again",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        elif t == \"-c\" or t == \"--config-env\" or t.startswith(\"--config-env=\"):\n            config.append(setting(t, it))\n",
+  "new": ""
+ },
+ {
+  "label": "git slots 3: the assignments in front of a command are not its environment",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    if getattr(toks, \"env\", None):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "git slots 4: a slot's command is judged where it was typed, not at the top of the tree",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "                for found, target in _check_shell([\"-c\", payload], toplevel(there), depth + 1):\n",
+  "new": "                for found, target in _check_shell([\"-c\", payload], there, depth + 1):\n"
+ },
+ {
+  "label": "git slots 5: `env NAME=value` drops the assignments it runs the command with",
+  "path": "hooks/bash_scope_trail.py",
+  "old": "            assigned[name] = value\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "git slots 6: a setting that points git at commands the line does not show passes",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if kind == \"hidden\" or depth >= _MAX_DEPTH:\n            yield what, _UNKNOWABLE\n",
+  "new": "        if kind == \"hidden\" or depth >= _MAX_DEPTH:\n            continue\n"
+ },
+ {
+  "label": "git slots 7: the variables git runs as commands are not read",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    for name, appends in _COMMAND_ENV.items():\n",
+  "new": "    for name, appends in {}.items():\n"
+ },
+ {
+  "label": "git slots 8: `difftool -x` and `grep -O` are not read",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    for what, command in _verb_options(verb, rest):\n",
+  "new": "    for what, command in ():\n"
+ },
+ {
+  "label": "git slots 9: the arguments git appends to a slot's command are left off",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    return command + ' \"$@\"' if appends else command\n",
+  "new": "    return command\n"
+ },
+ {
+  "label": "git slots 10: a slot's nested shell wipes the assignments this line made",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "                _SCOPE.clear()\n                _SCOPE.update(saved)\n",
+  "new": "                pass\n"
  }
 ]

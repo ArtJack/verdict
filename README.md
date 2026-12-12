@@ -3,7 +3,7 @@
 [CI](https://github.com/ArtJack/verdict/actions/workflows/ci.yml) ·
 [verdict on itself](https://github.com/ArtJack/verdict/blob/main/.qa/reports/INDEX.md) ·
 [eval: 61/62 answer-key rows, 8 fixtures (2026-12-09)](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
-[pinned rules: 767, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
+[pinned rules: 777, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
 [PyPI: verdict-qa-mcp](https://pypi.org/project/verdict-qa-mcp/) ·
 [OpenSSF Best Practices: passing](https://www.bestpractices.dev/projects/16149) ·
 [MIT license](https://github.com/ArtJack/verdict/blob/main/LICENSE)
@@ -651,8 +651,9 @@ real run broke it.
 Four layers: (1) the agent has no `Edit` tool; (2) its contract confines `Write` to the QA
 root; (3) a PreToolUse hook blocks out-of-scope `Write`/`Edit` calls; (4) a second hook
 closes the common Bash write channels — output redirection (`>`, `>>`, `&>`, `>&file`,
-`N<>`), `tee`, `sed -i`/`perl -i`, `rm`/`mv`/`cp` and friends, mutating `git` verbs and a
-read verb's `--output`, formatters in their writing shape (`black .`, `ruff format`,
+`N<>`), `tee`, `sed -i`/`perl -i`, `rm`/`mv`/`cp` and friends, mutating `git` verbs, a
+read verb's `--output`, and a command git takes from a setting, a variable or an option
+(`-c alias.x='!…'`, `GIT_EXTERNAL_DIFF`, `difftool -x`), formatters in their writing shape (`black .`, `ruff format`,
 `prettier --write`), in-place compressors, `find -exec` and `xargs` on any of those — each
 target resolved against the QA root. Both hooks are armed when the platform names the verdict
 agent as the caller (Claude Code sends `agent_type` in every hook input fired inside a
@@ -677,7 +678,8 @@ The Bash guard is a heuristic over a command string, not a sandbox, and the 2026
 measured where it stops: it does **not** stop a program that writes through its own code — an
 interpreter (`python3 -c`, `node -e`), a build or package step (`pip`, `npm`, `cargo`,
 `pytest`'s own cache and `.coverage`), a task runner (`npm run format`, `make fmt`), a script
-read from a file or a pipe, a shell function or alias. Unknown commands run, because a QA
+read from a file or a pipe, a shell function or alias, or a config file the command points
+git at (`--git-dir`, `GIT_DIR`, a `HOME` holding its own `.gitconfig`). Unknown commands run, because a QA
 pass needs pytest, coverage and linters. The real boundary is OS-level sandboxing or running
 the tester against a throwaway copy; the guard raises the cost of the *accidental* mutation.
 

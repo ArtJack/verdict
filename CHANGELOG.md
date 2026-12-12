@@ -41,6 +41,20 @@ ships them moves them under its own heading.
   have run unattended. It now reads a word of options letter by letter, as CPython does:
   `-mpip` and `-Impip` are `-m pip` and are refused, `-c'…'` is a `-c` string, and
   `-Wignore` no longer swallows the script after it.
+- **The Bash guard reads the commands git takes from its settings.** `git -c
+  alias.x='!rm src/app.py' x` deletes a file, and so do an external diff (`-c
+  diff.external=…`, `GIT_EXTERNAL_DIFF=… git diff`), `git difftool -x …`, `git grep -O…`, an
+  fsmonitor hook on `git status`, and a hooks directory whose post-index-change hook a plain
+  `git status` runs. Measured on git 2.54, each deleted the file, and the guard allowed every
+  one: it took each `-c` value for an option's argument and never saw the assignments in
+  front of a command. It now reads a list of the keys and variables that take a command, in
+  `-c`, `--config-env`, `GIT_CONFIG_COUNT`/`GIT_CONFIG_PARAMETERS`, `NAME=… git`, `env NAME=…
+  git` and the line's own `export`. A command it finds is judged like any other, from the
+  top of the working tree where git runs it, with what git appends to it. `git -c
+  color.ui=never log` and a pager that only reads still run. A hooks directory, an included
+  config file and `GIT_CONFIG_GLOBAL` are refused unless they are `/dev/null`. A config file
+  the command points git at another way (`--git-dir`, `GIT_DIR`, `HOME`) is not read, and the
+  README says so.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -62,9 +62,10 @@ from bash_scope_git import (_GIT_CLONE_OPTS, _GIT_DRY_RUN_N, _GIT_MUTATING_FLAGS
                             _GIT_READONLY_BARE, _GIT_READONLY_FLAGS, _GIT_READONLY_SUBVERBS,
                             _GIT_REFLOG_WRITES, _GIT_TREE_FLAGS, _GIT_VALUE_FLAGS, _git_operands,
                             _git_outputs)
-from bash_scope_lex import (_HEREDOC, _UNKNOWABLE, _command_string_flag, _getopt, _mask_quoted,
-                            _redirect_targets, _tokens, _unquote_nested)
-from bash_scope_paths import _anchor, _is_relative, _target_ok
+from bash_scope_lex import (_HEREDOC, _UNKNOWABLE, _Words, _command_string_flag, _getopt,
+                            _mask_quoted, _redirect_targets, _tokens, _unquote_nested)
+from bash_scope_gitslots import _environment, setting, slot_commands, toplevel
+from bash_scope_paths import _SCOPE, _anchor, _is_relative, _target_ok
 from bash_scope_pens import _PEN, _PENS, _check_pen, _python_pen
 from bash_scope_tables import (_COPIERS, _MAX_DEPTH, _MODE_FIRST, _MOVERS, _MUTATORS,
                                _MUTATOR_VALUE_OPTS, _PYTHON, _RUNNERS, _SHELLS, _SHELL_VALUE_FLAGS,
@@ -171,8 +172,8 @@ def _check_xargs(head, args, cwd, depth):
             yield f"{head} {what}", target
 
 
-def _check_git(args, cwd, depth=0):
-    repo, verb, it = cwd, None, iter(args)
+def _check_git(args, cwd, depth=0, config=()):
+    repo, verb, it, config = cwd, None, iter(args), list(config)
     for t in it:
         # A global flag that takes a value must have that value eaten, or the
         # value becomes the "verb" and every mutator hides behind it:
@@ -180,6 +181,8 @@ def _check_git(args, cwd, depth=0):
         # "core.editor=true", which is in no mutator set, and passed.
         if t in _GIT_TREE_FLAGS:
             repo = next(it, repo) or repo
+        elif t == "-c" or t == "--config-env" or t.startswith("--config-env="):
+            config.append(setting(t, it))
         elif t in _GIT_VALUE_FLAGS:
             next(it, None)
         elif t.startswith("--work-tree="):
@@ -190,13 +193,14 @@ def _check_git(args, cwd, depth=0):
             verb = t
             break
     rest = list(it)
+    there = _anchor(repo, cwd)
+    yield from _check_git_slots(config, verb, rest, there, depth)
     if verb is None or rest[:1] == ["--help"]:
         # `git commit --help` opens the manual, and was refused as a commit
         # (T3-9). Only as the first word after the verb, which is where git
         # itself turns it into `git help <verb>`: further along it can be a
         # value — `git commit -m "--help" -a` really commits, measured.
         return
-    there = _anchor(repo, cwd)
     yield from _git_outputs(verb, rest, there)
     if verb not in _GIT_MUTATORS:
         return
@@ -304,21 +308,41 @@ def _check_find(args, cwd, depth=0):
         j += 1
 
 
+def _check_git_slots(config, verb, rest, there, depth):
+    """The commands git takes from this line's settings, environment and options — a `!`
+    alias, an external diff, a pager (bash_scope_gitslots) — judged as the commands they
+    are, from the top of the working tree, where git runs them."""
+    for what, kind, payload in slot_commands(config, verb, rest):
+        if kind == "hidden" or depth >= _MAX_DEPTH:
+            yield what, _UNKNOWABLE
+        elif kind == "git":
+            yield from _check_git(payload, there, depth + 1, config)
+        else:
+            saved = dict(_SCOPE)    # a nested shell starts a scope of its own; this line's stays
+            try:
+                for found, target in _check_shell(["-c", payload], toplevel(there), depth + 1):
+                    yield f"{what}: {found}", target
+            finally:
+                _SCOPE.clear()
+                _SCOPE.update(saved)
+
+
 def _check_wrapper(head, args, cwd, depth):
     """`sudo -n rm f`, `timeout 5 rm f`, `env -C src rm f`: the command behind
     a wrapper is a simple command, read in the directory the wrapper runs it
     in."""
-    there = cwd
+    there, env = cwd, {}
     while True:
         stood = there
         command, there, writes = _unwrap(head, args, there)
+        env.update(getattr(command, "env", {}))
         for what, target in writes:
             yield what, (target if stood == cwd else _anchor(target, stood))
         head = os.path.basename(command[0]) if command else ""
         if head not in _WRAPPERS:
             break                   # `sudo env nice timeout 5 …`: walked, not recursed into
         args = command[1:]
-    for what, target in _check_segment(command, there, depth):
+    for what, target in _check_segment(_Words(command, env), there, depth):
         yield what, (target if there == cwd else _anchor(target, there))
 
 
@@ -398,6 +422,12 @@ def _check_segment(toks, cwd, depth=0):
     nobody extends.
     """
     if not toks:
+        return
+    if getattr(toks, "env", None):
+        # `GIT_PAGER=… git log`: what is assigned in front of a command is the environment
+        # it, and every command it starts, runs with.
+        with _environment(toks.env):
+            yield from _check_segment(list(toks), cwd, depth)
         return
     head = os.path.basename(toks[0])
     args = toks[1:]
