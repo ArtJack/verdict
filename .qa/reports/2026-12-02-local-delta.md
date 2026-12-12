@@ -12,7 +12,7 @@ _Not written: this run left no summary for the owner. The findings below are the
 
 - Range: `d163e8c..5bd7016` · 74 files changed, 4311 insertions(+), 577 deletions(-)
 - Branch: `qa/run-22` · measured 2026-12-02T16:14:00Z
-- Harness: verdict-qa-mcp 0.96.0 · prompt 62d2a7d0a9cc · `/Users/artjack/Projects/verdict/.claude/worktrees/qa-run-22/src/verdict_mcp/harness.py`
+- Harness: verdict-qa-mcp 0.96.0 · prompt 62d2a7d0a9cc · `~/Projects/verdict/.claude/worktrees/qa-run-22/src/verdict_mcp/harness.py`
 - Judge: verdict-local · model `local:chat-120b` · 45 call(s), 37388 token(s) · 0 question(s) unanswered · no Claude tokens spent
 - Evidence drift: 1 of 1 anchored open findings cite code that moved or changed since the evidence was written (VERDICT-F-74)
 - Isolation check: **pass** — measured before the gates: no plaintext .env file at the checkout root. The profile's own isolation steps were not executed: this engine runs the profile's gates and reads code, and writes nothing outside the QA root

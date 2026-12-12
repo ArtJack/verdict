@@ -12,7 +12,7 @@ The project's tests ran: 3,741 passed, 23 skipped. Nothing new was found in the 
 
 - Range: `5bd7016..c22bb92` · 51 files changed, 2190 insertions(+), 1134 deletions(-)
 - Branch: `qa/run-23` · measured 2026-12-02T23:49:41Z
-- Harness: verdict-qa-mcp 0.96.1 · prompt 62d2a7d0a9cc · `/Users/artjack/Projects/verdict/.claude/worktrees/qa-run-23/src/verdict_mcp/harness.py`
+- Harness: verdict-qa-mcp 0.96.1 · prompt 62d2a7d0a9cc · `~/Projects/verdict/.claude/worktrees/qa-run-23/src/verdict_mcp/harness.py`
 - Judge: verdict-local · model `local:chat-120b` · 52 call(s), 90868 token(s) · 3 question(s) unanswered · no Claude tokens spent
 - Evidence drift: 1 of 1 anchored open findings cite code that moved or changed since the evidence was written (VERDICT-F-74)
 - Isolation check: **pass** — measured before the gates: no plaintext .env file at the checkout root. The profile's own isolation steps were not executed: this engine runs the profile's gates and reads code, and writes nothing outside the QA root

@@ -10,7 +10,7 @@ coverage_suite_cmd: uv run --group dev python -m coverage run -m pytest tests/ -
 # QA profile — verdict
 
 Project-Key: verdict
-Repo-Path: /Users/artjack/Projects/verdict
+Repo-Path: ~/Projects/verdict
 Repo-Remote: https://github.com/ArtJack/verdict
 Mode: team (.qa/ committed with the repo)
 Security-Pass: disabled
