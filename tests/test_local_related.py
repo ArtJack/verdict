@@ -528,3 +528,21 @@ def test_two_sides_that_apply_the_rule_to_different_values_are_not_ranked_as_a_g
                                 {"export.py": notes_only})
     [r] = plan_of(repo, sha_range)
     assert r.applied == ()
+
+
+def test_a_callers_claim_is_judged_with_what_the_range_changed_in_the_callee(tmp_path):
+    """The claim's question decides whether a caller's reading is filed. Shown the caller alone,
+    it cannot see that the callee can now return None, and a caller the first question found was
+    turned down there. It is shown the change, as a sibling's claim is shown the other function."""
+    repo, sha_range = repo_with(tmp_path, {"store.py": STORE, "billing.py": BILLING},
+                                {"store.py": GUARDED})
+    qa = throwaway_root(tmp_path)
+    model = Reader({CALLER: {"verdict": "mishandles", "line": 6,
+                             "mechanism": "a None from mark_paid falls through `or` to the old row"},
+                    CLAIMED: {"is_real": True, "severity": "Major",
+                              "title": "a stale row is charged"}})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    [claim_q] = [model.prompts[i] for i in model.asked(CLAIMED)]
+    assert "changed `mark_paid` in store.py so that it can now return None" in claim_q, claim_q
+    assert "Returns None when it was paid already" in claim_q
+    assert "Line 6 uses the result through `or`" in claim_q

@@ -98,6 +98,15 @@ def applied_text(r) -> str:
             f"`{r.focus.qual}` applies it to {_names(sibling)}.")
 
 
+# What a caller's claim is judged beside: the change it was asked about, as the first question
+# saw it. Shown the caller alone, the claim's question cannot see the callee's new outcome.
+CHANGED_CALLEE = """
+
+For context, the range under review changed `{callee}` in {callee_path} so that it can now \
+{outcome}. What says so:
+{why}
+{uses}"""
+
 BESIDE = """
 
 For comparison, the function that enforces the same rule:
@@ -160,7 +169,9 @@ def ask_caller(model, repo: Path, r, lessons: str = "") -> tuple:
         return None, caller, "", verdict
     how = (f"read as a caller of `{r.other.qual}` ({r.other.path}:{r.other.start}), which this "
            f"range changed so that it can {r.outcome}; not executed")
-    claim = claimed(model, caller, answer.get("mechanism"), answer.get("line"), lessons)
+    context = CHANGED_CALLEE.format(callee=r.other.qual, callee_path=r.other.path,
+                                    outcome=r.outcome, why=why, uses=uses_text(r))
+    claim = claimed(model, caller, answer.get("mechanism"), answer.get("line"), context + lessons)
     return claim, caller, how, verdict
 
 

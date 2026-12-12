@@ -4927,5 +4927,11 @@
   "path": "src/verdict_mcp/local_related.py",
   "old": "        if x and y and (x < y or y < x):\n",
   "new": "        if x and y and x != y:\n"
+ },
+ {
+  "label": "0.96.4 related 24: a caller's claim is judged without what the range changed in the callee",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), context + lessons)\n",
+  "new": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), lessons)\n"
  }
 ]
