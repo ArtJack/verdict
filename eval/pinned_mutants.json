@@ -4633,5 +4633,17 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "    if known.returncode != 0:\n        return None\n",
   "new": ""
+ },
+ {
+  "label": "box user names 1: a model-written repro loses USER and LOGNAME, so getpass.getuser() fails in the box",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, *own_env)\n",
+  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, *own_env)\n"
+ },
+ {
+  "label": "box user names 2: a gate loses USER and LOGNAME, so getpass.getuser() fails in the box",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "    \"PATH\", \"HOME\", \"USER\", \"LOGNAME\", \"SHELL\", \"LANG\", \"TERM\", \"TZ\", \"COLUMNS\",\n",
+  "new": "    \"PATH\", \"HOME\", \"SHELL\", \"LANG\", \"TERM\", \"TZ\", \"COLUMNS\",\n"
  }
 ]

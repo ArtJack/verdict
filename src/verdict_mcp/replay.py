@@ -379,10 +379,12 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             # A scrubbed environment as well: nothing the caller's shell holds (a token, a
             # password, a gateway key) is there for a script a model wrote to read or print,
             # and `~` is the checkout's own scratch, not the owner's home.
+            # `USER` and `LOGNAME` are kept: the box has no line to the service that looks the
+            # user up (`sandbox_base`), and `getpass.getuser()` reads these two first.
             tmp = scratch.parent / "tmp"
             tmp.mkdir(exist_ok=True)
             keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH",
-                    "PYTHONDONTWRITEBYTECODE", ORIGINAL_ENV, *own_env)
+                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, *own_env)
             env = {k: v for k, v in {**os.environ, **extra}.items() if k in keep}
             env.update(TMPDIR=str(tmp), HOME=str(tmp))
             # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).

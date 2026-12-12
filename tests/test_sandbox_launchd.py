@@ -22,7 +22,7 @@ import sys
 import pytest
 
 from test_sandbox import MAC_BOX, _repo
-from verdict_mcp import sandbox, sandbox_base
+from verdict_mcp import replay, sandbox, sandbox_base
 
 SERVICES = ("com.apple.coreservices.launchservicesd", "com.apple.lsd.mapdb",
             "com.apple.coreservices.appleevents", "com.apple.xpc.smd",
@@ -151,3 +151,37 @@ def test_a_run_the_box_cannot_cut_off_from_launchd_does_not_run():
                           timeout=60)
     assert proc.returncode == 126 and "ran" not in proc.stdout
     assert proc.stderr == f"{sandbox_base.REFUSED} (no port today)\n"
+
+
+# Without a line to launchd the box cannot look the user up: `getpwuid()` fails inside. What
+# `getpass.getuser()` reads first, `LOGNAME` and `USER`, is passed, and nothing else of the
+# caller's. A name of our own, so a lookup that slipped through could not pass for it.
+WHO = "import getpass; print('user=' + getpass.getuser())"
+
+
+@MAC_BOX
+def test_a_gate_in_the_box_knows_its_user_by_the_two_names_passed(tmp_path, monkeypatch):
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("USER", "verdict-probe")
+    monkeypatch.setenv("LOGNAME", "verdict-probe")
+    ran = sandbox.run([sys.executable, "-c", WHO], cwd=repo, writable=[repo], timeout=60)
+    assert ran.sandbox == "sandbox-exec" and ran.stdout.strip() == "user=verdict-probe", (
+        ran.stderr[-400:])
+
+
+@MAC_BOX
+def test_a_model_written_repro_in_the_box_knows_its_user_too(tmp_path, monkeypatch):
+    """A model-written repro runs with less than a gate (`replay.replay_one`): until
+    2026-12-12 neither name was on its list, so a repro that asked for the user crashed."""
+    repo = _repo(tmp_path)
+    monkeypatch.setenv("USER", "verdict-probe")
+    monkeypatch.setenv("LOGNAME", "verdict-probe")
+    finding = {"id": "W-F-1", "repro": {"command": f'{sys.executable} -c "{WHO}"', "cwd": "repo",
+                                        "expect": {"exit": 0, "stdout_contains": "user=verdict-probe"},
+                                        "origin": "backfill 2026-12-12 (probe)"}}
+    scratch, _, _ = replay._fresh_checkout(repo)
+    try:
+        row = replay.replay_one(finding, repo, scratch, tmp_path, 60, sandbox=replay.sandbox_prefix)
+    finally:
+        replay._remove_checkout(repo, scratch)
+    assert row["result"] == "reproduced", row

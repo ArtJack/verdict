@@ -59,6 +59,12 @@ validator couldn't inspect". The limit is most likely 256 KiB.
   "previous commit … is not in this repository". It now reads "could not add a worktree
   inside the box:" with git's reason. A commit that is really missing still reads as
   missing.
+- **A model-written repro in the box knows its user again.** `getpass.getuser()` reads
+  `LOGNAME` and `USER` before it asks the system, and inside the box the system cannot
+  answer: there is no line to launchd. A gate already got both names. A model-written repro
+  runs with a narrower list, which now keeps those two and nothing else of the caller's.
+  Before, a repro that asked for the user died on "OSError: No username set in the
+  environment".
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

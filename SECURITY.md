@@ -27,7 +27,9 @@ On macOS it runs inside `sandbox-exec`:
   `.claude` or `.mcp.json` or to the QA root;
 - no reads of the owner's credential stores or other projects' QA records;
 - its process group killed when it returns;
-- an environment built from an allowlist, never the caller's.
+- an environment built from an allowlist, never the caller's. `USER` and `LOGNAME` are on
+  it, as on the narrower list a model-written repro gets, because the box has no line to
+  the service that looks the user up and `getpass.getuser()` reads these two names first.
 
 Elsewhere only the environment half applies, and `facts.json` says so. `verdict-run` puts the
 tester's own Bash in Claude Code's sandbox:
