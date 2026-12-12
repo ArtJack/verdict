@@ -106,11 +106,17 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     notes: list[str] = []
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
+    notes.extend(_money_rule(state, risk_class, in_change, judgment))
+    return notes
+
+
+def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict | None) -> list[str]:
+    """Rule 2 of `gate_policy`: a proven defect the change made blocks a money or security gate."""
     if risk_class not in RISK_CLASSES or state.get("verdict") not in ("pass", "pass with risks"):
-        return notes
+        return []
     if in_change is None:
-        return notes + [f"risk_class {risk_class}: no gate range, so a defect the change made "
-                        "cannot be told from one it found — the judgment's verdict stands"]
+        return [f"risk_class {risk_class}: no gate range, so a defect the change made "
+                "cannot be told from one it found — the judgment's verdict stands"]
     proven = []
     for f in state.get("findings") or []:
         if not (is_open(f) and not is_hygiene(f)
@@ -122,7 +128,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                and in_change(a["path"], a["line"]) for a in f.get("anchors") or []):
             proven.append(f)
     if not proven:
-        return notes
+        return []
     overruled = _overruled(state, judgment)
     was = overruled["was"]
     blockers = list(state.get("release_blockers") or [])
@@ -137,8 +143,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     state["verdict_rule"] = {"rule": f"risk_class {risk_class}: a proven defect the change made "
                                      "blocks",
                              **overruled, "raised_by": [str(f.get("id")) for f in proven]}
-    return notes + [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
-                    f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
+    return [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
+            f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
 
 
 _SEVERITY_CAP = "Major"
