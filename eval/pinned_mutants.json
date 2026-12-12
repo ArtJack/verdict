@@ -4573,5 +4573,47 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
   "new": "        said = None\n"
+ },
+ {
+  "label": "box launchd 1: the box starts from `(allow default)` again, so boxed code reaches LaunchServices and Apple Events",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    \"(deny default)\",\n",
+  "new": "    \"(allow default)\",\n"
+ },
+ {
+  "label": "box launchd 2: a run of sandbox-exec keeps its bootstrap port, so launchd answers boxed code",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                                    \"preexec_fn\": _cut_off if boxed else _limit}\n",
+  "new": "                                    \"preexec_fn\": _limit}\n"
+ },
+ {
+  "label": "box launchd 3: a run the box could not cut off from launchd runs anyway",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    os._exit(126)\n",
+  "new": "    return\n"
+ },
+ {
+  "label": "box launchd 4: a signal from the box reaches any process the owner runs",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    \"(allow signal (target same-sandbox))\",\n",
+  "new": "    \"(allow signal)\",\n"
+ },
+ {
+  "label": "box launchd 5: under deny-default a gate named for the network gets none",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "        rules.append(\"(allow network*)\")\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "box git dir 1: the tester's sandbox may write the repository's git directory again",
+  "path": "src/verdict_mcp/runner_provision.py",
+  "old": "        unwritable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))\n",
+  "new": "        writable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))\n"
+ },
+ {
+  "label": "box git dir 2: the tester's sandbox denies no write to the git directory",
+  "path": "src/verdict_mcp/runner_provision.py",
+  "old": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": sorted(unwritable),\n",
+  "new": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": [],\n"
  }
 ]
