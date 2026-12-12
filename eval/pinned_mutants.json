@@ -2087,8 +2087,8 @@
  {
   "label": "scoped gate 3: no range, and it blocks anyway",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    if in_change is None:\n        return notes + [f\"risk_class {risk_class}: no gate range",
-  "new": "    if in_change is None:\n        in_change = lambda path, line: True\n    if False:\n        return notes + [f\"risk_class {risk_class}: no gate range"
+  "old": "    if in_change is None:\n        return [f\"risk_class {risk_class}: no gate range",
+  "new": "    if in_change is None:\n        in_change = lambda path, line: True\n    if False:\n        return [f\"risk_class {risk_class}: no gate range"
  },
  {
   "label": "scoped gate 4: an unproven defect blocks",
@@ -4565,13 +4565,187 @@
  {
   "label": "0.96.3 judgment said 4: the risk_class rule records the capped verdict as the judgment's",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    if not proven:\n        return notes\n    overruled = _overruled(state, judgment)\n",
-  "new": "    if not proven:\n        return notes\n    overruled = {\"was\": state.get(\"verdict\")}\n"
+  "old": "    if not proven:\n        return []\n    overruled = _overruled(state, judgment)\n",
+  "new": "    if not proven:\n        return []\n    overruled = {\"was\": state.get(\"verdict\")}\n"
  },
  {
   "label": "0.96.3 judgment said 5: the report quotes the capped verdict as the judgment's",
-  "path": "src/verdict_mcp/report_render.py",
-  "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
-  "new": "        said = None\n"
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
+  "new": "    said = None\n"
+ },
+ {
+  "label": "never wrong 1 (F-93): a ranged gate's VERDICT_RANGE reaches the suite",
+  "path": "tests/conftest.py",
+  "old": "                 \"VERDICT_RANGE\", \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n",
+  "new": "                 \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n"
+ },
+ {
+  "label": "never wrong 2 (F-93): a resolver with no network reads as a red gate",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode and not counted and (m := _NO_NETWORK.search(output or \"\")) \\\n",
+  "new": "    if False and (m := _NO_NETWORK.search(output or \"\")) \\\n"
+ },
+ {
+  "label": "never wrong 3 (F-93): a suite that ran and failed on the network reads as never started",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "            and not _counts(output or \"\")[0]:\n",
+  "new": "            and True:\n"
+ },
+ {
+  "label": "never wrong 4 (F-93): a green verdict over a gate that never started stands",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(block_unstarted(state, _overruled(state, judgment)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 5 (F-93): a fail over a gate that never started is lowered to blocked",
+  "path": "src/verdict_mcp/finalize_unstarted.py",
+  "old": "    if not idle or state.get(\"verdict\") not in (\"pass\", \"pass with risks\"):\n",
+  "new": "    if not idle:\n"
+ },
+ {
+  "label": "never wrong 6 (F-93): the block a gate that never started made is carried for ever",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        return rule[\"was\"]\n",
+  "new": "        return standing\n"
+ },
+ {
+  "label": "never wrong 7 (VRD-F8): a checker's errors are added to the run's tests",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        counts = runner_counts(gate)     # a checker's errors are not tests (VRD-F8)\n",
+  "new": "        counts = gate.get(\"counts\") or {}\n"
+ },
+ {
+  "label": "never wrong 8 (VRD-F8): any line with N errors reads as pytest's",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|[ =]*\\d+ errors? in \"\n",
+  "new": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|.*\\b\\d+ errors?\\b|[ =]*\\d+ errors? in \"\n"
+ },
+ {
+  "label": "never wrong 9 (VRD-F8): pytest's counts are read off the first match, not the last summary",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        text = lines[-1] if name in _LAST_LINE else output\n",
+  "new": "        text = output\n"
+ },
+ {
+  "label": "never wrong 10 (VRD-F8): a checker's errors measure a test for the local tier",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return bool(gates) and any(runner_counts(g) for g in gates.values())\n",
+  "new": "    return bool(gates) and any(isinstance(g, dict) and g.get(\"counts\") for g in gates.values())\n"
+ },
+ {
+  "label": "never wrong 11 (VRD-F8): a checker's errors are test counts for the sweep",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if gates and not any(runner_counts(g) for g in gates.values()):\n",
+  "new": "    if gates and not any(g.get(\"counts\") for g in gates.values()):\n"
+ },
+ {
+  "label": "never wrong 12 (F-95): a contract dispute lowers a fail over a gate that went red",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if was == \"fail\" and red:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 13 (F-94): the money rule never reads a red night's green verdict (call site)",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,\n                                                                None)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 14 (F-94): a green verdict the money rule fails stays in the record",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    kept = {k: v for k, v in local.items() if k != \"verdict_if_green\"}\n",
+  "new": "    kept = dict(local)\n"
+ },
+ {
+  "label": "never wrong 15 (F-94): the defect that holds a red night's fail joins no blocker",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    state[\"release_blockers\"] = green[\"release_blockers\"]\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 16 (F-91): the money rule forgets the rule that set the verdict before it",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "\"raised_by\": [str(f.get(\"id\")) for f in proven],\n                             **after(state)}",
+  "new": "\"raised_by\": [str(f.get(\"id\")) for f in proven]}"
+ },
+ {
+  "label": "never wrong 17 (F-91): the report blames the hygiene scan for the contract dispute's verdict",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if after:\n        return f\"{_said(after)}",
+  "new": "    if False:\n        return f\"{_said(after)}"
+ },
+ {
+  "label": "never wrong 18 (F-91): the report names no finding the contract dispute capped",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if rule.get(\"capped\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 19 (SB-F1): the local tier never reads a stuck fail's history (call site)",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        prior_verdict = lifted[\"verdict\"] or prior_verdict\n",
+  "new": "        prior_verdict = prior_verdict\n"
+ },
+ {
+  "label": "never wrong 20 (SB-F1): an unchanged night repeats a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_recheck.py",
+  "old": "    return changes(recorded, fresh) or ([due] if due else []), detail\n",
+  "new": "    return changes(recorded, fresh), detail\n"
+ },
+ {
+  "label": "never wrong 21 (SB-F1): a sweep carries a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if due:\n        why.append(due)\n",
+  "new": "    if False:\n        why.append(due)\n"
+ },
+ {
+  "label": "never wrong 22 (SB-F1): a fail whose first run counted no failing test is read as red gates",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and isinstance(failed, int) and failed > 0\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 23 (SB-F1): a fail a model judged is lifted from the history",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if not (str(first.get(\"model\") or \"\").startswith(LOCAL) and local_rows\n",
+  "new": "    if not (True\n"
+ },
+ {
+  "label": "never wrong 24 (SB-F1): a fail with a Blocker open on its history is lifted",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and not any(_blockers_open(r) for r in streak)\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 25 (SB-F1): a lift goes above pass with risks",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    return {\"verdict\": \"pass with risks\" if was == \"pass\" else was,\n",
+  "new": "    return {\"verdict\": was,\n"
+ },
+ {
+  "label": "never wrong 26 (SB-F1): the money rule never reads the runs a lift steps over",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 27 (SB-F1): the defect that holds a lift joins no blocker",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                       + list((lifted or {}).get(\"held\") or []))\n",
+  "new": "                       )\n"
+ },
+ {
+  "label": "never wrong 28 (SB-F1): a lift over runs at one commit is held as if their range could not be read",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if risk_class:\n"
+ },
+ {
+  "label": "never wrong 29 (SB-F1): an unchanged night is news over a fail the money rule would hold",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    lifted = lift_standing(state, qa_root, repo, config)\n",
+  "new": "    lifted = lift_standing(state, qa_root, repo, {})\n"
  }
 ]

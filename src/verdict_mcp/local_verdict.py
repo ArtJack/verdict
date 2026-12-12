@@ -7,6 +7,16 @@ measurement may take back is the one a measurement made.
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+try:
+    from .facts_suite import runner_counts
+    from .finalize_unstarted import RULE as UNSTARTED
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from facts_suite import runner_counts
+    from finalize_unstarted import RULE as UNSTARTED
 
 
 # ── the verdict, which may never improve on its own ───────────────────────────
@@ -32,11 +42,12 @@ def gate_failed(facts: dict) -> bool:
 
 def counts_measured(facts: dict) -> bool:
     """Did any gate this run produce test counts? Nothing else establishes that a
-    test executed at all, and a verdict over that is `blocked`, not `pass`."""
+    test executed at all, and a verdict over that is `blocked`, not `pass`. A type checker's
+    error count is not one (`facts_suite.runner_counts`)."""
     if facts.get("no_gates"):
         return False
     gates = facts.get("gates") or {}
-    return bool(gates) and any(isinstance(g, dict) and g.get("counts") for g in gates.values())
+    return bool(gates) and any(runner_counts(g) for g in gates.values())
 
 
 def unexercised_diff(facts: dict) -> int:
@@ -93,10 +104,12 @@ LIFTABLE = ("pass", "pass with risks", "blocked")
 
 def standing_verdict(previous: dict | None) -> str | None:
     """The verdict a local run starts from: `None` for a baseline, else the previous run's,
-    with one exception. A `fail` that red gates alone made, recorded by that run as
+    with two exceptions. A `fail` that red gates alone made, recorded by that run as
     `last_run.local.verdict_if_green`, stands at what it would have been with green gates.
     This run's own gates then decide: red, and the verdict is `fail` again; green, and the
-    fail is lifted.
+    fail is lifted. A `blocked` the harness made because a gate never started
+    (`verdict_rule.rule`, `finalize_unstarted.RULE`) stands at the verdict it blocked, and
+    this run's gates decide the same way.
 
     `local_verdict` keeps a `fail` because something with judgment found a defect and nothing
     here may say it is gone. A red gate is a measurement, and a measurement can be taken
@@ -110,6 +123,12 @@ def standing_verdict(previous: dict | None) -> str | None:
         if_green = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_green")
         if if_green in LIFTABLE:
             return if_green
+    rule = previous.get("verdict_rule") if isinstance(previous.get("verdict_rule"), dict) else {}
+    if standing == "blocked" and rule.get("rule") == UNSTARTED \
+            and rule.get("was") in ("pass", "pass with risks"):
+        # The harness blocked a green verdict because a gate never started
+        # (`finalize_unstarted.py`). That is a measurement too: this run's gates decide again.
+        return rule["was"]
     return standing
 
 

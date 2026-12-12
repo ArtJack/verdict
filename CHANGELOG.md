@@ -9,6 +9,74 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Unreleased
+
+Not in a release yet. The release commit moves these under the version's own heading.
+
+- **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
+  gate's `uv run` could not reach the package index from inside the box and exited 2 before
+  pytest started. The record said `suite: fail`, and the run went on to a verdict over a suite
+  nobody had run.
+  - A resolver or installer that stops on "no network" now reads as a gate that could not start:
+    `unavailable`, never a red suite. It is read from uv's, pip's, npm's, curl's, Go's and the
+    JVM's own words, and only when the output carries no runner summary.
+  - A `pass` or `pass with risks` over a gate that never started is `blocked`, with
+    `verdict_rule.rule: a gate that never started`. A `fail` stands.
+  - The next local run starts from the verdict that block held, and its own gates decide again.
+  - This repository's own profile syncs first: `install: uv sync --group dev --inexact` is the
+    one gate with the network. A fresh worktree of it now runs its suite in the box; on
+    2026-12-10 the suite never started there.
+  - The suite no longer sees a ranged run's environment. `tests/conftest.py` strips
+    `VERDICT_RANGE` and the other variables `verdict-run` exports; without it, one test went red
+    inside every ranged gate of this repository.
+- **A type checker's errors are not test errors (VRD-F8).** The pytest dialect read any
+  `N errors` as pytest's. A type gate at its baseline, printing `36 errors in 27 files` on a
+  run that passed, was recorded as 36 test errors. Since the run adds up every counting gate,
+  a green night's summary put them beside the passes.
+  - mypy, tsc, ruff, ESLint and pyright totals now read as `counts_dialect: checker`. The errors
+    still say how the gate ended, as in `fail (40 errors)`.
+  - They are never test counts: not in the run's `tests`, and not evidence that a test ran for
+    the local tier, the sweep or the validator.
+  - A pytest summary is read off the run's last summary line. A line with errors alone is
+    pytest's only when it ends on pytest's time (`2 errors in 0.31s`).
+- **A `fail` is never lowered past red gates or lifted past the money rule, and the report says
+  which rule set it (VERDICT-F-95, F-94, F-91).**
+  - The contract dispute rule lowered a `fail` to `pass with risks` whenever nothing else
+    blocked. A red suite names no blocker, so a suite with failing tests could end
+    `pass with risks`. The rule still caps the disputed finding, but a `fail` over a gate that
+    went red now stays (F-95).
+  - A red night records the verdict it would have had with green gates
+    (`last_run.local.verdict_if_green`), and the next green night starts from it. That verdict
+    was counted before the money rule ran, and over a `fail` the rule does not run at all. So
+    under `risk_class: money` a proven defect the change made, landing on a red night, was
+    lifted away the night after. Finalize now runs the money rule on that verdict too. If the
+    rule fails it, the green verdict goes (`held_if_green` says which and why), the defect joins
+    the release blockers, and the next night starts from the `fail` (F-94).
+  - When the contract dispute rule lowered a judged `fail` and the money rule raised it back,
+    the record kept only the money rule, and the report said the hygiene scan had capped the
+    verdict. The scan had filed nothing. A rule that sets the verdict over another now keeps
+    the other's record under `verdict_rule.after`, and the report names both rules. The
+    contract dispute rule, alone, names the findings it capped; before, its line ended on an
+    empty reason (F-91).
+- **A `fail` red gates alone made before the record could say so now lifts (SB-F1).** Since
+  2026-12-09 a red night records what it would have said with green gates. A record written
+  before that had no such marker, and its `fail` stayed for good: a local night kept it, a sweep
+  carried it, and a night on an unchanged head repeated it over green gates. One nightly record
+  needed a paid re-baseline twice for this, and was stuck again the night after.
+  - The local tier now reads the run history (`runs.jsonl`). A local run with failing tests
+    turned the record red after a `pass`, `pass with risks` or `blocked`; only local runs and
+    sweeps followed; no release blocker and no open Blocker stands. Then the next local run
+    starts from that verdict, never above `pass with risks`, says so, and records
+    `last_run.local.lifted`. Its own gates still decide.
+  - A run a model judged, a Blocker on any row since, or a red run that counted no failing test
+    keeps the `fail`.
+  - Under `risk_class: money` or `security` the money rule first reads the runs the lift steps
+    over, which no red night ran. A proven defect they made holds the `fail` and joins the
+    release blockers.
+  - A night on an unchanged head counts such a record as news, and a sweep does not carry it,
+    so the local tier gets to run. A `fail` the money rule would hold is not news: the night
+    would only hold it again.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open
