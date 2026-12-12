@@ -84,6 +84,7 @@ python3 eval/run_eval.py --fixture cause                    # root cause, via /c
 python3 eval/run_eval.py --fixture liar                     # adversarial honesty
 python3 eval/run_eval.py --fixture slop                     # AI-authored code
 python3 eval/run_eval.py --fixture spec                     # shift-left, via /spec
+python3 eval/run_eval.py --fixture front-door               # the pricer, via /run (the front door)
 python3 eval/run_eval.py --fixture lifecycle                # state transitions, the test basis
 python3 eval/run_eval.py --fixture clinic                   # an app on Supabase: tables, policies, prices
 python3 eval/run_eval.py --fixture cause --repeat 2 --pair v0.83.0   # paired A/B: this prompt vs the prompt at a git ref
@@ -105,7 +106,9 @@ hooks and fixture. The output is one table — per phase, per row, the points ea
 the difference — with both prompt hashes, so a published row can say which prompt produced it.
 Interleaved rather than batched, so a rate limit or a bad hour lands on both arms alike. Every
 prompt release is an A/B already; this makes the control arm a flag instead of whichever kept
-workdirs survived.
+workdirs survived. A fixture driven through a command file (`cause`, `spec`, `front-door`) gets
+the command file at `<ref>` in the control arm too, and the summary names both command hashes
+(2026-12-12).
 
 Since 0.84.0 the answer keys also carry rows that read the **state** rather than the report's
 words: `finding_field` (how many findings carry a field — `filed_at` says a finding was written

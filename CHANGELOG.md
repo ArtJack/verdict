@@ -75,6 +75,14 @@ ships them moves them under its own heading.
   solo home is. They find that checkout from `$CLAUDE_PROJECT_DIR`, which Claude Code sets
   for every hook, and from the event's `cwd`, each walked up to its `.git`. A checkout that
   neither names, sitting under the solo home, is still the solo home's.
+- **`/verdict:run` hands the work to the agent.** The front door was the one command that
+  named no agent. So `/verdict:run` ran in the caller's own thread, where the guards arm
+  only under `VERDICT_STRICT`, and where the agent's contract was never loaded. Its first
+  line now reads like the other eight: "Use the `verdict` agent to run Verdict on this
+  repository". A test holds every command but `status` to it, and `status` to the opposite.
+  Command text is eval-paid. The `front-door` fixture drives the pricer through `/run`, and
+  `--pair` now provisions a command file at the ref as well as the prompt. The paired run
+  that measures this change has not been paid for yet.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
