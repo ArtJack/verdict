@@ -4885,5 +4885,47 @@
   "path": "src/verdict_mcp/local_related_ask.py",
   "old": "        when = (\"The range changed that line too.\" if r.line_changed else\n",
   "new": "        when = (\"The range changed that line too.\" if False else\n"
+ },
+ {
+  "label": "0.96.4 related 17: a pair where one side applies the rule to less is not asked first",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            score = len(shared) + (1 if len(sharers) == 1 else 0) + (2 if wider else 0)\n",
+  "new": "            score = len(shared) + (1 if len(sharers) == 1 else 0)\n"
+ },
+ {
+  "label": "0.96.4 related 18: two changed siblings are asked about each other twice",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "               else (r.kind, frozenset((r.focus.key(), r.other.key()))))\n",
+  "new": "               else (r.kind, r.focus.key(), r.other.key()))\n"
+ },
+ {
+  "label": "0.96.4 related 19: a builtin such as max() is taken for a rule of the project's",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    if len(ident) < 3 or ident in _STOP or ident in _BUILTINS or ident.startswith(\"__\"):\n",
+  "new": "    if len(ident) < 3 or ident in _STOP or ident.startswith(\"__\"):\n"
+ },
+ {
+  "label": "0.96.4 related 20: the sibling question no longer says what each side applies the rule to",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        applied=applied_text(r)) + lessons)\n",
+  "new": "        applied=\"\") + lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 21: a membership test is not read as applying a rule",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                    if isinstance(op, (ast.In, ast.NotIn)):\n",
+  "new": "                    if False:\n"
+ },
+ {
+  "label": "0.96.4 related 22: a value read through .lower() is not the value",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    while isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) \\\n            and e.func.attr in _SAME_VALUE:\n",
+  "new": "    while False:\n"
+ },
+ {
+  "label": "0.96.4 related 23: two sides applying the rule to different values count as a gap",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "        if x and y and (x < y or y < x):\n",
+  "new": "        if x and y and x != y:\n"
  }
 ]

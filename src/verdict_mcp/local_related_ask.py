@@ -34,7 +34,7 @@ The first, `{a_name}` in {a_path}, was changed in the range under review:
 The second, `{b_name}` in {b_path}:
 ```python
 {b_source}
-```
+```{applied}
 
 For this rule, does each function check everything the other checks: every field, value and \
 case? Name a gap only if the code shows it.
@@ -83,6 +83,21 @@ def uses_text(r) -> str:
     return ""
 
 
+def _names(subjects) -> str:
+    named = [f"`{s}`" for s in subjects]
+    return named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
+
+
+def applied_text(r) -> str:
+    """What the harness read about which values each side applies the rule to, when one applies
+    it to strictly less: the comparison the question asks for, measured."""
+    if not r.applied:
+        return ""
+    rule, changed, sibling = r.applied
+    return (f"\n\nIn the code above, `{r.other.qual}` applies `{rule}` to {_names(changed)}; "
+            f"`{r.focus.qual}` applies it to {_names(sibling)}.")
+
+
 BESIDE = """
 
 For comparison, the function that enforces the same rule:
@@ -115,7 +130,8 @@ def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
     shared = ", ".join(f"`{s}`" for s in r.shared) or "the same names"
     answer = model.ask_json(SIBLING_Q.format(
         shared=shared, a_name=r.other.qual, a_path=r.other.path, a_source=changed.numbered(),
-        b_name=r.focus.qual, b_path=r.focus.path, b_source=sibling.numbered()) + lessons)
+        b_name=r.focus.qual, b_path=r.focus.path, b_source=sibling.numbered(),
+        applied=applied_text(r)) + lessons)
     verdict = str((answer or {}).get("verdict"))
     if verdict not in ("first_misses", "second_misses"):
         return None, sibling, "", verdict

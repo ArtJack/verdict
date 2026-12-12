@@ -446,3 +446,85 @@ def test_a_caller_line_the_range_changed_is_not_said_to_predate_the_new_outcome(
     facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
     assert [(r["kind"], r["answer"], r["claim"]) for r in facts["related"]] == \
         [("caller", "handles", False)], "the question's own answer is on the record"
+
+
+# ── which sibling questions come first ────────────────────────────────────────
+
+LIMITS = ('MAX_ITEMS = 50\nMIN_PRICE = 5\n\n\n'
+          'def within_limits(order):\n'
+          '    """An order is within limits when it is small enough and priced high enough."""\n'
+          '    if len(order["items"]) > MAX_ITEMS or order["price"] < MIN_PRICE:\n'
+          '        return False\n'
+          '    return True\n')
+BATCH = ('from limits import MAX_ITEMS, MIN_PRICE\n\n\n'
+         'def batch_ok(order):\n'
+         '    """A batch is exported when it is within the order limits."""\n'
+         '    if len(order["items"]) > MAX_ITEMS or order["price"] < MIN_PRICE:\n'
+         '        return False\n'
+         '    return True\n')
+
+
+def test_a_builtin_is_never_a_rule():
+    """`max(...)` and `min(...)` name no rule of the project's: two functions that both call
+    them are not two places of one rule."""
+    for name in ("max", "min", "filter", "BlockingIOError"):
+        assert not rule_shaped(name), name
+    assert rule_shaped("max_items") and rule_shaped("MAX_ITEMS") and rule_shaped("min_price")
+
+
+def test_what_a_rule_is_applied_to_is_read_from_predicates_and_membership_tests():
+    source = ('def keep(item, title):\n'
+              '    if item.kind in BLOCKED_KINDS or item.get("brand") not in ALLOWED_BRANDS:\n'
+              '        return False\n'
+              '    if is_excluded(title.lower(), EXCLUDED_WORDS):\n'
+              '        return False\n'
+              '    return max(item.price, 0) > 0\n')
+    assert functions_in("m.py", source)[0].applied == {
+        "BLOCKED_KINDS": {"kind"}, "ALLOWED_BRANDS": {"brand"}, "is_excluded": {"title"}}
+
+
+def test_a_pair_where_one_side_applies_the_rule_to_less_is_asked_first(tmp_path):
+    """Two identifiers in common outrank one, unless one side applies the rule to a value the
+    other never does: one field where the other checks two is the gap itself."""
+    repo, sha_range = repo_with(tmp_path, {"rules.py": RULES, "listing.py": LISTING,
+                                           "limits.py": LIMITS},
+                                {"export.py": EXPORT, "batch.py": BATCH})
+    plan = plan_of(repo, sha_range)
+    assert [(r.focus.qual, r.other.qual) for r in plan] == \
+        [("eligible", "exportable"), ("within_limits", "batch_ok")]
+    assert plan[0].applied == ("is_excluded", ["title"], ["notes", "title"])
+    assert plan[1].applied == (), "a limit compared, not applied to a field: nothing to say"
+
+
+def test_two_changed_siblings_raise_one_question_between_them(tmp_path):
+    """The sibling question compares both ways, so a pair the range changed on both sides is
+    asked once, not once from each side."""
+    wider = LISTING.replace('is_excluded(item.get("notes")):',
+                            'is_excluded(item.get("notes")) or is_excluded(item.get("tags")):')
+    repo, sha_range = repo_with(tmp_path, {"rules.py": RULES, "listing.py": LISTING},
+                                {"listing.py": wider, "export.py": EXPORT})
+    plan = plan_of(repo, sha_range)
+    assert [(r.kind, sorted((r.focus.qual, r.other.qual))) for r in plan] == \
+        [("sibling", ["eligible", "exportable"])]
+
+
+def test_a_sibling_question_says_what_each_side_applies_the_rule_to(tmp_path):
+    repo, sha_range = repo_with(tmp_path, {"rules.py": RULES, "listing.py": LISTING},
+                                {"export.py": EXPORT})
+    qa = throwaway_root(tmp_path)
+    model = Reader({})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    [question] = [model.prompts[i] for i in model.asked(SIBLING)]
+    assert ("`exportable` applies `is_excluded` to `title`; `eligible` applies it to `notes` "
+            "and `title`.") in question, question
+
+
+def test_two_sides_that_apply_the_rule_to_different_values_are_not_ranked_as_a_gap(tmp_path):
+    """Only a strict subset is the gap: the title in one place and the notes in the other may be
+    two rules that share a predicate."""
+    notes_only = EXPORT.replace('item.get("title")', 'item.get("notes")')
+    title_only = LISTING.replace(' or is_excluded(item.get("notes"))', '')
+    repo, sha_range = repo_with(tmp_path, {"rules.py": RULES, "listing.py": title_only},
+                                {"export.py": notes_only})
+    [r] = plan_of(repo, sha_range)
+    assert r.applied == ()

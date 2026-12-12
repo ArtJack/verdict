@@ -1,31 +1,24 @@
 """What a changed function shares with code the range did not put beside it: the siblings of a
-changed rule and the callers of a changed contract.
-
-This engine reads one function at a time, so it cannot see a defect that spans two. On
-2026-12-11 that is where the two money-path Majors were that a judging run found and this engine
-did not:
-
-  - a sibling: a new code path applied an exclusion list to one field of an item, while the
-    existing path that enforces the same rule, through the same predicate and the same setting,
-    checks two fields;
-  - a caller: a guarded update began to return None when nothing changed, and its caller kept
-    `x = guarded_update(...) or old_row`, so a money path went on with a stale row.
-
-Both are found here without a model:
+changed rule and the callers of a changed contract. This engine reads one function at a time, so
+it cannot see a defect that spans two, and on 2026-12-11 both money-path Majors a judging run
+found in ranges it passed did: a new path applied an exclusion list to one field where the
+existing path checks two, and a caller kept `x = guarded_update(...) or old_row` after the update
+began to return None. Both are found here without a model:
 
   - A changed line inside a check (an `if`, a `while`, an `assert`, a comprehension's filter, a
-    boolean `return`) that names a rule-shaped identifier — a constant, or a setting, a key or a
-    predicate whose name says exclude, allow, block, limit and the like — makes every other
-    function that checks the same identifier a sibling. An identifier more than MAX_SHARERS
-    other functions check says nothing about any one of them.
-  - A function that existed at the base and has a new way out — None, an empty value, False, an
-    exception (local_contract.py) — makes every function that calls it a caller.
+    boolean `return`) that names a rule-shaped identifier (a constant, or a name that says
+    exclude, allow, block, limit and the like) makes every other function that checks it a
+    sibling, unless more than MAX_SHARERS do. A pair where one side applies the rule to a value
+    the other never does is asked first: one field where the other checks two is the gap itself.
+  - A function that existed at the base and has a new way out (None, an empty value, False, an
+    exception: local_contract.py) makes every function that calls it a caller.
 
 The questions themselves are in local_related_ask.py.
 """
 from __future__ import annotations
 
 import ast
+import builtins
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -56,6 +49,8 @@ _WORDS = {"min", "max", "cap", "caps", "only", "ban", "minimum", "maximum"}
 _STOP = {"self", "cls", "None", "True", "False", "len", "isinstance", "str", "int", "float", "bool",
          "list", "dict", "set", "tuple", "any", "all", "get", "items", "keys", "values", "os",
          "sys", "re", "json", "type", "id", "MIN", "MAX"}
+_BUILTINS = frozenset(dir(builtins))    # `max(...)` names no rule of the project's
+_SAME_VALUE = {"lower", "upper", "strip", "lstrip", "rstrip", "casefold"}
 _COMMON_NAMES = {"get", "set", "update", "save", "load", "run", "main", "close", "open", "read",
                  "write", "process", "handle", "call", "execute", "setup", "start", "stop",
                  "apply", "build", "create", "delete", "add", "remove", "send", "fetch", "parse",
@@ -74,6 +69,7 @@ class Fn:
     calls: dict = field(default_factory=dict)       # called name → [line]
     trusting: dict = field(default_factory=dict)    # called name → [(line, how)] its result
     #                                     is used as if it were always a value: "or", "attribute"
+    applied: dict = field(default_factory=dict)     # rule identifier → {what a check applies it to}
     node: ast.AST | None = field(default=None, repr=False)
 
     def key(self) -> tuple:
@@ -94,6 +90,8 @@ class Related:
     other_line: int = 0             # sibling: where in `other` the changed check is
     uses: str = ""                  # caller: how `line` uses the result ("or", "attribute", …)
     line_changed: bool = False      # caller: the range changed `line` too
+    applied: tuple = ()             # sibling: (rule, what `other` applies it to, what `focus`
+    #                                 does) when one side applies it to strictly less
     score: int = 0
 
 
@@ -104,7 +102,7 @@ def parts_of(ident: str) -> list:
 
 def rule_shaped(ident: str) -> bool:
     """A constant, or a name whose words say what is let through or kept out."""
-    if len(ident) < 3 or ident in _STOP or ident.startswith("__"):
+    if len(ident) < 3 or ident in _STOP or ident in _BUILTINS or ident.startswith("__"):
         return False
     if ident.isupper() and any(c.isalpha() for c in ident):
         return True
@@ -160,6 +158,42 @@ def _trusting(node) -> list:
     return out
 
 
+def _subject(e) -> str | None:
+    """The name a check applies a rule to: `item.brand`, `item["brand"]`, `item.get("brand")` and
+    `brand.lower()` are all `brand`."""
+    while isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) \
+            and e.func.attr in _SAME_VALUE:
+        e = e.func.value
+    if isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) and e.func.attr == "get" \
+            and e.args:
+        e = ast.Subscript(value=e.func.value, slice=e.args[0])
+    if isinstance(e, ast.Subscript) and isinstance(e.slice, ast.Constant) \
+            and isinstance(e.slice.value, str):
+        return e.slice.value
+    return e.id if isinstance(e, ast.Name) else e.attr if isinstance(e, ast.Attribute) else None
+
+
+def _applied(node) -> dict:
+    """{rule: {subject}}: what each rule a check names is applied to, as the first argument of a
+    predicate (`is_blocked(item.name)`) or the left side of a membership test (`x in BLOCKED`)."""
+    out: dict = {}
+
+    def add(ident, e):
+        subject = _subject(e)
+        if ident and subject and rule_shaped(ident) and not rule_shaped(subject):
+            out.setdefault(ident, set()).add(subject)
+    for expr in _check_exprs(node):
+        for n in ast.walk(expr):
+            if isinstance(n, ast.Call) and n.args:
+                add(_called(n), n.args[0])
+            elif isinstance(n, ast.Compare):
+                for op, right in zip(n.ops, n.comparators):
+                    if isinstance(op, (ast.In, ast.NotIn)):
+                        for ident, _ in _idents(right):
+                            add(ident, n.left)
+    return out
+
+
 def _read_into(node, checked: dict) -> list:
     """(identifier, line) of what is assigned to a local a check reads: `words =
     settings.get("blocked_words")` before `if w in words` checks the setting, not only `words`."""
@@ -185,6 +219,7 @@ def _fn(path: str, qual: str, node) -> Fn:
             fn.calls.setdefault(_called(n), []).append(n.lineno)
     for name, line, how in _trusting(node):
         fn.trusting.setdefault(name, []).append((line, how))
+    fn.applied = _applied(node)
     return fn
 
 
@@ -296,15 +331,27 @@ def _siblings(fn: Fn, touched: set, index: Index) -> list:
             continue
         for g in sharers:
             shared = sorted(i for i in set(fn.checks) & set(g.checks) if rule_shaped(i))
-            # Two identifiers in common, or one nobody else checks, is one rule in two places.
-            score = len(shared) + (1 if len(sharers) == 1 else 0)
+            wider = _wider(fn, g, shared)
+            # Two identifiers in common, or one nobody else checks, is one rule in two places;
+            # one side applying it to a value the other never does is the gap itself.
+            score = len(shared) + (1 if len(sharers) == 1 else 0) + (2 if wider else 0)
             if g.key() not in out or out[g.key()].score < score:
                 # A question shows 120 lines of a function: these are the ones it is shown around.
                 at = min(n for i in shared for n in g.checks[i])
                 changed_at = min(n for i in keys for n in fn.checks[i] if n in touched)
                 out[g.key()] = Related("sibling", g, fn, shared, line=at, other_line=changed_at,
-                                       score=score)
+                                       applied=wider, score=score)
     return list(out.values())
+
+
+def _wider(a: Fn, b: Fn, shared) -> tuple:
+    """(rule, what `a` applies it to, what `b` does) for the first shared rule one of the two
+    applies to strictly more than the other; () when none."""
+    for ident in shared:
+        x, y = a.applied.get(ident, set()), b.applied.get(ident, set())
+        if x and y and (x < y or y < x):
+            return ident, sorted(x), sorted(y)
+    return ()
 
 
 def _callers(rel: str, fn: Fn, before: Fn | None, touched: set, index: Index,
@@ -333,11 +380,13 @@ def _callers(rel: str, fn: Fn, before: Fn | None, touched: set, index: Index,
 
 
 def _ranked(plan: list) -> list:
-    """Best first, a few per changed function, one question per (kind, focus, other)."""
+    """Best first, a few per changed function, one question per caller and callee, and one per
+    pair of siblings: the sibling question compares both ways."""
     seen, per, out = set(), {}, []
     for r in sorted(plan, key=lambda r: (-r.score, r.kind != "caller", r.focus.path,
                                          r.focus.start, r.other.path, r.other.start)):
-        key = (r.kind, r.focus.key(), r.other.name if r.kind == "caller" else r.other.key())
+        key = ((r.kind, r.focus.key(), r.other.name) if r.kind == "caller"
+               else (r.kind, frozenset((r.focus.key(), r.other.key()))))
         if key in seen or per.get(r.other.key(), 0) >= PER_TRIGGER:
             continue
         seen.add(key)
