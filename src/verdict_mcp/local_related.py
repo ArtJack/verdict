@@ -93,6 +93,7 @@ class Related:
     line: int = 0                   # where in `focus` to look: the call, or its check of the rule
     other_line: int = 0             # sibling: where in `other` the changed check is
     uses: str = ""                  # caller: how `line` uses the result ("or", "attribute", …)
+    line_changed: bool = False      # caller: the range changed `line` too
     score: int = 0
 
 
@@ -327,7 +328,7 @@ def _callers(rel: str, fn: Fn, before: Fn | None, touched: set, index: Index,
         score = strength + (1 if unchanged else 0) + (2 if trusted else 0)
         line, uses = trusted[0] if trusted else (g.calls[fn.name][0], "")
         out.append(Related("caller", g, fn, outcome=outcome, why=why, line=line, uses=uses,
-                           score=score))
+                           line_changed=line in lines.get(g.path, ()), score=score))
     return out
 
 

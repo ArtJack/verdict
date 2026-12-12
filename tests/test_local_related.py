@@ -285,7 +285,7 @@ def test_a_run_reads_a_new_check_beside_the_existing_one_and_files_what_it_misse
     facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
     assert facts["related"] == [{"kind": "sibling", "path": "listing.py", "function": "eligible",
                                  "beside": "export.py:exportable", "why": "is_excluded",
-                                 "claim": True}]
+                                 "answer": "first_misses", "claim": True}]
 
 
 def test_a_run_asks_a_caller_how_it_handles_what_the_changed_function_now_returns(tmp_path):
@@ -429,3 +429,20 @@ def test_a_caller_that_goes_on_through_or_is_told_what_that_line_does(tmp_path):
             "value, the line goes on with the value on the right of `or`.") in told, told
     assert "written when `mark_paid` could not return None" in told
     assert "uses the result through `or`" not in questions[True]
+
+
+def test_a_caller_line_the_range_changed_is_not_said_to_predate_the_new_outcome(tmp_path):
+    """"Written when the function could not return None" is a fact only of a line the range left
+    alone. A fallback the range added beside the new None is said to be changed too."""
+    repo, sha_range = repo_with(tmp_path, {"store.py": STORE, "billing.py": BILLING},
+                                {"store.py": GUARDED,
+                                 "billing.py": BILLING.replace(" or old\n", " or old  # kept\n")})
+    qa = throwaway_root(tmp_path)
+    model = Reader({CALLER: {"verdict": "handles", "line": 6, "mechanism": "n/a"}})
+    assert gate_run(repo, qa, sha_range, model=model) == 0
+    [question] = [model.prompts[i] for i in model.asked(CALLER)]
+    assert "Line 6 uses the result through `or`" in question
+    assert "could not return None" not in question and "The range changed that line too." in question
+    facts = json.loads((qa / "facts.json").read_text(encoding="utf-8"))
+    assert [(r["kind"], r["answer"], r["claim"]) for r in facts["related"]] == \
+        [("caller", "handles", False)], "the question's own answer is on the record"

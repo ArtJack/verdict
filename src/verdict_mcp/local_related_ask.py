@@ -63,8 +63,7 @@ where it goes wrong>, "mechanism": "<what goes wrong when it happens>"}}"""
 # Only where it bears on the new outcome: `or` does not catch an exception.
 USES = {
     "or": ("Line {line} uses the result through `or`: when `{callee}` returns None or another "
-           "false value, the line goes on with the value on the right of `or`. The line was "
-           "written when `{callee}` could not {outcome}.\n"),
+           "false value, the line goes on with the value on the right of `or`. {when}\n"),
     "attribute": ("Line {line} reads an attribute of the result straight away, which fails when "
                   "the result is None.\n"),
     "subscript": ("Line {line} indexes the result straight away, which fails when the result is "
@@ -74,7 +73,11 @@ USES = {
 
 def uses_text(r) -> str:
     if r.uses == "or" and r.outcome.startswith("return "):
-        return USES["or"].format(line=r.line, callee=r.other.qual, outcome=r.outcome)
+        # A fact only of a line the range left alone: a fallback added beside the new outcome
+        # was written knowing it.
+        when = ("The range changed that line too." if r.line_changed else
+                f"The line was written when `{r.other.qual}` could not {r.outcome}.")
+        return USES["or"].format(line=r.line, callee=r.other.qual, when=when)
     if r.uses in ("attribute", "subscript") and r.outcome == "return None":
         return USES[r.uses].format(line=r.line)
     return ""
@@ -104,18 +107,18 @@ def chunk_of(repo: Path, fn, around: int | None = None) -> Chunk | None:
 
 
 def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
-    """(claim or None, the chunk it is about, what was compared)."""
+    """(claim or None, the chunk it is about, what was compared, the question's own answer)."""
     changed = chunk_of(repo, r.other, around=r.other_line or None)
     sibling = chunk_of(repo, r.focus, around=r.line or None)
     if changed is None or sibling is None:
-        return None, None, ""
+        return None, None, "", "unreadable"
     shared = ", ".join(f"`{s}`" for s in r.shared) or "the same names"
     answer = model.ask_json(SIBLING_Q.format(
         shared=shared, a_name=r.other.qual, a_path=r.other.path, a_source=changed.numbered(),
         b_name=r.focus.qual, b_path=r.focus.path, b_source=sibling.numbered()) + lessons)
     verdict = str((answer or {}).get("verdict"))
     if verdict not in ("first_misses", "second_misses"):
-        return None, sibling, ""
+        return None, sibling, "", verdict
     misses, beside, fn = ((changed, sibling, r.other) if verdict == "first_misses"
                           else (sibling, changed, r.focus))
     other = r.focus if fn is r.other else r.other
@@ -123,24 +126,26 @@ def ask_sibling(model, repo: Path, r, lessons: str = "") -> tuple:
            f"through {shared}; a comparison of two functions, not executed")
     claim = claimed(model, misses, answer.get("mechanism"), answer.get("line"),
                     BESIDE.format(source=beside.numbered()) + lessons)
-    return claim, misses, how
+    return claim, misses, how, verdict
 
 
 def ask_caller(model, repo: Path, r, lessons: str = "") -> tuple:
-    """(claim or None, the caller's chunk, what was read)."""
+    """(claim or None, the caller's chunk, what was read, the question's own answer)."""
     caller = chunk_of(repo, r.focus, around=r.line)
     if caller is None:
-        return None, None, ""
+        return None, None, "", "unreadable"
     why = "\n".join(f"- {text}" for _line, text in r.why)
     answer = model.ask_json(CALLER_Q.format(
         callee=r.other.qual, callee_path=r.other.path, outcome=r.outcome, why=why,
         caller=r.focus.qual, caller_path=r.focus.path, line=r.line,
         source=caller.numbered(), uses=uses_text(r)) + lessons)
-    if str((answer or {}).get("verdict")) != "mishandles":
-        return None, caller, ""
+    verdict = str((answer or {}).get("verdict"))
+    if verdict != "mishandles":
+        return None, caller, "", verdict
     how = (f"read as a caller of `{r.other.qual}` ({r.other.path}:{r.other.start}), which this "
            f"range changed so that it can {r.outcome}; not executed")
-    return claimed(model, caller, answer.get("mechanism"), answer.get("line"), lessons), caller, how
+    claim = claimed(model, caller, answer.get("mechanism"), answer.get("line"), lessons)
+    return claim, caller, how, verdict
 
 
 def held_for(budget, plan: list) -> int:
@@ -161,13 +166,15 @@ def related_findings(model, repo: Path, plan: list, mint, findings_dir: Path, fi
         if not budget.take_function():
             continue
         count += 1
-        claim, chunk, how = (ask_sibling if r.kind == "sibling" else ask_caller)(
+        claim, chunk, how, answer = (ask_sibling if r.kind == "sibling" else ask_caller)(
             model, repo, r, lessons)
         if ledger is not None:
+            # `answer` is the question's own verdict ("None" when the model gave none), so a
+            # claim the claim's question then rejected is told apart from one never made.
             ledger.append({"kind": r.kind, "path": r.focus.path, "function": r.focus.qual,
                            "beside": f"{r.other.path}:{r.other.qual}",
                            "why": ", ".join(r.shared) if r.kind == "sibling" else r.outcome,
-                           "claim": bool(claim)})
+                           "answer": answer, "claim": bool(claim)})
         if chunk is not None and asked is not None:
             asked.add((chunk.path, chunk.name))
         if not claim:

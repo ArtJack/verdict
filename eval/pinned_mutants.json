@@ -4879,5 +4879,11 @@
   "path": "src/verdict_mcp/local_related_ask.py",
   "old": "        source=caller.numbered(), uses=uses_text(r)) + lessons)\n",
   "new": "        source=caller.numbered(), uses=\"\") + lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 16: a fallback the range added is said to predate the new outcome",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        when = (\"The range changed that line too.\" if r.line_changed else\n",
+  "new": "        when = (\"The range changed that line too.\" if False else\n"
  }
 ]
