@@ -616,7 +616,7 @@ def archive(qa_root: Path, name: str, fixture_key: str, mode: str, model: str):
 
 
 def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=None):
-    """One full protocol execution in a fresh workdir → (failed, results, qa_root).
+    """One full protocol execution in a fresh workdir → (failed, results, qa_root, workdir).
 
     `prompt_text`/`arm` name the control arm of a paired run (T-17): the same
     fixture and harness, the prompt at another revision — or, with `model`, the
