@@ -212,6 +212,19 @@ NIGHT_MODEL_BUDGET_S = 3600
 # ── the run ───────────────────────────────────────────────────────────────────
 
 
+def _quarantine_questions(notes: list) -> list:
+    """Each quarantine note is said; one that is due and could not be re-measured is asked too."""
+    asked = []
+    for note in notes:
+        print(f"verdict-local: {note}", file=sys.stderr)
+        if "NOT re-measured" in note:
+            asked.append({
+                "question": f"A quarantine is due and could not be re-measured: {note[:170]}",
+                "context": "declare `test_one_cmd` in the profile so the harness can run one "
+                           "test, or release the quarantine deliberately"})
+    return asked
+
+
 def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         reruns: int, prove: bool = True, delta: bool = False,
         sha_range: str | None = None, reference_state=None,
@@ -588,13 +601,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
            for x in (leads or [])[:LEADS_IN_FOCUS]]
         + [str(x) for x in (previous or {}).get("next_run_focus") or []])[:FOCUS_LINES]
 
-    for note in quarantine_notes:
-        print(f"verdict-local: {note}", file=sys.stderr)
-        if "NOT re-measured" in note:
-            asked_questions.append({
-                "question": f"A quarantine is due and could not be re-measured: {note[:170]}",
-                "context": "declare `test_one_cmd` in the profile so the harness can run one "
-                           "test, or release the quarantine deliberately"})
+    asked_questions.extend(_quarantine_questions(quarantine_notes))
 
     unread = [(path, name) for path, names in gap_functions(facts).items() for name in names
               if (path, name) not in asked_functions]
