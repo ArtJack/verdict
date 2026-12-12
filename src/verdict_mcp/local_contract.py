@@ -9,6 +9,11 @@ model, from the function at the base and at the head of the range:
   - an outcome the base version never had;
   - a changed docstring line that says it ("Returns None when nothing changed", "Raises …");
   - a return annotation that gained None.
+
+A way out in the code is said with the condition of the `if` it sits under: a caller is asked
+whether it handles the new outcome, and it can only answer that by holding its own arguments
+against the condition. Without it, three of seven caller findings on 2026-12-11 were callers
+whose argument the new check accepts.
 """
 from __future__ import annotations
 
@@ -89,6 +94,30 @@ def _annotated_none(node) -> bool:
 
 
 _STRENGTH = {"docstring": 3, "never": 3, "annotation": 3, "changed": 1}
+GUARD_MAX = 160                 # the condition, cut to one short line
+
+
+def _guard(node, line: int, kind: str) -> str:
+    """"; it does so when `<condition>`" for the `return` or `raise` of `kind` at `line` under an
+    `if` (its `else`: the condition negated), or "". A None that falls off the end is taken when
+    the `if` is false, so a line with no explicit way out of that kind has no condition to say."""
+    if not any(getattr(n, "lineno", None) == line and (
+            (isinstance(n, ast.Return) and _kind(n.value) == kind)
+            or (isinstance(n, ast.Raise) and n.exc is not None and _exc(n) == kind))
+            for n in _own_nodes(node)):
+        return ""
+    best = None
+    for n in _own_nodes(node):
+        for branch, negated in ((getattr(n, "body", None), False), (getattr(n, "orelse", None), True)):
+            if isinstance(n, ast.If) and branch and branch[0].lineno <= line \
+                    <= (branch[-1].end_lineno or line) and (best is None or n.lineno > best[0]):
+                test = ast.unparse(n.test)
+                best = (n.lineno, f"not ({test})" if negated else test)
+    if best is None:
+        return ""
+    said = " ".join(best[1].split())
+    said = said if len(said) <= GUARD_MAX else said[:GUARD_MAX - 1] + "…"
+    return f"; it does so when `{said}`"
 
 
 def new_ways_out(head, base_node, changed: set) -> tuple:
@@ -97,11 +126,13 @@ def new_ways_out(head, base_node, changed: set) -> tuple:
     now, before = outcomes(head.node), outcomes(base_node)
     found = []                                      # (strength, kind, line, why)
     for kind, lines in now.items():
-        found += [(_STRENGTH["changed"], kind, n, f"line {n} is changed and can {kind}")
+        found += [(_STRENGTH["changed"], kind, n,
+                   f"line {n} is changed and can {kind}{_guard(head.node, n, kind)}")
                   for n in lines if n in changed]
         if kind not in before:
             found.append((_STRENGTH["never"], kind, lines[0],
-                          f"line {lines[0]} can {kind}, which the base version never could"))
+                          f"line {lines[0]} can {kind}, which the base version never could"
+                          f"{_guard(head.node, lines[0], kind)}"))
     for line, text in _doc_lines(head.node):
         m = _DOC_OUTCOME.search(text)
         if line in changed and m:
