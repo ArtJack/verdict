@@ -127,18 +127,33 @@ def run_suite(env, cwd=None, tmp_root=None, suite=None):
     """One run of the suite, with a temp directory of its own under `tmp_root` that is removed
     when the run ends. A mutant that breaks a clean-up leaves its files there and not in the
     system's temp directory, which on 2026-12-12 held 298 census copies and 310 replay
-    checkouts that suites had left. In the scratch mode `tmp_root` is beside the copy."""
+    checkouts that suites had left. In the scratch mode `tmp_root` is beside the copy.
+
+    pytest's basetemp (`pytest-of-<user>`) goes there too, named outright, because the
+    caller's PYTEST_DEBUG_TEMPROOT would otherwise win over TMPDIR. Suites that shared one
+    basetemp root lost each other's: one session's ended in 497 FileNotFoundErrors, and
+    `classify` scores such a run as a kill."""
     if tmp_root is not None:
         pathlib.Path(tmp_root).mkdir(parents=True, exist_ok=True)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="suite-", dir=tmp_root))
+    own = {"TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp), "PYTEST_DEBUG_TEMPROOT": str(tmp)}
     try:
         return subprocess.run(suite or SUITE, cwd=cwd or ROOT, capture_output=True, text=True,
-                              env={**env, "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp)})
+                              env={**env, **own})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         if tmp.exists():
             print(f"pin_check: the suite's temp directory {tmp} could not be removed",
                   file=sys.stderr)
+
+
+def scratch_base(tree) -> pathlib.Path:
+    """The `pin_check-*` directory that `scratch_copy` made for `tree`: what a run removes
+    when it is over. Anything else raises, so a clean-up never reaches above the copy."""
+    tree = pathlib.Path(tree)
+    if tree.name != "tree" or not tree.parent.name.startswith("pin_check-"):
+        raise ValueError(f"pin_check: {tree} is not a scratch copy, so nothing above it is removed")
+    return tree.parent
 
 
 def scratch_copy(root) -> pathlib.Path:
@@ -359,7 +374,7 @@ def main(argv=None) -> int:
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     else:
         tree = scratch_copy(ROOT)
-        atexit.register(shutil.rmtree, tree.parent, True)
+        atexit.register(shutil.rmtree, scratch_base(tree), True)
         keeper = None
         env = scratch_env(tree)
         elsewhere = runs_its_own_code(tree, env)
@@ -375,7 +390,7 @@ def main(argv=None) -> int:
     # kills every mutant and proves nothing.
     sweep(tree)
     # Each suite's temp directory: beside the copy, or the system's for an in-tree run.
-    suite_tmp = None if args.in_tree else tree.parent / "tmp"
+    suite_tmp = None if args.in_tree else scratch_base(tree) / "tmp"
     control = run_suite(env, tree, suite_tmp)
     if control.returncode != 0:
         print("CONTROL FAILED — the suite is red before any mutation.", file=sys.stderr)

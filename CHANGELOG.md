@@ -112,7 +112,11 @@ ships them moves them under its own heading.
   directory now holds the copy in `tree/` and each suite's temp directory beside it in
   `tmp/`, outside the copy's repository, and a suite's directory is removed when the suite
   ends. The mutation sweep's suites run the same way. An in-tree run's suites get theirs
-  from the system and remove it the same way.
+  from the system and remove it the same way. pytest's basetemp goes there too, by
+  `PYTEST_DEBUG_TEMPROOT`. Suites that shared one `pytest-of-<user>` lost each other's
+  basetemp, and a session that ended in 497 FileNotFoundErrors scored as a kill. A run
+  removes only the `pin_check-*` directory it made, never anything above it. Five new
+  pinned rules (`suite temp 1`–`5`).
 - **A test keeps home paths out of the committed record.** No file that `git ls-files .qa`
   lists may name `/Users/<name>/` or `/home/<name>/`. On the 0.96.3 release gate's record
   branch (PR #231) it fails on 24 lines, three of them new in that branch, and it passes on

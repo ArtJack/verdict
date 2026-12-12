@@ -14,6 +14,8 @@ import pathlib
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
 
 import pin_check  # noqa: E402
@@ -255,6 +257,41 @@ def test_a_suite_run_has_a_temp_directory_of_its_own_and_it_goes_with_the_run(tm
     assert list(system.iterdir()) == [], "the suite wrote to the temp directory it inherited"
 
 
+def test_pytest_s_basetemp_stays_in_the_suite_s_own_temp_directory(tmp_path):
+    """On 2026-12-12 five or six suites shared one `pytest-of-<user>`, and one session lost
+    its basetemp partway through: 497 FileNotFoundErrors, which `classify` scores as a kill.
+    A suite pin_check runs keeps pytest's basetemp in its own temp directory, even when the
+    caller's environment names another root with PYTEST_DEBUG_TEMPROOT."""
+    system = tmp_path / "system-temp"
+    system.mkdir()
+    project, seen, under = tmp_path / "project", tmp_path / "basetemp.txt", tmp_path / "scratch" / "tmp"
+    project.mkdir()
+    (project / "test_where.py").write_text(
+        "def test_where(tmp_path_factory):\n"
+        f"    open({str(seen)!r}, 'w', encoding='utf-8').write(str(tmp_path_factory.getbasetemp()))\n",
+        encoding="utf-8")
+    env = {**os.environ, "TMPDIR": str(system), "TEMP": str(system), "TMP": str(system),
+           "PYTEST_DEBUG_TEMPROOT": str(system)}
+    proc = pin_check.run_suite(env, project, under, suite=[
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
+        "test_where.py"])
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    basetemp = Path(seen.read_text(encoding="utf-8"))
+    assert basetemp.resolve().is_relative_to(under.resolve()), basetemp
+    assert not basetemp.exists() and list(under.iterdir()) == []
+    assert list(system.iterdir()) == [], "pytest kept its basetemp in the shared temp directory"
+
+
+def test_a_clean_up_never_reaches_above_the_scratch_copy(tmp_path):
+    """A run removes the `pin_check-*` directory its copy is in, and only that: a path that
+    is not a scratch copy raises instead of having its parent removed."""
+    base = tmp_path / "pin_check-abc123"
+    assert pin_check.scratch_base(base / "tree") == base
+    for stray in (tmp_path / "tree", base, base / "tree" / "pkg", tmp_path / "pin_check-x" / "src"):
+        with pytest.raises(ValueError, match="not a scratch copy"):
+            pin_check.scratch_base(stray)
+
+
 def _fake_repo(tmp_path):
     root = tmp_path / "repo"
     (root / "pkg").mkdir(parents=True)
@@ -413,4 +450,4 @@ def test_the_scratch_copy_is_the_working_tree_not_the_last_commit(tmp_path):
         assert sorted(x for x in git("ls-files") if x) == [".gitignore", "new.py", "tracked.py"]
     finally:
         import shutil
-        shutil.rmtree(scratch.parent, ignore_errors=True)
+        shutil.rmtree(pin_check.scratch_base(scratch), ignore_errors=True)

@@ -4813,5 +4813,35 @@
   "path": "hooks/qa_paths.py",
   "old": "        parent = os.path.dirname(p)\n        if parent == p:\n            return None\n        p = parent\n",
   "new": "        return None\n"
+ },
+ {
+  "label": "suite temp 1: a suite runs in the temp directory it inherited again",
+  "path": "eval/pin_check.py",
+  "old": "                              env={**env, **own})\n",
+  "new": "                              env=env)\n"
+ },
+ {
+  "label": "suite temp 2: a suite's temp directory outlives the suite",
+  "path": "eval/pin_check.py",
+  "old": "        shutil.rmtree(tmp, ignore_errors=True)\n        if tmp.exists():\n",
+  "new": "        if tmp.exists():\n"
+ },
+ {
+  "label": "suite temp 3: pytest's basetemp follows PYTEST_DEBUG_TEMPROOT out of the suite's directory",
+  "path": "eval/pin_check.py",
+  "old": "\"TMP\": str(tmp), \"PYTEST_DEBUG_TEMPROOT\": str(tmp)}\n",
+  "new": "\"TMP\": str(tmp)}\n"
+ },
+ {
+  "label": "suite temp 4: a scratch run's suites take the system temp directory again",
+  "path": "eval/pin_check.py",
+  "old": "    suite_tmp = None if args.in_tree else scratch_base(tree) / \"tmp\"\n",
+  "new": "    suite_tmp = None\n"
+ },
+ {
+  "label": "suite temp 5: a clean-up takes the parent of any path it is given",
+  "path": "eval/pin_check.py",
+  "old": "    if tree.name != \"tree\" or not tree.parent.name.startswith(\"pin_check-\"):\n",
+  "new": "    if False:\n"
  }
 ]
