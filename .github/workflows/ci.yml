@@ -49,8 +49,8 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Run the box tests
         run: >-
-          uv run --group dev python -m pytest tests/test_sandbox.py tests/test_small_probes.py
-          tests/test_backfill.py tests/test_replay.py
+          uv run --group dev python -m pytest tests/test_sandbox.py tests/test_sandbox_launchd.py
+          tests/test_small_probes.py tests/test_backfill.py tests/test_replay.py
 
   browser:
     # The browser pass (src/verdict_mcp/browser.py) drives a real Chrome. The matrix above has

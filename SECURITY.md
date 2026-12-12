@@ -20,6 +20,8 @@ project goes through `src/verdict_mcp/sandbox.py`:
 - the local tier's probes.
 
 On macOS it runs inside `sandbox-exec`:
+- nothing a rule does not allow, and no line to launchd: it cannot start a job, open an
+  application or a URL, send an Apple Event, or signal a process outside the box;
 - no network but loopback, and no DNS;
 - writes only to its checkout and a private temp dir, never to the checkout's `.git`,
   `.claude` or `.mcp.json` or to the QA root;
@@ -44,11 +46,11 @@ For a repository you do not trust, run `verdict-run --sandbox required`:
   the tester's session, outside every box.
 
 **What the box does not close.** On macOS any process can read the start-up environment of
-another process of the same user, and no sandbox rule stops it. A key the Claude CLI holds in
-its environment (`ANTHROPIC_API_KEY`) is therefore readable from inside the box, which only
-denies it the network. Authenticate the CLI without an environment key for an untrusted
-repository. Prompt injection through a repository's `CLAUDE.md` is contained by the box, not
-removed.
+another process of the same user, and no sandbox rule stops it, `(deny default)` included
+(measured again 2026-12-12). A key the Claude CLI holds in its environment
+(`ANTHROPIC_API_KEY`) is therefore readable from inside the box, which only denies it the
+network. Authenticate the CLI without an environment key for an untrusted repository. Prompt
+injection through a repository's `CLAUDE.md` is contained by the box, not removed.
 
 Nothing routes through the author. No telemetry, no network calls from the plugin; the
 optional MCP server is read-only over local files; the GitHub Action's run mode uses your

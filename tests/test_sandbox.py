@@ -24,7 +24,8 @@ import time
 import pytest
 
 from conftest import git
-from verdict_mcp import harness, profile, runner, runner_local, runner_provision, sandbox
+from verdict_mcp import (harness, profile, runner, runner_local, runner_provision, sandbox,
+                         sandbox_base)
 
 
 def _box_works() -> bool:
@@ -258,8 +259,11 @@ def test_the_profile_text_denies_the_network_but_loopback_and_the_secret_stores(
         assert sandbox._quote(os.path.realpath(str(tmp_path / "home" / store))) in text
     assert r"\.config/.*\.env$" in text
     assert text.index('(deny file-write* (subpath "/"))') < text.index("(allow file-write*")
-    assert "(deny file-read* " in text
-    assert text.index("(deny file-read* ") < text.index("(allow file-read* ")
+    # The base rules read every file; the credential stores are denied after them, and the
+    # read-back comes after that.
+    base = "(version 1)" + "".join(sandbox_base.RULES)
+    assert text.startswith(base) and "(deny file-read* " in text
+    assert text.index("(deny file-read* ") < text.index("(allow file-read* ", len(base))
     # The credential stores are denied again after the read-back, so a writable path that
     # contains one cannot reopen it; other projects' records are not re-denied (the run's own
     # QA root lives among them).

@@ -9,6 +9,42 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Unreleased
+
+- **The box denies by default, and nothing in it reaches launchd (audit, 2026-12-10).** The
+  profile began `(allow default)`, so whatever no rule named stayed open. Measured 2026-12-12
+  on macOS 27.2.1 from inside the box, with probes that only ask:
+  - `launchctl print gui/<uid>` printed the user's launchd domain, 2,534 lines;
+  - `lsappinfo list` listed every running application, 660 lines;
+  - a mach-lookup of LaunchServices, Apple Events, `smd`, `cfprefsd` and the pasteboard each
+    returned a port, and the sandbox allowed `lsopen`, `appleevent-send` and
+    `user-preference-write`;
+  - signal 0 reached a process outside the box.
+
+  launchd starts jobs, and LaunchServices opens applications and URLs. Either one runs what
+  it starts outside the box. The profile now starts from `(deny default)` and allows what
+  Verdict's suite, both eval fixtures, git, uv, Node and Python needed
+  (`src/verdict_mcp/sandbox_base.py`). A run of `sandbox-exec` also starts with no bootstrap
+  port, because no SBPL rule tried stopped `launchctl print` from answering. The same probes
+  inside now:
+  - `launchctl` exits 141 and prints nothing;
+  - `lsappinfo` lists nothing;
+  - every lookup fails (`MACH_SEND_INVALID_DEST`), and the three operations are denied;
+  - a signal reaches only the box's own processes.
+
+  A run the box could not cut off from launchd exits 126, unstarted, and says so.
+  - Verdict's own suite inside the box: 3,876 passed and 26 skipped, against 3,871 and 23
+    before. The new tests make the difference: three of them start a box of their own,
+    which cannot nest, so they skip inside one.
+  - pricer and pricer-ts fail the same tests inside as outside; each one's seeded flake
+    still flips.
+  - A gate named for the network keeps it: Python's and Node's TLS handshakes verify inside.
+  - What it costs: `getpwuid()` for the user and Node's `os.userInfo()` fail inside, because
+    the user's record comes from a system service. `HOME`, `USER` and `LOGNAME` are passed.
+  - Not measured, and expected to fail inside: a suite that starts a browser or another
+    program that needs a system service, and TLS checked by the system's trust store on a
+    network gate, as Go's is.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open

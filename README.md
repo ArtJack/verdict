@@ -685,6 +685,8 @@ From 0.94.0 that OS boundary is in place in two places.
 - **The project's own code**, wherever the harness runs it: gates, test collection, fix
   verification, coverage, the census and repros, through `src/verdict_mcp/sandbox.py`. On
   macOS it gets:
+  - nothing a rule does not allow, and no line to launchd: no job started and no
+    application or URL opened outside the box;
   - no network but loopback;
   - writes only to its checkout and a private temp dir, never to the checkout's `.git` or
     `.claude`;
@@ -696,6 +698,10 @@ From 0.94.0 that OS boundary is in place in two places.
 `verdict-run --sandbox required` is the setting for a repository you do not trust. The
 project's code then runs only inside a box, and a profile the repository ships cannot loosen
 it. A checkout carrying its own Claude Code configuration is refused.
+
+The box denies by default. Inside it, `getpwuid()` for the user and Node's `os.userInfo()`
+fail (`HOME`, `USER` and `LOGNAME` are set), and a suite that needs a system service, such as
+a browser it starts, does not run.
 
 What the box does not close: on macOS a process can read the start-up environment of another
 process of the same user, so a key the Claude CLI holds in its environment stays readable from
