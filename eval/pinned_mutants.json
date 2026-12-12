@@ -1661,8 +1661,8 @@
  {
   "label": "0.90.0 P22 local: the prior-finding index is never consulted, so a returning defect is NEW and an open one is filed twice",
   "path": "src/verdict_mcp/small.py",
-  "old": "                                                prior_index=PriorIndex(previous),\n",
-  "new": "                                                prior_index=None,\n"
+  "old": "    prior_index, refute = PriorIndex(previous), Refuter(repo, facts.get(\"gates\")).check\n",
+  "new": "    prior_index, refute = None, Refuter(repo, facts.get(\"gates\")).check\n"
  },
  {
   "label": "0.90.0 P23 local: a resolved finding that comes back is not re-filed under its own id",
@@ -4789,5 +4789,83 @@
   "path": "src/verdict_mcp/readings.py",
   "old": "    if not ids:\n        return []\n",
   "new": "    if True:\n        return []\n"
+ },
+ {
+  "label": "0.96.4 related 1: a hold keeps nothing back for the functions beside the change",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        if self.used_functions >= self.functions - self.held:\n",
+  "new": "        if self.used_functions >= self.functions:\n"
+ },
+ {
+  "label": "0.96.4 related 2: what a hold kept unread is skipped and never said",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        return self.stopped or (self._held_reason if self.skipped else None)\n",
+  "new": "        return self.stopped\n"
+ },
+ {
+  "label": "0.96.4 related 3: a changed rule's siblings are looked for off the changed lines",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and touched & set(ls)}\n",
+  "new": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and not touched & set(ls)}\n"
+ },
+ {
+  "label": "0.96.4 related 4: a test is indexed as a sibling or a caller",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "        if is_test_file(rel) or is_seeded(rel, seeded):\n",
+  "new": "        if is_seeded(rel, seeded):\n"
+ },
+ {
+  "label": "0.96.4 related 5: a changed contract's callers are never looked for",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    outcome, strength, why = new_ways_out(fn, before.node, touched)\n",
+  "new": "    outcome, strength, why = None, 0, []\n"
+ },
+ {
+  "label": "0.96.4 related 6: an outcome the base version never had is no sign of a new contract",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if kind not in before:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 related 7: a changed docstring that says None is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if line in changed and m:\n",
+  "new": "        if False and m:\n"
+ },
+ {
+  "label": "0.96.4 related 8: the function that misses the rule is taken for the one that keeps it",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    misses, beside, fn = ((changed, sibling, r.other) if verdict == \"first_misses\"\n",
+  "new": "    misses, beside, fn = ((changed, sibling, r.other) if verdict != \"first_misses\"\n"
+ },
+ {
+  "label": "0.96.4 related 9: the claim's question does not see the function it was compared with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "                    BESIDE.format(source=beside.numbered()) + lessons)\n",
+  "new": "                    lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 10: no share of the cap is held for the related questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    budget.hold(held_for(budget, related))\n",
+  "new": "    budget.hold(0)\n"
+ },
+ {
+  "label": "0.96.4 related 11: the related questions are never asked",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,\n",
+  "new": "    asked_related = related_findings(model, repo, [], mint, findings_dir, filed, budget,\n"
+ },
+ {
+  "label": "0.96.4 related 12: a rule read into a local before its check is not the rule checked",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    for ident, line in _read_into(node, fn.checks):\n",
+  "new": "    for ident, line in []:\n"
+ },
+ {
+  "label": "0.96.4 related 13: a method reached through its imported class has no callers",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                  for part in mod.split(\".\") if part}\n",
+  "new": "                  for part in [mod] if part}\n"
  }
 ]

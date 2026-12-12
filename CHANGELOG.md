@@ -9,7 +9,7 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
-## 0.96.4 · "the local tier reads the project's lessons"
+## 0.96.4 · "the local tier reads what it was taught, and beside what changed"
 
 Not released. The manifests still say 0.96.3; the release sets this section's version and
 date.
@@ -56,6 +56,31 @@ date.
     excerpt that quotes a query is not a reading. A judging run's report is unchanged.
   - The record does not say which run took a reading, so the report cannot name it.
     `not_tested` names the open findings whose evidence quotes one.
+- **A changed rule is read beside its siblings, and a changed contract beside its callers.**
+  This engine reads one function at a time, so it could not see a defect that spans two. On
+  2026-12-11 that is where both money-path Majors were that a judging run found in ranges this
+  engine passed. In one, a new code path applied an exclusion list to one field of an item,
+  where the existing path that enforces the same rule checks two. In the other, a guarded update
+  began to return None when nothing changed, and its caller kept
+  `x = guarded_update(...) or old_row`, so a money path went on with a stale row.
+  - **Siblings.** A changed line inside a check (an `if`, a filter, an `assert`, a boolean
+    `return`), or one that reads a value into a local such a check reads, may name a
+    rule-shaped identifier: a constant, or a setting, key or predicate whose name says
+    exclude, allow, block, limit and the like. Every other function that checks the same
+    identifier is then a sibling, up to five. The question shows both functions and asks
+    whether each checks everything the other does.
+  - **Callers.** A function the range changed that can now return None, an empty value or
+    False, or raise, where its base version could not, makes its callers join the read set.
+    The new outcome is read from the code, from a changed docstring line that says it, or
+    from a return annotation that gained None. A caller that uses the result as if it were
+    always a value (`f() or old`, `f().x`) is asked first. The question asks how it handles
+    the new outcome.
+  - The changed code is still read first. Up to half the function cap is held back for these
+    questions while it is read, and they are asked before the tests. A held share that left
+    changed code unread is the reason the run gives for it. Each question is a row in
+    `facts.json` (`related`). A claim goes the way every reading goes: the claim's question,
+    which now sees both functions, then the build's refutation, then a Minor hypothesis or a
+    lead.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

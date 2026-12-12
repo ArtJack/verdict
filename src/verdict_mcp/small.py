@@ -127,6 +127,9 @@ try:
     from .local_seeded import report_seeded, seeded_of, without_seeded
     from .local_dedupe import also_claimed, same_defect
     from .readings import readings_note
+    from .local_related import related_plan
+    from .local_related_ask import (held_for, related_findings, related_not_tested, related_risk,
+                                    related_scope)
 except ImportError:  # executed as a bare script
     from local_model import (DEFAULT_NUM_CTX, DEFAULT_TIMEOUT_S, Model, gateway_alive,
                              extract_json as extract_json)
@@ -177,6 +180,9 @@ except ImportError:  # executed as a bare script
     from local_seeded import report_seeded, seeded_of, without_seeded
     from local_dedupe import also_claimed, same_defect
     from readings import readings_note
+    from local_related import related_plan
+    from local_related_ask import (held_for, related_findings, related_not_tested, related_risk,
+                                   related_scope)
 try:  # split out of this file by the structure pass; still importable here
     from .local_browser import browser_not_tested, browser_pass, browser_prose, browser_resolved
 except ImportError:  # executed as a bare script
@@ -438,18 +444,31 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     probe_ledger: list = []                            # every counterfactual, refusals too
     set_aside: list = []                               # claims a fact of this run answers
     asked_functions: set = set()
+    prior_index, refute = PriorIndex(previous), Refuter(repo, facts.get("gates")).check
+    # A changed rule's siblings and a changed contract's callers: asked after the changed code,
+    # before anything else, on a share of the cap held for them while the changed code is read.
+    related, related_ledger = related_plan(repo, measured_range, changed, seeded), []
+    budget.hold(held_for(budget, related))
     examined, proven, disproven = file_findings(model, repo, targets, mint, findings_dir,
                                                 filed, python, prove, budget,
-                                                prior_index=PriorIndex(previous),
+                                                prior_index=prior_index,
                                                 already_open=already_open, leads=leads,
                                                 probes=probe_ledger, gaps=gap_functions(facts),
                                                 asked=asked_functions, focus=focus_names(facts),
-                                                refute=Refuter(repo, facts.get("gates")).check,
+                                                refute=refute,
                                                 set_aside=set_aside, lessons=lessons.block())
+    budget.release()
+    asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,
+                                     prior_index=prior_index, already_open=already_open,
+                                     leads=leads, refute=refute, set_aside=set_aside,
+                                     lessons=lessons.block(), asked=asked_functions,
+                                     ledger=related_ledger)
+    examined += asked_related
     # Beside `last_run`, not inside its `local` block: that block is copied into a
     # `usage.jsonl` row every run, and the ledger is a record, not a bill.
     facts["probes"] = probe_ledger
     facts["set_aside"] = set_aside
+    facts["related"] = related_ledger
     suite_files = ([p for p in python_in(changed) if is_test_file(p)] if ranged
                    else without_seeded(skip_scan_files(repo, qa_root), seeded)[0][:limit])
     suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None
@@ -573,6 +592,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     if braced_read:
         not_tested.append(READ_NOT_RUN)
     not_tested.extend(lessons.not_tested())
+    not_tested.extend(related_not_tested(related, asked_related))
     not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))
     not_tested.extend(readings_note([f for f in (previous or {}).get("findings") or []
                                      if isinstance(f, dict) and str(f.get("id")) in still_open_ids]))
@@ -619,11 +639,12 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
             "scope": (f"{ENGINE}: {examined} function(s) in {len(files)} file(s) read one at a "
                       f"time by {model.name}, each in isolation"
                       + (f", over the range `{measured_range}`" if ranged else "")
+                      + related_scope(asked_related)
                       + ". The harness measured the repository; the model answered bounded "
                         "questions about single functions." + site_scope),
             "risks": ("Every finding read here is a `hypothesis` unless a counterfactual "
-                      "proved it. This mode cannot see a defect that spans two functions, and "
-                      "it reads the suite only where the range touched it."
+                      "proved it. " + related_risk(asked_related) + " It reads the suite only "
+                      "where the range touched it."
                       + (" " + NO_CODE_READ if non_python else "")
                       + (" " + READ_NOT_RUN if braced_read else "")),
             "notes": ("No Claude tokens were spent on this run. The verdict cannot improve on "
