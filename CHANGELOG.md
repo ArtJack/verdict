@@ -67,20 +67,28 @@ date.
     `return`), or one that reads a value into a local such a check reads, may name a
     rule-shaped identifier: a constant, or a setting, key or predicate whose name says
     exclude, allow, block, limit and the like. Every other function that checks the same
-    identifier is then a sibling, up to five. The question shows both functions and asks
-    whether each checks everything the other does.
+    identifier is then a sibling, up to five. The question shows both functions, each around
+    the line where it checks the rule, and asks whether each checks everything the other does.
+    A pair where one side applies the rule to everything the other does and more is asked
+    first, and the question says what each side applies it to: the first argument of a
+    predicate, or the left side of `in`, with `item.brand`, `item["brand"]` and
+    `brand.lower()` all being `brand`. A pair is asked once, not once from each side, and a
+    builtin such as `max` is never a rule.
   - **Callers.** A function the range changed that can now return None, an empty value or
     False, or raise, where its base version could not, makes its callers join the read set.
     The new outcome is read from the code, from a changed docstring line that says it, or
     from a return annotation that gained None. A caller that uses the result as if it were
     always a value (`f() or old`, `f().x`) is asked first. The question asks how it handles
-    the new outcome.
+    the new outcome. Where the line uses `or`, the question says that a None goes on with the
+    value on its right, and whether the line predates the new outcome or the range changed it
+    too.
   - The changed code is still read first. Up to half the function cap is held back for these
     questions while it is read, and they are asked before the tests. A held share that left
     changed code unread is the reason the run gives for it. Each question is a row in
-    `facts.json` (`related`). A claim goes the way every reading goes: the claim's question,
-    which now sees both functions, then the build's refutation, then a Minor hypothesis or a
-    lead.
+    `facts.json` (`related`), with its own answer beside the claim. A claim goes the way every
+    reading goes: the claim's question, then the build's refutation, then a Minor hypothesis
+    or a lead. The claim's question now sees what the first one saw: both functions for a
+    sibling, and for a caller the callee's new outcome and the lines that say so.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
