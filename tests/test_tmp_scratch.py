@@ -21,8 +21,26 @@ from test_runner import HARNESS, RUNNER, write_stub
 from verdict_mcp import tmp_scratch
 
 REPO = Path(__file__).resolve().parent.parent
-POSIX_TMP = pytest.mark.skipif(os.name == "nt" or not Path("/tmp").is_dir(),
-                               reason="the tester's scratch is a /tmp path")
+
+
+def _tmp_writable() -> bool:
+    """Whether this process can make an entry directly under `/tmp`, where the tester makes its
+    scratch. The local gate's box keeps `/tmp` unwritable, and there the end-to-end tests that
+    make the scratch for real cannot run: they are skipped and say why."""
+    if os.name == "nt" or not Path("/tmp").is_dir():
+        return False
+    probe = Path("/tmp") / f"vrd-probe-{uuid.uuid4().hex[:12]}"
+    try:
+        probe.mkdir()
+    except OSError:
+        return False
+    probe.rmdir()
+    return True
+
+
+POSIX_TMP = pytest.mark.skipif(not _tmp_writable(),
+                               reason="the tester's scratch is a /tmp path, and this process "
+                                      "cannot make one there")
 
 
 def _said(tmp_path, text, name="t.jsonl"):
@@ -128,7 +146,7 @@ def test_a_finished_run_removes_its_scratch_and_a_lost_one_keeps_it(tmp_path):
     assert tmp_scratch.after_run(before, ["s1"], config, root=root) is None
 
 
-@POSIX_TMP
+@pytest.mark.skipif(os.name == "nt", reason="a mode does not close a directory on Windows")
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
                     reason="root reads a directory whose mode closes it")
 def test_transcripts_it_cannot_read_leave_the_scratch_and_say_so(tmp_path):
