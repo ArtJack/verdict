@@ -4570,9 +4570,9 @@
  },
  {
   "label": "0.96.3 judgment said 5: the report quotes the capped verdict as the judgment's",
-  "path": "src/verdict_mcp/report_render.py",
-  "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
-  "new": "        said = None\n"
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
+  "new": "    said = None\n"
  },
  {
   "label": "never wrong 1 (F-93): a ranged gate's VERDICT_RANGE reaches the suite",

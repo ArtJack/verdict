@@ -15,6 +15,7 @@ try:
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
+    from .report_rule import rule_lines
     from .report_summary import render_summary
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
@@ -25,6 +26,7 @@ except ImportError:  # executed as a bare script
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
+    from report_rule import rule_lines
     from report_summary import render_summary
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
@@ -69,14 +71,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     if state.get("run_label"):
         out += [f"*{state['run_label']}*", ""]
     out += [f"**VERDICT: {state.get('verdict')}**", ""]
-    rule = state.get("verdict_rule") if isinstance(state.get("verdict_rule"), dict) else None
-    if rule:
-        detail = rule.get("reason") or ", ".join(rule.get("raised_by") or [])
-        said = rule.get("judgment_said")    # the judgment's word when a cap stood between
-        quoted = (f"`{said}`, capped at `{rule.get('was')}` over an open finding the hygiene "
-                  "scan filed" if said else f"`{rule.get('was')}`")
-        out += [f"> Set by the harness ({rule.get('rule')}): the judgment said {quoted}; "
-                f"{detail}.", ""]
+    out += rule_lines(state)              # the rule that set the verdict, if one did
     out += render_summary(state, prose)   # for the owner, before any of the record
 
     out += ["## Scope", "",
