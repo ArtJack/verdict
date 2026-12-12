@@ -57,6 +57,19 @@ def cannot_start(returncode, output: str) -> bool:
     return start_failure(returncode, output) is not None
 
 
+#: The dialect of a gate that counts a checker's errors, not tests.
+CHECKER = "checker"
+# Dialects read off the last line their signature matches, not the first match anywhere.
+_LAST_LINE = ("pytest", CHECKER)
+
+
+def runner_counts(gate) -> dict:
+    """A gate's test counts: its `counts`, unless a checker's (`CHECKER`) printed them."""
+    if not isinstance(gate, dict) or gate.get("counts_dialect") == CHECKER:
+        return {}
+    return gate.get("counts") if isinstance(gate.get("counts"), dict) else {}
+
+
 # Runner dialects. Each carries a *signature* — a phrase only that runner
 # prints — and is tried in order of how distinctive that signature is.
 #
@@ -133,10 +146,22 @@ _DIALECTS = (
         "passed": r"(?m)^Tests:.*?(\d+) passed",
         "failed": r"(?m)^Tests:.*?(\d+) failed",
         "skipped": r"(?m)^Tests:.*?(\d+) (?:skipped|todo)"}),
-    (r"\d+ (?:passed|failed|skipped|xfailed|error)", "pytest", {
+    # pytest, and any runner that says how many tests passed, failed or were skipped. A line
+    # with errors alone is pytest's only when it closes on pytest's time: `2 errors in 0.31s`
+    # is a collection that broke. Read off the last such line, not the first match anywhere: a
+    # failing test's captured output can hold another run's summary.
+    (r"(?m)^(?=.*\b\d+ (?:passed|failed|skipped|xfailed|xpassed)\b|[ =]*\d+ errors? in "
+     r"\d+(?:\.\d+)?s\b).*$", "pytest", {
         "passed": r"(\d+) passed", "failed": r"(\d+) failed",
         "skipped": r"(\d+) skipped", "errors": r"(\d+) errors?\b",
         "xfailed": r"(\d+) xfailed"}),
+    # A type checker or a linter: errors with no test beside them. mypy and tsc print `Found
+    # 36 errors in 27 files`, ruff `Found 36 errors.`, ESLint `36 problems (30 errors, 6
+    # warnings)`, pyright `36 errors, 2 warnings, 0 informations`, and a ratchet over mypy
+    # prints the same total on a run that passes. They read as pytest's until 2026-12-10, and
+    # a green night's 36 type errors were added to its tests (VRD-F8). Its counts say how the
+    # gate ended, and never what a test did (`runner_counts`).
+    (r"(?m)^.*\b\d+ errors?\b.*$", CHECKER, {"errors": r"(\d+) errors?\b"}),
 )
 
 
@@ -251,7 +276,7 @@ def total_counts(gate_results: dict) -> dict:
     total: dict = {}
     duration = 0.0
     for gate in gate_results.values():
-        counts = gate.get("counts") or {}
+        counts = runner_counts(gate)     # a checker's errors are not tests (VRD-F8)
         if not counts:
             continue
         # A runner that reports its own total is more trustworthy than our arithmetic over its
@@ -292,11 +317,13 @@ def _counts(output: str) -> tuple[dict, str | None]:
     """
     output = _ANSI.sub("", output)
     for signature, name, fields in _DIALECTS:
-        if not signature.search(output):
+        lines = [m.group(0) for m in signature.finditer(output)]
+        if not lines:
             continue
+        text = lines[-1] if name in _LAST_LINE else output
         counts = {}
         for field, pattern in fields.items():
-            m = pattern.search(output)
+            m = pattern.search(text)
             if m:
                 counts[field] = int(m.group(1))
         if counts:

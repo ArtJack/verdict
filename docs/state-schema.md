@@ -1007,6 +1007,15 @@ Before, a suite of twelve with two skipped read as one that executed nothing, an
 test re-run to verify a fix read as an error. A cancelled `node --test` test counts as an
 error.
 
+A type checker or a linter that prints errors and no test (mypy's and tsc's `Found 36 errors
+in 27 files`, ruff's `Found 36 errors.`, ESLint's `36 problems (30 errors, 6 warnings)`,
+pyright's `36 errors, 2 warnings, 0 informations`) reads as `counts_dialect: checker`. Its
+`errors` say how the gate ended (`fail (40 errors)`), and they are never test counts: the
+run's `tests` block leaves them out, and they do not establish that a test ran, for the
+local tier, the sweep or the validator. A pytest line is read off the run's last summary,
+and a line with errors alone is pytest's only when it closes on pytest's time (`2 errors in
+0.31s`). Until then, a green night's 36 type errors were reported as 36 test errors.
+
 ## Structured test results before dialects — `{report}`
 
 `verdict-facts` reads a dozen runner dialects off the summary line, and a dialect is a

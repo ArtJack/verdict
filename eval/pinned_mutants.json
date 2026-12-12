@@ -4609,5 +4609,35 @@
   "path": "src/verdict_mcp/local_verdict.py",
   "old": "        return rule[\"was\"]\n",
   "new": "        return standing\n"
+ },
+ {
+  "label": "never wrong 7 (VRD-F8): a checker's errors are added to the run's tests",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        counts = runner_counts(gate)     # a checker's errors are not tests (VRD-F8)\n",
+  "new": "        counts = gate.get(\"counts\") or {}\n"
+ },
+ {
+  "label": "never wrong 8 (VRD-F8): any line with N errors reads as pytest's",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|[ =]*\\d+ errors? in \"\n",
+  "new": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|.*\\b\\d+ errors?\\b|[ =]*\\d+ errors? in \"\n"
+ },
+ {
+  "label": "never wrong 9 (VRD-F8): pytest's counts are read off the first match, not the last summary",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        text = lines[-1] if name in _LAST_LINE else output\n",
+  "new": "        text = output\n"
+ },
+ {
+  "label": "never wrong 10 (VRD-F8): a checker's errors measure a test for the local tier",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return bool(gates) and any(runner_counts(g) for g in gates.values())\n",
+  "new": "    return bool(gates) and any(isinstance(g, dict) and g.get(\"counts\") for g in gates.values())\n"
+ },
+ {
+  "label": "never wrong 11 (VRD-F8): a checker's errors are test counts for the sweep",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if gates and not any(runner_counts(g) for g in gates.values()):\n",
+  "new": "    if gates and not any(g.get(\"counts\") for g in gates.values()):\n"
  }
 ]

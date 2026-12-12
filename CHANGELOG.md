@@ -26,6 +26,16 @@ Not in a release yet. The release commit moves these under the version's own hea
   - The suite no longer sees a ranged run's environment. `tests/conftest.py` strips
     `VERDICT_RANGE` and the other variables `verdict-run` exports; without it, one test went red
     inside every ranged gate of this repository.
+- **A type checker's errors are not test errors (VRD-F8).** The pytest dialect read any
+  `N errors` as pytest's. A type gate at its baseline, printing `36 errors in 27 files` on a
+  run that passed, was recorded as 36 test errors. Since the run adds up every counting gate,
+  a green night's summary put them beside the passes.
+  - mypy, tsc, ruff, ESLint and pyright totals now read as `counts_dialect: checker`. The errors
+    still say how the gate ended, as in `fail (40 errors)`.
+  - They are never test counts: not in the run's `tests`, and not evidence that a test ran for
+    the local tier, the sweep or the validator.
+  - A pytest summary is read off the run's last summary line. A line with errors alone is
+    pytest's only when it ends on pytest's time (`2 errors in 0.31s`).
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

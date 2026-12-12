@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .facts_suite import runner_counts
     from .gate import evaluate, news_line
     from .state import norm_status
     from . import clock
@@ -19,6 +20,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    from facts_suite import runner_counts
     from gate import evaluate, news_line
     from state import norm_status
     from gitenv import git_env
@@ -120,7 +122,7 @@ def sweep_blockers(facts: dict, previous: dict, changed, today) -> list[str]:
             why.append(f"gate {name}: counts unparsed")
         if g.get("executed_nothing"):
             why.append(f"gate {name}: {g['executed_nothing']}")
-    if gates and not any(g.get("counts") for g in gates.values()):
+    if gates and not any(runner_counts(g) for g in gates.values()):
         why.append("no gate produced test counts")
     ids = facts.get("test_ids") if isinstance(facts.get("test_ids"), dict) else {}
     if ids.get("status") != "measured":
