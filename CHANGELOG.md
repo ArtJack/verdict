@@ -90,6 +90,17 @@ ships them moves them under its own heading.
   fourteen reports. The path is now written with the home directory as `~`. The committed
   files are scrubbed the same way, in a commit of their own, and history is not rewritten.
   `Repo-Path` is read through `expanduser`, so `~/…` still resolves.
+- **The tester's `/tmp` scratch goes when its run is over.** The tester makes its copies
+  under `/tmp` and names them itself, as in `/tmp/verdict-pricer-run3`. Nothing removed
+  them: eleven entries, 154 MB, from the 2026-12-09 pricer evals were still there two days
+  later. A run's own entries are the `/tmp/verdict-*` ones that were not there when its
+  session started and that its transcripts name. `verdict-run` removes them once the run
+  has written its state. When it has not, it keeps them and prints where they are. The
+  eval moves them into the run's workdir, which goes with the run unless the run is kept.
+  Every other entry under `/tmp` stays, including those from before this change: removing
+  them is the owner's call. Not covered: a tester that nothing wraps, such as an agent a
+  desktop session spawns. The mutation census also removes its copy of the fixture when
+  the base is red, not only when the census finishes.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -82,6 +82,7 @@ REPO = EVAL_DIR.parent
 
 sys.path.insert(0, str(EVAL_DIR))
 import usage as usage_mod  # noqa: E402  (the run's own bill, from the transcript)
+from verdict_mcp import tmp_scratch  # noqa: E402  (`usage` put src/ on the path)
 
 # Who the checkout says wrote it, and what its commits say. Both are read by the
 # tester — `git log` is the first thing a delta run opens — so neither may name the
@@ -622,6 +623,7 @@ def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=No
     same prompt on another model. Either way the arms are interleaved and the
     run's own token bill is read back from its transcript."""
     model = model or args.model
+    tmp_before = tmp_scratch.snapshot()
     workdir = scratch_dir()
     checkout = workdir / checkout_name(fixture)
     qa_home = workdir / "qa-home"
@@ -687,6 +689,12 @@ def run_once(args, fixture, mode, base_env, prompt_text=None, arm=None, model=No
     except OSError as exc:                      # a bill is never worth a crash
         results["usage"] = None
         results["usage_error"] = str(exc)
+    # The /tmp/verdict-* copies the tester made go into the workdir, and with it (LEG-I4).
+    # The transcripts are the ones usage reads: this checkout's, so this run's alone.
+    mine = tmp_scratch.own(tmp_before, usage_mod.session_files(
+        checkout, config_dir=base_env.get("CLAUDE_CONFIG_DIR")))
+    if mine:
+        results["tmp_scratch"] = tmp_scratch.tidy(mine, into=workdir / "tmp-scratch")
     if failed or args.keep:
         print(f"workdir kept for inspection: {workdir}", file=sys.stderr)
     return failed, results, qa_root, workdir

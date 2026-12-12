@@ -118,6 +118,21 @@ def test_the_base_must_be_green_before_anything_is_broken(tmp_path):
         census(broken, "m.py", sys.executable)
 
 
+def test_a_red_base_leaves_no_scratch_behind(tmp_path):
+    """The refusal above left its copy of the fixture under the temp directory: the
+    clean-up ran only on the way out of a finished census (LEG-I4)."""
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / "m.py").write_text("def f():\n    return 1 > 0\n", encoding="utf-8")
+    (broken / "test_m.py").write_text(
+        "from m import f\n\n\ndef test_f():\n    assert not f()\n", encoding="utf-8")
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    with pytest.raises(SystemExit, match="must be green"):
+        census(broken, "m.py", sys.executable, temp_root=temp)
+    assert list(temp.iterdir()) == []
+
+
 def test_the_probe_fingerprints_the_module_not_its_source():
     """Equivalence is decided by behaviour over an input grid, so the probe has
     to actually exercise every public function."""
