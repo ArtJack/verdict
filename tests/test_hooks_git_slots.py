@@ -166,9 +166,15 @@ def test_real_git_runs_the_slot_and_the_guard_refuses_it(tmp_path, command):
     env = {**os.environ, "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1",
            "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    (repo / "README").write_text("r\n", encoding="utf-8")
     for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "init"]):
         subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
     (repo / "src" / "app.py").write_text("a = 2\n", encoding="utf-8")
+    # A file whose stat changed and whose content did not: `git status` refreshes its entry
+    # and so rewrites the index every time, which is what runs post-index-change. Without
+    # it the rewrite depended on the clock, and a loaded machine skipped it.
+    stamp = (repo / "README").stat().st_mtime + 10
+    os.utime(repo / "README", (stamp, stamp))
     line = command.replace("@HOOKS", str(hooks))
     subprocess.run(["bash", "-c", line], cwd=repo, env=env, stdin=subprocess.DEVNULL,
                    capture_output=True, timeout=60)
