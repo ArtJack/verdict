@@ -3,7 +3,7 @@
 [CI](https://github.com/ArtJack/verdict/actions/workflows/ci.yml) ·
 [verdict on itself](https://github.com/ArtJack/verdict/blob/main/.qa/reports/INDEX.md) ·
 [eval: 61/62 answer-key rows, 8 fixtures (2026-12-09)](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
-[pinned rules: 794, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
+[pinned rules: 800, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
 [PyPI: verdict-qa-mcp](https://pypi.org/project/verdict-qa-mcp/) ·
 [OpenSSF Best Practices: passing](https://www.bestpractices.dev/projects/16149) ·
 [MIT license](https://github.com/ArtJack/verdict/blob/main/LICENSE)
@@ -658,7 +658,8 @@ line writes or runs (`w FILE`, `print > "FILE"`, `system()`), `uniq`'s output, `
 -out`, a `sqlite3` database opened without `-readonly`, `xattr -w`, an editor run from the
 shell, formatters in their writing shape (`black .`, `ruff format`,
 `prettier --write`), in-place compressors, `find -exec` and `xargs` on any of those — each
-target resolved against the QA root. Both hooks are armed when the platform names the verdict
+target resolved against the QA root. Inside the checkout under test that root is its `.qa/`
+alone, wherever `$VERDICT_HOME` points, as the harness rules below. Both hooks are armed when the platform names the verdict
 agent as the caller (Claude Code sends `agent_type` in every hook input fired inside a
 subagent) and under `VERDICT_STRICT=1`, which headless, CI and scheduled runs set because
 there the whole session IS the QA run. Your own edits and your own shell are not guarded:

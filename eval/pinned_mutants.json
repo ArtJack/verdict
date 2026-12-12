@@ -875,8 +875,8 @@
  {
   "label": "0.80.0 C6 qa_paths: the symlink resolution goes back to abspath (F-1)",
   "path": "hooks/qa_paths.py",
-  "old": "    p = os.path.realpath(os.path.expanduser(path))\n    root = solo_root()\n",
-  "new": "    p = os.path.abspath(os.path.expanduser(path))\n    root = solo_root()\n"
+  "old": "    p = os.path.realpath(os.path.expanduser(path))\n    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n",
+  "new": "    p = os.path.abspath(os.path.expanduser(path))\n    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n"
  },
  {
   "label": "0.80.0 C7 qa_paths: the root prefix test drops its separator",
@@ -4777,5 +4777,41 @@
   "path": "hooks/bash_scope_tables.py",
   "old": "    \"busybox\": (\"\", (), 0),\n",
   "new": ""
+ },
+ {
+  "label": "home 1: the bash guard never notes the checkout under test",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    note_checkout_under_test({**data, \"cwd\": cwd})\n",
+  "new": ""
+ },
+ {
+  "label": "home 2: the write guard never notes the checkout under test",
+  "path": "hooks/enforce_write_scope.py",
+  "old": "    note_checkout_under_test(data)\n    target = _target(data)\n",
+  "new": "    target = _target(data)\n"
+ },
+ {
+  "label": "home 3: inside the checkout under test the solo home counts again",
+  "path": "hooks/qa_paths.py",
+  "old": "    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "home 4: $CLAUDE_PROJECT_DIR is not read",
+  "path": "hooks/qa_paths.py",
+  "old": "    for start in (os.environ.get(\"CLAUDE_PROJECT_DIR\"), cwd):\n",
+  "new": "    for start in (None, cwd):\n"
+ },
+ {
+  "label": "home 5: the event's cwd is not read",
+  "path": "hooks/qa_paths.py",
+  "old": "    cwd = event.get(\"cwd\") if isinstance(event, dict) else None\n",
+  "new": "    cwd = None\n"
+ },
+ {
+  "label": "home 6: the checkout is looked for only in the directory the event names",
+  "path": "hooks/qa_paths.py",
+  "old": "        parent = os.path.dirname(p)\n        if parent == p:\n            return None\n        p = parent\n",
+  "new": "        return None\n"
  }
 ]

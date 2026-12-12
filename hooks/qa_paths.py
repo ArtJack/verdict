@@ -3,7 +3,8 @@
 A path is inside QA scope when it is the repository's own `.qa/` root (team
 mode) or lives under the solo state root — `$VERDICT_HOME`, defaulting to
 `~/.claude/verdict` — matching the agent's §0 and the MCP server's project
-resolution.
+resolution. Inside the checkout under test only its `.qa/` counts, wherever the
+solo root is.
 """
 
 import os
@@ -67,6 +68,38 @@ def solo_root() -> str:
     return os.path.realpath(os.path.expanduser(root))
 
 
+# The checkouts the session tests, noted by each guard from its event before it judges a
+# path. A guard runs as one process per event, so this holds one event's answer.
+UNDER_TEST = []
+
+
+def _toplevel(start):
+    """The directory at or above `start` that holds `.git`, or None."""
+    p = os.path.realpath(os.path.expanduser(start))
+    while not os.path.exists(os.path.join(p, ".git")):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return None
+        p = parent
+    return p
+
+
+def note_checkout_under_test(event) -> None:
+    """Note the checkouts this event's session tests: `$CLAUDE_PROJECT_DIR`, which Claude
+    Code sets for every hook, and the event's `cwd`, each walked up to its `.git`.
+
+    Inside them only their own `.qa/` is scope, wherever the solo home is said to be, as
+    the harness's `state.misplaced_root` rules for a QA root. `VERDICT_HOME=..` or
+    `VERDICT_HOME=.` put the whole checkout under the solo home, and both guards allowed
+    a write to any file in it (V-7, the 2026-11-15 probes)."""
+    UNDER_TEST.clear()
+    cwd = event.get("cwd") if isinstance(event, dict) else None
+    for start in (os.environ.get("CLAUDE_PROJECT_DIR"), cwd):
+        top = _toplevel(start) if isinstance(start, str) and start else None
+        if top and top not in UNDER_TEST:
+            UNDER_TEST.append(top)
+
+
 def is_allowed_path(path: str) -> bool:
     """True when `path` is inside a QA root. Empty paths are allowed — there
     is nothing to judge, and the permission system still applies.
@@ -77,6 +110,8 @@ def is_allowed_path(path: str) -> bool:
     if not path:
         return True
     p = os.path.realpath(os.path.expanduser(path))
+    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):
+        return _in_team_qa_root(p)      # in the checkout under test: its .qa/ and nothing else
     root = solo_root()
     if p == root or p.startswith(root + os.sep):
         return True

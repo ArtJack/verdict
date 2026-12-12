@@ -54,7 +54,7 @@ import json
 import os
 import sys
 
-from qa_paths import caller_is_verdict, utf8_stderr
+from qa_paths import caller_is_verdict, note_checkout_under_test, utf8_stderr
 from bash_scope_copies import _check_copier, _check_ln
 from bash_scope_editors import _check_awk, _check_stream_editor
 from bash_scope_formatters import _FORMAT_TOOLS, _check_formatter, _python_module
@@ -552,6 +552,7 @@ def main() -> int:
     cwd = data.get("cwd")
     if not isinstance(cwd, str) or not cwd:
         cwd = os.getcwd()
+    note_checkout_under_test({**data, "cwd": cwd})
 
     view, balanced = _mask_quoted(command)
     # An unbalanced command is scanned twice: once as the shell would read it,

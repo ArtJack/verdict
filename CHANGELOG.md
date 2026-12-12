@@ -67,6 +67,14 @@ ships them moves them under its own heading.
   refused. `sed -n '1,5p'`, `awk '{print $1}'`, `awk '{print | "sort"}'` and `sqlite3
   -readonly` still run, and so do writes into the QA root. A script read from a file (`sed
   -f`, `awk -f`) is still not read, as the README's limits already said.
+- **A solo home around the checkout does not make the checkout the tester's.** Both guards
+  allowed every write under `$VERDICT_HOME`. So `VERDICT_HOME=..` or `VERDICT_HOME=.` put
+  every file in the checkout in scope, and `echo x > src/app.py` and a Write to it were
+  allowed. The harness has refused a QA root there since `state.misplaced_root`. The guards
+  now rule the same: inside the checkout under test only its `.qa/` counts, wherever the
+  solo home is. They find that checkout from `$CLAUDE_PROJECT_DIR`, which Claude Code sets
+  for every hook, and from the event's `cwd`, each walked up to its `.git`. A checkout that
+  neither names, sitting under the solo home, is still the solo home's.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
