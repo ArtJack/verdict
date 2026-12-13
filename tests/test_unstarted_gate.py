@@ -127,6 +127,7 @@ def test_finalize_records_the_block_and_the_report_says_why(repo, qa_root):
                           str(qa_root / "judgment.json")]) == 0
     state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
     assert state["gates"]["suite"]["result"] == "unavailable"
+    assert state["gates"]["lint"]["result"] == "pass", "the other gate ran: one never started"
     assert state["verdict"] == "blocked" and state["verdict_rule"]["rule"] == RULE
     report = (qa_root / state["last_run"]["report"]).read_text(encoding="utf-8")
     assert f"> Set by the harness ({RULE}): the judgment said `pass with risks`; gate suite " \

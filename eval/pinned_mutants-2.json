@@ -1114,5 +1114,11 @@
   "path": "src/verdict_mcp/small.py",
   "old": "                                 leads=leads, lines=suite_lines, lessons=lessons)\n",
   "new": "                                 leads=leads, lines=suite_lines)\n"
+ },
+ {
+  "label": "0.96.4 profile 1: a command that only starts and ends with a quote loses both",
+  "path": "src/verdict_mcp/profile.py",
+  "old": "        if value[0] in value[1:-1]:     # `\"<python>\" -c \"<program>\"`: two quoted words, not one\n            return value\n",
+  "new": ""
  }
 ]

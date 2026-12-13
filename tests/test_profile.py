@@ -53,6 +53,17 @@ def test_surrounding_quotes_come_off_but_inner_ones_stay():
     assert config["gates"]["suite"] == "python -c 'print(1)'"
 
 
+def test_a_command_that_only_starts_and_ends_with_a_quote_keeps_both():
+    """`"<python>" -c "<program>"` starts and ends with a quote, and the two are not a pair.
+    With both taken off it read `<python>" -c "<program>`: a shell syntax error on macOS and
+    Linux, which the harness counted as a red suite, and a program not found on Windows,
+    where the gate never started (this repository's Windows CI, 2026-12-13)."""
+    command = '"/opt/py 3/bin/python" -c "import sys; sys.exit(1)"'
+    config = parse(f"---\ngates:\n  suite: {command}\n  lint: '{command}'\n---\n")
+    assert config["gates"]["suite"] == command
+    assert config["gates"]["lint"] == command, "a value quoted whole still comes off whole"
+
+
 def test_a_file_with_no_block_is_not_an_error():
     assert parse("# QA Profile\n\nJust prose.\n") == {}
 

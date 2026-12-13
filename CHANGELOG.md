@@ -416,6 +416,17 @@ ships them moves them under its own heading.
   the local tier asked without them. On two runs it called four assertions incidental in a
   file a rule names, each the rule its test is named for, and the rule could not reach it.
   Pinned as `0.96.4 lessons 6`–`7`.
+- **A command that starts and ends with a quote keeps both.** The profile reader took a value
+  that began and ended with the same quote for one quoted string, and took both off.
+  `suite: "<python>" -c "<program>"` became `<python>" -c "<program>`. On macOS and Linux that
+  is a shell syntax error, exit 2, which the harness counted as a red suite; on Windows the
+  program was not found, and the gate never started.
+  - This repository's Windows CI found it on 2026-12-13, in two tests of this release that had
+    passed elsewhere only because of it. One wanted a red suite and got the syntax error, with
+    counts read from the shell's error, which quotes the line. The other never looked at the
+    gate it broke.
+  - A value now loses its quotes only when it is one quoted string, with no other quote of its
+    kind inside, so `'<command>'` still comes off whole. Pinned as `0.96.4 profile 1`.
 
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 

@@ -73,6 +73,8 @@ class ProfileError(ValueError):
 def _unquote(value: str) -> str:
     value = value.strip()
     if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        if value[0] in value[1:-1]:     # `"<python>" -c "<program>"`: two quoted words, not one
+            return value
         return value[1:-1]
     return value
 

@@ -178,6 +178,9 @@ def test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect(re
     facts_path = qa_root / "facts.json"
     facts = json.loads(facts_path.read_text(encoding="utf-8"))
     assert facts["gates"]["suite"]["result"] == "fail"
+    # The program's own exit. A shell that cannot parse the command exits 2, and its error
+    # quotes the line, summary and all, so the counts alone are no proof the suite ran.
+    assert facts["gates"]["suite"]["exit_code"] == 1, "a suite that ran and failed"
     # What the local tier writes before it finalizes (small.py): red gates alone made the fail.
     facts["last_run"]["local"] = {"model": "small", "verdict_if_green": "pass with risks"}
     facts_path.write_text(json.dumps(facts), encoding="utf-8")
