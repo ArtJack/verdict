@@ -37,14 +37,36 @@ _NO_NETWORK = re.compile(
     r"network is unreachable|UnknownHostException", re.IGNORECASE)
 
 
+# A shell that cannot parse its command line exits 2 and runs none of it. On 2026-12-13 a
+# profile reader that dropped two quotes made `"<python>" -c "<program>"` such a line, and the
+# record said `suite: fail`, with counts: bash's report quotes the line, summary and all. bash
+# tags a parse error of its `-c` line `-c: line N:`, and dash says `Syntax error`. Read only
+# when every line printed is the shell's: a script with a syntax error in it, a builtin that
+# failed after the line was parsed, or anything else printed, ran.
+_SHELL_SAID = re.compile(r"^(?:\S*/)?(?:ba|da)?sh: (?:-c: line \d+|\d+): ")
+_SHELL_SYNTAX = re.compile(r"syntax error|unexpected EOF", re.IGNORECASE)
+#: How the reason for a command the shell could not parse begins (`gates_run` blames the
+#: profile for it, not the environment).
+UNPARSEABLE = "the shell could not parse the command"
+
+
+def _shell_could_not_parse(output: str) -> bool:
+    lines = [line for line in (output or "").splitlines() if line.strip()]
+    return bool(lines) and all(_SHELL_SAID.match(line) for line in lines) \
+        and any(_SHELL_SYNTAX.search(line) for line in lines)
+
+
 def start_failure(returncode, output: str, counted: bool = False) -> str | None:
     """Why the command never ran, or None when it did: exit 126/127/9009, cmd.exe's
-    not-found message, or a non-zero exit with no runner summary and a resolver's "no
-    network". `counted` says a report file the gate wrote already counted its tests."""
+    not-found message, a shell that could not parse the line, or a non-zero exit with no
+    runner summary and a resolver's "no network". `counted` says the gate's tests were
+    counted; the shell's own report can carry a count it quoted, so that rule ignores it."""
     if returncode in CANNOT_START_EXITS or (
             os.name == "nt" and returncode == 1
             and any(m in (output or "") for m in _WINDOWS_NOT_FOUND)):
         return f"the command could not start (exit {returncode})"
+    if returncode == 2 and _shell_could_not_parse(output):
+        return f"{UNPARSEABLE} (exit 2)"
     if returncode and not counted and (m := _NO_NETWORK.search(output or "")) \
             and not _counts(output or "")[0]:
         return (f"the command stopped before it ran anything (exit {returncode}): it could not "
