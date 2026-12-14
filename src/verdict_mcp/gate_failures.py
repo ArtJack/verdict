@@ -7,7 +7,8 @@ only by running the suite again by hand. These are read from the gate's own outp
 beside its counts (`gates.<name>.failures`), so the record says why a night went red.
 
 Only what a runner prints in a fixed shape is read: pytest's short summary and its `E` lines,
-and Go's `--- FAIL:` lines. Anything else gives None, and the counts still stand. The record
+unittest's `FAIL:` and `ERROR:` report (Django's runtests.py prints it), and Go's `--- FAIL:`
+lines. Anything else gives None, and the counts still stand. The record
 may be committed by a team, so every string is cleaned first: no checkout path, no home
 directory, no address, nothing credential-shaped.
 """
@@ -31,13 +32,23 @@ MAX_CHARS = 160
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # pytest's short summary, on by default (`-r fE`): `FAILED tests/a.py::t - …`, `ERROR tests/b.py`.
-_PYTEST_ID = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.M)
+# Not unittest's last line, `FAILED (failures=1, skipped=1436)`: measured 2026-12-10 on Django,
+# where it was recorded as the one failing test, `(failures=1,`.
+_PYTEST_ID = re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)
 # Go: `--- FAIL: TestName (0.00s)`, indented for a subtest.
 _GO_ID = re.compile(r"^\s*--- FAIL: (\S+)", re.M)
+_EXCEPTION = r"(?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Exit|Failure|Interrupt)\b.*?"
 # pytest's `E   ` lines that name an exception, in full: the short summary cuts its message to
 # the terminal's width, and a gate has no terminal (80 columns).
-_PYTEST_E = re.compile(r"^E\s+((?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Exit|Failure|Interrupt)"
-                       r"\b.*?)\s*$", re.M)
+_PYTEST_E = re.compile(rf"^E\s+({_EXCEPTION})\s*$", re.M)
+# unittest's report, one block per failure under a rule of 70 `=`: `FAIL: test_x (app.tests.Rates.
+# test_x)` since Python 3.11, `(app.tests.Rates)` before it, `ERROR: setUpClass (app.tests.Rates)`
+# for a class, a subtest's parameters after the parentheses. Its error is the exception line,
+# unindented, that ends the block's last traceback: a chained one's cause comes first.
+_UNITTEST_RULE = re.compile(r"^={70}$", re.M)
+_UNITTEST_ID = re.compile(r"\A\s*(?:FAIL|ERROR): (\w+) \(([\w.]+)\)")
+_UNITTEST_E = re.compile(rf"^({_EXCEPTION})\s*$", re.M)
+_TRACEBACK = "Traceback (most recent call last):"
 # Folded before counting: 22 errors that differ only in the file they could not open are one.
 _QUOTED = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -59,12 +70,30 @@ def failures(output: str, repo: str | Path | None = None) -> dict | None:
     names neither: a runner this does not read, or a gate that is not a test suite."""
     text = _ANSI.sub("", output or "")
     where = str(repo) if repo else None
-    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))
-    errors = Counter(_clean(_QUOTED.sub("'…'", e), where) for e in _PYTEST_E.findall(text))
+    unit_ids, unit_errors = _unittest(text)
+    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))
+    errors = Counter(_clean(_QUOTED.sub("'…'", e), where)
+                     for e in _PYTEST_E.findall(text) + unit_errors)
     if not ids and not errors:
         return None
     return {"tests": [_clean(t, where) for t in ids[:MAX_TESTS]], "tests_total": len(ids),
             "errors": [{"error": e, "count": n} for e, n in errors.most_common(MAX_ERRORS)]}
+
+
+def _unittest(text: str) -> tuple[list[str], list[str]]:
+    """The tests unittest's report names, as dotted ids, and the exception each one ended in."""
+    ids, errors = [], []
+    for block in _UNITTEST_RULE.split(text)[1:]:
+        head = _UNITTEST_ID.match(block)
+        if not head:
+            continue
+        name, where = head.groups()
+        ids.append(where if where.endswith("." + name) else f"{where}.{name}")
+        last = block.rsplit(_TRACEBACK, 1)
+        found = _UNITTEST_E.search(last[1]) if len(last) == 2 else None
+        if found:
+            errors.append(found.group(1))
+    return ids, errors
 
 
 def most_common_error(gates: dict) -> str | None:

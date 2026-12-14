@@ -13,7 +13,7 @@ import re
 # Commands whose non-flag arguments name files they (may) mutate.
 _MUTATORS = {
     "rm", "rmdir", "unlink", "mv", "cp", "install", "touch", "mkdir", "ln",
-    "chmod", "chown", "truncate", "shred", "rsync", "tee", "patch",
+    "chmod", "chown", "chgrp", "truncate", "shred", "rsync", "tee", "patch",
     # Three that write the file they are handed and were unknown commands, so
     # allowed (K-D-11): `sponge` soaks up stdin and then overwrites its
     # operand, `mkfifo` creates one, `ditto` is macOS's `cp`.
@@ -76,6 +76,9 @@ _WRAPPERS = {
     "chrt": ("TPD", ("--sched-runtime", "--sched-period", "--sched-deadline"), 1),  # PRIORITY
     "taskset": ("", (), 1),                                   # then MASK, or after -c a LIST
     "caffeinate": ("tw", (), 0),
+    # A multi-call binary runs its first operand as the applet: `busybox rm f` is `rm f`.
+    "busybox": ("", (), 0),
+    "toybox": ("", (), 0),
 }
 # Runners that start a program out of the project's own environment: (the
 # sub-commands that run something — () when the runner itself does — then value

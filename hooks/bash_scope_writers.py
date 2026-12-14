@@ -12,6 +12,7 @@ import os
 
 from bash_scope_lex import _getopt
 from bash_scope_paths import _is_relative
+from bash_scope_tools import TOOL_HANDLERS
 
 
 # Replace the file they are handed with a compressed (or decompressed) one.
@@ -274,3 +275,4 @@ _HANDLERS = {
 }
 for _name in _COMPRESSORS:
     _HANDLERS[_name] = _check_compressor
+_HANDLERS.update(TOOL_HANDLERS)     # uniq, openssl, sqlite3, xattr, editors (V-5)

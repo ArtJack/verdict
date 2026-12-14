@@ -209,17 +209,39 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
             "exit_code": proc.returncode}
 
 
+class NoWorktree(RuntimeError):
+    """The commit is in the repository and git still would not add a worktree of it; the
+    message is git's reason."""
+
+
 def _scratch_checkout(repo: Path, sha: str):
     """A detached worktree of `sha`, or None when the commit is not here. The
     checkout tree itself is never touched; the worktree lives in a temp dir and
-    is removed when verification ends."""
+    is removed when verification ends.
+
+    A commit that is here and still gets no worktree raises `NoWorktree`. Inside the
+    tester's sandbox the git directory is not writable (`runner.tester_sandbox`), and
+    until 2026-12-12 that read as a commit missing from the repository."""
+    known = _run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", f"{sha}^{{commit}}"],
+                 env=git_env())
+    if known.returncode != 0:
+        return None
     tmp = Path(tempfile.mkdtemp(prefix="verdict-verify-"))
     proc = _run(["git", "-C", str(repo), "worktree", "add", "--detach", "-q", str(tmp), sha],
                 env=git_env())
     if proc.returncode != 0:
         shutil.rmtree(tmp, ignore_errors=True)
-        return None
+        said = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+        reason = said[-1].removeprefix("fatal: ") if said else f"git exited {proc.returncode}"
+        raise NoWorktree(reason[:240])
     return tmp
+
+
+def worktree_note(reason, nested: bool) -> str:
+    """The note for a commit that is here and still got no worktree: what git said, and
+    where, so it never reads as a missing commit."""
+    where = " inside the box" if nested else ""
+    return f"could not add a worktree{where}: {reason} — verification ran at HEAD only"
 
 
 def _drop_bytecode(root: Path) -> None:
@@ -326,10 +348,14 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
 
     scratch = None
     if previous_sha:
-        scratch = _scratch_checkout(repo, str(previous_sha))
-        if scratch is None:
-            notes.append(f"previous commit {str(previous_sha)[:7]} is not in this repository "
-                         "— verification ran at HEAD only")
+        try:
+            scratch = _scratch_checkout(repo, str(previous_sha))
+        except NoWorktree as exc:
+            notes.append(worktree_note(exc, sandbox.nested()))
+        else:
+            if scratch is None:
+                notes.append(f"previous commit {str(previous_sha)[:7]} is not in this "
+                             "repository — verification ran at HEAD only")
     else:
         notes.append("no previous commit recorded — verification ran at HEAD only")
 

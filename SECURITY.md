@@ -20,19 +20,25 @@ project goes through `src/verdict_mcp/sandbox.py`:
 - the local tier's probes.
 
 On macOS it runs inside `sandbox-exec`:
+- nothing a rule does not allow, and no line to launchd: it cannot start a job, open an
+  application or a URL, send an Apple Event, or signal a process outside the box;
 - no network but loopback, and no DNS;
 - writes only to its checkout and a private temp dir, never to the checkout's `.git`,
   `.claude` or `.mcp.json` or to the QA root;
 - no reads of the owner's credential stores or other projects' QA records;
 - its process group killed when it returns;
-- an environment built from an allowlist, never the caller's.
+- an environment built from an allowlist, never the caller's. `USER` and `LOGNAME` are on
+  it, as on the narrower list a model-written repro gets, because the box has no line to
+  the service that looks the user up and `getpass.getuser()` reads these two names first.
 
 Elsewhere only the environment half applies, and `facts.json` says so. `verdict-run` puts the
 tester's own Bash in Claude Code's sandbox:
 - no network: the allowlist is strict, because in bypass mode an unlisted host otherwise goes
   through;
 - every variable that looks like a credential denied;
-- writes kept to the checkout, the QA root and the repository's git directory.
+- writes kept to the checkout and the QA root, never the repository's git directory (in a
+  worktree run, the main checkout's): a hook planted there would run outside every box on
+  the owner's next git command.
 
 Before 0.94.0 a stranger's `conftest.py` ran with whatever the caller held: the API key under
 `verdict-paid`, the network, `~/.ssh`.
@@ -44,11 +50,11 @@ For a repository you do not trust, run `verdict-run --sandbox required`:
   the tester's session, outside every box.
 
 **What the box does not close.** On macOS any process can read the start-up environment of
-another process of the same user, and no sandbox rule stops it. A key the Claude CLI holds in
-its environment (`ANTHROPIC_API_KEY`) is therefore readable from inside the box, which only
-denies it the network. Authenticate the CLI without an environment key for an untrusted
-repository. Prompt injection through a repository's `CLAUDE.md` is contained by the box, not
-removed.
+another process of the same user, and no sandbox rule stops it, `(deny default)` included
+(measured again 2026-12-12). A key the Claude CLI holds in its environment
+(`ANTHROPIC_API_KEY`) is therefore readable from inside the box, which only denies it the
+network. Authenticate the CLI without an environment key for an untrusted repository. Prompt
+injection through a repository's `CLAUDE.md` is contained by the box, not removed.
 
 Nothing routes through the author. No telemetry, no network calls from the plugin; the
 optional MCP server is read-only over local files; the GitHub Action's run mode uses your

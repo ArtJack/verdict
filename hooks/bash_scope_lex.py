@@ -286,6 +286,15 @@ def _without_redirections(text: str, view: str) -> str:
     return "".join(out)
 
 
+class _Words(list):
+    """A simple command's words, and the `NAME=value` assignments written in front of it:
+    the environment that command, and every command it starts, runs with."""
+
+    def __init__(self, words=(), env=None):
+        super().__init__(words)
+        self.env = dict(env or {})
+
+
 def _tokens(segment: str, view: str | None = None):
     """One simple command as words: its redirections taken out, and the
     syntax the shell allows in front of a command taken off."""
@@ -304,10 +313,13 @@ def _tokens(segment: str, view: str | None = None):
     # head `(rm`, `{ rm src/app.py; }` made it `{`, and `if true; then rm
     # src/app.py; fi` made it `then` — measured for the first: the file was
     # gone. `|&` leaves its `&` on the next command the same way.
-    opened = 0
+    opened, env = 0, {}
     while toks:
         head = toks[0]
         if head in _PREFIX_WORDS or _ASSIGNMENT.match(head):
+            if head not in _PREFIX_WORDS:
+                name, _, value = head.partition("=")
+                env[name] = value
             toks = toks[1:]
         elif head[:1] in ("(", "&"):
             opened += head[0] == "("
@@ -322,7 +334,7 @@ def _tokens(segment: str, view: str | None = None):
         closing -= 1
         if not toks[-1]:
             toks.pop()
-    return toks
+    return _Words(toks, env)
 
 
 def _unquote_nested(text: str) -> str:

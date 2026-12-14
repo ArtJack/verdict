@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 
 from bash_scope_lex import _UNKNOWABLE
+from bash_scope_paths import _expand
 
 
 # tar's option grammar, only as far as this guard needs it. Short options that
@@ -107,6 +108,21 @@ def _tar_parse(args):
             yield "arg", t, None
 
 
+def _at(word, base, cwd):
+    """`word` as tar receives it once the shell has expanded it, made absolute against `base`.
+
+    The absolute-path test ran before the expansion. `D=<checkout>/src; tar -xf x.tar -C $D`
+    joined `$D` onto the shell's directory, the target read as `<cwd>/$D`, a path inside
+    nothing, and the extraction into the checkout was allowed; `-C ~/repo` the same. The other
+    direction refused a `-C $D` that held a path in the QA root. `$PWD` is the shell's
+    directory, not the one an earlier `-C` moved tar to. A word that cannot be expanded stays
+    as written, so the scope check refuses it by name."""
+    expanded = _expand(word, cwd)
+    if expanded is None:
+        return word
+    return expanded if os.path.isabs(expanded) else os.path.join(base, expanded)
+
+
 def _check_tar(args, cwd):
     """Which paths does this tar command write to or delete?
 
@@ -122,15 +138,14 @@ def _check_tar(args, cwd):
     here, operands, archive = cwd, [], None
     for kind, name, value in parsed:
         if kind == "opt" and (name == "C" or _tar_abbrev(name, "directory")) and value:
-            here = value if os.path.isabs(value) else os.path.join(here, value)
+            here = _at(value, here, cwd)
         elif kind == "opt" and (name == "f" or _tar_abbrev(name, "file")) and value:
             # The archive is a path too. Measured against GNU tar 1.35: it
             # resolves against the shell's cwd wherever `-C` sits on the line,
             # and `-f -` is stdout, not a file.
-            archive = None if value == "-" else (
-                value if os.path.isabs(value) else os.path.join(cwd, value))
+            archive = None if value == "-" else _at(value, cwd, cwd)
         elif kind == "arg":
-            operands.append(name if os.path.isabs(name) else os.path.join(here, name))
+            operands.append(_at(name, here, cwd))
 
     def _mode(*names):
         return any(kind == "opt" and any((name == n) if len(n) == 1 else _tar_abbrev(name, n)

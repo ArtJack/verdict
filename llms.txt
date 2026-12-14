@@ -22,7 +22,7 @@
 ## Evidence
 
 - [Evals and the published ledger](https://raw.githubusercontent.com/ArtJack/verdict/main/eval/README.md): fixtures with answer keys, paired A/B runs, mutation testing on the harness, stranger runs on public repositories with the misses
-- [Pinned mutants](https://raw.githubusercontent.com/ArtJack/verdict/main/eval/pinned_mutants.json): every fixed harness rule as a fault the suite must kill
+- [Pinned mutants](https://raw.githubusercontent.com/ArtJack/verdict/main/eval/pinned_mutants.json): every fixed harness rule as a fault the suite must kill, continued in [pinned_mutants-2.json](https://raw.githubusercontent.com/ArtJack/verdict/main/eval/pinned_mutants-2.json)
 
 ## Skills for other coding agents
 
