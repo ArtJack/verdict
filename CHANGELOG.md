@@ -9,10 +9,7 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
-### Unreleased
-
-Merged after 0.96.3. Each line is written by the change it describes; the release that
-ships them moves them under its own heading.
+## 0.96.4 — 2026-12-13 · "a gate that never started blocks the run, a fail moves only as its gates and the money rule allow, and the box denies by default"
 
 - **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
   gate's `uv run` could not reach the package index from inside the box and exited 2 before
