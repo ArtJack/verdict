@@ -3,76 +3,68 @@
  "model": "chat-120b",
  "leads": [
   {
-   "path": "hooks/bash_scope_formatters.py",
-   "line": 110,
-   "function": "_python_module",
-   "title": "Permissive '-*m' detection misidentifies non -m options as module flag",
+   "path": "eval/run_eval.py",
+   "line": 861,
+   "function": "main",
+   "title": "`--repeat 0` yields empty runs causing IndexError when accessing runs[0]",
    "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "why": "no counterfactual was attempted"
   },
   {
-   "path": "hooks/bash_scope_formatters.py",
-   "line": 204,
-   "function": "_check_formatter",
-   "title": "Operand filtering assumes strings, causing AttributeError on Path objects",
+   "path": "eval/swebench.py",
+   "line": 964,
+   "function": "ledger_line",
+   "title": "ledger_line replaces home path inside longer names due to missing left-side boundary",
    "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "why": "no counterfactual was attempted"
   },
   {
-   "path": "hooks/bash_scope_lex.py",
-   "line": 130,
-   "function": "_mask_quoted",
-   "title": "Unterminated heredoc not marked as unbalanced, balanced flag remains true",
+   "path": "eval/mutate.py",
+   "line": 177,
+   "function": "main",
+   "title": "Uncaught SystemExit from census aborts CLI output",
+   "severity": "Major",
+   "why": "read as a caller of `census` (eval/mutate.py:108), which this range changed so that it can raise SystemExit; not executed"
+  },
+  {
+   "path": "eval/run_mutation.py",
+   "line": 155,
+   "function": "main",
+   "title": "census can raise SystemExit, causing main() to exit abruptly",
    "severity": "Critical",
-   "why": "the model did not answer with JSON"
+   "why": "read as a caller of `census` (eval/mutate.py:108), which this range changed so that it can raise SystemExit; not executed"
   },
   {
-   "path": "hooks/bash_scope_trail.py",
-   "line": 33,
-   "function": "_cd_target",
-   "title": "_cd_target returns None for bare `cd` instead of resolving to HOME directory",
+   "path": "hooks/bash_scope_scripts.py",
+   "line": 203,
+   "function": "_awk_tokens",
+   "title": "_awk_tokens fails to treat newlines as whitespace, breaking token separation",
    "severity": "Major",
-   "why": "the model did not answer with JSON"
+   "why": "read beside `_sed_commands` (hooks/bash_scope_scripts.py:100), which checks the same rule through `_skip_delimited`; a comparison of two functions, not executed"
   },
   {
-   "path": "hooks/bash_scope_trail.py",
+   "path": "hooks/qa_paths.py",
+   "line": 98,
+   "function": "note_checkout_under_test",
+   "title": "note_checkout_under_test misses checkouts when start path contains ~ or symlinks",
+   "severity": "Major",
+   "why": "read beside `is_allowed_path` (hooks/qa_paths.py:103), which checks the same rule through `UNDER_TEST`; a comparison of two functions, not executed"
+  },
+  {
+   "path": "src/verdict_mcp/local_chunks.py",
    "line": 162,
-   "function": "_assign",
-   "title": "Export handling bypasses assignment\u2011only check, recording variables when a command follows",
+   "function": "chunks_of",
+   "title": "Off\u2011by\u2011one error allows chunks larger than MAX_SOURCE_LINES",
    "severity": "Major",
-   "why": "probe failed on the original: ModuleNotFoundError: No module named 'bash_scope_lex'"
+   "why": "read beside `chunk_of` (src/verdict_mcp/local_related_ask.py:140), which checks the same rule through `MAX_SOURCE_LINES`; a comparison of two functions, not executed"
   },
   {
-   "path": "hooks/bash_scope_trail.py",
-   "line": 180,
-   "function": "_step",
-   "title": "popd with arguments incorrectly treated as a stack pop, breaking directory tracking",
+   "path": "src/verdict_mcp/local_related.py",
+   "line": 102,
+   "function": "rule_shaped",
+   "title": "rule_shaped uses `ident in _STOP` instead of regex match, leading to incorrect stop handling",
    "severity": "Major",
-   "why": "the model did not answer with JSON"
-  },
-  {
-   "path": "tests/test_anchors.py",
-   "line": 81,
-   "function": "test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing",
-   "title": "test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing may assert something incidental: asserts that the error reason contains the exact phrase \"beyond the end\", which is an inciden",
-   "severity": "Minor",
-   "why": "an opinion about a passing test"
-  },
-  {
-   "path": "tests/test_anchors.py",
-   "line": 126,
-   "function": "test_the_ids_still_open_can_carry_are_named_when_facts_end",
-   "title": "test_the_ids_still_open_can_carry_are_named_when_facts_end may assert something incidental: asserts an exact error message string (including specific wording and ID order), which can break on harmless",
-   "severity": "Minor",
-   "why": "an opinion about a passing test"
-  },
-  {
-   "path": "tests/test_anchors.py",
-   "line": 152,
-   "function": "test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
-   "title": "test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried may assert something incidental: It asserts exact wording and ordering in the output string (\"25 open finding(s)\" and \"P-F-20 a",
-   "severity": "Minor",
-   "why": "an opinion about a passing test"
+   "why": "read beside `rules_in` (src/verdict_mcp/local_lessons.py:155), which checks the same rule through `_STOP`; a comparison of two functions, not executed"
   }
  ]
 }
