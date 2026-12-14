@@ -603,25 +603,25 @@
  {
   "label": "T09 F-56: -C stops moving the directory (last-wins by omission)",
   "path": "hooks/bash_scope_tar.py",
-  "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:\n            here = value if os.path.isabs(value) else os.path.join(here, value)",
-  "new": "        if False:\n            here = value"
+  "old": "        if kind == \"opt\" and (name == \"C\" or _tar_abbrev(name, \"directory\")) and value:\n            here = _at(value, here, cwd)",
+  "new": "        if False:\n            here = _at(value, here, cwd)"
  },
  {
   "label": "T10 F-56: -C directories stop compounding",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            here = value if os.path.isabs(value) else os.path.join(here, value)",
+  "old": "            here = _at(value, here, cwd)",
   "new": "            here = value"
  },
  {
   "label": "T11 operands stop being resolved against the directory in effect",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
+  "old": "            operands.append(_at(name, here, cwd))",
   "new": "            operands.append(name)"
  },
  {
   "label": "T12 an absolute operand is forced under -C anyway",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))",
+  "old": "            operands.append(_at(name, here, cwd))",
   "new": "            operands.append(os.path.join(here, name.lstrip(\"/\")))"
  },
  {
@@ -801,8 +801,8 @@
  {
   "label": "0.79.0 S3 F-70: the archive is resolved against -C instead of the shell's cwd",
   "path": "hooks/bash_scope_tar.py",
-  "old": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(cwd, value))\n",
-  "new": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(here, value))\n"
+  "old": "            archive = None if value == \"-\" else _at(value, cwd, cwd)\n",
+  "new": "            archive = None if value == \"-\" else _at(value, here, cwd)\n"
  },
  {
   "label": "0.79.0 S4 F-72: every pick counts as chosen",
@@ -875,8 +875,8 @@
  {
   "label": "0.80.0 C6 qa_paths: the symlink resolution goes back to abspath (F-1)",
   "path": "hooks/qa_paths.py",
-  "old": "    p = os.path.realpath(os.path.expanduser(path))\n    root = solo_root()\n",
-  "new": "    p = os.path.abspath(os.path.expanduser(path))\n    root = solo_root()\n"
+  "old": "    p = os.path.realpath(os.path.expanduser(path))\n    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n",
+  "new": "    p = os.path.abspath(os.path.expanduser(path))\n    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n"
  },
  {
   "label": "0.80.0 C7 qa_paths: the root prefix test drops its separator",
@@ -995,7 +995,7 @@
  {
   "label": "0.80.0 D8 F-77: the mode operand is a path again",
   "path": "hooks/enforce_bash_scope.py",
-  "old": "        if head in _MODE_FIRST and operands:\n            operands = operands[1:]\n",
+  "old": "        if head in _MODE_FIRST and operands and not any(a.startswith(\"--reference=\") for a in args):\n            operands = operands[1:]     # under `--reference=FILE` there is no mode to drop\n",
   "new": ""
  },
  {
@@ -1661,20 +1661,20 @@
  {
   "label": "0.90.0 P22 local: the prior-finding index is never consulted, so a returning defect is NEW and an open one is filed twice",
   "path": "src/verdict_mcp/small.py",
-  "old": "                                                prior_index=PriorIndex(previous),\n",
-  "new": "                                                prior_index=None,\n"
+  "old": "    prior_index, refute = PriorIndex(previous), Refuter(repo, facts.get(\"gates\")).check\n",
+  "new": "    prior_index, refute = None, Refuter(repo, facts.get(\"gates\")).check\n"
  },
  {
   "label": "0.90.0 P23 local: a resolved finding that comes back is not re-filed under its own id",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\":\n",
-  "new": "            elif False:\n"
+  "old": "    elif status == \"resolved\":\n",
+  "new": "    elif False:\n"
  },
  {
   "label": "0.90.0 P24 local: a claim about an open finding's function is filed again as NEW",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "                if already_open is not None:\n                    already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
-  "new": "                mint(entry, findings_dir, filed)\n"
+  "old": "        if already_open is not None:\n            already_open.append((str(prior[\"id\"]), chunk.name, how))\n",
+  "new": "        mint(entry, findings_dir, filed)\n"
  },
  {
   "label": "0.90.0 P25 local: a common function name links a claim to any finding that mentions it",
@@ -1697,8 +1697,8 @@
  {
   "label": "0.90.0 P28 local: in a delta an unproven reading is filed as a finding, not listed as a lead",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            if False:\n"
+  "old": "    if prior is None and leads is not None and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    if False:\n"
  },
  {
   "label": "0.90.0 P29 local: a green test a small model calls brittle is filed on a project with a record",
@@ -2087,8 +2087,8 @@
  {
   "label": "scoped gate 3: no range, and it blocks anyway",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    if in_change is None:\n        return notes + [f\"risk_class {risk_class}: no gate range",
-  "new": "    if in_change is None:\n        in_change = lambda path, line: True\n    if False:\n        return notes + [f\"risk_class {risk_class}: no gate range"
+  "old": "    if in_change is None:\n        return [f\"risk_class {risk_class}: no gate range",
+  "new": "    if in_change is None:\n        in_change = lambda path, line: True\n    if False:\n        return [f\"risk_class {risk_class}: no gate range"
  },
  {
   "label": "scoped gate 4: an unproven defect blocks",
@@ -2177,8 +2177,8 @@
  {
   "label": "0.90.7 local regression 2: an unproven reading re-opens a resolved finding",
   "path": "src/verdict_mcp/local_findings.py",
-  "old": "            elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
-  "new": "            elif status == \"resolved\" and False:\n"
+  "old": "    elif status == \"resolved\" and entry.get(\"confidence\") != \"proven\":\n",
+  "new": "    elif status == \"resolved\" and False:\n"
  },
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
@@ -2363,8 +2363,8 @@
  {
   "label": "0.90.10 skip scan 3: the night's scan ignores the ledger of collected tests",
   "path": "src/verdict_mcp/local_skip_close.py",
-  "old": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root), read=self.read)\n",
-  "new": "        self.skips = skips_without_expiry(repo, skip_scan_files(repo, qa_root / \"no-ledger\"), read=self.read)\n"
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root / \"no-ledger\"), exclude)\n"
  },
  {
   "label": "0.90.10 bash vars 1: an assignment made earlier in the command is not read",
@@ -2675,8 +2675,8 @@
  {
   "label": "0.91.1 local 2: the census hint never reaches the reader",
   "path": "src/verdict_mcp/local_questions.py",
-  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\"))\n",
-  "new": "    first = model.ask_json(contract_question(chunk))\n"
+  "old": "    first = model.ask_json(contract_question(chunk) + (f\"\\n\\n{hint}\" if hint else \"\")\n",
+  "new": "    first = model.ask_json(contract_question(chunk)\n"
  },
  {
   "label": "0.91.1 gaps 7: a set that fails on the clean tree is not retried test by test",
@@ -3173,8 +3173,8 @@
  {
   "label": "gateway host 4: the Judge line prints the host an older state kept",
   "path": "src/verdict_mcp/report_sections.py",
-  "old": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n",
-  "new": "    parts = [f\"- Judge: {engine} \u00b7 model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
+  "old": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n",
+  "new": "    parts = [f\"- Judge: {engine} · model `{last.get('model') or '?'}`\"]\n    parts += [f\"host `{local['host']}`\"] if local.get(\"host\") else []\n"
  },
  {
   "label": "0.94.0 box 1: target code gets the caller's whole environment again",
@@ -4331,8 +4331,8 @@
  {
   "label": "0.96.3 failures 2: errors that differ only in a file are counted apart",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where) for e in _PYTEST_E.findall(text))\n",
-  "new": "    errors = Counter(_clean(e, where) for e in _PYTEST_E.findall(text))\n"
+  "old": "    errors = Counter(_clean(_QUOTED.sub(\"'…'\", e), where)\n",
+  "new": "    errors = Counter(_clean(e, where)\n"
  },
  {
   "label": "0.96.3 failures 3: the home directory reaches the record",
@@ -4565,13 +4565,13 @@
  {
   "label": "0.96.3 judgment said 4: the risk_class rule records the capped verdict as the judgment's",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    if not proven:\n        return notes\n    overruled = _overruled(state, judgment)\n",
-  "new": "    if not proven:\n        return notes\n    overruled = {\"was\": state.get(\"verdict\")}\n"
+  "old": "    if not proven:\n        return []\n    overruled = _overruled(state, judgment)\n",
+  "new": "    if not proven:\n        return []\n    overruled = {\"was\": state.get(\"verdict\")}\n"
  },
  {
   "label": "0.96.3 judgment said 5: the report quotes the capped verdict as the judgment's",
-  "path": "src/verdict_mcp/report_render.py",
-  "old": "        said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
-  "new": "        said = None\n"
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    said = rule.get(\"judgment_said\")    # the judgment's word when a cap stood between\n",
+  "new": "    said = None\n"
  }
 ]

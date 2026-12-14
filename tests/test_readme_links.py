@@ -7,6 +7,7 @@ README's link targets were missing from the `directory` branch. So every link in
 repository is absolute, on `main`, and names a path that exists here.
 """
 import re
+import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -25,6 +26,17 @@ def test_the_readme_has_no_relative_link():
     assert not relative, f"a relative link dies off GitHub: {relative}"
 
 
+def _in_index(path: str):
+    """"file" or "folder" when the index holds `path`, else None. A branch gate's throwaway
+    checkout strips the QA record from disk while the index still lists it, and `main` is
+    what the link points at (tests/test_committed_record.py reads the record the same way)."""
+    out = subprocess.run(["git", "ls-files", "-z", "--", path], cwd=REPO, capture_output=True)
+    names = [n for n in out.stdout.decode("utf-8", "replace").split("\0") if n]
+    if out.returncode != 0 or not names:
+        return None
+    return "file" if names == [path] else "folder"
+
+
 def test_every_link_into_this_repository_names_a_path_that_exists():
     own = [OWN.match(t) for t in _targets()]
     own = [m for m in own if m]
@@ -32,6 +44,14 @@ def test_every_link_into_this_repository_names_a_path_that_exists():
     for m in own:
         kind, path = m.groups()
         target = REPO / path.rstrip("/")
-        assert target.exists(), f"{m.group(0)}: no {path} in this repository"
-        assert (kind == "tree") == target.is_dir(), (
+        held = ("folder" if target.is_dir() else "file") if target.exists() \
+            else _in_index(path.rstrip("/"))
+        assert held, f"{m.group(0)}: no {path} in this repository"
+        assert (kind == "tree") == (held == "folder"), (
             f"{m.group(0)}: a folder is a tree link, a file a blob link")
+
+
+def test_a_link_into_the_record_a_gate_stripped_is_read_from_the_index():
+    assert _in_index(".qa/reports/INDEX.md") == "file"
+    assert _in_index(".qa/reports") == "folder"
+    assert _in_index(".qa/reports/no-such-report.md") is None

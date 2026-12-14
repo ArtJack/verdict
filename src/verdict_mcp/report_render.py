@@ -15,7 +15,9 @@ try:
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
+    from .report_rule import rule_lines
     from .report_summary import render_summary
+    from .readings import as_printed
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
                                   _render_questions, _render_read_first, _render_reading_map)
@@ -25,7 +27,9 @@ except ImportError:  # executed as a bare script
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
+    from report_rule import rule_lines
     from report_summary import render_summary
+    from readings import as_printed
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
                                  _render_questions, _render_read_first, _render_reading_map)
@@ -69,14 +73,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     if state.get("run_label"):
         out += [f"*{state['run_label']}*", ""]
     out += [f"**VERDICT: {state.get('verdict')}**", ""]
-    rule = state.get("verdict_rule") if isinstance(state.get("verdict_rule"), dict) else None
-    if rule:
-        detail = rule.get("reason") or ", ".join(rule.get("raised_by") or [])
-        said = rule.get("judgment_said")    # the judgment's word when a cap stood between
-        quoted = (f"`{said}`, capped at `{rule.get('was')}` over an open finding the hygiene "
-                  "scan filed" if said else f"`{rule.get('was')}`")
-        out += [f"> Set by the harness ({rule.get('rule')}): the judgment said {quoted}; "
-                f"{detail}.", ""]
+    out += rule_lines(state)              # the rule that set the verdict, if one did
     out += render_summary(state, prose)   # for the owner, before any of the record
 
     out += ["## Scope", "",
@@ -234,9 +231,10 @@ def render_report(state: dict, prose: dict | None = None) -> str:
                    + (f" · lived {dwell}d before detection" if dwell is not None else "")
                    + (f" · fix verified {latency}d after detection" if latency is not None else ""))
         out.append("")
-        out.append(str(f.get("title", "")))
+        # A run that took no reading prints an earlier run's readings as carried (readings.py).
+        out.append(as_printed(f.get("title", ""), carried_unread, title=True))
         for e in (f.get("evidence") or []):
-            out.append(f"- {e}")
+            out.append(f"- {as_printed(e, carried_unread)}")
         out += _measured_lines(f, drift, carried_unread)
         rc = f.get("root_cause") or {}
         if rc:

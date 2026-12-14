@@ -11,8 +11,9 @@ say what you measured, cite it, and leave the tree the way a stranger can reprod
   80 seconds) and it is the contract — the eval fixtures under `eval/fixtures/` contain
   seeded defects on purpose and are excluded from collection.
 - **A rule needs a test that can fail.** Put the defect back and watch the test go red
-  before you trust it. If the rule is worth pinning, add its mutant to
-  [`eval/pinned_mutants.json`](eval/pinned_mutants.json) and run
+  before you trust it. If the rule is worth pinning, add its mutant at
+  the end of the catalogue's last file — [`eval/pinned_mutants.json`](eval/pinned_mutants.json),
+  continued in [`eval/pinned_mutants-2.json`](eval/pinned_mutants-2.json) — and run
   `uv run python eval/pin_check.py --filter <your label>` — every entry runs against the
   whole suite, and a survivor is a rule nothing defends.
 - **Lint is narrow on purpose.** `uv run --with ruff ruff check .` — correctness rules only;

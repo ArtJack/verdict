@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import shlex
 
-from bash_scope_lex import (_ASSIGNMENT, _BODY, _HEREDOC, _HEREDOC_OP, _PWD, _VAR,
+from bash_scope_lex import (_ASSIGNMENT, _BODY, _HEREDOC, _HEREDOC_OP, _PWD, _VAR, _Words,
                             _command_string_flag, _getopt, _segments, _tokens, _unquote_nested,
                             _without_redirections, _word_at)
 from bash_scope_paths import _SCOPE, _anchor, _expand
@@ -249,7 +249,7 @@ def _unwrap(head, args, cwd):
     shorts, longs, positionals = _WRAPPERS[head]
     options, rest = _getopt(args, shorts, longs, stop=True)
     values = dict(options)
-    there, writes = cwd, []
+    there, writes, assigned = cwd, [], {}
     if head == "env":
         split = values.get("-S") or values.get("--split-string")
         if split:                   # `env -S 'rm f'`: the command, as one string
@@ -259,6 +259,8 @@ def _unwrap(head, args, cwd):
             except ValueError:
                 rest = split.split() + rest
         while rest and _ASSIGNMENT.match(rest[0]):
+            name, _, value = rest[0].partition("=")
+            assigned[name] = value
             rest = rest[1:]
     if head in ("env", "sudo"):
         chdir = values.get("-C" if head == "env" else "-D") or values.get("--chdir")
@@ -270,4 +272,4 @@ def _unwrap(head, args, cwd):
             writes.append(("time -o (writes its report)", report))
     if head == "command" and ("-v" in values or "-V" in values):
         rest = []                   # asks where a command is; runs nothing
-    return rest[positionals:], there, writes
+    return _Words(rest[positionals:], assigned), there, writes

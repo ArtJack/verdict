@@ -9,6 +9,425 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Unreleased
+
+Merged after 0.96.3. Each line is written by the change it describes; the release that
+ships them moves them under its own heading.
+
+- **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
+  gate's `uv run` could not reach the package index from inside the box and exited 2 before
+  pytest started. The record said `suite: fail`, and the run went on to a verdict over a suite
+  nobody had run.
+  - A resolver or installer that stops on "no network" now reads as a gate that could not start:
+    `unavailable`, never a red suite. It is read from uv's, pip's, npm's, curl's, Go's and the
+    JVM's own words, and only when the output carries no runner summary.
+  - A `pass` or `pass with risks` over a gate that never started is `blocked`, with
+    `verdict_rule.rule: a gate that never started`. A `fail` stands.
+  - The next local run starts from the verdict that block held, and its own gates decide again.
+  - This repository's own profile syncs first: `install: uv sync --group dev --inexact` is the
+    one gate with the network. A fresh worktree of it now runs its suite in the box; on
+    2026-12-10 the suite never started there.
+  - The suite no longer sees a ranged run's environment. `tests/conftest.py` strips
+    `VERDICT_RANGE` and the other variables `verdict-run` exports; without it, one test went red
+    inside every ranged gate of this repository.
+- **A type checker's errors are not test errors (VRD-F8).** The pytest dialect read any
+  `N errors` as pytest's. A type gate at its baseline, printing `36 errors in 27 files` on a
+  run that passed, was recorded as 36 test errors. Since the run adds up every counting gate,
+  a green night's summary put them beside the passes.
+  - mypy, tsc, ruff, ESLint and pyright totals now read as `counts_dialect: checker`. The errors
+    still say how the gate ended, as in `fail (40 errors)`.
+  - They are never test counts: not in the run's `tests`, and not evidence that a test ran for
+    the local tier, the sweep or the validator.
+  - A pytest summary is read off the run's last summary line. A line with errors alone is
+    pytest's only when it ends on pytest's time (`2 errors in 0.31s`).
+- **A `fail` is never lowered past red gates or lifted past the money rule, and the report says
+  which rule set it (VERDICT-F-95, F-94, F-91).**
+  - The contract dispute rule lowered a `fail` to `pass with risks` whenever nothing else
+    blocked. A red suite names no blocker, so a suite with failing tests could end
+    `pass with risks`. The rule still caps the disputed finding, but a `fail` over a gate that
+    went red now stays (F-95).
+  - A red night records the verdict it would have had with green gates
+    (`last_run.local.verdict_if_green`), and the next green night starts from it. That verdict
+    was counted before the money rule ran, and over a `fail` the rule does not run at all. So
+    under `risk_class: money` a proven defect the change made, landing on a red night, was
+    lifted away the night after. Finalize now runs the money rule on that verdict too. If the
+    rule fails it, the green verdict goes (`held_if_green` says which and why), the defect joins
+    the release blockers, and the next night starts from the `fail` (F-94).
+  - When the contract dispute rule lowered a judged `fail` and the money rule raised it back,
+    the record kept only the money rule, and the report said the hygiene scan had capped the
+    verdict. The scan had filed nothing. A rule that sets the verdict over another now keeps
+    the other's record under `verdict_rule.after`, and the report names both rules. The
+    contract dispute rule, alone, names the findings it capped; before, its line ended on an
+    empty reason (F-91).
+- **A `fail` red gates alone made before the record could say so now lifts (SB-F1).** Since
+  2026-12-09 a red night records what it would have said with green gates. A record written
+  before that had no such marker, and its `fail` stayed for good: a local night kept it, a sweep
+  carried it, and a night on an unchanged head repeated it over green gates. One nightly record
+  needed a paid re-baseline twice for this, and was stuck again the night after.
+  - The local tier now reads the run history (`runs.jsonl`). A local run with failing tests
+    turned the record red after a `pass`, `pass with risks` or `blocked`; only local runs and
+    sweeps followed; no release blocker and no open Blocker stands. Then the next local run
+    starts from that verdict, never above `pass with risks`, says so, and records
+    `last_run.local.lifted`. Its own gates still decide.
+  - A run a model judged, a Blocker on any row since, or a red run that counted no failing test
+    keeps the `fail`.
+  - Under `risk_class: money` or `security` the money rule first reads the runs the lift steps
+    over, which no red night ran. A proven defect they made holds the `fail` and joins the
+    release blockers.
+  - A night on an unchanged head counts such a record as news, and a sweep does not carry it,
+    so the local tier gets to run. A `fail` the money rule would hold is not news: the night
+    would only hold it again.
+- **The box denies by default, and nothing in it reaches launchd (audit, 2026-12-10).** The
+  profile began `(allow default)`, so whatever no rule named stayed open. Measured 2026-12-12
+  on macOS 27.2.1 from inside the box, with probes that only ask:
+  - `launchctl print gui/<uid>` printed the user's launchd domain, 2,534 lines;
+  - `lsappinfo list` listed every running application, 660 lines;
+  - a mach-lookup of LaunchServices, Apple Events, `smd`, `cfprefsd` and the pasteboard each
+    returned a port, and the sandbox allowed `lsopen`, `appleevent-send` and
+    `user-preference-write`;
+  - signal 0 reached a process outside the box.
+
+  launchd starts jobs, and LaunchServices opens applications and URLs. Either one runs what
+  it starts outside the box. The profile now starts from `(deny default)` and allows what
+  Verdict's suite, both eval fixtures, git, uv, Node and Python needed
+  (`src/verdict_mcp/sandbox_base.py`). A run of `sandbox-exec` also starts with no bootstrap
+  port, because no SBPL rule tried stopped `launchctl print` from answering. The same probes
+  inside now:
+  - `launchctl` exits 141 and prints nothing;
+  - `lsappinfo` lists nothing;
+  - every lookup fails (`MACH_SEND_INVALID_DEST`), and the three operations are denied;
+  - a signal reaches only the box's own processes.
+
+  A run the box could not cut off from launchd exits 126, unstarted, and says so.
+  - Verdict's own suite inside the box: 3,876 passed and 26 skipped, against 3,871 and 23
+    before. The new tests make the difference: three of them start a box of their own,
+    which cannot nest, so they skip inside one.
+  - pricer and pricer-ts fail the same tests inside as outside; each one's seeded flake
+    still flips.
+  - A gate named for the network keeps it: Python's and Node's TLS handshakes verify inside.
+  - What it costs: `getpwuid()` for the user and Node's `os.userInfo()` fail inside, because
+    the user's record comes from a system service. `HOME`, `USER` and `LOGNAME` are passed.
+  - Not measured, and expected to fail inside: a suite that starts a browser or another
+    program that needs a system service, and TLS checked by the system's trust store on a
+    network gate, as Go's is.
+- **The tester's sandbox cannot write the repository's git directory (audit, 2026-12-10).**
+  `verdict-run` put it in Claude Code's `allowWrite`. A `conftest.py` the tester's pytest ran
+  could then plant a hook or a `core.fsmonitor` line, which runs outside every box on the
+  owner's next git command. In a worktree run that directory is the main checkout's, outside
+  the working directory, where Claude Code's own guard on `.git/hooks` does not reach.
+  - It is now in `denyWrite`, which outranks every allowance, with the checkout's own `.git`.
+  - Checked against Claude Code 2.1.332's settings schema, not in a session.
+  - A harness command the tester runs in a shape Claude Code does not exclude (after a `cd`,
+    inside a `$(…)`) runs inside that sandbox and can no longer add a worktree there.
+- **A worktree the box will not let git add is said as that, not as a missing commit.** A
+  harness command the tester runs nested in Claude Code's sandbox may not write the git
+  directory, so fix verification could not add its scratch worktree there, and the note read
+  "previous commit … is not in this repository". It now reads "could not add a worktree
+  inside the box:" with git's reason. A commit that is really missing still reads as
+  missing.
+- **A model-written repro in the box knows its user again.** `getpass.getuser()` reads
+  `LOGNAME` and `USER` before it asks the system, and inside the box the system cannot
+  answer: there is no line to launchd. A gate already got both names. A model-written repro
+  runs with a narrower list, which now keeps those two and nothing else of the caller's.
+  Before, a repro that asked for the user died on "OSError: No username set in the
+  environment".
+- **The status line says what was measured.** The eval entry read "8/8 seeded defects", a
+  pricer row of August that no current run is about; it now reads the newest run over all
+  eight fixtures: 61/62 answer-key rows, 2026-12-09. The pinned entry read "760/760
+  killed", which says the whole catalogue was run, and it never has been: each release
+  measures the entries it adds. It reads "760, each killed when pinned" now, and the test
+  that ties it to the catalogue refuses an N/N again.
+- **A tar path held in a variable is judged where it points.** The guard tested a `-C`, `-f`
+  or operand word for being absolute before the shell's expansion was applied, so `D=<the
+  checkout>/src; tar -xf x.tar -C $D` was judged as `<cwd>/$D`, a path inside nothing, and
+  allowed from inside the QA root while tar extracted into the checkout. The literal
+  spelling was refused. `~` and `$PWD` took the same road, and `D=<the QA root>/x; tar … -C
+  $D` was refused the other way. Each word is now expanded first; a word that cannot be is
+  refused by name, as before. A real tar runs the shape in the tests.
+- **`pin_check --filter` repeats**, so a change measures the entries it adds and the ones
+  whose anchors it moved behind one control run.
+- **`chgrp` is a write, and so is a mode taken from a reference file.** `chgrp` was the one
+  ownership command missing from the guard's mutators, though the table that skips its
+  group operand already named it. And under GNU's `--reference=FILE` there is no mode, owner
+  or group operand, so `chmod --reference=.qa/x src/app.py` had its only file skipped as the
+  mode.
+- **A repro's python options are read the way python reads them.** The harness replays a
+  repro unattended only as one interpreter call, and `-m` only for pytest, unittest and
+  doctest. It matched options as whole words, so `python -mpip install x`, one word, was a
+  flag to step over, `install` was taken for a script in the fresh checkout, and pip would
+  have run unattended. It now reads a word of options letter by letter, as CPython does:
+  `-mpip` and `-Impip` are `-m pip` and are refused, `-c'…'` is a `-c` string, and
+  `-Wignore` no longer swallows the script after it.
+- **The Bash guard reads the commands git takes from its settings.** `git -c
+  alias.x='!rm src/app.py' x` deletes a file, and so do an external diff (`-c
+  diff.external=…`, `GIT_EXTERNAL_DIFF=… git diff`), `git difftool -x …`, `git grep -O…`, an
+  fsmonitor hook on `git status`, and a hooks directory whose post-index-change hook a plain
+  `git status` runs. Measured on git 2.54, each deleted the file, and the guard allowed every
+  one: it took each `-c` value for an option's argument and never saw the assignments in
+  front of a command. It now reads a list of the keys and variables that take a command, in
+  `-c`, `--config-env`, `GIT_CONFIG_COUNT`/`GIT_CONFIG_PARAMETERS`, `NAME=… git`, `env NAME=…
+  git` and the line's own `export`. A command it finds is judged like any other, from the
+  top of the working tree where git runs it, with what git appends to it. `git -c
+  color.ui=never log` and a pager that only reads still run. A hooks directory, an included
+  config file and `GIT_CONFIG_GLOBAL` are refused unless they are `/dev/null`. A config file
+  the command points git at another way (`--git-dir`, `GIT_DIR`, `HOME`) is not read, and the
+  README says so.
+- **A sed or awk script's own writes are judged, and so are six tools that write by a rule
+  of their own.** The guard read sed and awk only for their in-place option. So `sed -n 'w
+  src/app.py'`, `sed 's/a/b/w src/app.py'`, `awk '{print > "src/app.py"}'` and `awk 'BEGIN {
+  system("rm src/app.py") }'` were allowed. So were `uniq IN OUT`, `openssl … -out FILE`,
+  `sqlite3 DB`, `xattr -w`/`-d`/`-c`, `ex -sc wq FILE`, `ed FILE` and `busybox rm FILE`.
+  Each was one of the eighteen lines the 2026-11-15 probes measured, and the tools on this
+  Mac carry out the ones the tests run. The script is a word on the line, so the guard now
+  reads it. A file it names is judged like a redirection, and a command it runs like any
+  command, from where the tool runs it. A target an awk program computes while it runs is
+  refused. `sed -n '1,5p'`, `awk '{print $1}'`, `awk '{print | "sort"}'` and `sqlite3
+  -readonly` still run, and so do writes into the QA root. A script read from a file (`sed
+  -f`, `awk -f`) is still not read, as the README's limits already said.
+- **A solo home around the checkout does not make the checkout the tester's.** Both guards
+  allowed every write under `$VERDICT_HOME`. So `VERDICT_HOME=..` or `VERDICT_HOME=.` put
+  every file in the checkout in scope, and `echo x > src/app.py` and a Write to it were
+  allowed. The harness has refused a QA root there since `state.misplaced_root`. The guards
+  now rule the same: inside the checkout under test only its `.qa/` counts, wherever the
+  solo home is. They find that checkout from `$CLAUDE_PROJECT_DIR`, which Claude Code sets
+  for every hook, and from the event's `cwd`, each walked up to its `.git`. A checkout that
+  neither names, sitting under the solo home, is still the solo home's.
+- **`/verdict:run` hands the work to the agent.** The front door was the one command that
+  named no agent. So `/verdict:run` ran in the caller's own thread, where the guards arm
+  only under `VERDICT_STRICT`, and where the agent's contract was never loaded. Its first
+  line now reads like the other eight: "Use the `verdict` agent to run Verdict on this
+  repository". A test holds every command but `status` to it, and `status` to the opposite.
+  Command text is eval-paid. The `front-door` fixture drives the pricer through `/run`, and
+  `--pair` now provisions a command file at the ref as well as the prompt. The paired run
+  that measures this change has not been paid for yet.
+- **The record names where the harness ran, not whose machine it was.** `last_run.harness.path`
+  was the harness file's absolute path. In team mode the record is committed, so seventeen of
+  Verdict's own `.qa/` files carried the maintainer's home directory. They include this
+  state's harness path, a quoted error in VERDICT-F-89, the profile's `Repo-Path`, and
+  fourteen reports. The path is now written with the home directory as `~`. The committed
+  files are scrubbed the same way, in a commit of their own, and history is not rewritten.
+  `Repo-Path` is read through `expanduser`, so `~/…` still resolves.
+- **The tester's `/tmp` scratch goes when its run is over.** The tester makes its copies
+  under `/tmp` and names them itself, as in `/tmp/verdict-pricer-run3`. Nothing removed
+  them: eleven entries, 154 MB, from the 2026-12-09 pricer evals were still there two days
+  later. A run's own entries are the `/tmp/verdict-*` ones that were not there when its
+  session started and that its transcripts name. `verdict-run` removes them once the run
+  has written its state. When it has not, it keeps them and prints where they are. The
+  eval moves them into the run's workdir, which goes with the run unless the run is kept.
+  Every other entry under `/tmp` stays, including those from before this change: removing
+  them is the owner's call. Not covered: a tester that nothing wraps, such as an agent a
+  desktop session spawns. The mutation census also removes its copy of the fixture when
+  the base is red, not only when the census finishes.
+- **The local tier's number on a stranger's codebase is published.** The README's only number
+  for the local tier was September's fixture run on `qwen3:8b`. The 2026-12-10 replay gated
+  24 Django commits on gpt-oss-120b. On 0.96.3 it caught none of their 12 regressions: only
+  the suite ever blocked a gate, and each block was noise. The replay is in `eval/README.md`,
+  and the README links to it beside the fixture number, which now carries its date.
+- **Each suite `pin_check` runs has a temp directory of its own, and it goes with the
+  run.** A mutant that breaks a clean-up left its files in the system's temp directory,
+  which on 2026-12-12 held 298 census copies and 310 replay checkouts. The scratch
+  directory now holds the copy in `tree/` and each suite's temp directory beside it in
+  `tmp/`, outside the copy's repository, and a suite's directory is removed when the suite
+  ends. The mutation sweep's suites run the same way. An in-tree run's suites get theirs
+  from the system and remove it the same way. pytest's basetemp goes there too, by
+  `PYTEST_DEBUG_TEMPROOT`. Suites that shared one `pytest-of-<user>` lost each other's
+  basetemp, and a session that ended in 497 FileNotFoundErrors scored as a kill. A run
+  removes only the `pin_check-*` directory it made, never anything above it. Five new
+  pinned rules (`suite temp 1`–`5`).
+- **The SWE-bench ledgers write the home directory as `~`.** `results.jsonl` and
+  `results-plain.jsonl` are committed. Their rows named the maintainer's home directory in
+  the run's archive and log, the plugin root, the instruction files a session loaded, the
+  test command and tracebacks quoted in a note. Both writers now go through `ledger_line`,
+  and the rescore, the one reader that opens a path from a row, expands `~` back. The
+  home directory alone is written `~` too (a working directory, a quoted path that ends
+  at it); a directory whose name only starts like it is left as it is. Six new pinned
+  rules (`home ledger 1`–`6`).
+- **A test keeps home paths out of the committed record and the eval's ledgers.** No file
+  that `git ls-files .qa` lists, and no `eval/**/*.jsonl`, may name `/Users/<name>/` or
+  `/home/<name>/`. On the 0.96.3 release gate's record branch (PR #231) it fails on 24
+  lines, three of them new in that branch. The SWE-bench ledgers' 94 such lines now read
+  `~/…`. Each is the line the writer writes today, and the tables made from them are
+  unchanged.
+- **The local tier reads the project's lessons.** The agent reads `<qa-root>/lessons.md`
+  before it judges (agents/verdict.md §6), and `verdict-local` never opened it. Each entry
+  there is a judgment a later run overturned. So a correction written after a miss reached
+  neither the nightly nor a gate run on this engine, and the same miss could come back every
+  night.
+  - The rules (`Rule:` and `**Rule for future runs:**` lines) are read newest first, and no
+    one rule takes more than 320 characters. They end the code's, the claim's, the probe's and
+    the sibling and caller questions as "Lessons from earlier runs on this project". The judge
+    that settles a proof never sees them: it is shown only the rule the file states.
+  - **Only where they fit.** A question is handed the rules that name something its code
+    holds: an identifier or a function in backticks, a word shaped like code (`snake_case`,
+    `camelCase`, `name()`), or a file. A command line in backticks (`pytest -rs`), a module
+    prefix (`pkg.__file__`) and a plain word name nothing. The 1,200 characters are spent per
+    question, newest first, on the rules that fit, and a question none fits is asked as it is
+    without lessons. Handed every rule, the stale-row caller question below found the defect
+    0 and 2 times in 6, against 14 in 20 without them: rules about running the suite and
+    grading severity, written for the agent, turned the model towards "handles". With the
+    filter none of that project's 7 rules names anything in it, nor any of another project's
+    27 rules in its three caller questions, and the question is asked as it is (13 and 10 of
+    20, the same prompt sampled twice). Lessons therefore stay on, with no switch.
+  - No file, no section: the questions are what they were, byte for byte. A file that cannot
+    be read is said in the run's output and in `not_tested`, never taken for an empty one.
+- **A file the profile says holds defects on purpose is not read as the project's code
+  (P-64).** On 2026-12-11 a local gate over 89 of Verdict's own commits filed 11 findings, and
+  8 of them cited `eval/fixtures/`: two skip markers the answer key plants, and six "defects"
+  in a fixture whose defects are the point. The profile says so in its prose, and the engine
+  read only its front matter.
+  - A statement in the prose that calls something seeded, planted or intentionally defective
+    names the paths to leave out: one whose last part says fixture or seed, or one the
+    statement puts the defects in ("seeded … under `x/`"). A folder it only lists beside them
+    is not taken: Verdict's `eval/` also holds the scorer.
+  - Those files leave the range's changed files, the reading map, the skip scan and the
+    suite's question. The run names them, with the profile line that said so, in its output
+    and in `not_tested`.
+  - A profile can also say it outright: `seeded: eval/fixtures/, lab/planted.py` in the front
+    matter (or `name: path` lines under a bare `seeded:`). When the key is there its list is
+    the answer and the prose is not read for it; a bare `seeded:` says nothing is seeded;
+    without the key the prose is read as above. An entry outside the repository (`/abs/x`,
+    `../x`) is left out and named in the run's profile notes.
+- **One defect, one finding (P-64).** The harness knows a finding by its cited path and its
+  title, so one defect read twice under two titles was two findings. On 2026-12-11 a local
+  gate filed two at the same line of one web route: the same off-by-one, read in the function
+  and again in the markup excerpt beside it.
+  - A claim at a line this run already filed a finding for, with the same classification, is
+    folded into that finding: its evidence is added there, after a line with its own title. A
+    proven claim is never folded under an unproven one, and a regression keeps its own id.
+  - In a project with a record, where an unproven claim is a lead, one line gives one lead.
+- **A reading this run did not take is printed as carried (P-64).** `verdict-local` and the
+  sweep take no database reading and call no tool. A finding an earlier judging run filed
+  keeps that run's queries and what they returned, and a local night carried it by id and
+  printed it as written: "TWELFTH CONSECUTIVE UNCHANGED READING", over a Critical whose fix
+  had shipped weeks before (audit 2026-12-10).
+  - In a run that took no reading, each evidence line that states what a query or a tool
+    returned is printed behind "_(carried from an earlier run, not measured this run)_", and
+    a count of consecutive readings becomes "a reading carried from an earlier run". A code
+    excerpt that quotes a query is not a reading. A judging run's report is unchanged.
+  - The record does not say which run took a reading, so the report cannot name it.
+    `not_tested` names the open findings whose evidence quotes one.
+- **A changed rule is read beside its siblings, and a changed contract beside its callers.**
+  This engine reads one function at a time, so it could not see a defect that spans two. On
+  2026-12-11 that is where both money-path Majors were that a judging run found in ranges this
+  engine passed. In one, a new code path applied an exclusion list to one field of an item,
+  where the existing path that enforces the same rule checks two. In the other, a guarded update
+  began to return None when nothing changed, and its caller kept
+  `x = guarded_update(...) or old_row`, so a money path went on with a stale row.
+  - **Siblings.** A changed line inside a check (an `if`, a filter, an `assert`, a boolean
+    `return`), or one that reads a value into a local such a check reads, may name a
+    rule-shaped identifier: a constant, or a setting, key or predicate whose name says
+    exclude, allow, block, limit and the like. Every other function that checks the same
+    identifier is then a sibling, up to five. The question shows both functions, each around
+    the line where it checks the rule, and asks whether each checks everything the other does.
+    A pair where one side applies the rule to everything the other does and more is asked
+    first, and the question says what each side applies it to: the first argument of a
+    predicate, or the left side of `in`, with `item.brand`, `item["brand"]` and
+    `brand.lower()` all being `brand`. A pair is asked once, not once from each side, and a
+    builtin such as `max` is never a rule.
+  - **Callers.** A function the range changed that can now return None, an empty value or
+    False, or raise, where its base version could not, makes its callers join the read set.
+    The new outcome is read from the code, from a changed docstring line that says it, or
+    from a return annotation that gained None. A caller that uses the result as if it were
+    always a value (`f() or old`, `f().x`) is asked first. The question asks how it handles
+    the new outcome. Where the line uses `or`, the question says that a None goes on with the
+    value on its right, names that value when the code held it before the call (`old`,
+    `self.row`; not `{}`, a constant or another call's result), and says whether the line
+    predates the new outcome or the range changed it too. Asked of the 2026-12-11 caller alone,
+    the model found the stale row in 5 of 20 answers with the sentence as first written, in 4
+    of 10 with no sentence, and in 14 of 20 with the value named.
+  - **The condition.** A new `return` or `raise` the code takes under an `if` is said with that
+    condition (`not (...)` for an `else`, cut to 160 characters): "line 3 can raise
+    ValueError, which the base version never could; it does so when
+    `not code.startswith(('GIFT-', 'PROMO-'))`". The question then asks the caller first
+    whether the values its own call passes can meet the condition: a call that can never meet
+    it is not affected. On the 2026-12-11 replays 3 of 7 caller findings were callers whose
+    argument the new check accepts. Asked of those three callers, 20 times each: claimed 60
+    of 60 when the question said only "line N can raise", 29 of 60 with the condition shown,
+    0 of 60 with the question about it. A caller whose argument can meet the condition (an
+    amount taken from a request, under a new overdraft check) was claimed 20 of 20 times
+    with it and without it.
+  - **An end Python can reach.** A None that falls off the end of a function is read only
+    where Python can reach the end: not after a `while True:` with no `break` of its own, a
+    `with` whose body returns (unless its manager is `suppress`), or a `try` whose body,
+    handlers and `finally` cannot end. On the first replay of this release's head all three
+    caller findings rested on such a None: one callee had become a retry loop, and the other's
+    last statement an `async with` whose body returns.
+  - The changed code is still read first. Up to half the function cap is held back for these
+    questions while it is read, and they are asked before the tests. A held share that left
+    changed code unread is the reason the run gives for it. Each question is a row in
+    `facts.json` (`related`), with its own answer beside the claim. A claim goes the way every
+    reading goes: the claim's question, then the build's refutation, then a Minor hypothesis
+    or a lead. The claim's question now sees what the first one saw: both functions for a
+    sibling, and for a caller the callee's new outcome and the lines that say so.
+- **A related read that failed is said, never taken for nothing related.** The siblings and
+  callers are looked for in the Python files git tracks. A failed `git ls-files` left the plan
+  empty, and a tracked file that could not be read was passed over, with nothing said either
+  way. Each is now a sentence in the run's output ("related reads unavailable: …"), in
+  `facts.related_unavailable` and in `not_tested`: the exit code and git's first line of error,
+  or the files that could not be read, three named and the rest counted. The files that could
+  be read are still asked about.
+- **Measured on the 2026-12-11 ranges, with the local model (`chat-120b`, which takes no
+  temperature, so each run is one sample).** Before this release neither money-path defect was
+  found: in 1 run on one range and 3 on the other.
+  - The exclusion-list gap was found in each of the 6 runs made from the ranking on, 1 of them
+    with the project's lessons. Before the ranking that pair was the 16th of 178 related
+    questions, and a run asks 12. The last change leaves this range's questions as they were:
+    none of its callers uses `or`.
+  - The stale row was found in 2 of 3 runs at the last change, and in 1 of 3 before it. With
+    the project's lessons it was found in 1 of 3, and the caller question alone, asked 6 times
+    each way, found it 0 and 2 times: on this question the lessons turned the model towards
+    "handles".
+  - On Verdict's own range no finding or lead cited `eval/fixtures/`; the run before this
+    release left 2 leads there, and the 2026-12-11 gate 8 of its 11 findings. On a third range
+    the off-by-one filed twice on 2026-12-11 was filed once, but that run read the line once:
+    the fold is shown by its test.
+  - At this release's head one replay of the range with the exclusion-list gap filed 9
+    findings, each a Minor hypothesis. One is the gap. By our reading 7 are false and 1 could
+    not be settled from the code: 3 came from the code's questions, and 4 from sibling
+    questions, which the callers no longer asked left room for. No caller finding was filed:
+    the three callers of the new check were asked, and none was claimed. The run before the
+    last change filed 8, 3 of them callers of a None their callee could never return.
+  - The answer key (`eval/run_eval.py --engine local`, three runs) scored 7 of 9 each time,
+    before and after, and at this release's head, with no false green.
+- **The mutant catalogue continues in a second file.** With this batch's 178 entries,
+  `eval/pinned_mutants.json` reached 264 KB, past the 240 KiB every shipped file is held
+  under because the Claude directory stops reading near 256 KiB. The 762 entries it had
+  stay in it; the new ones are in `eval/pinned_mutants-2.json`, and a new entry goes at the
+  end of the last file. `pin_check` and the tests read every file, in number order.
+- **`verdict-run` ends with its gate's result when it cannot read the session transcripts.**
+  The step that clears the tester's `/tmp` scratch read them to tell the run's own entries
+  from others', and a box that keeps the Claude directory unreadable raised out of
+  `verdict-run` there, after the state was written. Inside the local gate's box that was 29
+  red tests; outside it, none. Now nothing is removed and the line says why. Pinned as
+  `0.96.4 scratch 1`.
+- **The suite passes where a branch gate runs it:** inside the box, in a checkout the house
+  recipe strips of the committed record. The record guard and the README link check read
+  from the index a tracked file the checkout removed. The scratch tests that make a real `/tmp`
+  entry, and the hook tools' `ed` case, skip inside the box and say why: macOS `ed` keeps its
+  buffer in `/tmp` whatever `TMPDIR` says. The guard's answer to that line is checked there
+  all the same.
+- **The local tier proves again where a setup step comes before the suite.** It read the
+  first gate as the test command. Since this repository's profile syncs first (`install:
+  uv sync …`), every local gate of its own looked for Python in `uv sync`, found none and
+  ran no probe, so no reading could be proven; a rerun repeated the sync. The probe's
+  interpreter and the rerun now come from the gate named `suite`, else the first that
+  writes a report, else the first. Pinned as `0.96.4 suite gate 1`–`3`.
+- **The question about a passing test is handed the lessons too.** It was the one question
+  the local tier asked without them. On two runs it called four assertions incidental in a
+  file a rule names, each the rule its test is named for, and the rule could not reach it.
+  Pinned as `0.96.4 lessons 6`–`7`.
+- **A command that starts and ends with a quote keeps both.** The profile reader took a value
+  that began and ended with the same quote for one quoted string, and took both off.
+  `suite: "<python>" -c "<program>"` became `<python>" -c "<program>`. On macOS and Linux that
+  is a shell syntax error, exit 2, which the harness counted as a red suite; on Windows the
+  program was not found, and the gate never started.
+  - This repository's Windows CI found it on 2026-12-13, in two tests of this release that had
+    passed elsewhere only because of it. One wanted a red suite and got the syntax error, with
+    counts read from the shell's error, which quotes the line. The other never looked at the
+    gate it broke.
+  - A value now loses its quotes only when it is one quoted string, with no other quote of its
+    kind inside, so `'<command>'` still comes off whole. Pinned as `0.96.4 profile 1`.
+
 ## 0.96.3 — 2026-12-10 · "a red night says why and lifts when it is green again, a local proof needs a rule the project states, and an open finding is carried by its id"
 
 - **A gate starts with enough open files (#224).** launchd starts a nightly job at 256 open

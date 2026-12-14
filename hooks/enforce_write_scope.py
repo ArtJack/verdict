@@ -31,7 +31,7 @@ import json
 import os
 import sys
 
-from qa_paths import caller_is_verdict, maintainer_pen, utf8_stderr
+from qa_paths import caller_is_verdict, maintainer_pen, note_checkout_under_test, utf8_stderr
 from qa_paths import is_allowed_path as _is_allowed
 from qa_paths import is_maintainer_file as _is_maintainer
 
@@ -67,6 +67,7 @@ def main() -> int:
     if not isinstance(data, dict):
         return 0  # JSON, but not an event: the same rule
 
+    note_checkout_under_test(data)
     target = _target(data)
     if _is_maintainer(target):
         # Inside the QA root, and still not the tester's: the accepted-risk

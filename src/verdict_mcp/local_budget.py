@@ -34,6 +34,7 @@ class Budget:
         self.used_functions, self.used_probes, self.skipped = 0, 0, 0
         self.stopped = None
         self._started = None
+        self.held, self.held_back, self._held_reason = 0, 0, None
 
     def elapsed_s(self) -> float:
         return 0.0 if self._started is None else time.monotonic() - self._started
@@ -51,8 +52,34 @@ class Budget:
         if self.stopped:
             self.skipped += 1
             return False
+        if self.used_functions >= self.functions - self.held:
+            self.skipped += 1           # unread, because what is left of the cap is held
+            self.held_back += 1
+            return False
         self.used_functions += 1
         return True
+
+    def hold(self, n: int) -> None:
+        """Keep `n` functions of the cap for questions asked later in the run (0.96.4). The
+        changed code is read first, and without a hold it spends the whole cap before a
+        changed rule's sibling or a changed contract's caller is asked about
+        (local_related_ask.py)."""
+        self.held = max(0, n)
+
+    def release(self) -> None:
+        """Give the held functions back. What the hold kept unread stays counted as skipped,
+        and is the reason given for it unless the run stops for a reason of its own."""
+        if self.held_back:
+            self._held_reason = (f"the changed code's share of the cap was reached "
+                                 f"({max(0, self.functions - self.held)} of {self.functions}; "
+                                 f"{min(self.held, self.functions)} kept for the functions "
+                                 "beside it)")
+        self.held = 0
+
+    @property
+    def reason(self) -> str | None:
+        """Why candidates went unread: the run's stop, else the hold, else None."""
+        return self.stopped or (self._held_reason if self.skipped else None)
 
     def take_probe(self) -> bool:
         """A counterfactual is the expensive question — a scratch copy and two

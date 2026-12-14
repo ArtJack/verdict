@@ -952,6 +952,18 @@ def done_ids(path: Path | None = None) -> set[str]:
     return ids
 
 
+def ledger_line(row: dict) -> str:
+    """A ledger row as it is written. The ledgers are committed and the repository is
+    public, so the home directory is written `~`, which `archived_qa` expands back:
+    under it, and alone too (a working directory, a quoted path that ends at it). A
+    directory whose name only starts like it (`<home>2`, `<home>.bak`) is another one."""
+    line = json.dumps(row, sort_keys=True)
+    home = json.dumps(str(Path.home()))[1:-1]
+    if home in ("", "/"):
+        return line
+    return re.sub(re.escape(home) + r"(?![\w.\-])", "~", line)
+
+
 def append_result(row: dict, path: Path | None = None) -> None:
     """Append; a retried instance keeps its earlier rows too, and `load_results`
     reads the latest — the ledger is a history, the table is the present. `path`
@@ -959,7 +971,7 @@ def append_result(row: dict, path: Path | None = None) -> None:
     ledger = path or RESULTS
     ledger.parent.mkdir(parents=True, exist_ok=True)
     with ledger.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, sort_keys=True) + "\n")
+        fh.write(ledger_line(row) + "\n")
 
 
 def archive(inst: dict, info: dict) -> Path:
@@ -1611,13 +1623,19 @@ def cmd_run(args) -> int:
     return 0
 
 
-def rewrite_result(row: dict) -> None:
+def rewrite_result(row: dict, path: Path | None = None) -> None:
     """Replace the instance's row in the ledger (the rescore path)."""
-    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()
+    ledger = path or RESULTS
+    rows = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines()
             if line.strip()]
     out = [r for r in rows if r.get("instance_id") != row["instance_id"]] + [row]
-    RESULTS.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in out),
-                       encoding="utf-8")
+    ledger.write_text("".join(ledger_line(r) + "\n" for r in out), encoding="utf-8")
+
+
+def archived_qa(row: dict, iid: str) -> Path:
+    """The QA root a ledger row's run was archived with, or the default archive's. The
+    ledger writes the home directory as `~` (`ledger_line`)."""
+    return Path(row.get("archive") or CACHE / "runs" / iid).expanduser() / "qa"
 
 
 def cmd_rescore(args) -> int:
@@ -1632,7 +1650,7 @@ def cmd_rescore(args) -> int:
         if row is None or inst is None:
             print(f"  {iid}: no result row or not in the set — skipped", file=sys.stderr)
             continue
-        qa = Path(row.get("archive") or CACHE / "runs" / iid) / "qa"
+        qa = archived_qa(row, iid)
         if not qa.is_dir():
             print(f"  {iid}: no archived QA root — skipped", file=sys.stderr)
             continue

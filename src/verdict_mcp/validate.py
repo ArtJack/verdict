@@ -37,6 +37,7 @@ from pathlib import Path
 try:
     from . import clock
     from .anchors import refs_in
+    from .facts_suite import runner_counts
     from .filed import FINDINGS_DIR, finding_file
     from .judgment_lists import attacks_shape, basis_shape
     from .report_summary import summary_problems
@@ -45,6 +46,7 @@ except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from anchors import refs_in
+    from facts_suite import runner_counts
     from filed import FINDINGS_DIR, finding_file
     from judgment_lists import attacks_shape, basis_shape
     from report_summary import summary_problems
@@ -593,7 +595,7 @@ def _unmeasured_suite(state) -> list:
     gates = state.get("gates")
     if not isinstance(gates, dict) or not gates:
         return []
-    if any(isinstance(g, dict) and g.get("counts") for g in gates.values()):
+    if any(runner_counts(g) for g in gates.values()):     # a checker's errors are not tests
         return []
     unreadable = sorted(name for name, g in gates.items()
                         if isinstance(g, dict) and g.get("counts_unparsed"))

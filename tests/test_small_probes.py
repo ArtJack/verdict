@@ -517,6 +517,39 @@ def test_a_gate_with_no_python_disables_proving_and_says_so(tmp_path, monkeypatc
     assert any("proving disabled: no Python interpreter in the gate" in x for x in lines), lines
 
 
+def test_a_setup_gate_before_the_suite_is_not_what_is_probed_or_rerun(tmp_path, monkeypatch):
+    """`install:` before `suite:`, as this repository's own profile has it since 2026-12-12:
+    the interpreter a probe imports with and the command a rerun repeats are the suite's,
+    not the step's that prepares it. Read from the first gate, `uv sync` had no Python in
+    it, and every local gate of this repository proved nothing."""
+    seen = {}
+    monkeypatch.setattr(small, "interpreter_of",
+                        lambda command, repo=None: seen.setdefault("python", command) and None)
+    monkeypatch.setattr(small, "rerun_failures",
+                        lambda repo, command, times: seen.setdefault("rerun", command) and [])
+    repo, sha_range = branch_repo(tmp_path)
+    qa = tmp_path / "pr.qa"
+    qa.mkdir()
+    (qa / "profile.md").write_text(f"---\ngates:\n  install: echo synced\n  suite: {GATE}\n"
+                                   "---\n\nProject-Key: b\n", encoding="utf-8")
+    assert small.run(repo, qa, _claiming_model(), limit=4, gate=None, reruns=1, prove=True,
+                     sha_range=sha_range) == 0
+    assert seen == {"python": GATE, "rerun": GATE}
+
+
+@pytest.mark.parametrize("gates, chosen", [
+    ([("install", "uv sync"), ("suite", "uv run pytest")], "suite"),
+    ([("install", "npm ci"), ("lint", "npm run lint"), ("test", "npx jest --out {report}")],
+     "test"),
+    ([("unit", "pnpm vitest run"), ("lint", "pnpm lint")], "unit"),
+    ([("lint", "ruff check"), ("suite", "pytest --junitxml={report}"),
+      ("e2e", "pytest e2e --junitxml={report}")], "suite"),
+])
+def test_the_suite_gate_is_named_suite_else_the_one_that_writes_a_report(gates, chosen):
+    from verdict_mcp.local_suite import suite_gate
+    assert suite_gate(gates)[0] == chosen
+
+
 # ── the replacement line is code too (0.90.3, the orchestrator's addition) ───────────
 #
 # The expression is a syntax tree the harness has read; the line the model writes in

@@ -3,7 +3,7 @@ description: "Run Verdict. The front door: reads the tester's memory and picks t
 argument-hint: "[optional: what to review — a branch, diff range, feature, or area]"
 ---
 
-Run Verdict on this repository, scoped to:
+Use the `verdict` agent to run Verdict on this repository, scoped to:
 
 `$ARGUMENTS`
 

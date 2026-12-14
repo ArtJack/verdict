@@ -12,15 +12,19 @@ import sys
 from pathlib import Path
 
 try:
+    from .facts_suite import runner_counts
     from .gate import evaluate, news_line
     from .state import norm_status
+    from .standing_lift import lift_due
     from . import clock
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    from facts_suite import runner_counts
     from gate import evaluate, news_line
     from state import norm_status
+    from standing_lift import lift_due
     from gitenv import git_env
 
 
@@ -120,7 +124,7 @@ def sweep_blockers(facts: dict, previous: dict, changed, today) -> list[str]:
             why.append(f"gate {name}: counts unparsed")
         if g.get("executed_nothing"):
             why.append(f"gate {name}: {g['executed_nothing']}")
-    if gates and not any(g.get("counts") for g in gates.values()):
+    if gates and not any(runner_counts(g) for g in gates.values()):
         why.append("no gate produced test counts")
     ids = facts.get("test_ids") if isinstance(facts.get("test_ids"), dict) else {}
     if ids.get("status") != "measured":
@@ -237,6 +241,9 @@ def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None) 
     sha_range = (facts.get("last_run") or {}).get("sha_range")
     changed = _changed_files(repo, sha_range) if sha_range else None
     why = sweep_blockers(facts, previous, changed, clock.today())
+    due = lift_due(previous, qa_root, repo, facts.get("gates") or {})    # SB-F1: not carried
+    if due:
+        why.append(due)
     if why:
         print("verdict-run: no sweep — " + "; ".join(why) + " — running the model", file=sys.stderr)
         return None

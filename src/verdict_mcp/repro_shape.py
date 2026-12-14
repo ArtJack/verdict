@@ -88,24 +88,51 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         return None, {}, f"`{Path(words[0]).name}` is not python or pytest"
     if prog == "pytest":
         return words, env, ""
-    i = 1
-    while i < len(words) and words[i].startswith("-") and words[i] not in ("-c", "-m"):
-        i += 2 if words[i] in ("-W", "-X") else 1
-    if i >= len(words):
+    kind, value = _program(words)
+    if kind is None:
         return None, {}, "python with no script, `-c` or `-m` reads its program from stdin"
-    if words[i] == "-c":
+    if kind == "-c":
         return words, env, ""
-    if words[i] == "-m":
-        module = words[i + 1] if i + 1 < len(words) else ""
-        if module not in _MODULES:
-            return None, {}, f"`-m {module}` is not one of {', '.join(_MODULES)}"
+    if kind == "-m":
+        if value not in _MODULES:
+            return None, {}, f"`-m {value}` is not one of {', '.join(_MODULES)}"
         return words, env, ""
-    script = Path(words[i])
+    script = Path(value)
     script = (script if script.is_absolute() else Path(cwd) / script).resolve()
     roots = [Path(qa_root).resolve(), Path(scratch).resolve()]
     if not any(script == r or r in script.parents for r in roots):
-        return None, {}, f"the script {words[i]} is outside the QA root and the fresh checkout"
+        return None, {}, f"the script {value} is outside the QA root and the fresh checkout"
     return words, env, ""
+
+
+def _program(words: list[str]) -> tuple[str | None, str]:
+    """What python runs, read the way CPython reads its options: ("-c", code), ("-m", module),
+    ("script", path), or (None, "") for stdin.
+
+    Options were matched as whole words, so `-mpip`, one word, was a flag to step over, and
+    the word after it was taken for the script: `python -mpip install x` ran pip unattended
+    past the module list that refuses `-m pip`. CPython reads a word of short options letter
+    by letter, and `c`, `m`, `W` and `X` take the rest of the word, or the next one, as their
+    value: `-Impip` is `-I -m pip`, `-Wignore` is one option."""
+    i = 1
+    while i < len(words):
+        word = words[i]
+        if word == "-" or not word.startswith("-"):
+            return (None, "") if word == "-" else ("script", word)
+        if word == "--check-hash-based-pycs":
+            i += 2
+            continue
+        for j in range(1, len(word) if not word.startswith("--") else 0):
+            if word[j] in "cmWX":
+                value = word[j + 1:]
+                if not value:
+                    i += 1
+                    value = words[i] if i < len(words) else ""
+                if word[j] in "cm":
+                    return f"-{word[j]}", value
+                break
+        i += 1
+    return None, ""
 
 
 # An empty directory of the repro's own, filled in when the repro runs: what `d=$(mktemp -d) &&

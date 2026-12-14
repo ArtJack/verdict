@@ -1,0 +1,1124 @@
+[
+ {
+  "label": "never wrong 1 (F-93): a ranged gate's VERDICT_RANGE reaches the suite",
+  "path": "tests/conftest.py",
+  "old": "                 \"VERDICT_RANGE\", \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n",
+  "new": "                 \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n"
+ },
+ {
+  "label": "never wrong 2 (F-93): a resolver with no network reads as a red gate",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode and not counted and (m := _NO_NETWORK.search(output or \"\")) \\\n",
+  "new": "    if False and (m := _NO_NETWORK.search(output or \"\")) \\\n"
+ },
+ {
+  "label": "never wrong 3 (F-93): a suite that ran and failed on the network reads as never started",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "            and not _counts(output or \"\")[0]:\n",
+  "new": "            and True:\n"
+ },
+ {
+  "label": "never wrong 4 (F-93): a green verdict over a gate that never started stands",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(block_unstarted(state, _overruled(state, judgment)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 5 (F-93): a fail over a gate that never started is lowered to blocked",
+  "path": "src/verdict_mcp/finalize_unstarted.py",
+  "old": "    if not idle or state.get(\"verdict\") not in (\"pass\", \"pass with risks\"):\n",
+  "new": "    if not idle:\n"
+ },
+ {
+  "label": "never wrong 6 (F-93): the block a gate that never started made is carried for ever",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        return rule[\"was\"]\n",
+  "new": "        return standing\n"
+ },
+ {
+  "label": "never wrong 7 (VRD-F8): a checker's errors are added to the run's tests",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        counts = runner_counts(gate)     # a checker's errors are not tests (VRD-F8)\n",
+  "new": "        counts = gate.get(\"counts\") or {}\n"
+ },
+ {
+  "label": "never wrong 8 (VRD-F8): any line with N errors reads as pytest's",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|[ =]*\\d+ errors? in \"\n",
+  "new": "    (r\"(?m)^(?=.*\\b\\d+ (?:passed|failed|skipped|xfailed|xpassed)\\b|.*\\b\\d+ errors?\\b|[ =]*\\d+ errors? in \"\n"
+ },
+ {
+  "label": "never wrong 9 (VRD-F8): pytest's counts are read off the first match, not the last summary",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        text = lines[-1] if name in _LAST_LINE else output\n",
+  "new": "        text = output\n"
+ },
+ {
+  "label": "never wrong 10 (VRD-F8): a checker's errors measure a test for the local tier",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return bool(gates) and any(runner_counts(g) for g in gates.values())\n",
+  "new": "    return bool(gates) and any(isinstance(g, dict) and g.get(\"counts\") for g in gates.values())\n"
+ },
+ {
+  "label": "never wrong 11 (VRD-F8): a checker's errors are test counts for the sweep",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if gates and not any(runner_counts(g) for g in gates.values()):\n",
+  "new": "    if gates and not any(g.get(\"counts\") for g in gates.values()):\n"
+ },
+ {
+  "label": "never wrong 12 (F-95): a contract dispute lowers a fail over a gate that went red",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if was == \"fail\" and red:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 13 (F-94): the money rule never reads a red night's green verdict (call site)",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,\n                                                                None)))\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 14 (F-94): a green verdict the money rule fails stays in the record",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    kept = {k: v for k, v in local.items() if k != \"verdict_if_green\"}\n",
+  "new": "    kept = dict(local)\n"
+ },
+ {
+  "label": "never wrong 15 (F-94): the defect that holds a red night's fail joins no blocker",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "    state[\"release_blockers\"] = green[\"release_blockers\"]\n",
+  "new": ""
+ },
+ {
+  "label": "never wrong 16 (F-91): the money rule forgets the rule that set the verdict before it",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "\"raised_by\": [str(f.get(\"id\")) for f in proven],\n                             **after(state)}",
+  "new": "\"raised_by\": [str(f.get(\"id\")) for f in proven]}"
+ },
+ {
+  "label": "never wrong 17 (F-91): the report blames the hygiene scan for the contract dispute's verdict",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if after:\n        return f\"{_said(after)}",
+  "new": "    if False:\n        return f\"{_said(after)}"
+ },
+ {
+  "label": "never wrong 18 (F-91): the report names no finding the contract dispute capped",
+  "path": "src/verdict_mcp/report_rule.py",
+  "old": "    if rule.get(\"capped\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 19 (SB-F1): the local tier never reads a stuck fail's history (call site)",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        prior_verdict = lifted[\"verdict\"] or prior_verdict\n",
+  "new": "        prior_verdict = prior_verdict\n"
+ },
+ {
+  "label": "never wrong 20 (SB-F1): an unchanged night repeats a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_recheck.py",
+  "old": "    return changes(recorded, fresh) or ([due] if due else []), detail\n",
+  "new": "    return changes(recorded, fresh), detail\n"
+ },
+ {
+  "label": "never wrong 21 (SB-F1): a sweep carries a fail red gates alone made",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "    if due:\n        why.append(due)\n",
+  "new": "    if False:\n        why.append(due)\n"
+ },
+ {
+  "label": "never wrong 22 (SB-F1): a fail whose first run counted no failing test is read as red gates",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and isinstance(failed, int) and failed > 0\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 23 (SB-F1): a fail a model judged is lifted from the history",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if not (str(first.get(\"model\") or \"\").startswith(LOCAL) and local_rows\n",
+  "new": "    if not (True\n"
+ },
+ {
+  "label": "never wrong 24 (SB-F1): a fail with a Blocker open on its history is lifted",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "            and not any(_blockers_open(r) for r in streak)\n",
+  "new": "            and True\n"
+ },
+ {
+  "label": "never wrong 25 (SB-F1): a lift goes above pass with risks",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    return {\"verdict\": \"pass with risks\" if was == \"pass\" else was,\n",
+  "new": "    return {\"verdict\": was,\n"
+ },
+ {
+  "label": "never wrong 26 (SB-F1): the money rule never reads the runs a lift steps over",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "never wrong 27 (SB-F1): the defect that holds a lift joins no blocker",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                       + list((lifted or {}).get(\"held\") or []))\n",
+  "new": "                       )\n"
+ },
+ {
+  "label": "never wrong 28 (SB-F1): a lift over runs at one commit is held as if their range could not be read",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if risk_class and not (base and base == head):  # at one commit, the runs changed nothing\n",
+  "new": "    if risk_class:\n"
+ },
+ {
+  "label": "never wrong 29 (SB-F1): an unchanged night is news over a fail the money rule would hold",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    lifted = lift_standing(state, qa_root, repo, config)\n",
+  "new": "    lifted = lift_standing(state, qa_root, repo, {})\n"
+ },
+ {
+  "label": "box launchd 1: the box starts from `(allow default)` again, so boxed code reaches LaunchServices and Apple Events",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    \"(deny default)\",\n",
+  "new": "    \"(allow default)\",\n"
+ },
+ {
+  "label": "box launchd 2: a run of sandbox-exec keeps its bootstrap port, so launchd answers boxed code",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                                    \"preexec_fn\": _cut_off if boxed else _limit}\n",
+  "new": "                                    \"preexec_fn\": _limit}\n"
+ },
+ {
+  "label": "box launchd 3: a run the box could not cut off from launchd runs anyway",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    os._exit(126)\n",
+  "new": "    return\n"
+ },
+ {
+  "label": "box launchd 4: a signal from the box reaches any process the owner runs",
+  "path": "src/verdict_mcp/sandbox_base.py",
+  "old": "    \"(allow signal (target same-sandbox))\",\n",
+  "new": "    \"(allow signal)\",\n"
+ },
+ {
+  "label": "box launchd 5: under deny-default a gate named for the network gets none",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "        rules.append(\"(allow network*)\")\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "box git dir 1: the tester's sandbox may write the repository's git directory again",
+  "path": "src/verdict_mcp/runner_provision.py",
+  "old": "        unwritable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))\n",
+  "new": "        writable.add(real(git_dir if git_dir.is_absolute() else Path(repo) / git_dir))\n"
+ },
+ {
+  "label": "box git dir 2: the tester's sandbox denies no write to the git directory",
+  "path": "src/verdict_mcp/runner_provision.py",
+  "old": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": sorted(unwritable),\n",
+  "new": "        \"filesystem\": {\"allowWrite\": sorted(writable), \"denyWrite\": [],\n"
+ },
+ {
+  "label": "box worktree note 1: a worktree git would not add reads as a commit missing from the repository",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        raise NoWorktree(reason[:240])\n",
+  "new": "        return None\n"
+ },
+ {
+  "label": "box worktree note 2: the note leaves out that the harness runs inside the box",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    where = \" inside the box\" if nested else \"\"\n",
+  "new": "    where = \"\"\n"
+ },
+ {
+  "label": "box worktree note 3: a commit missing from the repository reads as a worktree git would not add",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if known.returncode != 0:\n        return None\n",
+  "new": ""
+ },
+ {
+  "label": "box user names 1: a model-written repro loses USER and LOGNAME, so getpass.getuser() fails in the box",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, *own_env)\n",
+  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, *own_env)\n"
+ },
+ {
+  "label": "box user names 2: a gate loses USER and LOGNAME, so getpass.getuser() fails in the box",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "    \"PATH\", \"HOME\", \"USER\", \"LOGNAME\", \"SHELL\", \"LANG\", \"TERM\", \"TZ\", \"COLUMNS\",\n",
+  "new": "    \"PATH\", \"HOME\", \"SHELL\", \"LANG\", \"TERM\", \"TZ\", \"COLUMNS\",\n"
+ },
+ {
+  "label": "tar vars 1: a -C value is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            here = _at(value, here, cwd)\n",
+  "new": "            here = value if os.path.isabs(value) else os.path.join(here, value)\n"
+ },
+ {
+  "label": "tar vars 2: the archive -f names is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            archive = None if value == \"-\" else _at(value, cwd, cwd)\n",
+  "new": "            archive = None if value == \"-\" else (\n                value if os.path.isabs(value) else os.path.join(cwd, value))\n"
+ },
+ {
+  "label": "tar vars 3: an operand is joined to the directory before the shell expands it",
+  "path": "hooks/bash_scope_tar.py",
+  "old": "            operands.append(_at(name, here, cwd))\n",
+  "new": "            operands.append(name if os.path.isabs(name) else os.path.join(here, name))\n"
+ },
+ {
+  "label": "chgrp 1: chgrp is not a mutator, so the file whose group it changes is never judged",
+  "path": "hooks/bash_scope_tables.py",
+  "old": "    \"chmod\", \"chown\", \"chgrp\", \"truncate\", \"shred\", \"rsync\", \"tee\", \"patch\",\n",
+  "new": "    \"chmod\", \"chown\", \"truncate\", \"shred\", \"rsync\", \"tee\", \"patch\",\n"
+ },
+ {
+  "label": "chgrp 2: under --reference=FILE the first operand is dropped as if it were a mode",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if head in _MODE_FIRST and operands and not any(a.startswith(\"--reference=\") for a in args):\n",
+  "new": "        if head in _MODE_FIRST and operands:\n"
+ },
+ {
+  "label": "glued -m 1: python's options are matched as whole words again, so `-mpip` is a flag to step over",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "        for j in range(1, len(word) if not word.startswith(\"--\") else 0):\n",
+  "new": "        for j in range(1, 2 if len(word) == 2 else 0):\n"
+ },
+ {
+  "label": "glued -m 2: an option's value attached to its letter swallows the next word too",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "                if not value:\n                    i += 1\n",
+  "new": "                if True:\n                    i += 1\n"
+ },
+ {
+  "label": "git slots 1: the commands git takes from settings, variables and options are never judged",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    yield from _check_git_slots(config, verb, rest, there, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "git slots 2: a -c value is skipped as an option's argument again",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        elif t == \"-c\" or t == \"--config-env\" or t.startswith(\"--config-env=\"):\n            config.append(setting(t, it))\n",
+  "new": ""
+ },
+ {
+  "label": "git slots 3: the assignments in front of a command are not its environment",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    if getattr(toks, \"env\", None):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "git slots 4: a slot's command is judged where it was typed, not at the top of the tree",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "            yield from _nested_shell(what, payload, toplevel(there), depth)\n",
+  "new": "            yield from _nested_shell(what, payload, there, depth)\n"
+ },
+ {
+  "label": "git slots 5: `env NAME=value` drops the assignments it runs the command with",
+  "path": "hooks/bash_scope_trail.py",
+  "old": "            assigned[name] = value\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "git slots 6: a setting that points git at commands the line does not show passes",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if kind == \"hidden\" or depth >= _MAX_DEPTH:\n            yield what, _UNKNOWABLE\n",
+  "new": "        if kind == \"hidden\" or depth >= _MAX_DEPTH:\n            continue\n"
+ },
+ {
+  "label": "git slots 7: the variables git runs as commands are not read",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    for name, appends in _COMMAND_ENV.items():\n",
+  "new": "    for name, appends in {}.items():\n"
+ },
+ {
+  "label": "git slots 8: `difftool -x` and `grep -O` are not read",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    for what, command in _verb_options(verb, rest):\n",
+  "new": "    for what, command in ():\n"
+ },
+ {
+  "label": "git slots 9: the arguments git appends to a slot's command are left off",
+  "path": "hooks/bash_scope_gitslots.py",
+  "old": "    return command + ' \"$@\"' if appends else command\n",
+  "new": "    return command\n"
+ },
+ {
+  "label": "git slots 10: a slot's nested shell wipes the assignments this line made",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        _SCOPE.clear()\n        _SCOPE.update(saved)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "scripts 1: sed's w and W commands are not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "            if c in \"wW\":\n                yield \"write\", rest\n",
+  "new": "            if False:\n                yield \"write\", rest\n"
+ },
+ {
+  "label": "scripts 2: sed's s///w flag is not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                elif flag == \"w\":\n",
+  "new": "                elif False:\n"
+ },
+ {
+  "label": "scripts 3: awk's print and printf redirections are not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                found = _print_target(head, t, _statement(tokens, i + 1))\n",
+  "new": "                found = None\n"
+ },
+ {
+  "label": "scripts 4: awk's system() is not read",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "            elif t == \"system\" and tokens[i + 1:i + 2] == [\"(\"]:\n",
+  "new": "            elif False:\n"
+ },
+ {
+  "label": "scripts 5: a file an awk program names while it runs passes",
+  "path": "hooks/bash_scope_scripts.py",
+  "old": "                return f\"{head} {word} {s} (a file named while awk runs)\", \"hidden\", None\n",
+  "new": "                return None\n"
+ },
+ {
+  "label": "scripts 6: a command a sed or awk script runs is judged nowhere",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "            yield from _nested_shell(what, payload, cwd, depth)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "scripts 7: the guard never reads a sed script",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        if head != \"perl\":\n            yield from _check_script_text(sed_found(head, args), cwd, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "scripts 8: the guard never reads an awk program",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "        yield from _check_script_text(awk_found(head, args), cwd, depth)\n",
+  "new": ""
+ },
+ {
+  "label": "tools 1: uniq's output operand is not read",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if len(operands) > 1:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 2: openssl's -out and its kin are not read",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        if word in _OPENSSL_WRITES:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tools 3: sqlite3's database is not a write without -readonly",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if operands and not readonly:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 4: sqlite3's dot commands and file functions pass",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    if any(_SQLITE_REACH.search(text) for text in sql + operands[1:]):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tools 5: xattr -w, -d and -c are reads",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "    skip = 2 if \"w\" in letters else 1 if \"d\" in letters else 0 if \"c\" in letters else None\n",
+  "new": "    skip = None\n"
+ },
+ {
+  "label": "tools 6: the file an editor opens is not a write",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        elif not word.startswith(\"-\") and not (family != \"ed\" and word.startswith(\"+\")):\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "tools 7: a command on an editor's line passes",
+  "path": "hooks/bash_scope_tools.py",
+  "old": "        if _editor_runs(word, family):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tools 8: the tool handlers are never consulted",
+  "path": "hooks/bash_scope_writers.py",
+  "old": "_HANDLERS.update(TOOL_HANDLERS)     # uniq, openssl, sqlite3, xattr, editors (V-5)\n",
+  "new": ""
+ },
+ {
+  "label": "tools 9: busybox is not a wrapper, so the applet it runs is never judged",
+  "path": "hooks/bash_scope_tables.py",
+  "old": "    \"busybox\": (\"\", (), 0),\n",
+  "new": ""
+ },
+ {
+  "label": "home 1: the bash guard never notes the checkout under test",
+  "path": "hooks/enforce_bash_scope.py",
+  "old": "    note_checkout_under_test({**data, \"cwd\": cwd})\n",
+  "new": ""
+ },
+ {
+  "label": "home 2: the write guard never notes the checkout under test",
+  "path": "hooks/enforce_write_scope.py",
+  "old": "    note_checkout_under_test(data)\n    target = _target(data)\n",
+  "new": "    target = _target(data)\n"
+ },
+ {
+  "label": "home 3: inside the checkout under test the solo home counts again",
+  "path": "hooks/qa_paths.py",
+  "old": "    if any(p == top or p.startswith(top + os.sep) for top in UNDER_TEST):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "home 4: $CLAUDE_PROJECT_DIR is not read",
+  "path": "hooks/qa_paths.py",
+  "old": "    for start in (os.environ.get(\"CLAUDE_PROJECT_DIR\"), cwd):\n",
+  "new": "    for start in (None, cwd):\n"
+ },
+ {
+  "label": "home 5: the event's cwd is not read",
+  "path": "hooks/qa_paths.py",
+  "old": "    cwd = event.get(\"cwd\") if isinstance(event, dict) else None\n",
+  "new": "    cwd = None\n"
+ },
+ {
+  "label": "home 6: the checkout is looked for only in the directory the event names",
+  "path": "hooks/qa_paths.py",
+  "old": "        parent = os.path.dirname(p)\n        if parent == p:\n            return None\n        p = parent\n",
+  "new": "        return None\n"
+ },
+ {
+  "label": "suite temp 1: a suite runs in the temp directory it inherited again",
+  "path": "eval/pin_check.py",
+  "old": "                              env={**env, **own})\n",
+  "new": "                              env=env)\n"
+ },
+ {
+  "label": "suite temp 2: a suite's temp directory outlives the suite",
+  "path": "eval/pin_check.py",
+  "old": "        shutil.rmtree(tmp, ignore_errors=True)\n        if tmp.exists():\n",
+  "new": "        if tmp.exists():\n"
+ },
+ {
+  "label": "suite temp 3: pytest's basetemp follows PYTEST_DEBUG_TEMPROOT out of the suite's directory",
+  "path": "eval/pin_check.py",
+  "old": "\"TMP\": str(tmp), \"PYTEST_DEBUG_TEMPROOT\": str(tmp)}\n",
+  "new": "\"TMP\": str(tmp)}\n"
+ },
+ {
+  "label": "suite temp 4: a scratch run's suites take the system temp directory again",
+  "path": "eval/pin_check.py",
+  "old": "    suite_tmp = None if args.in_tree else scratch_base(tree) / \"tmp\"\n",
+  "new": "    suite_tmp = None\n"
+ },
+ {
+  "label": "suite temp 5: a clean-up takes the parent of any path it is given",
+  "path": "eval/pin_check.py",
+  "old": "    if tree.name != \"tree\" or not tree.parent.name.startswith(\"pin_check-\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "home ledger 1: a ledger row names the home directory again",
+  "path": "eval/swebench.py",
+  "old": "    return re.sub(re.escape(home) + r\"(?![\\w.\\-])\", \"~\", line)\n",
+  "new": "    return line\n"
+ },
+ {
+  "label": "home ledger 2: an appended row is written without ledger_line",
+  "path": "eval/swebench.py",
+  "old": "        fh.write(ledger_line(row) + \"\\n\")\n",
+  "new": "        fh.write(json.dumps(row, sort_keys=True) + \"\\n\")\n"
+ },
+ {
+  "label": "home ledger 3: a rescore rewrites the ledger with the home directory in it",
+  "path": "eval/swebench.py",
+  "old": "    ledger.write_text(\"\".join(ledger_line(r) + \"\\n\" for r in out), encoding=\"utf-8\")\n",
+  "new": "    ledger.write_text(\"\".join(json.dumps(r, sort_keys=True) + \"\\n\" for r in out), encoding=\"utf-8\")\n"
+ },
+ {
+  "label": "home ledger 4: rescore looks for an archive at a literal ~ path",
+  "path": "eval/swebench.py",
+  "old": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid).expanduser() / \"qa\"\n",
+  "new": "    return Path(row.get(\"archive\") or CACHE / \"runs\" / iid) / \"qa\"\n"
+ },
+ {
+  "label": "0.96.4 python range 1: a Python file with no coverage lines is read whole again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 python range 2: the diff's changed lines are measured for other languages only",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        diff_lines = changed_lines_in(repo, measured_range, ranked[:limit])\n",
+  "new": "        diff_lines = changed_lines_in(repo, measured_range, braced)\n"
+ },
+ {
+  "label": "0.96.4 python range 3: the diff's lines outrank the lines no test ran",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                    else cold_by_file.get(rel) or diff_lines.get(rel)) for rel in ranked[:limit]]\n",
+  "new": "                    else diff_lines.get(rel) or cold_by_file.get(rel)) for rel in ranked[:limit]]\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
+  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        ids.append(where if where.endswith(\".\" + name) else f\"{where}.{name}\")\n",
+  "new": "        ids.append(f\"{where}.{name}\")\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 4: a chained error is named by its cause",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "        last = block.rsplit(_TRACEBACK, 1)\n",
+  "new": "        last = block.split(_TRACEBACK, 1)\n"
+ },
+ {
+  "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "new": "                     for e in _PYTEST_E.findall(text))\n"
+ },
+ {
+  "label": "0.96.4 reply budget 1: a reply cut at its budget is asked again at the same budget",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget\n"
+ },
+ {
+  "label": "0.96.4 reply budget 2: the room a cut reply is given has no ceiling",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "                budget = min(budget * 3, MAX_REPLY_TOKENS)\n",
+  "new": "                budget = budget * 3\n"
+ },
+ {
+  "label": "0.96.4 reply budget 3: every unparsed reply gets more room, prose too",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "            if getattr(self, \"last_stop\", None) == \"max_tokens\":\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 reply budget 4: the client forgets why the gateway ended the reply",
+  "path": "src/verdict_mcp/local_model.py",
+  "old": "        self.last_stop = doc.get(\"stop_reason\")\n",
+  "new": "        self.last_stop = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 1: a Python test is asked the code's question again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "            if not asked_as_code(rel) or not (repo / rel).is_file():\n",
+  "new": "            if not (repo / rel).is_file():\n"
+ },
+ {
+  "label": "0.96.4 suite reading 2: every test of a changed test file is asked again",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        touched = None if lines is None else lines.get(rel) or set()\n",
+  "new": "        touched = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 3: a ranged run hands the suite's question no changed lines",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    suite_lines = changed_lines_in(repo, measured_range, suite_files) if ranged else None\n",
+  "new": "    suite_lines = None\n"
+ },
+ {
+  "label": "0.96.4 suite reading 4: a package's own test helpers are taken for tests again",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return False and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 5: a test folder at the top level is taken for shipped helpers",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "        d in (\"test\", \"testing\") for d in dirs[1:])\n",
+  "new": "        d in (\"test\", \"testing\") for d in dirs)\n"
+ },
+ {
+  "label": "0.96.4 suite reading 6: a test by its name in a helper folder is asked as code",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return \"tests\" not in dirs and any(\n"
+ },
+ {
+  "label": "0.96.4 suite reading 7: a tests folder above a helper folder no longer marks a test",
+  "path": "src/verdict_mcp/local_candidates.py",
+  "old": "    return not _TEST_NAME.search(str(rel)) and \"tests\" not in dirs and any(\n",
+  "new": "    return not _TEST_NAME.search(str(rel)) and any(\n"
+ },
+ {
+  "label": "0.96.4 lessons 1: the oldest rules go first and the newest are cut",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "for rule in reversed(found)]",
+  "new": "for rule in found]"
+ },
+ {
+  "label": "0.96.4 lessons 2: a run never hands the rules to the questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "set_aside=set_aside, lessons=lessons)",
+  "new": "set_aside=set_aside)"
+ },
+ {
+  "label": "0.96.4 lessons 3: a lessons file that cannot be read is taken for no file",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        return Lessons(\"unreadable\", detail=f\"{type(exc).__name__}: {exc}\"[:200])\n",
+  "new": "        return Lessons(\"none\")\n"
+ },
+ {
+  "label": "0.96.4 lessons 4: the claim's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_questions.py",
+  "old": "classify_question(chunk, mechanism) + fitting(lessons, chunk),",
+  "new": "classify_question(chunk, mechanism),"
+ },
+ {
+  "label": "0.96.4 lessons 5: the probe's question is asked without the lessons",
+  "path": "src/verdict_mcp/local_probes.py",
+  "old": "function=chunk.name) + fitting(lessons, chunk),",
+  "new": "function=chunk.name),"
+ },
+ {
+  "label": "0.96.4 seeded 1: a range reads the files the profile calls seeded",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    changed, seeded_out = without_seeded(changed_files(repo, measured_range), seeded)\n",
+  "new": "    changed, seeded_out = changed_files(repo, measured_range), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 2: the skip scan files the seeded fixtures' skip markers",
+  "path": "src/verdict_mcp/local_skip_close.py",
+  "old": "        files, left_out = without_seeded(skip_scan_files(repo, qa_root), exclude)\n",
+  "new": "        files, left_out = skip_scan_files(repo, qa_root), []\n"
+ },
+ {
+  "label": "0.96.4 seeded 3: a folder only listed beside the seeded defects is taken for them",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "            if path in placed or \"fixture\" in name or \"seed\" in name:\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "0.96.4 seeded 4: the run leaves seeded files out and never says so",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    not_tested.extend(report_seeded(seeded, seeded_out + sorted(skip_scan.left_out)))\n",
+  "new": "    report_seeded(seeded, [])\n"
+ },
+ {
+  "label": "0.96.4 one defect 1: a second reading of a line this run filed is a second finding",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        twin = twin or same_defect(entry, into_list, keep_id)\n",
+  "new": "        twin = twin or None\n"
+ },
+ {
+  "label": "0.96.4 one defect 2: a proof is folded under a hypothesis and lost",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "        if entry.get(\"confidence\") == \"proven\" and f.get(\"confidence\") != \"proven\":\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 3: one line read twice is two leads",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "    if any((have.get(\"path\"), have.get(\"line\")) == site for have in leads):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 one defect 4: a fold drops the second reading's title",
+  "path": "src/verdict_mcp/local_dedupe.py",
+  "old": "             if finding_hash(entry) != finding_hash(twin) else [])\n",
+  "new": "             if False else [])\n"
+ },
+ {
+  "label": "0.96.4 readings 1: a local night prints a carried reading as if it took it",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "            out.append(f\"- {as_printed(e, carried_unread)}\")\n",
+  "new": "            out.append(f\"- {e}\")\n"
+ },
+ {
+  "label": "0.96.4 readings 2: a run that took no reading still counts consecutive readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    text = _COUNTED.sub(_COUNT_SAYS, text)\n",
+  "new": "    text = text\n"
+ },
+ {
+  "label": "0.96.4 readings 3: a code excerpt that quotes a query is taken for a reading",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if text.startswith(\"excerpt:\") or \"\\n\" in text:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "0.96.4 readings 4: the run never names the findings that quote old readings",
+  "path": "src/verdict_mcp/readings.py",
+  "old": "    if not ids:\n        return []\n",
+  "new": "    if True:\n        return []\n"
+ },
+ {
+  "label": "0.96.4 related 1: a hold keeps nothing back for the functions beside the change",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        if self.used_functions >= self.functions - self.held:\n",
+  "new": "        if self.used_functions >= self.functions:\n"
+ },
+ {
+  "label": "0.96.4 related 2: what a hold kept unread is skipped and never said",
+  "path": "src/verdict_mcp/local_budget.py",
+  "old": "        return self.stopped or (self._held_reason if self.skipped else None)\n",
+  "new": "        return self.stopped\n"
+ },
+ {
+  "label": "0.96.4 related 3: a changed rule's siblings are looked for off the changed lines",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and touched & set(ls)}\n",
+  "new": "    keys = {i for i, ls in fn.checks.items() if rule_shaped(i) and not touched & set(ls)}\n"
+ },
+ {
+  "label": "0.96.4 related 4: a test is indexed as a sibling or a caller",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "        if is_test_file(rel) or is_seeded(rel, seeded):\n",
+  "new": "        if is_seeded(rel, seeded):\n"
+ },
+ {
+  "label": "0.96.4 related 5: a changed contract's callers are never looked for",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    outcome, strength, why = new_ways_out(fn, before.node, touched)\n",
+  "new": "    outcome, strength, why = None, 0, []\n"
+ },
+ {
+  "label": "0.96.4 related 6: an outcome the base version never had is no sign of a new contract",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if kind not in before:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 related 7: a changed docstring that says None is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        if line in changed and m:\n",
+  "new": "        if False and m:\n"
+ },
+ {
+  "label": "0.96.4 related 8: the function that misses the rule is taken for the one that keeps it",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    misses, beside, fn = ((changed, sibling, r.other) if verdict == \"first_misses\"\n",
+  "new": "    misses, beside, fn = ((changed, sibling, r.other) if verdict != \"first_misses\"\n"
+ },
+ {
+  "label": "0.96.4 related 9: the claim's question does not see the function it was compared with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "                    BESIDE.format(source=beside.numbered()) + fitting(lessons, changed, sibling))\n",
+  "new": "                    fitting(lessons, changed, sibling))\n"
+ },
+ {
+  "label": "0.96.4 related 10: no share of the cap is held for the related questions",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    budget.hold(held_for(budget, related))\n",
+  "new": "    budget.hold(0)\n"
+ },
+ {
+  "label": "0.96.4 related 11: the related questions are never asked",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    asked_related = related_findings(model, repo, related, mint, findings_dir, filed, budget,\n",
+  "new": "    asked_related = related_findings(model, repo, [], mint, findings_dir, filed, budget,\n"
+ },
+ {
+  "label": "0.96.4 related 12: a rule read into a local before its check is not the rule checked",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    for ident, line in _read_into(node, fn.checks):\n",
+  "new": "    for ident, line in []:\n"
+ },
+ {
+  "label": "0.96.4 related 13: a method reached through its imported class has no callers",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                  for part in mod.split(\".\") if part}\n",
+  "new": "                  for part in [mod] if part}\n"
+ },
+ {
+  "label": "0.96.4 related 14: a long sibling is shown from its first line, not where it checks the rule",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    sibling = chunk_of(repo, r.focus, around=r.line or None)\n",
+  "new": "    sibling = chunk_of(repo, r.focus)\n"
+ },
+ {
+  "label": "0.96.4 related 15: a caller is not told that its line goes on through `or`",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        source=caller.numbered(), uses=uses_text(r)) + lessons)\n",
+  "new": "        source=caller.numbered(), uses=\"\") + lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 16: a fallback the range added is said to predate the new outcome",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        when = (\"The range changed that line too.\" if r.line_changed else\n",
+  "new": "        when = (\"The range changed that line too.\" if False else\n"
+ },
+ {
+  "label": "0.96.4 related 17: a pair where one side applies the rule to less is not asked first",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            score = len(shared) + (1 if len(sharers) == 1 else 0) + (2 if wider else 0)\n",
+  "new": "            score = len(shared) + (1 if len(sharers) == 1 else 0)\n"
+ },
+ {
+  "label": "0.96.4 related 18: two changed siblings are asked about each other twice",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "               else (r.kind, frozenset((r.focus.key(), r.other.key()))))\n",
+  "new": "               else (r.kind, r.focus.key(), r.other.key()))\n"
+ },
+ {
+  "label": "0.96.4 related 19: a builtin such as max() is taken for a rule of the project's",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    if len(ident) < 3 or ident in _STOP or ident in _BUILTINS or ident.startswith(\"__\"):\n",
+  "new": "    if len(ident) < 3 or ident in _STOP or ident.startswith(\"__\"):\n"
+ },
+ {
+  "label": "0.96.4 related 20: the sibling question no longer says what each side applies the rule to",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        applied=applied_text(r)) + fitting(lessons, changed, sibling))\n",
+  "new": "        applied=\"\") + fitting(lessons, changed, sibling))\n"
+ },
+ {
+  "label": "0.96.4 related 21: a membership test is not read as applying a rule",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "                    if isinstance(op, (ast.In, ast.NotIn)):\n",
+  "new": "                    if False:\n"
+ },
+ {
+  "label": "0.96.4 related 22: a value read through .lower() is not the value",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    while isinstance(e, ast.Call) and isinstance(e.func, ast.Attribute) \\\n            and e.func.attr in _SAME_VALUE:\n",
+  "new": "    while False:\n"
+ },
+ {
+  "label": "0.96.4 related 23: two sides applying the rule to different values count as a gap",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "        if x and y and (x < y or y < x):\n",
+  "new": "        if x and y and x != y:\n"
+ },
+ {
+  "label": "0.96.4 related 24: a caller's claim is judged without what the range changed in the callee",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), context + lessons)\n",
+  "new": "    claim = claimed(model, caller, answer.get(\"mechanism\"), answer.get(\"line\"), lessons)\n"
+ },
+ {
+  "label": "0.96.4 related 25: an `or`'s fallback the code held before the call is not named",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "            out += [(_called(v), v.lineno, \"or\", _held(n.values[-1])) for v in n.values[:-1]\n",
+  "new": "            out += [(_called(v), v.lineno, \"or\", \"\") for v in n.values[:-1]\n"
+ },
+ {
+  "label": "0.96.4 related 26: a constant on the right of `or` is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    return ast.unparse(e) if plain and not name.isupper() else \"\"\n",
+  "new": "    return ast.unparse(e) if plain else \"\"\n"
+ },
+ {
+  "label": "0.96.4 related 27: a value read through another call is said to be held before the call",
+  "path": "src/verdict_mcp/local_related.py",
+  "old": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript)) and not any(\n        isinstance(x, ast.Call) for x in ast.walk(e))\n",
+  "new": "    plain = isinstance(e, (ast.Name, ast.Attribute, ast.Subscript))\n"
+ },
+ {
+  "label": "0.96.4 related 28: the caller question no longer names the fallback it goes on with",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if r.held\n",
+  "new": "        fallback = (f\"`{r.held}`, a value the code held before the call\" if False\n"
+ },
+ {
+  "label": "0.96.4 guard 1: a new way out is said without the condition it is taken under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    return f\"; {GUARDED} `{said}`\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "0.96.4 guard 2: a way out in an else branch is said under the if's own condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                best = (n.lineno, f\"not ({test})\" if negated else test)\n",
+  "new": "                best = (n.lineno, test)\n"
+ },
+ {
+  "label": "0.96.4 guard 3: the outermost if is taken for the one the way out sits under",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "(best is None or n.lineno > best[0]):",
+  "new": "(best is None or n.lineno < best[0]):"
+ },
+ {
+  "label": "0.96.4 guard 4: a None that falls off the end is said under an if's condition",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            (isinstance(n, ast.Return) and _kind(n.value) == kind)\n",
+  "new": "            isinstance(n, ast.Return)\n"
+ },
+ {
+  "label": "0.96.4 guard 5: a caller is not asked whether its call can meet the condition",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said\n"
+ },
+ {
+  "label": "0.96.4 guard 6: a caller is asked about a condition its callee never states",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    return said + CONDITION if any(GUARDED in text for _line, text in r.why) else said\n",
+  "new": "    return said + CONDITION\n"
+ },
+ {
+  "label": "0.96.4 unavailable 1: a failed git ls-files is taken for a checkout with no Python",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "        unavailable.append(f\"`git ls-files` failed (exit {proc.returncode}\"\n",
+  "new": "        str(f\"`git ls-files` failed (exit {proc.returncode}\"\n"
+ },
+ {
+  "label": "0.96.4 unavailable 2: a tracked file that cannot be read is passed over in silence",
+  "path": "src/verdict_mcp/local_related_sources.py",
+  "old": "            unread.append(f\"{rel} ({exc.strerror or type(exc).__name__})\")\n",
+  "new": "            continue\n"
+ },
+ {
+  "label": "0.96.4 unavailable 3: the run does not say which related reads failed",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        print(f\"verdict-local: related reads unavailable: {reason}\", file=sys.stderr)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "0.96.4 unavailable 4: a related read that failed is not listed as not tested",
+  "path": "src/verdict_mcp/local_related_ask.py",
+  "old": "    out = [f\"related reads unavailable: {r}\" for r in getattr(plan, \"unavailable\", [])]\n",
+  "new": "    out = []\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 1: every rule goes to every question, named in its code or not",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "            if not (names & words or named_files & files\n",
+  "new": "            if False and not (names & words or named_files & files\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 2: a plain word outside backticks is read as a name",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        if not m or (token not in spans and not _SHAPED.search(token)):\n",
+  "new": "        if not m:\n"
+ },
+ {
+  "label": "0.96.4 lessons fit 3: a module prefix in backticks names the module",
+  "path": "src/verdict_mcp/local_lessons.py",
+  "old": "        last = m.group(1).strip(\".\").rsplit(\".\", 1)[-1]      # `pkg.mod.name` names `name`\n",
+  "new": "        last = m.group(1).strip(\".\").split(\".\", 1)[0]\n"
+ },
+ {
+  "label": "0.96.4 seeded list 1: the front matter's seeded list is not read",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    return seeded_paths(text) if listed is None else listed\n",
+  "new": "    return seeded_paths(text)\n"
+ },
+ {
+  "label": "0.96.4 seeded list 2: a bare seeded key is read as no list at all",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "    if \"seeded\" not in config:\n",
+  "new": "    if not config.get(\"seeded\"):\n"
+ },
+ {
+  "label": "0.96.4 seeded list 3: a seeded entry outside the repository is dropped in silence",
+  "path": "src/verdict_mcp/local_seeded.py",
+  "old": "        if path is None and item and notes is not None:\n",
+  "new": "        if path is None and item and notes is None:\n"
+ },
+ {
+  "label": "0.96.4 reachable 1: a loop that never ends is read as one that can",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 2: a break of the loop's own is not looked for",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return not forever or _breaks(last.body)\n",
+  "new": "        return not forever\n"
+ },
+ {
+  "label": "0.96.4 reachable 3: an inner loop's break is taken for the outer loop's",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "            stack.extend(n.orelse)          # an inner loop's own `break` ends that loop\n",
+  "new": "            stack.extend(ast.iter_child_nodes(n))\n"
+ },
+ {
+  "label": "0.96.4 reachable 4: a with is read as if its manager swallowed every exception",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return True\n"
+ },
+ {
+  "label": "0.96.4 reachable 5: suppress is read like any other manager",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return any(_suppresses(i) for i in last.items) or _completes(last.body)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 6: a handler that goes on is not read",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "                or any(_completes(h.body) for h in last.handlers)) and _completes(last.finalbody)\n",
+  "new": "                or False) and _completes(last.finalbody)\n"
+ },
+ {
+  "label": "0.96.4 reachable 7: an if is read by its first branch alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "        return _completes(last.body) or _completes(last.orelse)\n",
+  "new": "        return _completes(last.body)\n"
+ },
+ {
+  "label": "0.96.4 reachable 8: the end is read by the kind of the last statement alone",
+  "path": "src/verdict_mcp/local_contract.py",
+  "old": "    if valued and body and _completes(body):      # a None that falls off the end\n",
+  "new": "    if valued and body and not isinstance(body[-1], (ast.Return, ast.Raise)):\n"
+ },
+ {
+  "label": "0.96.4 scratch 1: transcripts the box will not let it read end verdict-run with a traceback",
+  "path": "src/verdict_mcp/tmp_scratch.py",
+  "old": "    try:\n        files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]\n    except OSError as exc:\n        return (f\"the tester's scratch under {root} is left as it is: the transcripts that \"\n                f\"name it could not be read ({exc})\")\n",
+  "new": "    files = [f for sid in sessions for f in session_transcripts(sid, config_dir)]\n"
+ },
+ {
+  "label": "home ledger 5: the home directory alone is left in the row",
+  "path": "eval/swebench.py",
+  "old": "    return re.sub(re.escape(home) + r\"(?![\\w.\\-])\", \"~\", line)\n",
+  "new": "    return re.sub(re.escape(home) + r\"(?=/)\", \"~\", line)\n"
+ },
+ {
+  "label": "home ledger 6: a directory that only starts like the home is rewritten",
+  "path": "eval/swebench.py",
+  "old": "    return re.sub(re.escape(home) + r\"(?![\\w.\\-])\", \"~\", line)\n",
+  "new": "    return line.replace(home, \"~\")\n"
+ },
+ {
+  "label": "0.96.4 suite gate 1: the first gate is read as the test command again",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    name, command = suite_gate(gates)\n",
+  "new": "    name, command = gates[0]\n"
+ },
+ {
+  "label": "0.96.4 suite gate 2: a gate that writes a report is not looked for",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        if \"{report}\" in command:\n            return name, command\n    return gates[0]\n",
+  "new": "        pass\n    return gates[0]\n"
+ },
+ {
+  "label": "0.96.4 suite gate 3: the gate named suite is not preferred",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "        if name == \"suite\":\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "0.96.4 lessons 6: the brittle-test question is asked without the lessons",
+  "path": "src/verdict_mcp/local_suite.py",
+  "old": "            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered())\n                                    + fitting(lessons, chunk), max_tokens=600)\n",
+  "new": "            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered()),\n                                    max_tokens=600)\n"
+ },
+ {
+  "label": "0.96.4 lessons 7: the run keeps its lessons from the brittle-test question",
+  "path": "src/verdict_mcp/small.py",
+  "old": "                                 leads=leads, lines=suite_lines, lessons=lessons)\n",
+  "new": "                                 leads=leads, lines=suite_lines)\n"
+ },
+ {
+  "label": "0.96.4 profile 1: a command that only starts and ends with a quote loses both",
+  "path": "src/verdict_mcp/profile.py",
+  "old": "        if value[0] in value[1:-1]:     # `\"<python>\" -c \"<program>\"`: two quoted words, not one\n            return value\n",
+  "new": ""
+ }
+]

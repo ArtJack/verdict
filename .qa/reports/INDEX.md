@@ -26,3 +26,4 @@
 | 2026-12-02 | verdict | delta | pass with risks | 3714 / 23 / n/a | +71/−0 | 0/0/0/1 | [2026-12-02-local-delta.md](reports/2026-12-02-local-delta.md) |
 | 2026-12-02 | verdict | delta | pass with risks | 3741 / 23 / n/a | +27/−0 | 0/0/0/1 | [2026-12-02-local-delta-run23.md](reports/2026-12-02-local-delta-run23.md) |
 | 2026-12-09 | verdict | delta | pass with risks | 3779 / 23 / n/a | +38/−0 | 0/0/1/1 | [2026-12-09-local-delta.md](reports/2026-12-09-local-delta.md) |
+| 2026-12-10 | verdict | delta | pass with risks | 3869 / 23 / n/a | +91/−1 | 0/0/1/1 | [2026-12-10-local-delta.md](reports/2026-12-10-local-delta.md) |

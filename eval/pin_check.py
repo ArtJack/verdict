@@ -52,6 +52,7 @@ a lock and restores every file, and while it runs the tree is not yours.
 Usage:
     python3 eval/pin_check.py                    # every mutant, in a scratch copy
     python3 eval/pin_check.py --filter tar       # substring match on the label
+    python3 eval/pin_check.py --filter T09 --filter "S3 F-70"   # either one, one control
     python3 eval/pin_check.py --list             # names only, no runs
     python3 eval/pin_check.py --in-tree          # the old way: mutate the real files
 """
@@ -73,6 +74,26 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOGUE = ROOT / "eval" / "pinned_mutants.json"
+
+
+def catalogue_files() -> list:
+    """`CATALOGUE`, then the files that continue it, `<stem>-2.json`, `-3`, … in number order.
+
+    One file outgrew what the Claude directory reads (it fails near 256 KiB;
+    tests/test_directory_policy.py holds every shipped file under 240), so the catalogue
+    goes on in numbered files. A new entry goes at the end of the last one."""
+    rest = []
+    for path in CATALOGUE.parent.glob(f"{CATALOGUE.stem}-*.json"):
+        number = path.stem.rsplit("-", 1)[1]
+        if number.isdigit():
+            rest.append((int(number), path))
+    return [CATALOGUE, *(path for _, path in sorted(rest))]
+
+
+def load_catalogue() -> list:
+    """Every entry of every catalogue file, in file order."""
+    return [m for path in catalogue_files() for m in json.loads(path.read_text(encoding="utf-8"))]
+
 # The one test a mutant cannot be measured by: it checks every anchor in this
 # catalogue against the tree, and applying a mutant takes its own anchor out of
 # the tree — for 184 of today's 191 entries, all but the few whose replacement
@@ -122,13 +143,45 @@ def sweep(root=None):
         shutil.rmtree(cache, ignore_errors=True)
 
 
-def run_suite(env, cwd=None):
-    return subprocess.run(SUITE, cwd=cwd or ROOT, capture_output=True, text=True, env=env)
+def run_suite(env, cwd=None, tmp_root=None, suite=None):
+    """One run of the suite, with a temp directory of its own under `tmp_root` that is removed
+    when the run ends. A mutant that breaks a clean-up leaves its files there and not in the
+    system's temp directory, which on 2026-12-12 held 298 census copies and 310 replay
+    checkouts that suites had left. In the scratch mode `tmp_root` is beside the copy.
+
+    pytest's basetemp (`pytest-of-<user>`) goes there too, named outright, because the
+    caller's PYTEST_DEBUG_TEMPROOT would otherwise win over TMPDIR. Suites that shared one
+    basetemp root lost each other's: one session's ended in 497 FileNotFoundErrors, and
+    `classify` scores such a run as a kill."""
+    if tmp_root is not None:
+        pathlib.Path(tmp_root).mkdir(parents=True, exist_ok=True)
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="suite-", dir=tmp_root))
+    own = {"TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp), "PYTEST_DEBUG_TEMPROOT": str(tmp)}
+    try:
+        return subprocess.run(suite or SUITE, cwd=cwd or ROOT, capture_output=True, text=True,
+                              env={**env, **own})
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if tmp.exists():
+            print(f"pin_check: the suite's temp directory {tmp} could not be removed",
+                  file=sys.stderr)
+
+
+def scratch_base(tree) -> pathlib.Path:
+    """The `pin_check-*` directory that `scratch_copy` made for `tree`: what a run removes
+    when it is over. Anything else raises, so a clean-up never reaches above the copy."""
+    tree = pathlib.Path(tree)
+    if tree.name != "tree" or not tree.parent.name.startswith("pin_check-"):
+        raise ValueError(f"pin_check: {tree} is not a scratch copy, so nothing above it is removed")
+    return tree.parent
 
 
 def scratch_copy(root) -> pathlib.Path:
     """A copy of the tree as it is now — what `git` would commit, plus the
-    untracked files it would accept — under a fresh temporary directory.
+    untracked files it would accept — as `tree/` in a fresh temporary directory.
+    The suites' temp directories go beside it in `tmp/` (`run_suite`), outside the
+    copy's repository: a test that expects its temp directory to be no checkout would
+    otherwise find the copy's. Remove the copy's parent to remove both.
 
     Not `git archive HEAD`: that snapshots the last commit, and the mutants a
     maintainer runs before committing must run against the edits in hand.
@@ -136,7 +189,8 @@ def scratch_copy(root) -> pathlib.Path:
     not a git checkout is copied whole, minus the obvious.
     """
     root = pathlib.Path(root)
-    dest = pathlib.Path(tempfile.mkdtemp(prefix="pin_check-"))
+    dest = pathlib.Path(tempfile.mkdtemp(prefix="pin_check-")) / "tree"
+    dest.mkdir()
     listing = subprocess.run(["git", "-C", str(root), "ls-files", "-z", "--cached",
                               "--others", "--exclude-standard"],
                              capture_output=True, text=True)
@@ -312,15 +366,19 @@ def main(argv=None) -> int:
             except (ValueError, OSError):
                 pass
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--filter", default="", help="substring match on the label")
+    # More than once: a change that adds entries and moves the anchors of others measures
+    # them all behind one control run, which costs as much as a mutant.
+    ap.add_argument("--filter", action="append", default=[],
+                    help="substring match on the label; repeat it to match any of several")
     ap.add_argument("--list", action="store_true", help="print the catalogue and stop")
     ap.add_argument("--in-tree", action="store_true",
                     help="mutate the real files under a lock instead of a scratch copy")
     args = ap.parse_args(argv)
 
-    mutants = json.loads(CATALOGUE.read_text(encoding="utf-8"))
+    mutants = load_catalogue()
     if args.filter:
-        mutants = [m for m in mutants if args.filter.lower() in m["label"].lower()]
+        mutants = [m for m in mutants
+                   if any(f.lower() in m["label"].lower() for f in args.filter)]
     if args.list:
         for m in mutants:
             print(f"{m['path']:34} {m['label']}")
@@ -336,7 +394,7 @@ def main(argv=None) -> int:
         env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     else:
         tree = scratch_copy(ROOT)
-        atexit.register(shutil.rmtree, tree, True)
+        atexit.register(shutil.rmtree, scratch_base(tree), True)
         keeper = None
         env = scratch_env(tree)
         elsewhere = runs_its_own_code(tree, env)
@@ -351,7 +409,9 @@ def main(argv=None) -> int:
     # Control the instrument before trusting it: a suite that is already red
     # kills every mutant and proves nothing.
     sweep(tree)
-    control = run_suite(env, tree)
+    # Each suite's temp directory: beside the copy, or the system's for an in-tree run.
+    suite_tmp = None if args.in_tree else scratch_base(tree) / "tmp"
+    control = run_suite(env, tree, suite_tmp)
     if control.returncode != 0:
         print("CONTROL FAILED — the suite is red before any mutation.", file=sys.stderr)
         print(control.stdout[-2000:], file=sys.stderr)
@@ -372,7 +432,7 @@ def main(argv=None) -> int:
         write_atomic(path, src.replace(m["old"], m["new"]))
         sweep(tree)
         try:
-            result = run_suite(env, tree)
+            result = run_suite(env, tree, suite_tmp)
         finally:
             if keeper is not None:
                 keeper.restore()

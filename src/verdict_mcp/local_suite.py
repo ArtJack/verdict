@@ -18,6 +18,7 @@ try:
     from .local_chunks import chunks_of
     from .local_questions import capped_failure
     from .local_skips import test_files
+    from .local_lessons import fitting
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
@@ -26,12 +27,30 @@ except ImportError:  # executed as a bare script
     from local_chunks import chunks_of
     from local_questions import capped_failure
     from local_skips import test_files
+    from local_lessons import fitting
 
 
 # ── the suite: what execution says, before anything is read ───────────────────
 
 
 GATE_DEFAULT = "python3 -m pytest -q -p no:cacheprovider --junitxml={report}"
+
+
+def suite_gate(gates: list) -> tuple:
+    """`(name, command)` of the gate a probe takes its interpreter from and a rerun repeats:
+    the one named `suite`, else the first that writes a report (the gate `failures_of` reads
+    failures from), else the first.
+
+    The first alone was the rule until 2026-12-12, when this repository's profile put
+    `install: uv sync …` before its suite: the engine looked for Python in `uv sync`, found
+    none, and proved nothing on any local gate of its own, while a rerun repeated the sync."""
+    for name, command in gates:
+        if name == "suite":
+            return name, command
+    for name, command in gates:
+        if "{report}" in command:
+            return name, command
+    return gates[0]
 
 
 QUARANTINE_DAYS = 14
@@ -112,23 +131,36 @@ Reply with JSON only:
 
 
 def brittle_findings(model: Model, repo: Path, files: list, mint, findings_dir: Path,
-                     filed: list, budget, leads: list | None = None) -> int:
+                     filed: list, budget, leads: list | None = None,
+                     lines: dict | None = None, lessons="") -> int:
     """One bounded question per passing test — the suite is under review too, and a green
     test asserting the wrong thing is invisible to every gate.
 
     It shares the run's budget with the source reading, and comes after it: when
     the cap bites, what goes unread is the suite, not the change.
+
+    `lines`, for a run over a range, is `{path: the lines the range changed}`, and only a
+    test they touch is asked, as the code's question asks only of the code a range
+    touched. Asked of every test in a changed file, 24 Django commits drew 79 claims; 74
+    were about tests the commit never touched (2026-12-10).
+
+    `lessons` (local_lessons.py) ends each question with the project's rules that name the
+    test's code or its file. Until 2026-12-12 this was the one question asked without them,
+    and the questions it got wrong on that day were about a file a rule names.
     """
     examined = 0
     for rel in files:
+        touched = None if lines is None else lines.get(rel) or set()
         for chunk in chunks_of(repo, rel):
             if not chunk.name.startswith("test"):
+                continue
+            if touched is not None and not any(chunk.start <= n <= chunk.end for n in touched):
                 continue
             if not budget.take_function():
                 continue
             examined += 1
-            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered()),
-                                    max_tokens=600)
+            answer = model.ask_json(BRITTLE_Q.format(path=rel, source=chunk.numbered())
+                                    + fitting(lessons, chunk), max_tokens=600)
             if not answer or answer.get("brittle") is not True:
                 continue
             why = str(answer.get("why") or "").strip()

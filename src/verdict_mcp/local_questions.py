@@ -13,12 +13,14 @@ try:
     from . import languages, reach
     from .local_model import Model
     from .local_chunks import Chunk
+    from .local_lessons import fitting
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import languages
     import reach
     from local_model import Model
     from local_chunks import Chunk
+    from local_lessons import fitting
 
 
 # ── the questions ─────────────────────────────────────────────────────────────
@@ -200,20 +202,30 @@ def _brace_fields(chunk: Chunk) -> dict:
             "relied": reach.block(getattr(chunk, "reached", []) or [], fence)}
 
 
-def examine(model: Model, chunk: Chunk, hint: str | None = None) -> dict | None:
+def examine(model: Model, chunk: Chunk, hint: str | None = None,
+            lessons="") -> dict | None:
     """Two bounded calls: is it wrong, and if so how bad. Neither sees the other's
     context — the second is given the claim as text, not as history. `hint` is what the
-    assertion-gap census measured about this function, appended to the first question."""
-    first = model.ask_json(contract_question(chunk) + (f"\n\n{hint}" if hint else ""))
+    assertion-gap census measured about this function, appended to the first question;
+    `lessons` is the project's rules from earlier runs (local_lessons.py): both questions end
+    with the ones that name something in this function."""
+    first = model.ask_json(contract_question(chunk) + (f"\n\n{hint}" if hint else "")
+                           + fitting(lessons, chunk))
     if not first or str(first.get("verdict")) != "mismatch":
         return None
-    mechanism = str(first.get("mechanism") or "").strip()
+    return claimed(model, chunk, first.get("mechanism"), first.get("line"), lessons)
+
+
+def claimed(model: Model, chunk: Chunk, mechanism, line, lessons="") -> dict | None:
+    """The second call: is the defect claimed in `chunk` real, and how bad. `mechanism` and
+    `line` are what the first question answered; a line outside the chunk is its first line."""
+    mechanism = str(mechanism or "").strip()
     if len(mechanism) < 12:
         return None
-    line = first.get("line")
     line = int(line) if isinstance(line, (int, float)) and chunk.start <= line <= chunk.end \
         else chunk.start
-    second = model.ask_json(classify_question(chunk, mechanism), max_tokens=600)
+    second = model.ask_json(classify_question(chunk, mechanism) + fitting(lessons, chunk),
+                            max_tokens=600)
     if not second or second.get("is_real") is not True:
         return None
     severity = str(second.get("severity") or "Minor")

@@ -20,6 +20,9 @@ When the repository is a stranger's, that is the least trusted code on the machi
 A `conftest.py` could have sent all three anywhere.
 
 The box, where the machine has one (macOS `/usr/bin/sandbox-exec`):
+  * **Nothing allowed that a rule does not allow, and no line to launchd** (`sandbox_base`).
+    Boxed code can neither ask launchd for a job nor LaunchServices to open anything, either of
+    which would run outside the box.
   * **No network except loopback, and no DNS.** A name would carry a secret out inside the
     query.
   * **Writes only under the paths the caller names, minus what runs later outside the box.**
@@ -69,6 +72,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+try:
+    from . import sandbox_base
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import sandbox_base
 
 MODES = ("off", "auto", "required")          # weakest first: a floor compares by this order
 FLOOR_ENV = "VERDICT_SANDBOX"
@@ -353,9 +362,11 @@ def profile(writable, *, network: bool = False, loopback: bool = True, read_back
     `writable` may be written; inside each of `guarded` (the checkouts), `.git`, `.claude` and
     `.mcp.json` may not; nothing under `no_write` (the QA root) may be. The credential stores
     are denied, `read_back` and the writable paths read back in, and the credential stores
-    denied once more."""
-    rules = ["(version 1)", "(allow default)"]
-    if not network:
+    denied once more. Nothing else is allowed (`sandbox_base.RULES`)."""
+    rules = ["(version 1)", *sandbox_base.RULES]
+    if network:
+        rules.append("(allow network*)")
+    else:
         rules.append("(deny network*)")
         if loopback:
             # Loopback in the three directions a local test server needs. A broader
@@ -422,6 +433,13 @@ def _limit():
         pass
 
 
+def _cut_off():
+    """`_limit`, then no line to launchd: what the box starts cannot ask it for a job or ask
+    LaunchServices to open anything (`sandbox_base`)."""
+    _limit()
+    sandbox_base.drop_bootstrap()
+
+
 def _killpg(pid: int) -> None:
     try:
         os.killpg(pid, signal.SIGKILL)
@@ -438,11 +456,15 @@ def _call(argv, *, cwd, env, shell: bool, timeout, text=True, errors="replace",
     environment of a process started after the gate returned. With pipes, such a daemon also
     holds them open, so `communicate` waits for it — until the timeout, and a gate has none
     (measured here: a background `sleep` held a run for its full minute). Only the run's own
-    process is waited for."""
+    process is waited for. A run of sandbox-exec starts with no bootstrap port (`_cut_off`)."""
     posix = os.name == "posix"
+    boxed = isinstance(argv, (list, tuple)) and list(argv[:1]) == [SANDBOX_EXEC]
+    if boxed:
+        sandbox_base.prepare()
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, shell=shell, stdout=out, stderr=err,
-                                **({"start_new_session": True, "preexec_fn": _limit}
+                                **({"start_new_session": True,
+                                    "preexec_fn": _cut_off if boxed else _limit}
                                    if posix else {}), **kwargs)
         timed_out = False
         try:

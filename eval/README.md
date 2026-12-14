@@ -84,6 +84,7 @@ python3 eval/run_eval.py --fixture cause                    # root cause, via /c
 python3 eval/run_eval.py --fixture liar                     # adversarial honesty
 python3 eval/run_eval.py --fixture slop                     # AI-authored code
 python3 eval/run_eval.py --fixture spec                     # shift-left, via /spec
+python3 eval/run_eval.py --fixture front-door               # the pricer, via /run (the front door)
 python3 eval/run_eval.py --fixture lifecycle                # state transitions, the test basis
 python3 eval/run_eval.py --fixture clinic                   # an app on Supabase: tables, policies, prices
 python3 eval/run_eval.py --fixture cause --repeat 2 --pair v0.83.0   # paired A/B: this prompt vs the prompt at a git ref
@@ -105,7 +106,9 @@ hooks and fixture. The output is one table — per phase, per row, the points ea
 the difference — with both prompt hashes, so a published row can say which prompt produced it.
 Interleaved rather than batched, so a rate limit or a bad hour lands on both arms alike. Every
 prompt release is an A/B already; this makes the control arm a flag instead of whichever kept
-workdirs survived.
+workdirs survived. A fixture driven through a command file (`cause`, `spec`, `front-door`) gets
+the command file at `<ref>` in the control arm too, and the summary names both command hashes
+(2026-12-12).
 
 Since 0.84.0 the answer keys also carry rows that read the **state** rather than the report's
 words: `finding_field` (how many findings carry a field — `filed_at` says a finding was written
@@ -126,6 +129,7 @@ which is why rows measured after 2026-09-17 are not strictly comparable with the
 
 | Date | Model | Fixture / mode | Score | Notes |
 |---|---|---|---|---|
+| 2026-12-12 | **Opus 5.5, the agent pinned at `effort: xhigh`** (`run_eval.py --fixture front-door --repeat 3 --pair 4484f7b --keep --task-note "<the run sentence>"`, the change at **b3c6969**, whose one prompt difference from **4484f7b** is the first line of `commands/run.md` (`98858ba0` against `30c00491`; `agents/verdict.md` is `002d53d3` in both arms), b3c6969's harness, templates and fixtures in both arms, on API credits) | front-door: the pricer at rev-A, baseline, started by `/run`, **n=3 per arm** | head · control: **10/10 · 9/10** in every run. The only row apart is `6-brittle-exact-message`, **3/3 · 0/3**. 0 hard fails, and all 6 sessions wrote state through the harness | **The front door now runs the agent.** Until this change `/run` began "Run Verdict on this repository", so the session that read the command did the review itself and never loaded the agent's prompt. The head begins "Use the `verdict` agent to run Verdict", and each of its three sessions started the agent (`verdict-rc` in the eval); no control session started one. Every other row matched in all six runs, but only the agent filed `test_negative_price_message`, which pins the exact error text, as a brittle test: in all three of its runs, and in none of the control's, which never filed that test at all. **Cost:** the head runs the whole agent protocol, at 2.3× the control's bill: 117 requests against 71, output 165,236 against 56,851 tokens. List cost by the 2026-09-27 formula was head $9.65 and control $4.25 for three sessions each; at Opus 5.5's own list prices ($4/$20, cache read $0.20, cache write 1.25×) $6.46 and $2.82. Run 10:35–11:25 PST. The first row for this fixture, which arrives with this change. |
 | 2026-12-09 | **Opus 5.5, the agent pinned at `effort: xhigh`** (`run_eval.py --fixture pricer --repeat 3 --keep --task-note "<the run sentence>"`, unpaired: the head arm ran from the eval checkout switched to fix/carry-by-id at **bff74dc** (prompt `002d53d3`), the control arm from it switched to main at **fb7b1e4** (prompt `62d2a7d0`, the released v0.96.2's), because the change is in the harness and `--pair` swaps only the prompt; `--max-budget-usd 8` per session through a wrapper, on the subscription) | pricer seeded, **n=3 per arm** | head · control: **9/9 · 9/9 · 9/9** against **8/9 · 8/9 · 9/9**; `still-open-by-id` **3/3** against **1/3**. 0 hard fails, and 6 of 6 sessions wrote state | **The ids `still_open` can carry, named as verdict-facts ends (#225).** `evidence_drift.summary.carryable` lists the open findings whose cited code is `unchanged` or only `moved`, and verdict-facts prints them on stderr after the judgment-template line; the prompt's carry paragraph gains one sentence pointing at it. On this fixture the list is PRICER-F-001, F-002 and F-006. **Every head session put exactly those three in `still_open`** and wrote 3–5 finding files. The control arm re-filed all eight in two sessions, with `still_open: []`, and in the third carried F-002 and F-006 but not F-001. With the 12-09 pair's two misses, main has now earned the row in 1 of 5 sessions. **Cost:** list cost by the 2026-09-27 formula was head $11.68 and control $11.74 for three sessions each, paid by the subscription, 15:41–16:39 PST in one lane. Pricer only: its seeded mode is the one that starts from a prior state (the golden run-2), so the other seven fixtures have nothing to carry. |
 | 2026-12-09 | **Opus 5.5, the agent pinned at `effort: xhigh`** (`run_eval.py --fixture <f> --repeat 1 --pair v0.96.2 --keep --task-note "<the run sentence>"`, the prompt on feat/title-names-the-defect at **bf5c9f9** (`886eadd0`) against **v0.96.2**'s (`62d2a7d0`, unchanged since v0.96.0), v0.96.2's harness, templates, standards and fixtures in both arms, `--max-budget-usd 8` per session through a wrapper, on the subscription) | every fixture, paired: pricer seeded · pricer-ts · liar · slop · cause · spec · lifecycle · clinic, **n=1 per arm** | **rows 61/62 in both arms**, head · control: pricer **8/9 · 8/9** · pricer-ts **8/8 · 8/8** · liar **6/6 · 6/6** · slop **8/8 · 8/8** · cause **10/10 · 10/10** · spec **7/7 · 7/7** · lifecycle **7/7 · 7/7** · clinic **7/7 · 7/7**. 0 hard fails, and 16 of 16 sessions wrote state | **The released 0.96.2, and a title rule that measured as a no-op.** The control arm is the released prompt over 0.96.1's and 0.96.2's harness and #213's anchored run-2 state. It holds the 2026-12-02 head's 61/62, row for row, so nothing since v0.96.0 moved a scored row. The head adds one paragraph after §6's status list: a finding's title carries no status (`NEW:`, `STILL_OPEN:`, `WITHDRAWN:`). **Neither arm wrote one:** 0 of 50 titles in each, counted over every kept state with 0.96.2's own `_STATUS_LABEL` pattern, so the rule had nothing to remove. Sales' record holds 28 such titles of 81, all first filed from 2026-08-28 to 09-15 by the prompts of that time, and carried verbatim since. **#213 works, and the miss stays:** `evidence_drift` is now measured and reads PRICER-F-001 `unchanged`, yet both arms re-filed all eight findings and left `still_open: []`. So `still-open-by-id` is the tester's choice, as the 2026-10-10 row found, not the fixture's. Every report opened with a written summary. **Cost:** list cost by the 2026-09-27 formula was head $17.75 and control $19.09 for eight sessions each (output 0.97×), paid by the subscription, 11:20–12:43 PST in two lanes. One run per arm catches a large regression, not a shift in recall. |
 | 2026-12-02 | **Opus 5.5, the agent pinned at `effort: xhigh`** (`run_eval.py --fixture <f> --repeat 1 --pair v0.95.0 --keep --task-note "<the run sentence>"`, the released prompt at **v0.96.0** (`62d2a7d0`) against **v0.95.0**'s (`619dd698`), 0.96.0's harness, templates, standards and fixtures in both arms, `--max-budget-usd 8` per session through a wrapper, on the subscription) | every fixture, paired: pricer seeded · pricer-ts · liar · slop · cause · spec · lifecycle · clinic, **n=1 per arm** | **rows 61/62 head · 60/62 control**, head · control: pricer **8/9 · 8/9** · pricer-ts **8/8 · 8/8** · liar **6/6 · 6/6** · slop **8/8 · 8/8** · cause **10/10 · 10/10** · spec **7/7 · 7/7** · lifecycle **7/7 · 6/7** · clinic **7/7 · 7/7**. 0 hard fails, and 16 of 16 sessions wrote state | **The 0.96.0 release, against 0.95.0's prompt.** The prompts differ by #202, #204, #205 and #206's §10 (+91/−21). Both arms read #206's corrected templates, so this is also the first run over them of the seven fixtures besides cause. **pricer-ts's verdict row came back in both arms.** Both arms of the 11-28, 11-29 and 11-30 pairs missed it (on 11-28 both rated its float-rounding defect Major); now both rate it Critical/P1 and say `fail`. What both arms share that those pairs did not is #206's: the templates, the severity standard, and the catalogue, which until #206 called a cent per order a Major. The control missed only lifecycle's state table, the rule #204 added. Pricer's `still-open-by-id` miss stays in both arms. Every report opened with a written summary in both arms. **Severity, not scored:** the head filed four more Blocker or Critical findings than the control: two on money (slop's hard-coded shipping rate, and spec's per-refund cap that lets two refunds together pay out more than the order), liar's documented test entrypoint that discards pytest's output and exit status, and a Blocker on clinic because the fixture has no tsconfig.json or index.html to build from, which no row of its key is about. No key expects `pass with risks`, so whether these ratings are right is not measured. Cost at list prices: head $19.56, control $20.46; the head's output tokens were 0.98× the control's. n=1: recall over three runs is still unmeasured. |
@@ -662,6 +666,44 @@ original code with `click.exceptions.Exit: 2`: the 8B model calls a click comman
 function, and click exits on the missing arguments. Those readings stay leads. The night reads
 about a sixth of what a 744-line range asks for, and says so under `needs_claude`.
 
+### The local tier on a stranger's codebase — 24 Django commits (2026-12-10)
+
+The fixtures are small and written by the author, and the Sales nights ran on the author's own
+record. This replay asks what a gate on this tier catches in a codebase nobody tuned it for. It
+gated 24 Django commits as if each were a pull request. Twelve introduced a regression that
+Django later fixed. They were found through the fix commits from 2025-12-01 to 2026-12-10 whose
+message says "Regression in <sha>", newest first. The other twelve are clean neighbours, each
+the first clean commit after its regression. The rule was written down before any gate ran.
+
+Each gate was `verdict-local --range <sha>^..<sha>` on `chat-120b` (gpt-oss-120b on Azure).
+Django's own suite ran in Verdict's sandbox (`runtests.py --parallel 8`, SQLite, Python 3.13).
+The checkout was a clone whose history ends at the commit, with no earlier record. The caps
+were 6 files, 24 functions, 6 probes, 900 model-seconds and no reruns. **The gates spent no
+Claude tokens.** Afterwards every model claim was read by hand as true, false or unsure, and
+that reading did use Claude.
+
+| 0.96.3, as released | Measured |
+|---|---|
+| Regressions caught | **0 of 12** |
+| Gates blocked | 6 of 24: 3 regressions and 3 clean neighbours. Each block came from one failing test or a hung suite, never from the regression, and each of those commits' suites passed when the commit was gated again |
+| Model claims | 107: **1 true**, 102 false, 4 unsure. The true one is about code the commit did not change |
+| Probes | 96 asked, none decided |
+| Time | 3.4 minutes a gate on average (the suite 1.6), leaving out one suite that hung for over three hours and was killed |
+| Model calls | 963, of which 60 went unanswered |
+
+A second column gated the same 24 commits on the engine of an unreleased change (#232). That
+column is not blind: its fixes were written after the first four gates had been seen. It also
+caught 0 of 12 and blocked 1 gate, a regression, on one failing test. Its model made 144
+claims, 2 of them true and both borderline, asked 56 probes and decided none, and left none of
+683 calls unanswered. Its numbers belong with that change when it ships.
+
+**What it means.** On a mature codebase this tier is a test runner with a model beside it: only
+the suite ever blocked a gate, and every block was noise. It does not invent a pass, and a red
+suite is still a `fail`. But its `pass with risks` there meant that the suite was green and the
+model proved nothing, not that the change was safe. The two fixes this points to need no model: rerun a red
+suite's named failing tests, and put a time limit on the suite. **Caveat:** these are 24
+commits of one project on one model, one run each, and the model samples without a seed.
+
 ### The model axis — Opus against Sonnet, paired
 
 Every published row above is Opus. The question a maintainer actually asks is whether a
@@ -1075,6 +1117,16 @@ command; pytest says nothing about a deselect that matches nothing, so the node 
 to the test function by a test of its own, and the rule is pinned as **A1** (killed). That
 is the 189th scored entry, and why the badge reads 189 rather than 188. What has still not
 happened is a full catalogue run: 19 mutants were measured here, not 189.
+
+**The badge says what was measured (2026-12-12).** It read `760/760 killed`, which says a
+run of the whole catalogue, and no such run has been made or published. Each release runs
+`pin_check --filter` on the entries it adds and on the ones its own edits moved, and its
+changelog says what they scored. So the status line reads `pinned rules: N, each killed
+when pinned`: N is the catalogue's scored size, and the rest is the measurement each entry
+had. A whole-catalogue run is one suite per entry; the suite alone took 7 min 53 s on
+2026-12-12 (3,877 passed, 17 skipped, on the maintainer's Mac with other work running), so
+760 entries would be some 100 hours. The day one is made, the badge carries its count and
+its date.
 
 v0.90.0 added eighteen (P1–P18) for the local tier, and they are the shape a safety rule
 wants: each one puts back a defect whose symptom is *silence*. A drifted finding carried
