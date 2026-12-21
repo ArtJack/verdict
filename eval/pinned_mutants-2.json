@@ -1120,5 +1120,41 @@
   "path": "src/verdict_mcp/profile.py",
   "old": "        if value[0] in value[1:-1]:     # `\"<python>\" -c \"<program>\"`: two quoted words, not one\n            return value\n",
   "new": ""
+ },
+ {
+  "label": "0.96.5 unparseable 1: a line the shell could not parse is a red suite again",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode == 2 and _shell_could_not_parse(output):\n        return f\"{UNPARSEABLE} (exit 2)\"\n",
+  "new": ""
+ },
+ {
+  "label": "0.96.5 unparseable 2: one line of the shell's makes all the output its report",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    return bool(lines) and all(_SHELL_SAID.match(line) for line in lines) \\\n",
+  "new": "    return bool(lines) and any(_SHELL_SAID.match(line) for line in lines) \\\n"
+ },
+ {
+  "label": "0.96.5 unparseable 3: a builtin's error after the line was parsed reads as a parse error",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "        and any(_SHELL_SYNTAX.search(line) for line in lines)\n",
+  "new": "        and True\n"
+ },
+ {
+  "label": "0.96.5 unparseable 4: any exit with the shell's words is a parse error",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode == 2 and _shell_could_not_parse(output):\n",
+  "new": "    if returncode and _shell_could_not_parse(output):\n"
+ },
+ {
+  "label": "0.96.5 unparseable 5: the count bash quoted from the line is kept",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "            counts, dialect = {}, None\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "0.96.5 unparseable 6: the record blames the environment for the profile's command",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "                                   if unparsed else\n",
+  "new": "                                   if False else\n"
  }
 ]

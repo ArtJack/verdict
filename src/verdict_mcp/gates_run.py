@@ -14,7 +14,8 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .facts_suite import _counts, _summary_line, executed_nothing, start_failure
+    from .facts_suite import (UNPARSEABLE, _counts, _summary_line, executed_nothing,
+                              start_failure)
     from .gate_failures import failures
     from .profile import sandbox_from
     from .reports import read_report
@@ -22,7 +23,8 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from facts_suite import _counts, _summary_line, executed_nothing, start_failure
+    from facts_suite import (UNPARSEABLE, _counts, _summary_line, executed_nothing,
+                             start_failure)
     from gate_failures import failures
     from profile import sandbox_from
     from reports import read_report
@@ -61,14 +63,20 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
                 if ids and not report_ids:
                     report_ids = ids
         not_run = start_failure(proc.returncode, output, counted=bool(counts))
+        unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
+        if unparsed:    # any count is the shell quoting the line it could not parse
+            counts, dialect = {}, None
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,
             "result": ("pass" if proc.returncode == 0
                        else "unavailable" if not_run else "fail"),
-            **({"unavailable": (f"{not_run} — the environment is missing something it needs, "
-                                "so nothing this gate checks was measured; it is not a test "
-                                "failure")}
+            **({"unavailable": (f"{not_run} — "
+                                + ("the command in the profile is not one the shell can read"
+                                   if unparsed else
+                                   "the environment is missing something it needs")
+                                + ", so nothing this gate checks was measured; it is not a "
+                                "test failure")}
                if not_run else {}),
             "duration_s": duration,
             "summary": _summary_line(output),
