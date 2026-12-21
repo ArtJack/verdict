@@ -9,10 +9,7 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
-### Unreleased
-
-Merged after 0.96.4. Each line is written by the change it describes; the release that
-ships them moves them under its own heading.
+## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
 
 - **A command the shell cannot parse never started; it is not a red suite.** A shell exits 2
   when it cannot parse its command line, and runs none of it. The record said `fail`, and on
