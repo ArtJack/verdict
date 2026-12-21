@@ -9,6 +9,19 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
+
+- **A command the shell cannot parse never started; it is not a red suite.** A shell exits 2
+  when it cannot parse its command line, and runs none of it. The record said `fail`, and on
+  2026-12-13 it counted a summary nothing had printed: bash's report quotes the line, and the
+  line held one.
+  - A gate whose whole output is the shell's parse report (bash's `-c: line N:`, dash's
+    `Syntax error`) is now `unavailable`, a gate that never started, with no counts. Its record
+    says the command in the profile is at fault, not the environment.
+  - A script the command ran, a builtin that failed after the line was parsed, and anything
+    else printed are the suite's as before. cmd.exe's parse errors on Windows are not read.
+  - Pinned as `0.96.5 unparseable 1`–`6`.
+
 ## 0.96.4 — 2026-12-13 · "a gate that never started blocks the run, a fail moves only as its gates and the money rule allow, and the box denies by default"
 
 - **A gate that never started makes the run `blocked` (VERDICT-F-93).** On 2026-12-10 a branch
