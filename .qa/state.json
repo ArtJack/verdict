@@ -1,53 +1,61 @@
 {
   "project": "verdict",
   "schema_version": 1,
-  "run_type": "delta",
-  "run_number": 25,
+  "run_type": "re-baseline",
+  "run_number": 26,
   "last_run": {
-    "timestamp_utc": "2026-12-10T09:06:32Z",
-    "git_sha": "4bacd0cf310c34d1d78159705a3a521871076e50",
-    "git_branch": "qa/run-25",
-    "sha_range": "48f557d..4bacd0c",
-    "diff_stat": "66 files changed, 5130 insertions(+), 2354 deletions(-)",
+    "timestamp_utc": "2026-12-14T02:56:26Z",
+    "git_sha": "95c62f373ae129dd780515062ed603fc4ff9ae1c",
+    "git_branch": "qa/run-26",
+    "sha_range": "4bacd0cf310c34d1d78159705a3a521871076e50..95c62f373ae129dd780515062ed603fc4ff9ae1c",
+    "diff_stat": "142 files changed, 11369 insertions(+), 1019 deletions(-)",
     "harness": {
-      "version": "0.96.3",
-      "path": "~/Projects/verdict/.claude/worktrees/qa-run-25/src/verdict_mcp/harness.py",
+      "version": "0.96.4",
+      "path": "~/.claude/verdict-ops/verdict-pinned/src/verdict_mcp/harness.py",
       "prompt_sha256": "002d53d331a1a398f4b35cc9ed4da9f8e3938e54e19b3add5baa9c009e1c3bde"
     },
     "model": "local:chat-120b",
     "engine": "verdict-local",
     "local": {
       "model": "chat-120b",
-      "calls": 67,
-      "tokens": 105734,
-      "input_tokens": 49305,
-      "output_tokens": 56429,
-      "answered": 28,
-      "unanswered": 9,
-      "retries": 39,
+      "calls": 41,
+      "tokens": 65778,
+      "input_tokens": 36704,
+      "output_tokens": 29074,
+      "answered": 33,
+      "unanswered": 0,
+      "retries": 8,
       "errors": 0,
       "num_ctx": 8192,
       "functions_read": 24,
-      "functions_skipped": 382,
-      "seconds": 287.7
+      "functions_skipped": 227,
+      "seconds": 149.1
     },
-    "report": "reports/2026-12-10-local-delta.md",
-    "chain": "f5857b874171b50580a368f14433512878988d0bd3a937fb300e8aa282214c28"
+    "report": "reports/2026-12-14-local-delta.md",
+    "chain": "6bb6498c6be1af441e5730b601e618c4bc2f80922028dcd2f753f2f6d1a75c0a"
   },
   "isolation_check": {
     "result": "pass",
     "method": "measured before the gates: no plaintext .env file at the checkout root. The profile's own isolation steps were not executed: this engine runs the profile's gates and reads code, and writes nothing outside the QA root"
   },
   "gates": {
+    "install": {
+      "command": "uv sync --group dev --inexact",
+      "exit_code": 0,
+      "result": "pass",
+      "duration_s": 4.41,
+      "summary": "+ verdict-qa-mcp==0.96.4 (from file://~/Projects/verdict/.claude/worktrees/qa-run-26)",
+      "counts_unparsed": "no recognised runner summary \u2014 the count-drop gate and the id set-diff cannot fire for this gate"
+    },
     "suite": {
       "command": "uv run --group dev python -m pytest tests/",
       "exit_code": 0,
       "result": "pass",
-      "duration_s": 455.44,
-      "summary": "3869 passed, 23 skipped in 449.65s (0:07:29)",
+      "duration_s": 447.75,
+      "summary": "4313 passed, 33 skipped in 443.05s (0:07:23)",
       "counts": {
-        "passed": 3869,
-        "skipped": 23
+        "passed": 4313,
+        "skipped": 33
       },
       "counts_dialect": "pytest"
     },
@@ -55,7 +63,7 @@
       "command": "python3 eval/fixture_freshness.py",
       "exit_code": 0,
       "result": "pass",
-      "duration_s": 0.1,
+      "duration_s": 0.07,
       "summary": "fixture_freshness: OK \u2014 pricer-delta.diff still describes the fixture pair (78 lines)",
       "counts_unparsed": "no recognised runner summary \u2014 the count-drop gate and the id set-diff cannot fire for this gate"
     }
@@ -84,7 +92,7 @@
       "re_reported": "still_open",
       "hash": "9c1c143f",
       "first_seen": "2026-12-09",
-      "age_days": 1,
+      "age_days": 5,
       "delta": "STILL_OPEN",
       "anchors": [
         {
@@ -140,7 +148,7 @@
       "re_reported": "still_open",
       "hash": "af135905",
       "first_seen": "2026-09-05",
-      "age_days": 96,
+      "age_days": 100,
       "delta": "STILL_OPEN",
       "anchors": [
         {
@@ -515,16 +523,17 @@
   "verdict": "pass with risks",
   "release_blockers": [],
   "not_tested": [
-    "no agent ran: 37 bounded question(s) went to chat-120b \u2014 no exploratory charter, no archaeology, no adversarial reading of the suite",
+    "no agent ran: 33 bounded question(s) went to chat-120b \u2014 no exploratory charter, no archaeology, no adversarial reading of the suite",
     "the commit history: no origin was traced, and no `git log -S` was run",
     "2 of 2 prior open finding(s) were carried unread, and 0 re-filed because the code they cite changed and no model looked at the change",
     "6 file(s) and 24 function(s) were read; nothing else in the repository was",
-    "claims the counterfactual could not reach \u2014 a probe that would not run leaves its finding a hypothesis, and an unproven severity is held at Minor for a reading and at Major for a failing test the model classified",
+    "everything a counterfactual would show: proving disabled: no Python interpreter in the gate (`uv run --group dev python -m pytest tests/`), so every finding from reading is a hypothesis, and a failing test the model classified is held at Major",
     "nothing outside the checkout was read \u2014 no database, no MCP tools, no production numbers \u2014 so a standing blocker that quotes one was NOT re-read",
-    "9 question(s) the model did not answer",
-    "382 candidate function(s) were never asked about: the cap of 24 function(s) was reached",
-    "changed in the range and read by no question here, because none of it is program source: 10 configuration or data file(s), 9 document(s), 1 other file(s)",
-    "9 reading(s) this engine could not prove were listed as leads in the report, not filed \u2014 a lead is a question for a run that can judge it, not a finding"
+    "0 question(s) the model did not answer",
+    "227 candidate function(s) were never asked about: the cap of 24 function(s) was reached",
+    "13 of 25 question(s) about a changed rule's siblings or a changed contract's callers were left at the cap",
+    "changed in the range and read by no question here, because none of it is program source: 12 configuration or data file(s), 29 document(s), 3 other file(s)",
+    "8 reading(s) this engine could not prove were listed as leads in the report, not filed \u2014 a lead is a question for a run that can judge it, not a finding"
   ],
   "verified_intact": [
     "The full suite is green at HEAD: `uv run --group dev python -m pytest tests/` -> 1172 passed in 138.99s (facts.json gates.suite, exit 0). Test count rose 888->1172 (+284; id set-diff +293/-9, the 9 removals are renamed/renumbered parametrizations, not feature loss).",
@@ -535,6 +544,12 @@
   ],
   "next_run_focus": [
     "needs a model run \u2014 diff_over_limit: the range is larger than the caps this engine runs under; part of it was never read",
+    "needs a model run \u2014 unexercised_changed_lines: 273",
+    "lead, unproven: eval/run_eval.py:861 `main` \u2014 `--repeat 0` yields empty runs causing IndexError when accessing runs[0]",
+    "lead, unproven: eval/swebench.py:964 `ledger_line` \u2014 ledger_line replaces home path inside longer names due to missing left-side boundary",
+    "lead, unproven: eval/mutate.py:177 `main` \u2014 Uncaught SystemExit from census aborts CLI output",
+    "lead, unproven: eval/run_mutation.py:155 `main` \u2014 census can raise SystemExit, causing main() to exit abruptly",
+    "lead, unproven: hooks/bash_scope_scripts.py:203 `_awk_tokens` \u2014 _awk_tokens fails to treat newlines as whitespace, breaking token separation",
     "needs a model run \u2014 unexercised_changed_lines: 52",
     "lead, unproven: hooks/bash_scope_formatters.py:110 `_python_module` \u2014 Permissive '-*m' detection misidentifies non -m options as module flag",
     "lead, unproven: hooks/bash_scope_formatters.py:204 `_check_formatter` \u2014 Operand filtering assumes strings, causing AttributeError on Path objects",
@@ -547,28 +562,22 @@
     "lead, unproven: hooks/report_open_findings.py:82 `_has_tests` \u2014 UnicodeDecodeError propagates from pyproject.toml read, breaking cheap test detection",
     "lead, unproven: hooks/report_open_findings.py:296 `_say_json` \u2014 Swallowed stdout reconfigure errors can cause UnicodeEncodeError, breaking UTF\u20118 JSON guarantee",
     "lead, unproven: src/verdict_mcp/finalize_carry.py:95 `_apply_replay` \u2014 Missing early return for absent isolated flag causes non\u2011silence handling",
-    "needs a model run \u2014 unexercised_changed_lines: 2",
-    "lead, unproven: src/verdict_mcp/facts_coverage.py:93 `_render_cmd` \u2014 Fallback command omits interpreter prefix, breaking docstring guarantee",
-    "lead, unproven: src/verdict_mcp/facts_coverage.py:113 `measure_diff_coverage` \u2014 measure_diff_coverage returns full coverage instead of intersecting with diff",
-    "lead, unproven: src/verdict_mcp/facts_coverage.py:145 `measure_coverage` \u2014 Unpacked None meta causes TypeError when _run_coverage returns (None, None)",
-    "lead, unproven: src/verdict_mcp/facts_coverage.py:203 `_coverage_with_gaps` \u2014 Zero 'budget_s' value overridden by default due to use of 'or' operator",
-    "lead, unproven: src/verdict_mcp/facts_coverage.py:207 `census` \u2014 Budget calculation truncates elapsed time, allowing up to 1\u202fs over\u2011allocation of the 9\u2011minute window",
-    "needs a model run \u2014 unexercised_changed_lines: 278"
+    "needs a model run \u2014 unexercised_changed_lines: 2"
   ],
   "flaky_quarantine": [],
   "hygiene": {
     "status": "measured",
     "scope": {
-      "files": 474,
+      "files": 518,
       "capped": false,
       "file_cap": 5000,
       "failed": 0
     },
-    "measured_at_run": 25,
+    "measured_at_run": 26,
     "summary": {
       "open": 2,
       "new": 0,
-      "resolved": 1,
+      "resolved": 0,
       "first_inventory": false,
       "capped": false,
       "by_kind": {
@@ -581,11 +590,6 @@
           "open": 1,
           "new": 0,
           "resolved": 0
-        },
-        "oversized_file": {
-          "open": 0,
-          "new": 0,
-          "resolved": 1
         }
       }
     },
@@ -595,7 +599,7 @@
           "fingerprint": "97ae9dc68fab0b10",
           "kind": "duplicate_function",
           "path": "eval/run_eval.py",
-          "line": 271,
+          "line": 283,
           "excerpt": "def is_gateway \u2014 2 identical copies",
           "first_seen": "2026-10-15",
           "delta": "STILL_OPEN"
@@ -604,7 +608,7 @@
           "fingerprint": "8f450e27b96b2a73",
           "kind": "broad_swallow",
           "path": "src/verdict_mcp/local_model.py",
-          "line": 73,
+          "line": 82,
           "excerpt": "except Exception:       # noqa: BLE001 \u2014 the body is a courtesy, not evidence",
           "first_seen": "2026-11-20",
           "delta": "STILL_OPEN"
@@ -640,17 +644,17 @@
     "status": "measured",
     "findings": {
       "VERDICT-F-89": {
-        "drift": "unchanged",
+        "drift": "moved",
         "refs": [
           {
             "ref": "src/verdict_mcp/runner.py:203",
-            "status": "unchanged",
-            "file_changed": true
+            "status": "moved",
+            "now_line": 205
           },
           {
             "ref": "src/verdict_mcp/runner.py:199",
-            "status": "unchanged",
-            "file_changed": true
+            "status": "moved",
+            "now_line": 201
           }
         ]
       },
@@ -685,6 +689,7 @@
     ],
     "summary": {
       "drifted_findings": [
+        "VERDICT-F-89",
         "VERDICT-F-74"
       ],
       "drifted_accepted": [],
@@ -697,7 +702,7 @@
   },
   "reading_map": {
     "status": "measured",
-    "modules": 163,
+    "modules": 180,
     "functions_never_entered": [
       {
         "path": "src/verdict_mcp/browser.py",
@@ -707,7 +712,7 @@
       {
         "path": "eval/run_eval.py",
         "function": "main",
-        "missed": 65
+        "missed": 66
       },
       {
         "path": "src/verdict_mcp/browser.py",
@@ -718,6 +723,11 @@
         "path": "src/verdict_mcp/browser.py",
         "function": "_Run.links",
         "missed": 57
+      },
+      {
+        "path": "eval/run_eval.py",
+        "function": "run_once",
+        "missed": 49
       },
       {
         "path": "src/verdict_mcp/browser.py",
@@ -738,11 +748,6 @@
         "path": "src/verdict_mcp/browser.py",
         "function": "_Run.social",
         "missed": 44
-      },
-      {
-        "path": "eval/run_eval.py",
-        "function": "run_once",
-        "missed": 43
       },
       {
         "path": "eval/swebench.py",
@@ -870,11 +875,6 @@
         "missed": 16
       },
       {
-        "path": "eval/run_eval.py",
-        "function": "paired_summary",
-        "missed": 15
-      },
-      {
         "path": "src/verdict_mcp/browser.py",
         "function": "_Run._asset",
         "missed": 15
@@ -907,6 +907,11 @@
       {
         "path": "eval/external.py",
         "function": "cmd_batch",
+        "missed": 13
+      },
+      {
+        "path": "src/verdict_mcp/sandbox_base.py",
+        "function": "prepare",
         "missed": 13
       },
       {
@@ -1000,7 +1005,7 @@
         "missed": 8
       }
     ],
-    "overall_percent": 86,
+    "overall_percent": 87,
     "lowest": [
       {
         "path": "eval/backfill/faithful.py",
@@ -1217,10 +1222,10 @@
         "last_cited_run": null
       },
       {
-        "path": "src/verdict_mcp/__init__.py",
-        "percent": 27,
-        "statements": 11,
-        "missed": 8,
+        "path": "src/verdict_mcp/sandbox_base.py",
+        "percent": 24,
+        "statements": 37,
+        "missed": 26,
         "open_findings": 0,
         "last_cited_run": null
       }
@@ -1263,298 +1268,405 @@
         "last_cited_run": 15
       }
     },
-    "duration_s": 624.95,
+    "duration_s": 647.02,
     "suite_exit_code": 0
   },
   "coverage": {
     "status": "measured",
     "tool": "coverage.py dynamic contexts",
     "command": "uv run --group dev python -m coverage run -m pytest tests/ -q -o addopts=",
-    "sha_range": "48f557d..4bacd0c",
+    "sha_range": "4bacd0cf310c34d1d78159705a3a521871076e50..95c62f373ae129dd780515062ed603fc4ff9ae1c",
     "suite_exit_code": 0,
-    "duration_s": 624.95,
-    "changed_files": 46,
-    "changed_lines": 1825,
-    "changed_lines_executed": 1773,
-    "changed_lines_executed_in_subprocess": 675,
+    "duration_s": 647.02,
+    "changed_files": 98,
+    "changed_lines": 4242,
+    "changed_lines_executed": 3969,
+    "changed_lines_executed_in_subprocess": 740,
     "subprocess_coverage": "measured",
     "by_kind": {
       "production": {
-        "changed_lines": 1289,
-        "changed_lines_executed": 1237,
-        "percent": 96
+        "changed_lines": 1971,
+        "changed_lines_executed": 1822,
+        "percent": 92
       },
       "tests": {
-        "changed_lines": 536,
-        "changed_lines_executed": 536,
-        "percent": 100
+        "changed_lines": 2271,
+        "changed_lines_executed": 2147,
+        "percent": 95
       }
     },
-    "percent": 97,
+    "percent": 94,
     "per_file": {
-      "eval/recall/plain_arm.py": {
-        "changed": 5,
+      ".github/directory_branch.py": {
+        "changed": 1,
         "measured": 0,
         "executed": 0,
         "unexercised_ranges": [],
         "tests": [],
         "unexercised_functions": []
       },
-      "hooks/bash_scope_copies.py": {
-        "changed": 90,
-        "measured": 50,
-        "executed": 48,
-        "executed_in_subprocess": 42,
+      "eval/mutate.py": {
+        "changed": 32,
+        "measured": 23,
+        "executed": 20,
         "unexercised_ranges": [
           [
-            42,
-            42
+            30,
+            30
           ],
           [
-            84,
-            84
+            108,
+            108
+          ],
+          [
+            133,
+            133
           ]
         ],
         "tests": [
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+          "test_mutate.test_a_mutant_that_changes_nothing_is_excluded_as_equivalent",
+          "test_mutate.test_a_red_base_leaves_no_scratch_behind",
+          "test_mutate.test_census_separates_killed_equivalent_and_survivors",
+          "test_mutate.test_the_base_must_be_green_before_anything_is_broken",
+          "test_mutate.test_the_oracle_reports_its_own_blind_spots"
         ],
         "unexercised_functions": []
       },
-      "hooks/bash_scope_editors.py": {
-        "changed": 101,
-        "measured": 62,
-        "executed": 56,
-        "executed_in_subprocess": 51,
+      "eval/pin_check.py": {
+        "changed": 70,
+        "measured": 33,
+        "executed": 28,
         "unexercised_ranges": [
           [
-            42,
-            43
+            79,
+            79
           ],
           [
-            48,
-            50
+            93,
+            93
           ],
           [
-            80,
-            80
+            146,
+            146
+          ],
+          [
+            166,
+            166
+          ],
+          [
+            170,
+            170
           ]
         ],
         "tests": [
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+          "test_pin_check.test_a_clean_up_never_reaches_above_the_scratch_copy",
+          "test_pin_check.test_a_filter_given_twice_selects_either",
+          "test_pin_check.test_a_scratch_that_runs_the_original_checkout_is_refused",
+          "test_pin_check.test_a_suite_run_has_a_temp_directory_of_its_own_and_it_goes_with_the_run",
+          "test_pin_check.test_every_catalogue_anchor_matches_exactly_once",
+          "test_pin_check.test_pytest_s_basetemp_stays_in_the_suite_s_own_temp_directory",
+          "test_pin_check.test_the_catalogue_continues_in_numbered_files_read_in_number_order",
+          "test_pin_check.test_the_default_campaign_never_touches_the_tree",
+          "test_pin_check.test_the_in_tree_campaign_swaps_and_restores_the_file_it_mutates",
+          "test_pin_check.test_the_readme_badge_states_the_catalogue_size"
         ],
         "unexercised_functions": []
       },
-      "hooks/bash_scope_formatters.py": {
-        "changed": 208,
-        "measured": 90,
-        "executed": 83,
-        "executed_in_subprocess": 68,
+      "eval/run_eval.py": {
+        "changed": 42,
+        "measured": 16,
+        "executed": 6,
         "unexercised_ranges": [
           [
-            114,
-            114
+            85,
+            85
           ],
           [
-            117,
-            118
+            368,
+            368
           ],
           [
-            130,
-            131
+            376,
+            376
           ],
           [
-            135,
-            135
+            626,
+            626
           ],
           [
-            206,
-            206
+            640,
+            641
+          ],
+          [
+            694,
+            694
+          ],
+          [
+            696,
+            697
+          ],
+          [
+            833,
+            833
           ]
         ],
         "tests": [
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+          "test_run_eval_front_door.test_a_command_at_a_ref_is_read_from_git_not_from_the_tree",
+          "test_run_eval_front_door.test_the_control_arm_is_provisioned_with_the_command_at_its_ref",
+          "test_run_eval_front_door.test_the_front_door_fixture_drives_the_shipped_run_command"
         ],
-        "unexercised_functions": []
+        "unexercised_functions": [
+          "run_once",
+          "main"
+        ]
       },
-      "hooks/bash_scope_git.py": {
-        "changed": 192,
-        "measured": 57,
-        "executed": 57,
-        "executed_in_subprocess": 41,
-        "unexercised_ranges": [],
+      "eval/swebench.py": {
+        "changed": 24,
+        "measured": 14,
+        "executed": 9,
+        "unexercised_ranges": [
+          [
+            955,
+            955
+          ],
+          [
+            963,
+            963
+          ],
+          [
+            1626,
+            1626
+          ],
+          [
+            1635,
+            1635
+          ],
+          [
+            1653,
+            1653
+          ]
+        ],
+        "tests": [
+          "test_swebench_home.test_a_directory_that_only_starts_like_the_home_directory_is_left_alone",
+          "test_swebench_home.test_a_ledger_row_is_written_with_the_home_directory_as_a_tilde",
+          "test_swebench_home.test_rescore_finds_an_archive_the_ledger_wrote_with_a_tilde",
+          "test_swebench_home.test_the_home_directory_alone_is_written_as_a_tilde_too",
+          "test_swebench_plain.test_batch_routes_each_arm_to_its_own_ledger",
+          "test_swebench_plain.test_run_with_arm_plain_appends_to_the_plain_ledger_unless_dry",
+          "test_swebench_plain.test_table_reads_the_ledger_the_arm_names_and_compare_reads_both"
+        ],
+        "unexercised_functions": [
+          "cmd_rescore"
+        ]
+      },
+      "eval/sweep.py": {
+        "changed": 3,
+        "measured": 3,
+        "executed": 0,
+        "unexercised_ranges": [
+          [
+            141,
+            142
+          ],
+          [
+            174,
+            174
+          ]
+        ],
+        "tests": [],
+        "note": "no test executed it, and no subprocess the suite spawned recorded a line of it"
+      },
+      "hooks/bash_scope_gitslots.py": {
+        "changed": 244,
+        "measured": 151,
+        "executed": 139,
+        "executed_in_subprocess": 112,
+        "unexercised_ranges": [
+          [
+            110,
+            111
+          ],
+          [
+            119,
+            120
+          ],
+          [
+            188,
+            188
+          ],
+          [
+            196,
+            197
+          ],
+          [
+            207,
+            207
+          ],
+          [
+            215,
+            215
+          ],
+          [
+            222,
+            222
+          ],
+          [
+            242,
+            242
+          ],
+          [
+            244,
+            244
+          ]
+        ],
         "tests": [
           "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
         ],
         "unexercised_functions": []
       },
       "hooks/bash_scope_lex.py": {
-        "changed": 351,
-        "measured": 197,
-        "executed": 194,
-        "executed_in_subprocess": 80,
-        "unexercised_ranges": [
-          [
-            116,
-            116
-          ],
-          [
-            280,
-            280
-          ],
-          [
-            282,
-            282
-          ]
-        ],
-        "tests": [
-          "test_hooks.test_a_windows_path_survives_masking_and_target_reading",
-          "test_hooks.test_nested_commands_parse_under_windows_tokenization",
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
-        ],
-        "unexercised_functions": []
-      },
-      "hooks/bash_scope_paths.py": {
-        "changed": 159,
-        "measured": 71,
-        "executed": 70,
-        "executed_in_subprocess": 46,
-        "unexercised_ranges": [
-          [
-            106,
-            106
-          ]
-        ],
-        "tests": [
-          "test_hooks.test_nested_commands_parse_under_windows_tokenization",
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
-        ],
-        "unexercised_functions": []
-      },
-      "hooks/bash_scope_pens.py": {
-        "changed": 46,
-        "measured": 22,
-        "executed": 22,
-        "executed_in_subprocess": 16,
+        "changed": 14,
+        "measured": 9,
+        "executed": 9,
+        "executed_in_subprocess": 3,
         "unexercised_ranges": [],
         "tests": [
+          "test_hooks.test_nested_commands_parse_under_windows_tokenization",
           "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
         ],
         "unexercised_functions": []
+      },
+      "hooks/bash_scope_scripts.py": {
+        "changed": 283,
+        "measured": 209,
+        "executed": 187,
+        "executed_in_subprocess": 167,
+        "unexercised_ranges": [
+          [
+            38,
+            39
+          ],
+          [
+            43,
+            43
+          ],
+          [
+            84,
+            84
+          ],
+          [
+            95,
+            97
+          ],
+          [
+            122,
+            123
+          ],
+          [
+            125,
+            125
+          ],
+          [
+            144,
+            144
+          ],
+          [
+            151,
+            151
+          ],
+          [
+            173,
+            174
+          ],
+          [
+            178,
+            179
+          ],
+          [
+            184,
+            184
+          ],
+          [
+            207,
+            209
+          ],
+          [
+            225,
+            225
+          ],
+          [
+            241,
+            241
+          ]
+        ],
+        "tests": [
+          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+        ],
+        "unexercised_functions": [
+          "_to_label_end"
+        ]
       },
       "hooks/bash_scope_tables.py": {
-        "changed": 120,
-        "measured": 15,
-        "executed": 15,
+        "changed": 4,
+        "measured": 0,
+        "executed": 0,
         "unexercised_ranges": [],
-        "tests": [
-          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
-        ],
+        "tests": [],
         "unexercised_functions": []
       },
       "hooks/bash_scope_tar.py": {
-        "changed": 172,
-        "measured": 59,
-        "executed": 59,
-        "executed_in_subprocess": 50,
+        "changed": 19,
+        "measured": 9,
+        "executed": 9,
+        "executed_in_subprocess": 7,
         "unexercised_ranges": [],
+        "tests": [
+          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+        ],
+        "unexercised_functions": []
+      },
+      "hooks/bash_scope_tools.py": {
+        "changed": 132,
+        "measured": 74,
+        "executed": 71,
+        "executed_in_subprocess": 53,
+        "unexercised_ranges": [
+          [
+            117,
+            119
+          ]
+        ],
         "tests": [
           "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
         ],
         "unexercised_functions": []
       },
       "hooks/bash_scope_trail.py": {
-        "changed": 273,
-        "measured": 165,
-        "executed": 154,
-        "executed_in_subprocess": 94,
-        "unexercised_ranges": [
-          [
-            31,
-            31
-          ],
-          [
-            34,
-            34
-          ],
-          [
-            145,
-            145
-          ],
-          [
-            156,
-            156
-          ],
-          [
-            167,
-            167
-          ],
-          [
-            185,
-            185
-          ],
-          [
-            208,
-            208
-          ],
-          [
-            235,
-            235
-          ],
-          [
-            237,
-            237
-          ],
-          [
-            259,
-            260
-          ]
-        ],
+        "changed": 5,
+        "measured": 5,
+        "executed": 5,
+        "executed_in_subprocess": 4,
+        "unexercised_ranges": [],
         "tests": [
-          "test_hooks.test_nested_commands_parse_under_windows_tokenization",
           "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
         ],
         "unexercised_functions": []
       },
       "hooks/bash_scope_writers.py": {
-        "changed": 276,
-        "measured": 154,
-        "executed": 143,
-        "executed_in_subprocess": 114,
-        "unexercised_ranges": [
-          [
-            179,
-            180
-          ],
-          [
-            184,
-            187
-          ],
-          [
-            195,
-            196
-          ],
-          [
-            200,
-            200
-          ],
-          [
-            233,
-            233
-          ],
-          [
-            255,
-            255
-          ]
-        ],
+        "changed": 2,
+        "measured": 2,
+        "executed": 2,
+        "unexercised_ranges": [],
         "tests": [
           "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
         ],
         "unexercised_functions": []
       },
       "hooks/enforce_bash_scope.py": {
-        "changed": 18,
-        "measured": 12,
-        "executed": 12,
+        "changed": 64,
+        "measured": 46,
+        "executed": 46,
+        "executed_in_subprocess": 34,
         "unexercised_ranges": [],
         "tests": [
           "test_hooks.test_nested_commands_parse_under_windows_tokenization",
@@ -1562,88 +1674,8 @@
         ],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/anchors.py": {
-        "changed": 34,
-        "measured": 13,
-        "executed": 13,
-        "executed_in_subprocess": 3,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_anchors.test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
-          "test_anchors.test_the_ids_still_open_can_carry_are_named_when_facts_end",
-          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
-          "test_escalate.test_a_capped_normal_run_is_told_its_cap_and_an_uncapped_one_nothing",
-          "test_escalate.test_a_lite_run_is_a_capped_normal_run_told_its_budget_and_billed",
-          "test_escalate.test_a_run_stopped_at_its_dollar_cap_is_not_retried",
-          "test_escalate.test_a_session_ending_without_state_is_still_retried_once",
-          "test_escalate.test_an_escalation_run_hands_the_tester_the_packet_and_a_cap",
-          "test_escalate.test_an_operator_names_the_tool_calls_the_packet_asks_for",
-          "test_escalate.test_an_operators_cap_after_the_double_dash_is_the_one_the_packet_names"
-        ],
-        "unexercised_functions": []
-      },
-      "src/verdict_mcp/facts_suite.py": {
-        "changed": 30,
-        "measured": 17,
-        "executed": 17,
-        "executed_in_subprocess": 2,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_anchors.test_a_baseline_measures_no_drift_and_finalize_says_when_it_could_not_anchor",
-          "test_anchors.test_a_previous_state_without_anchors_reads_unavailable_not_unchanged",
-          "test_anchors.test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing",
-          "test_anchors.test_anchors_are_carried_while_the_evidence_is_the_text_they_were_taken_from",
-          "test_anchors.test_drift_travels_into_the_state_and_the_report",
-          "test_anchors.test_facts_name_the_next_finding_id",
-          "test_anchors.test_finalize_anchors_every_cited_line",
-          "test_anchors.test_fixed_at_is_the_date_of_the_measured_fix_never_of_a_claim",
-          "test_anchors.test_introduced_at_is_the_date_of_the_commit_the_origin_names",
-          "test_anchors.test_last_verified_at_is_stamped_only_by_a_measurement"
-        ],
-        "unexercised_functions": []
-      },
-      "src/verdict_mcp/finalize_policy.py": {
-        "changed": 17,
-        "measured": 10,
-        "executed": 10,
-        "executed_in_subprocess": 1,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_gate_policy.test_a_disputed_finding_that_is_not_alone_caps_but_does_not_lower",
-          "test_gate_policy.test_a_fix_that_fails_green_tests_is_a_contract_dispute_not_a_blocker",
-          "test_gate_policy.test_a_proven_defect_on_a_line_the_change_made_blocks",
-          "test_gate_policy.test_a_rule_keeps_the_judgments_own_word_beside_the_verdict_it_overruled",
-          "test_gate_policy.test_a_tester_that_answered_on_two_models_is_blocked",
-          "test_gate_policy.test_finalize_blocks_a_run_whose_tester_switched_models",
-          "test_gate_policy.test_finalize_blocks_only_a_proven_defect_on_a_changed_line",
-          "test_gate_policy.test_inside_a_money_gates_own_change_the_money_rule_keeps_precedence",
-          "test_gate_policy.test_the_one_model_rule_comes_first",
-          "test_gate_policy.test_the_report_quotes_the_judgment_not_the_cap"
-        ],
-        "unexercised_functions": []
-      },
-      "src/verdict_mcp/gate_failures.py": {
-        "changed": 99,
-        "measured": 61,
-        "executed": 61,
-        "executed_in_subprocess": 24,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
-          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
-          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
-          "test_gate_failures.test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
-          "test_gate_failures.test_go_failures_are_read_and_an_unknown_runner_gives_nothing",
-          "test_gate_failures.test_the_report_and_the_sentence_name_the_error",
-          "test_gate_failures.test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned",
-          "test_harness.test_a_gate_that_cannot_start_is_unavailable_not_a_failing_test",
-          "test_harness.test_collect_runs_gates_and_parses_counts",
-          "test_harness.test_report_is_rendered_from_state_and_cannot_contradict_it"
-        ],
-        "unexercised_functions": []
-      },
-      "src/verdict_mcp/gates_run.py": {
-        "changed": 5,
+      "hooks/enforce_write_scope.py": {
+        "changed": 2,
         "measured": 2,
         "executed": 2,
         "executed_in_subprocess": 2,
@@ -1651,11 +1683,167 @@
         "tests": [],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/harness.py": {
-        "changed": 9,
-        "measured": 7,
-        "executed": 7,
+      "hooks/qa_paths.py": {
+        "changed": 36,
+        "measured": 18,
+        "executed": 18,
+        "executed_in_subprocess": 15,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_hooks.test_nested_shell_parses_a_quote_wrapped_command"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/facts_suite.py": {
+        "changed": 61,
+        "measured": 19,
+        "executed": 19,
+        "executed_in_subprocess": 5,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_checker_counts.test_a_checker_alone_measures_no_test",
+          "test_checker_counts.test_a_checkers_errors_are_read_as_a_checkers",
+          "test_checker_counts.test_a_checkers_errors_never_add_to_the_tests",
+          "test_checker_counts.test_a_night_with_a_type_gate_counts_only_its_tests",
+          "test_checker_counts.test_a_test_runners_summary_is_still_pytests",
+          "test_checker_counts.test_the_last_summary_is_the_runs_not_one_a_failing_test_printed",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/facts_verify.py": {
+        "changed": 32,
+        "measured": 16,
+        "executed": 16,
         "executed_in_subprocess": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_gitenv.test_the_scratch_checkout_is_a_worktree_of_the_repository_asked",
+          "test_verification.test_a_clean_verification_writes_no_notes_and_leaves_no_scratch",
+          "test_verification.test_a_conftest_the_commit_did_not_touch_is_not_reported_as_copied",
+          "test_verification.test_a_failing_test_refuses_only_a_resolution",
+          "test_verification.test_a_fix_is_verified_when_the_cited_test_fails_before_and_passes_after",
+          "test_verification.test_a_missing_previous_commit_still_measures_head",
+          "test_verification.test_a_prose_pick_that_arrives_by_hand_still_confirms_nothing",
+          "test_verification.test_a_regression_test_appended_to_an_existing_file_verifies",
+          "test_verification.test_a_regression_test_that_lands_with_its_fixture_verifies",
+          "test_verification.test_a_resolution_is_refused_while_the_cited_test_still_fails"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/finalize_if_green.py": {
+        "changed": 43,
+        "measured": 19,
+        "executed": 19,
+        "executed_in_subprocess": 3,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_finalize_says_what_an_escalation_tester_was_handed_and_bills_it",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_a_gate_that_never_started_after_a_dispute_names_both",
+          "test_fail_policy.test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+          "test_fail_policy.test_a_red_nights_fail_still_lifts_when_the_money_rule_has_nothing_to_say",
+          "test_fail_policy.test_a_red_suites_fail_is_never_lowered_by_a_contract_dispute",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/finalize_policy.py": {
+        "changed": 36,
+        "measured": 16,
+        "executed": 16,
+        "executed_in_subprocess": 5,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_finalize_says_what_an_escalation_tester_was_handed_and_bills_it",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_a_gate_that_never_started_after_a_dispute_names_both",
+          "test_fail_policy.test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+          "test_fail_policy.test_a_red_nights_fail_still_lifts_when_the_money_rule_has_nothing_to_say",
+          "test_fail_policy.test_a_red_suites_fail_is_never_lowered_by_a_contract_dispute",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/finalize_unstarted.py": {
+        "changed": 55,
+        "measured": 17,
+        "executed": 17,
+        "executed_in_subprocess": 5,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_finalize_says_what_an_escalation_tester_was_handed_and_bills_it",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_a_gate_that_never_started_after_a_dispute_names_both",
+          "test_fail_policy.test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+          "test_fail_policy.test_a_red_nights_fail_still_lifts_when_the_money_rule_has_nothing_to_say",
+          "test_fail_policy.test_a_red_suites_fail_is_never_lowered_by_a_contract_dispute",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/gate_failures.py": {
+        "changed": 35,
+        "measured": 23,
+        "executed": 22,
+        "executed_in_subprocess": 8,
+        "unexercised_ranges": [
+          [
+            89,
+            89
+          ]
+        ],
+        "tests": [
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect",
+          "test_gate_failures.test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
+          "test_gate_failures.test_go_failures_are_read_and_an_unknown_runner_gives_nothing",
+          "test_gate_failures.test_the_report_and_the_sentence_name_the_error",
+          "test_gate_failures.test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned",
+          "test_gate_failures.test_unittest_names_its_failing_tests_and_its_last_line_names_none",
+          "test_harness.test_a_gate_that_cannot_start_is_unavailable_not_a_failing_test",
+          "test_harness.test_collect_runs_gates_and_parses_counts",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/gates_run.py": {
+        "changed": 6,
+        "measured": 3,
+        "executed": 3,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_checker_counts.test_a_night_with_a_type_gate_counts_only_its_tests",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect",
+          "test_gate_failures.test_a_green_gate_carries_no_failures",
+          "test_gate_failures.test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
+          "test_harness.test_a_gate_that_cannot_start_is_unavailable_not_a_failing_test",
+          "test_harness.test_a_runner_reported_total_beats_our_arithmetic",
+          "test_harness.test_an_unreadable_summary_says_so_instead_of_reporting_nothing"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/harness.py": {
+        "changed": 11,
+        "measured": 5,
+        "executed": 5,
+        "executed_in_subprocess": 1,
         "unexercised_ranges": [],
         "tests": [
           "test_anchors.test_a_baseline_measures_no_drift_and_finalize_says_when_it_could_not_anchor",
@@ -1671,49 +1859,18 @@
         ],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/local_findings.py": {
-        "changed": 1,
-        "measured": 1,
-        "executed": 1,
+      "src/verdict_mcp/languages.py": {
+        "changed": 2,
+        "measured": 0,
+        "executed": 0,
         "unexercised_ranges": [],
-        "tests": [
-          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
-          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
-          "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
-          "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
-          "test_local_delta.test_an_unproven_reading_never_reopens_a_resolved_finding",
-          "test_local_delta.test_in_a_delta_an_unproven_reading_is_a_lead_not_a_finding",
-          "test_local_delta.test_two_findings_with_one_identity_in_one_run_are_one_finding",
-          "test_local_languages.test_a_go_range_becomes_a_lead_held_below_pass",
-          "test_small_probes.test_a_gate_with_no_python_disables_proving_and_says_so",
-          "test_small_probes.test_probes_off_means_no_counterfactual_is_ever_called"
-        ],
+        "tests": [],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/local_oracle.py": {
-        "changed": 309,
-        "measured": 161,
-        "executed": 161,
-        "executed_in_subprocess": 29,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_local_delta.test_a_counterfactual_proves_a_packaged_file_through_the_projects_root",
-          "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
-          "test_local_oracle.test_a_readme_sentence_is_found_whatever_its_wrapping_and_emphasis",
-          "test_local_oracle.test_a_readme_sentence_the_readme_does_not_hold_is_not_a_rule_and_the_reason_says_so",
-          "test_local_oracle.test_a_readme_that_cannot_be_read_is_passed_over_for_the_next_one_up",
-          "test_local_oracle.test_a_rule_in_an_f_string_is_the_files_words_too",
-          "test_local_oracle.test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks",
-          "test_local_oracle.test_a_rule_the_file_does_not_hold_is_refused_before_any_judge_is_asked",
-          "test_local_oracle.test_a_rule_the_readme_states_proves_what_the_file_only_points_at",
-          "test_local_oracle.test_a_source_that_is_not_a_function_shows_its_first_line_and_has_no_docstring"
-        ],
-        "unexercised_functions": []
-      },
-      "src/verdict_mcp/local_owner_summary.py": {
-        "changed": 30,
-        "measured": 13,
-        "executed": 13,
+      "src/verdict_mcp/local_budget.py": {
+        "changed": 27,
+        "measured": 14,
+        "executed": 14,
         "executed_in_subprocess": 4,
         "unexercised_ranges": [],
         "tests": [
@@ -1723,62 +1880,405 @@
           "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
           "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
           "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
           "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_candidates.py": {
+        "changed": 28,
+        "measured": 7,
+        "executed": 7,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_a_mixed_diff_ranks_by_lines_added_not_by_language",
+          "test_local_braces.test_a_python_only_diff_is_ranked_exactly_as_before",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
           "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried",
           "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
           "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent"
         ],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/local_probes.py": {
-        "changed": 33,
-        "measured": 10,
-        "executed": 9,
-        "executed_in_subprocess": 1,
+      "src/verdict_mcp/local_contract.py": {
+        "changed": 199,
+        "measured": 119,
+        "executed": 117,
+        "executed_in_subprocess": 18,
         "unexercised_ranges": [
           [
-            31,
-            31
+            51,
+            51
+          ],
+          [
+            54,
+            54
           ]
         ],
         "tests": [
-          "test_local_delta.test_a_counterfactual_proves_a_packaged_file_through_the_projects_root",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried",
+          "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent",
+          "test_local_delta.test_a_failing_test_this_engine_filed_is_not_classified_again",
           "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_file_states",
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states",
-          "test_small.test_a_counterfactual_that_changes_nothing_disproves_it",
-          "test_small.test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven",
-          "test_small_probes.test_both_probes_run_in_the_scratch_copy_and_the_checkout_is_untouched",
-          "test_small_probes.test_every_outcome_carries_the_expression_the_scratch_and_the_status",
-          "test_small_probes.test_the_finding_evidence_names_the_scratch_and_a_failed_probe",
-          "test_small_probes.test_the_run_writes_the_probe_ledger_into_facts"
+          "test_local_delta.test_a_run_that_got_no_answers_writes_no_state",
+          "test_local_delta.test_a_state_on_disk_is_carried_even_when_the_delta_flag_was_forgotten",
+          "test_local_delta.test_an_unproven_reading_never_reopens_a_resolved_finding",
+          "test_local_delta.test_facts_for_another_commit_are_measured_again"
         ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_dedupe.py": {
+        "changed": 71,
+        "measured": 35,
+        "executed": 35,
+        "executed_in_subprocess": 11,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
+          "test_local_dedupe.test_a_fold_keeps_the_second_title_and_adds_no_line_twice",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_the_cited_site_is_the_first_path_and_line_of_the_evidence",
+          "test_local_dedupe.test_the_same_line_and_kind_is_the_same_defect_and_nothing_else_is",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_findings.py": {
+        "changed": 62,
+        "measured": 23,
+        "executed": 21,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [
+          [
+            25,
+            25
+          ],
+          [
+            245,
+            245
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_lessons.py": {
+        "changed": 197,
+        "measured": 116,
+        "executed": 115,
+        "executed_in_subprocess": 37,
+        "unexercised_ranges": [
+          [
+            83,
+            83
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_a_csharp_question_names_its_language_lines_and_the_type_around_it",
+          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_model.py": {
+        "changed": 19,
+        "measured": 8,
+        "executed": 8,
+        "executed_in_subprocess": 1,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_a_csharp_question_names_its_language_lines_and_the_type_around_it",
+          "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_probes.py": {
+        "changed": 7,
+        "measured": 2,
+        "executed": 1,
+        "executed_in_subprocess": 1,
+        "unexercised_ranges": [
+          [
+            32,
+            32
+          ]
+        ],
+        "tests": [],
         "unexercised_functions": []
       },
       "src/verdict_mcp/local_questions.py": {
-        "changed": 27,
-        "measured": 3,
-        "executed": 3,
-        "unexercised_ranges": [],
+        "changed": 18,
+        "measured": 8,
+        "executed": 7,
+        "executed_in_subprocess": 3,
+        "unexercised_ranges": [
+          [
+            16,
+            16
+          ]
+        ],
         "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
           "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_a_csharp_question_names_its_language_lines_and_the_type_around_it",
           "test_local_braces.test_no_counterfactual_is_tried_on_csharp_and_the_reason_is_kept",
-          "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
-          "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
-          "test_local_delta.test_an_unproven_reading_never_reopens_a_resolved_finding",
-          "test_local_delta.test_in_a_delta_an_unproven_reading_is_a_lead_not_a_finding",
-          "test_local_delta.test_two_findings_with_one_identity_in_one_run_are_one_finding",
-          "test_local_languages.test_a_go_range_becomes_a_lead_held_below_pass",
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_file_states",
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states"
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record"
         ],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/local_verdict.py": {
-        "changed": 30,
-        "measured": 10,
-        "executed": 10,
+      "src/verdict_mcp/local_related.py": {
+        "changed": 391,
+        "measured": 260,
+        "executed": 253,
+        "executed_in_subprocess": 75,
+        "unexercised_ranges": [
+          [
+            27,
+            30
+          ],
+          [
+            140,
+            140
+          ],
+          [
+            236,
+            237
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_related_ask.py": {
+        "changed": 267,
+        "measured": 117,
+        "executed": 101,
+        "executed_in_subprocess": 29,
+        "unexercised_ranges": [
+          [
+            19,
+            22
+          ],
+          [
+            104,
+            104
+          ],
+          [
+            117,
+            117
+          ],
+          [
+            145,
+            146
+          ],
+          [
+            160,
+            160
+          ],
+          [
+            183,
+            183
+          ],
+          [
+            217,
+            217
+          ],
+          [
+            234,
+            236
+          ],
+          [
+            238,
+            238
+          ],
+          [
+            254,
+            254
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_related_sources.py": {
+        "changed": 60,
+        "measured": 35,
+        "executed": 33,
+        "executed_in_subprocess": 13,
+        "unexercised_ranges": [
+          [
+            15,
+            16
+          ]
+        ],
+        "tests": [
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried",
+          "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
+          "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent",
+          "test_local_delta.test_a_failing_test_this_engine_filed_is_not_classified_again",
+          "test_local_delta.test_a_night_on_reused_facts_names_its_judge",
+          "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
+          "test_local_delta.test_a_run_that_got_no_answers_writes_no_state"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_seeded.py": {
+        "changed": 173,
+        "measured": 106,
+        "executed": 100,
+        "executed_in_subprocess": 23,
+        "unexercised_ranges": [
+          [
+            55,
+            55
+          ],
+          [
+            96,
+            96
+          ],
+          [
+            108,
+            109
+          ],
+          [
+            133,
+            134
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_skip_close.py": {
+        "changed": 8,
+        "measured": 6,
+        "executed": 5,
         "executed_in_subprocess": 2,
+        "unexercised_ranges": [
+          [
+            41,
+            41
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_suite.py": {
+        "changed": 35,
+        "measured": 14,
+        "executed": 13,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [
+          [
+            21,
+            21
+          ]
+        ],
+        "tests": [
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_escalate.test_the_local_tier_writes_its_leads_as_data",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/local_summary.py": {
+        "changed": 3,
+        "measured": 1,
+        "executed": 1,
         "unexercised_ranges": [],
         "tests": [
           "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
@@ -1788,34 +2288,164 @@
           "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
           "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
           "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
-          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried",
-          "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
-          "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent"
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
         ],
         "unexercised_functions": []
       },
-      "src/verdict_mcp/report_render.py": {
-        "changed": 10,
-        "measured": 8,
-        "executed": 8,
-        "executed_in_subprocess": 2,
+      "src/verdict_mcp/local_verdict.py": {
+        "changed": 23,
+        "measured": 13,
+        "executed": 13,
+        "executed_in_subprocess": 9,
         "unexercised_ranges": [],
         "tests": [
-          "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
           "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
+          "test_checker_counts.test_a_checker_alone_measures_no_test",
           "test_escalate.test_the_local_tier_writes_its_leads_as_data",
-          "test_gate_failures.test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
-          "test_gate_policy.test_a_fix_that_fails_green_tests_is_a_contract_dispute_not_a_blocker",
-          "test_gate_policy.test_finalize_blocks_a_run_whose_tester_switched_models",
-          "test_gate_policy.test_finalize_blocks_only_a_proven_defect_on_a_changed_line",
-          "test_gate_policy.test_inside_a_money_gates_own_change_the_money_rule_keeps_precedence",
-          "test_gate_policy.test_the_report_quotes_the_judgment_not_the_cap",
-          "test_harness.test_report_is_rendered_from_state_and_cannot_contradict_it"
+          "test_fail_policy.test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_lifecycle.test_the_local_tier_finalizes_a_night_the_scan_files_a_critical_on",
+          "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
+          "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
+          "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/profile.py": {
+        "changed": 3,
+        "measured": 2,
+        "executed": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect",
+          "test_profile.test_a_command_that_only_starts_and_ends_with_a_quote_keeps_both",
+          "test_profile.test_surrounding_quotes_come_off_but_inner_ones_stay",
+          "test_unstarted_gate.test_finalize_records_the_block_and_the_report_says_why"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/readings.py": {
+        "changed": 57,
+        "measured": 24,
+        "executed": 24,
+        "executed_in_subprocess": 10,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_accept.test_the_report_lists_accepted_risks_apart",
+          "test_anchors.test_drift_travels_into_the_state_and_the_report",
+          "test_anchors.test_last_verified_at_is_stamped_only_by_a_measurement",
+          "test_anchors.test_the_report_dates_the_measurement_and_its_result",
+          "test_anchors.test_the_report_prints_both_clocks_and_the_ledger_keeps_them",
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_branch_coverage.test_a_changed_if_whose_false_side_no_test_takes_is_counted",
+          "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
+          "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/replay.py": {
+        "changed": 3,
+        "measured": 0,
+        "executed": 0,
+        "unexercised_ranges": [],
+        "tests": [],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/report_render.py": {
+        "changed": 8,
+        "measured": 7,
+        "executed": 7,
+        "executed_in_subprocess": 4,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_accept.test_the_report_lists_accepted_risks_apart",
+          "test_anchors.test_drift_travels_into_the_state_and_the_report",
+          "test_anchors.test_last_verified_at_is_stamped_only_by_a_measurement",
+          "test_anchors.test_the_report_dates_the_measurement_and_its_result",
+          "test_anchors.test_the_report_prints_both_clocks_and_the_ledger_keeps_them",
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_branch_coverage.test_a_changed_if_whose_false_side_no_test_takes_is_counted",
+          "test_branch_coverage.test_arcs_from_unchanged_lines_are_not_the_change_s",
+          "test_branch_coverage.test_branch_coverage_says_nothing_it_did_not_measure_and_names_only_files_with_untaken_arcs"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/report_rule.py": {
+        "changed": 47,
+        "measured": 26,
+        "executed": 25,
+        "executed_in_subprocess": 4,
+        "unexercised_ranges": [
+          [
+            22,
+            22
+          ]
+        ],
+        "tests": [
+          "test_accept.test_the_report_lists_accepted_risks_apart",
+          "test_anchors.test_drift_travels_into_the_state_and_the_report",
+          "test_anchors.test_last_verified_at_is_stamped_only_by_a_measurement",
+          "test_anchors.test_the_report_dates_the_measurement_and_its_result",
+          "test_anchors.test_the_report_prints_both_clocks_and_the_ledger_keeps_them",
+          "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
+          "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+          "test_branch_coverage.test_a_changed_if_whose_false_side_no_test_takes_is_counted",
+          "test_branch_coverage.test_arcs_from_unchanged_lines_are_not_the_change_s",
+          "test_branch_coverage.test_branch_coverage_says_nothing_it_did_not_measure_and_names_only_files_with_untaken_arcs"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/repro_shape.py": {
+        "changed": 38,
+        "measured": 28,
+        "executed": 26,
+        "unexercised_ranges": [
+          [
+            123,
+            124
+          ]
+        ],
+        "tests": [
+          "test_backfill.test_a_draft_that_crashes_on_a_wrong_argument_gets_one_repair",
+          "test_backfill.test_a_draft_that_dies_on_an_import_gets_one_repair",
+          "test_backfill.test_a_draft_that_never_touches_the_cited_code_is_refused_and_redrafted",
+          "test_backfill.test_a_draft_that_reproduces_nowhere_is_discarded",
+          "test_backfill.test_a_finding_gets_another_draft_told_why_the_last_one_failed",
+          "test_backfill.test_a_finding_left_without_a_repro_keeps_what_the_last_draft_ran_into",
+          "test_backfill.test_a_model_written_repro_never_runs_without_the_sandbox",
+          "test_backfill.test_a_model_written_repro_sees_none_of_the_callers_secrets",
+          "test_backfill.test_a_model_written_repro_that_cannot_start_could_not_run",
+          "test_backfill.test_a_repro_that_never_runs_the_cited_function_is_refused"
         ],
         "unexercised_functions": []
       },
       "src/verdict_mcp/runner.py": {
-        "changed": 6,
+        "changed": 5,
+        "measured": 4,
+        "executed": 4,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_escalate.test_a_capped_normal_run_is_told_its_cap_and_an_uncapped_one_nothing",
+          "test_escalate.test_a_lite_run_is_a_capped_normal_run_told_its_budget_and_billed",
+          "test_escalate.test_a_run_stopped_at_its_dollar_cap_is_not_retried",
+          "test_escalate.test_a_session_ending_without_state_is_still_retried_once",
+          "test_escalate.test_an_escalation_run_hands_the_tester_the_packet_and_a_cap",
+          "test_escalate.test_an_operator_names_the_tool_calls_the_packet_asks_for",
+          "test_escalate.test_an_operators_cap_after_the_double_dash_is_the_one_the_packet_names",
+          "test_escalate.test_calls_and_an_operators_cap_shape_the_budget_line",
+          "test_escalate.test_the_default_prompt_stays_one_line_with_its_budget",
+          "test_escalate.test_the_packet_asks_for_35_calls_unless_told_otherwise_and_the_number_must_be_positive"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/runner_provision.py": {
+        "changed": 11,
         "measured": 2,
         "executed": 2,
         "unexercised_ranges": [],
@@ -1833,41 +2463,109 @@
         ],
         "unexercised_functions": []
       },
+      "src/verdict_mcp/runner_recheck.py": {
+        "changed": 6,
+        "measured": 4,
+        "executed": 4,
+        "executed_in_subprocess": 2,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_runner_recheck.test_a_gate_the_profile_no_longer_names_is_said_and_is_no_change"
+        ],
+        "unexercised_functions": []
+      },
+      "src/verdict_mcp/runner_sweep.py": {
+        "changed": 8,
+        "measured": 8,
+        "executed": 8,
+        "executed_in_subprocess": 7,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_checker_counts.test_a_checker_alone_measures_no_test",
+          "test_hygiene_lifecycle.test_a_file_only_hygiene_cites_does_not_block_the_free_sweep",
+          "test_sweep.test_a_gate_that_did_not_pass_and_passes_now_blocks_the_sweep",
+          "test_sweep.test_every_blocker_is_a_measurement"
+        ],
+        "unexercised_functions": []
+      },
       "src/verdict_mcp/sandbox.py": {
-        "changed": 26,
-        "measured": 11,
-        "executed": 2,
+        "changed": 27,
+        "measured": 14,
+        "executed": 11,
         "unexercised_ranges": [
           [
-            402,
-            408
+            439,
+            440
           ],
           [
-            411,
-            411
+            463,
+            463
+          ]
+        ],
+        "tests": [
+          "test_backfill.test_a_draft_that_crashes_on_a_wrong_argument_gets_one_repair",
+          "test_backfill.test_a_draft_that_dies_on_an_import_gets_one_repair",
+          "test_backfill.test_a_draft_that_never_touches_the_cited_code_is_refused_and_redrafted",
+          "test_backfill.test_a_draft_that_reproduces_nowhere_is_discarded",
+          "test_backfill.test_a_finding_gets_another_draft_told_why_the_last_one_failed",
+          "test_backfill.test_a_finding_left_without_a_repro_keeps_what_the_last_draft_ran_into",
+          "test_backfill.test_a_model_written_repro_never_runs_without_the_sandbox",
+          "test_backfill.test_a_model_written_repro_sees_none_of_the_callers_secrets",
+          "test_backfill.test_a_model_written_repro_that_cannot_start_could_not_run",
+          "test_backfill.test_a_repro_that_never_runs_the_cited_function_is_refused"
+        ],
+        "unexercised_functions": [
+          "_cut_off"
+        ]
+      },
+      "src/verdict_mcp/sandbox_base.py": {
+        "changed": 108,
+        "measured": 37,
+        "executed": 11,
+        "unexercised_ranges": [
+          [
+            72,
+            84
           ],
           [
-            416,
-            416
+            89,
+            94
+          ],
+          [
+            102,
+            108
           ]
         ],
         "tests": [
           "test_gate.test_drift_note_says_only_what_is_actionable"
         ],
         "unexercised_functions": [
-          "_raise_open_files",
-          "_limit"
+          "prepare",
+          "give_up_port",
+          "drop_bootstrap"
         ]
       },
       "src/verdict_mcp/small.py": {
-        "changed": 20,
-        "measured": 6,
-        "executed": 5,
-        "executed_in_subprocess": 1,
+        "changed": 92,
+        "measured": 55,
+        "executed": 44,
+        "executed_in_subprocess": 9,
         "unexercised_ranges": [
           [
-            110,
-            110
+            102,
+            102
+          ],
+          [
+            113,
+            113
+          ],
+          [
+            127,
+            132
+          ],
+          [
+            219,
+            221
           ]
         ],
         "tests": [
@@ -1878,230 +2576,777 @@
           "test_hygiene_state.test_a_local_night_names_no_hygiene_id_and_says_the_verdict_written",
           "test_local_braces.test_a_csharp_change_in_a_delta_becomes_a_lead_with_its_reason",
           "test_local_braces.test_the_run_reads_csharp_through_the_command_line_seam",
-          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried",
-          "test_local_delta.test_a_claim_about_an_open_findings_function_is_not_filed_twice",
-          "test_local_delta.test_a_drifted_finding_is_refiled_and_never_left_silent"
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding",
+          "test_local_delta.test_a_carried_blocked_verdict_says_why_it_was_carried"
         ],
         "unexercised_functions": []
       },
-      "tests/test_anchors.py": {
-        "changed": 43,
-        "measured": 24,
-        "executed": 24,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_anchors.test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
-          "test_anchors.test_the_ids_still_open_can_carry_are_named_when_facts_end"
+      "src/verdict_mcp/standing_lift.py": {
+        "changed": 145,
+        "measured": 79,
+        "executed": 77,
+        "executed_in_subprocess": 23,
+        "unexercised_ranges": [
+          [
+            104,
+            105
+          ]
         ],
-        "unexercised_functions": []
-      },
-      "tests/test_gate_failures.py": {
-        "changed": 126,
-        "measured": 69,
-        "executed": 69,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_gate_failures.test_a_green_gate_carries_no_failures",
-          "test_gate_failures.test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
-          "test_gate_failures.test_go_failures_are_read_and_an_unknown_runner_gives_nothing",
-          "test_gate_failures.test_the_report_and_the_sentence_name_the_error",
-          "test_gate_failures.test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_gate_outcome.py": {
-        "changed": 16,
-        "measured": 7,
-        "executed": 7,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_gate_outcome.test_a_count_that_is_not_a_number_is_left_out_and_the_others_still_compared",
-          "test_gate_outcome.test_a_fresh_entry_that_is_not_a_gate_is_passed_over_and_the_rest_still_compared"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_gate_policy.py": {
-        "changed": 45,
-        "measured": 27,
-        "executed": 27,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_gate_policy.test_a_rule_keeps_the_judgments_own_word_beside_the_verdict_it_overruled",
-          "test_gate_policy.test_the_report_quotes_the_judgment_not_the_cap"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_hooks.py": {
-        "changed": 7,
-        "measured": 6,
-        "executed": 6,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_hooks.test_a_windows_path_survives_masking_and_target_reading"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_hooks_pens.py": {
-        "changed": 3,
-        "measured": 2,
-        "executed": 2,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_hooks_pens.test_a_parser_failure_while_armed_is_a_refusal"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_local_delta.py": {
-        "changed": 79,
-        "measured": 49,
-        "executed": 49,
-        "unexercised_ranges": [],
         "tests": [
           "test_local_delta.test_a_fail_judgment_gave_is_not_lifted_by_green_gates",
-          "test_local_delta.test_a_fail_that_red_gates_alone_made_lifts_when_they_pass_again",
-          "test_local_delta.test_a_resolved_finding_that_comes_back_is_regressed_not_new",
-          "test_local_delta.test_only_a_fail_that_red_gates_alone_made_stands_at_its_green_verdict"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_local_oracle.py": {
-        "changed": 264,
-        "measured": 127,
-        "executed": 127,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_local_oracle.test_a_readme_sentence_is_found_whatever_its_wrapping_and_emphasis",
-          "test_local_oracle.test_a_readme_sentence_the_readme_does_not_hold_is_not_a_rule_and_the_reason_says_so",
-          "test_local_oracle.test_a_readme_that_cannot_be_read_is_passed_over_for_the_next_one_up",
-          "test_local_oracle.test_a_rule_in_an_f_string_is_the_files_words_too",
-          "test_local_oracle.test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks",
-          "test_local_oracle.test_a_rule_the_file_does_not_hold_is_refused_before_any_judge_is_asked",
-          "test_local_oracle.test_a_rule_the_readme_states_proves_what_the_file_only_points_at",
-          "test_local_oracle.test_a_source_that_is_not_a_function_shows_its_first_line_and_has_no_docstring",
-          "test_local_oracle.test_a_string_the_parser_cannot_evaluate_still_states_its_words",
-          "test_local_oracle.test_anything_but_the_files_own_words_is_not_a_rule"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_local_owner_summary.py": {
-        "changed": 41,
-        "measured": 20,
-        "executed": 20,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_local_owner_summary.test_a_long_error_is_cut_for_the_sentence_and_says_so",
-          "test_local_owner_summary.test_a_red_gate_says_its_own_counts_its_errors_and_why",
-          "test_local_owner_summary.test_one_error_is_singular",
-          "test_local_owner_summary.test_red_checks_come_first"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_plain_arm.py": {
-        "changed": 17,
-        "measured": 9,
-        "executed": 9,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_plain_arm.test_a_session_that_read_verdicts_records_is_flagged",
-          "test_plain_arm.test_every_hook_module_is_a_forbidden_marker"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_runner_bill.py": {
-        "changed": 29,
-        "measured": 20,
-        "executed": 20,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_runner_bill.test_a_line_that_is_not_json_is_passed_over_and_written_back_as_it_was",
-          "test_runner_bill.test_a_root_with_no_usage_file_has_no_row_to_fill_and_none_is_made"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_runner_recheck.py": {
-        "changed": 95,
-        "measured": 49,
-        "executed": 49,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_runner_recheck.test_a_crashed_harness_says_its_last_line_and_a_killed_one_its_exit",
           "test_runner_recheck.test_a_gate_the_profile_no_longer_names_is_said_and_is_no_change",
-          "test_runner_recheck.test_a_harness_that_prints_no_readable_result_is_no_recheck",
-          "test_runner_recheck.test_a_profile_the_harness_refuses_is_no_recheck_and_the_reason_is_its_own",
-          "test_runner_recheck.test_a_record_that_cannot_be_read_is_no_recheck"
+          "test_standing_lift.test_a_fail_the_history_does_not_show_was_made_by_red_gates_stays",
+          "test_standing_lift.test_a_money_defect_from_before_them_or_no_risk_class_lets_it_lift",
+          "test_standing_lift.test_a_night_is_news_only_when_every_gate_passes",
+          "test_standing_lift.test_a_night_is_not_news_when_the_money_rule_would_hold_the_fail",
+          "test_standing_lift.test_a_paid_run_that_cleared_a_red_night_is_where_the_next_one_lifts_to",
+          "test_standing_lift.test_a_proven_money_defect_the_lifted_runs_made_holds_the_fail_and_blocks",
+          "test_standing_lift.test_a_record_stuck_before_the_marker_lifts_on_the_next_local_night",
+          "test_standing_lift.test_a_record_that_says_why_it_fails_is_not_read_from_history"
         ],
         "unexercised_functions": []
       },
-      "tests/test_sandbox.py": {
-        "changed": 35,
-        "measured": 10,
-        "executed": 10,
-        "unexercised_ranges": [],
-        "tests": [
-          "test_sandbox.test_a_gate_started_by_launchd_still_gets_enough_open_files"
-        ],
-        "unexercised_functions": []
-      },
-      "tests/test_small.py": {
-        "changed": 109,
+      "src/verdict_mcp/tmp_scratch.py": {
+        "changed": 119,
         "measured": 62,
         "executed": 62,
+        "executed_in_subprocess": 17,
         "unexercised_ranges": [],
         "tests": [
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_file_states",
-          "test_small.test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states",
-          "test_small.test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven",
-          "test_small.test_the_probe_asks_for_only_what_the_harness_cannot_measure"
+          "test_escalate.test_a_capped_normal_run_is_told_its_cap_and_an_uncapped_one_nothing",
+          "test_escalate.test_a_lite_run_is_a_capped_normal_run_told_its_budget_and_billed",
+          "test_escalate.test_a_run_stopped_at_its_dollar_cap_is_not_retried",
+          "test_escalate.test_a_session_ending_without_state_is_still_retried_once",
+          "test_escalate.test_an_escalation_run_hands_the_tester_the_packet_and_a_cap",
+          "test_escalate.test_an_operator_names_the_tool_calls_the_packet_asks_for",
+          "test_escalate.test_an_operators_cap_after_the_double_dash_is_the_one_the_packet_names",
+          "test_escalate.test_calls_and_an_operators_cap_shape_the_budget_line",
+          "test_escalate.test_the_default_prompt_stays_one_line_with_its_budget",
+          "test_escalate.test_the_packet_asks_for_35_calls_unless_told_otherwise_and_the_number_must_be_positive"
         ],
         "unexercised_functions": []
       },
-      "tests/test_small_probes.py": {
-        "changed": 20,
-        "measured": 4,
-        "executed": 4,
+      "src/verdict_mcp/validate.py": {
+        "changed": 3,
+        "measured": 3,
+        "executed": 3,
+        "executed_in_subprocess": 2,
         "unexercised_ranges": [],
         "tests": [
-          "test_small_probes.test_a_fix_that_introduces_a_name_is_refused_before_any_copy",
-          "test_small_probes.test_a_secret_in_the_expression_is_scrubbed_from_the_record",
-          "test_small_probes.test_every_outcome_carries_the_expression_the_scratch_and_the_status",
-          "test_small_probes.test_the_finding_evidence_names_the_scratch_and_a_failed_probe",
-          "test_small_probes.test_the_run_writes_the_probe_ledger_into_facts"
+          "test_checker_counts.test_a_checker_alone_measures_no_test",
+          "test_hygiene_facts.test_the_local_tier_writes_the_same_split_before_it_finalizes",
+          "test_hygiene_state.test_a_sweep_says_the_verdict_it_wrote",
+          "test_local_delta.test_a_first_run_in_an_empty_root_is_a_baseline_with_nothing_carried",
+          "test_local_gate.test_a_branch_run_never_writes_the_keys_state_root",
+          "test_local_gate.test_a_capped_run_says_how_many_functions_it_never_asked_about",
+          "test_local_lessons.test_a_run_hands_the_brittle_test_question_its_rules",
+          "test_local_python_range.test_a_changed_function_low_in_a_file_is_asked_about_without_coverage",
+          "test_local_python_range.test_exercised_changed_lines_are_still_read_where_they_changed",
+          "test_local_ranged_suite_reading.test_a_change_to_a_test_files_imports_makes_no_test_a_question"
         ],
         "unexercised_functions": []
       },
-      "tests/test_sweep.py": {
-        "changed": 21,
+      "tests/conftest.py": {
+        "changed": 9,
+        "measured": 0,
+        "executed": 0,
+        "unexercised_ranges": [],
+        "tests": [],
+        "unexercised_functions": []
+      },
+      "tests/test_ambient_env.py": {
+        "changed": 39,
         "measured": 12,
         "executed": 12,
         "unexercised_ranges": [],
         "tests": [
-          "test_hygiene_state.test_a_sweep_says_the_verdict_it_wrote",
-          "test_hygiene_state.test_a_sweep_starts_from_the_verdict_the_tester_wrote_not_the_cap",
-          "test_sandbox.test_required_refuses_a_repository_that_ships_claude_hooks_and_auto_names_them",
-          "test_sweep.test_a_commit_that_touches_a_cited_file_runs_the_model_and_says_why",
-          "test_sweep.test_a_commit_that_touches_nothing_cited_is_swept_without_a_model",
-          "test_sweep.test_a_gate_that_breaks_on_an_unchanged_head_is_news_and_runs_the_night",
-          "test_sweep.test_a_night_that_cannot_re_run_the_gates_says_so",
-          "test_sweep.test_on_drift_local_never_launches_claude",
-          "test_sweep.test_on_drift_local_still_sweeps_when_it_can_and_names_the_dead_gateway",
-          "test_sweep.test_on_drift_model_is_the_default_and_unchanged"
+          "test_ambient_env.test_the_suite_does_not_see_a_ranged_gates_environment"
         ],
         "unexercised_functions": []
       },
-      "tests/test_total_counts.py": {
-        "changed": 69,
+      "tests/test_checker_counts.py": {
+        "changed": 110,
+        "measured": 57,
+        "executed": 57,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_checker_counts.test_a_checker_alone_measures_no_test",
+          "test_checker_counts.test_a_checkers_errors_are_read_as_a_checkers",
+          "test_checker_counts.test_a_checkers_errors_never_add_to_the_tests",
+          "test_checker_counts.test_a_night_with_a_type_gate_counts_only_its_tests",
+          "test_checker_counts.test_a_test_runners_summary_is_still_pytests",
+          "test_checker_counts.test_the_last_summary_is_the_runs_not_one_a_failing_test_printed"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_commands.py": {
+        "changed": 15,
+        "measured": 7,
+        "executed": 7,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_commands.test_every_command_that_runs_hands_the_work_to_the_agent"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_committed_record.py": {
+        "changed": 87,
+        "measured": 49,
+        "executed": 44,
+        "unexercised_ranges": [
+          [
+            36,
+            36
+          ],
+          [
+            60,
+            62
+          ],
+          [
+            65,
+            65
+          ]
+        ],
+        "tests": [
+          "test_committed_record.test_a_file_in_neither_place_is_said",
+          "test_committed_record.test_a_record_file_a_gate_stripped_from_disk_is_read_from_the_index",
+          "test_committed_record.test_no_committed_record_or_eval_ledger_names_a_home_directory"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_fail_policy.py": {
+        "changed": 199,
+        "measured": 103,
+        "executed": 103,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_fail_policy.test_a_gate_that_never_started_after_a_dispute_names_both",
+          "test_fail_policy.test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+          "test_fail_policy.test_a_red_nights_fail_still_lifts_when_the_money_rule_has_nothing_to_say",
+          "test_fail_policy.test_a_red_suites_fail_is_never_lowered_by_a_contract_dispute",
+          "test_fail_policy.test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect",
+          "test_fail_policy.test_the_dispute_alone_says_what_it_capped",
+          "test_fail_policy.test_the_dispute_lowered_and_the_money_rule_raised_and_both_are_on_the_record",
+          "test_fail_policy.test_with_green_gates_the_dispute_still_lowers_a_fail_that_rested_on_it"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_gate_failures.py": {
+        "changed": 78,
+        "measured": 9,
+        "executed": 9,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_gate_failures.test_unittest_names_its_failing_tests_and_its_last_line_names_none"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_harness.py": {
+        "changed": 13,
+        "measured": 8,
+        "executed": 8,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_harness.test_facts_name_the_harness_that_measured_them",
+          "test_harness.test_the_harness_path_does_not_name_the_home_directory"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_hooks_1210.py": {
+        "changed": 163,
+        "measured": 75,
+        "executed": 73,
+        "unexercised_ranges": [
+          [
+            30,
+            30
+          ],
+          [
+            120,
+            120
+          ]
+        ],
+        "tests": [
+          "test_hooks_1210.test_a_tar_path_held_in_a_variable_is_judged_where_it_points",
+          "test_hooks_1210.test_a_tar_path_held_in_a_variable_that_points_at_scratch_is_scratch",
+          "test_hooks_1210.test_chgrp_and_a_reference_mode_are_writes_to_their_operand",
+          "test_hooks_1210.test_real_tar_extracts_where_the_variable_points",
+          "test_hooks_1210.test_the_same_commands_on_the_qa_root_and_scratch_are_allowed"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_hooks_git_slots.py": {
+        "changed": 184,
+        "measured": 67,
+        "executed": 66,
+        "unexercised_ranges": [
+          [
+            158,
+            158
+          ]
+        ],
+        "tests": [
+          "test_hooks_git_slots.test_a_command_git_takes_from_a_setting_is_judged_as_a_command",
+          "test_hooks_git_slots.test_a_setting_that_runs_nothing_or_only_reads_still_runs",
+          "test_hooks_git_slots.test_an_alias_runs_from_the_top_of_the_tree_wherever_it_is_typed",
+          "test_hooks_git_slots.test_real_git_runs_the_slot_and_the_guard_refuses_it"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_hooks_home.py": {
+        "changed": 114,
+        "measured": 68,
+        "executed": 68,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_hooks_home.test_a_home_around_the_checkout_does_not_open_its_code_to_the_shell",
+          "test_hooks_home.test_a_home_around_the_checkout_does_not_open_its_code_to_write",
+          "test_hooks_home.test_a_separate_home_is_unchanged",
+          "test_hooks_home.test_the_checkout_is_found_from_a_directory_inside_it",
+          "test_hooks_home.test_the_home_still_counts_outside_the_checkout",
+          "test_hooks_home.test_the_project_directory_names_the_checkout_when_the_cwd_does_not"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_hooks_scripts.py": {
+        "changed": 205,
+        "measured": 60,
+        "executed": 59,
+        "unexercised_ranges": [
+          [
+            186,
+            186
+          ]
+        ],
+        "tests": [
+          "test_hooks_scripts.test_a_command_an_awk_script_runs_is_judged_where_awk_runs_it",
+          "test_hooks_scripts.test_a_script_or_tool_that_writes_the_checkout_is_refused",
+          "test_hooks_scripts.test_the_reads_and_the_writes_into_the_qa_root_still_run",
+          "test_hooks_scripts.test_the_tool_writes_and_the_guard_refuses_it"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_braces.py": {
+        "changed": 3,
+        "measured": 1,
+        "executed": 1,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_braces.test_a_mixed_diff_ranks_by_lines_added_not_by_language"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_dedupe.py": {
+        "changed": 118,
+        "measured": 73,
+        "executed": 73,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_dedupe.test_a_fold_keeps_the_second_title_and_adds_no_line_twice",
+          "test_local_dedupe.test_one_line_read_twice_is_one_lead_in_a_project_with_a_record",
+          "test_local_dedupe.test_the_cited_site_is_the_first_path_and_line_of_the_evidence",
+          "test_local_dedupe.test_the_same_line_and_kind_is_the_same_defect_and_nothing_else_is",
+          "test_local_dedupe.test_two_readings_of_one_line_file_one_finding"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_guard.py": {
+        "changed": 145,
+        "measured": 63,
+        "executed": 63,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_guard.test_a_caller_is_asked_first_whether_its_call_can_meet_the_condition",
+          "test_local_guard.test_a_long_condition_is_cut_to_one_short_line",
+          "test_local_guard.test_a_new_raise_is_said_with_the_condition_it_is_taken_under",
+          "test_local_guard.test_a_way_out_the_code_takes_under_no_condition_asks_no_such_thing",
+          "test_local_guard.test_a_way_out_under_no_if_or_one_that_only_falls_off_the_end_is_said_without_a_condition",
+          "test_local_guard.test_an_else_branch_is_said_as_the_condition_negated_and_an_elif_as_its_own",
+          "test_local_guard.test_the_caller_question_shows_the_condition_beside_the_callers_own_call"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_lessons.py": {
+        "changed": 335,
+        "measured": 198,
+        "executed": 198,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_lessons.test_a_command_a_module_prefix_or_a_plain_word_names_nothing",
+          "test_local_lessons.test_a_file_that_cannot_be_read_is_unreadable_not_empty",
+          "test_local_lessons.test_a_file_with_no_rule_is_said_and_is_not_none",
+          "test_local_lessons.test_a_rule_reaches_a_question_only_when_it_names_something_in_its_code",
+          "test_local_lessons.test_a_run_hands_a_rule_only_to_the_questions_whose_code_it_names",
+          "test_local_lessons.test_a_run_hands_the_brittle_test_question_its_rules",
+          "test_local_lessons.test_a_run_says_an_unreadable_lessons_file_out_loud",
+          "test_local_lessons.test_a_run_with_no_lessons_asks_what_it_asked_before",
+          "test_local_lessons.test_a_section_already_chosen_is_passed_on_as_it_is",
+          "test_local_lessons.test_no_file_gives_no_section"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_model_budget.py": {
+        "changed": 81,
+        "measured": 45,
+        "executed": 45,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_model_budget.test_a_reply_cut_at_its_budget_is_asked_again_with_room",
+          "test_local_model_budget.test_a_reply_that_ended_on_its_own_is_asked_again_at_the_same_budget",
+          "test_local_model_budget.test_the_client_reads_why_the_gateway_ended_the_reply",
+          "test_local_model_budget.test_the_room_has_a_ceiling"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_python_range.py": {
+        "changed": 84,
+        "measured": 47,
+        "executed": 47,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_python_range.test_a_changed_function_low_in_a_file_is_asked_about_without_coverage",
+          "test_local_python_range.test_exercised_changed_lines_are_still_read_where_they_changed",
+          "test_local_python_range.test_lines_no_test_ran_still_come_before_the_rest_of_the_change"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_ranged_suite_reading.py": {
+        "changed": 87,
+        "measured": 51,
+        "executed": 51,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_ranged_suite_reading.test_a_change_to_a_test_files_imports_makes_no_test_a_question",
+          "test_local_ranged_suite_reading.test_a_packages_own_test_helpers_are_its_code_and_its_tests_are_not",
+          "test_local_ranged_suite_reading.test_the_code_is_asked_the_codes_question_and_the_changed_test_the_suites"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_reachable_end.py": {
+        "changed": 113,
+        "measured": 37,
+        "executed": 37,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_reachable_end.test_a_loop_that_never_ends_and_a_block_that_always_returns_do_not_fall_off_the_end",
+          "test_local_reachable_end.test_an_end_python_can_reach_still_returns_none",
+          "test_local_reachable_end.test_the_caller_of_a_function_that_became_a_retry_loop_is_not_asked_about_a_none"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_related.py": {
+        "changed": 567,
+        "measured": 297,
+        "executed": 297,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_guard.test_a_caller_is_asked_first_whether_its_call_can_meet_the_condition",
+          "test_local_guard.test_a_way_out_the_code_takes_under_no_condition_asks_no_such_thing",
+          "test_local_guard.test_the_caller_question_shows_the_condition_beside_the_callers_own_call",
+          "test_local_lessons.test_the_sibling_and_caller_questions_are_handed_the_rules_that_name_their_code",
+          "test_local_reachable_end.test_the_caller_of_a_function_that_became_a_retry_loop_is_not_asked_about_a_none",
+          "test_local_related.test_a_builtin_is_never_a_rule",
+          "test_local_related.test_a_caller_line_the_range_changed_is_not_said_to_predate_the_new_outcome",
+          "test_local_related.test_a_caller_that_goes_on_through_or_is_told_what_that_line_does",
+          "test_local_related.test_a_caller_that_handles_it_and_a_sibling_that_matches_file_nothing",
+          "test_local_related.test_a_callers_claim_is_judged_with_what_the_range_changed_in_the_callee"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_related_unavailable.py": {
+        "changed": 91,
+        "measured": 57,
+        "executed": 57,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_related_unavailable.test_a_failed_git_ls_files_is_said_in_the_output_the_facts_and_the_not_tested",
+          "test_local_related_unavailable.test_a_plan_that_read_everything_says_nothing_was_unavailable",
+          "test_local_related_unavailable.test_a_tracked_file_that_cannot_be_read_is_said_and_the_rest_is_still_asked",
+          "test_local_related_unavailable.test_many_unreadable_files_are_counted_and_three_are_named"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_local_seeded.py": {
+        "changed": 200,
+        "measured": 110,
+        "executed": 110,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_local_seeded.test_a_baseline_skips_the_seeded_skip_markers_too",
+          "test_local_seeded.test_a_folder_is_a_prefix_and_a_file_is_itself",
+          "test_local_seeded.test_a_range_never_reads_or_scans_what_the_profile_calls_seeded",
+          "test_local_seeded.test_a_range_never_reads_what_the_seeded_list_names",
+          "test_local_seeded.test_an_explicit_list_is_taken_and_the_prose_is_not_read_beside_it",
+          "test_local_seeded.test_the_profile_counts_seeded_among_the_keys_it_reads",
+          "test_local_seeded.test_the_prose_names_the_seeded_folders_and_nothing_beside_them",
+          "test_local_seeded.test_without_a_list_the_prose_is_read_and_a_bare_key_says_nothing_is_seeded",
+          "test_local_seeded.test_without_the_statement_the_fixture_is_read_like_any_code"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_mutate.py": {
+        "changed": 15,
+        "measured": 10,
+        "executed": 10,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_mutate.test_a_red_base_leaves_no_scratch_behind"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_pin_check.py": {
+        "changed": 113,
+        "measured": 63,
+        "executed": 63,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_pin_check.test_a_clean_up_never_reaches_above_the_scratch_copy",
+          "test_pin_check.test_a_filter_given_twice_selects_either",
+          "test_pin_check.test_a_suite_run_has_a_temp_directory_of_its_own_and_it_goes_with_the_run",
+          "test_pin_check.test_every_catalogue_anchor_matches_exactly_once",
+          "test_pin_check.test_pytest_s_basetemp_stays_in_the_suite_s_own_temp_directory",
+          "test_pin_check.test_the_catalogue_continues_in_numbered_files_read_in_number_order",
+          "test_pin_check.test_the_default_campaign_never_touches_the_tree",
+          "test_pin_check.test_the_readme_badge_states_the_catalogue_size",
+          "test_pin_check.test_the_real_catalogue_has_one_entry_per_label_across_its_files",
+          "test_pin_check.test_the_scratch_copy_is_the_working_tree_not_the_last_commit"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_profile.py": {
+        "changed": 11,
+        "measured": 5,
+        "executed": 5,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_profile.test_a_command_that_only_starts_and_ends_with_a_quote_keeps_both"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_readings.py": {
+        "changed": 65,
         "measured": 39,
         "executed": 39,
         "unexercised_ranges": [],
         "tests": [
-          "test_total_counts.test_one_gate_keeps_the_runners_own_total_over_the_sum_of_its_parts",
-          "test_total_counts.test_the_facts_of_a_run_with_two_counting_gates_hold_both",
-          "test_total_counts.test_two_counting_gates_are_added_up_and_a_gate_without_counts_is_left_out"
+          "test_readings.test_a_local_night_prints_a_carried_reading_as_carried",
+          "test_readings.test_a_reading_is_a_query_and_what_it_gave_back",
+          "test_readings.test_a_run_that_took_no_reading_labels_it_and_never_counts_it",
+          "test_readings.test_the_note_names_the_findings_that_quote_readings"
         ],
         "unexercised_functions": []
+      },
+      "tests/test_readme_links.py": {
+        "changed": 57,
+        "measured": 32,
+        "executed": 32,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_readme_links.test_a_link_into_the_record_a_gate_stripped_is_read_from_the_index",
+          "test_readme_links.test_every_link_into_this_repository_names_a_path_that_exists",
+          "test_readme_links.test_the_readme_has_no_relative_link"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_replay.py": {
+        "changed": 6,
+        "measured": 0,
+        "executed": 0,
+        "unexercised_ranges": [],
+        "tests": [],
+        "unexercised_functions": []
+      },
+      "tests/test_run_eval_front_door.py": {
+        "changed": 52,
+        "measured": 28,
+        "executed": 28,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_run_eval_front_door.test_a_command_at_a_ref_is_read_from_git_not_from_the_tree",
+          "test_run_eval_front_door.test_the_control_arm_is_provisioned_with_the_command_at_its_ref",
+          "test_run_eval_front_door.test_the_front_door_fixture_drives_the_shipped_run_command",
+          "test_run_eval_front_door.test_the_paired_summary_names_both_command_files"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_sandbox.py": {
+        "changed": 27,
+        "measured": 17,
+        "executed": 17,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_sandbox.test_in_a_worktree_the_tester_cannot_write_the_main_checkouts_git_directory",
+          "test_sandbox.test_the_profile_text_denies_the_network_but_loopback_and_the_secret_stores",
+          "test_sandbox.test_the_testers_bash_runs_in_claude_codes_sandbox"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_sandbox_launchd.py": {
+        "changed": 187,
+        "measured": 93,
+        "executed": 34,
+        "unexercised_ranges": [
+          [
+            62,
+            62
+          ],
+          [
+            64,
+            66
+          ],
+          [
+            71,
+            72
+          ],
+          [
+            74,
+            76
+          ],
+          [
+            90,
+            96
+          ],
+          [
+            99,
+            104
+          ],
+          [
+            110,
+            113
+          ],
+          [
+            115,
+            116
+          ],
+          [
+            118,
+            122
+          ],
+          [
+            124,
+            124
+          ],
+          [
+            131,
+            135
+          ],
+          [
+            137,
+            142
+          ],
+          [
+            164,
+            168
+          ],
+          [
+            176,
+            179
+          ],
+          [
+            182,
+            184
+          ],
+          [
+            186,
+            187
+          ]
+        ],
+        "tests": [
+          "test_sandbox_launchd.test_a_run_the_box_cannot_cut_off_from_launchd_does_not_run",
+          "test_sandbox_launchd.test_every_profile_starts_from_nothing_allowed"
+        ],
+        "unexercised_functions": [
+          "_probe",
+          "_domain",
+          "test_the_rules_alone_give_no_port_to_launchservices_or_apple_events",
+          "test_without_its_bootstrap_port_boxed_code_reaches_no_launchd",
+          "test_without_its_bootstrap_port_boxed_code_reaches_no_launchd.call",
+          "test_launchctl_and_lsappinfo_in_the_box_see_nothing",
+          "test_a_gate_in_the_box_knows_its_user_by_the_two_names_passed",
+          "test_a_model_written_repro_in_the_box_knows_its_user_too"
+        ]
+      },
+      "tests/test_small.py": {
+        "changed": 1,
+        "measured": 1,
+        "executed": 1,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_small.test_not_tested_names_the_survivor_functions_no_question_reached"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_small_probes.py": {
+        "changed": 33,
+        "measured": 14,
+        "executed": 14,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_small_probes.test_a_setup_gate_before_the_suite_is_not_what_is_probed_or_rerun",
+          "test_small_probes.test_the_suite_gate_is_named_suite_else_the_one_that_writes_a_report"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_standing_lift.py": {
+        "changed": 258,
+        "measured": 137,
+        "executed": 137,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_standing_lift.test_a_fail_the_history_does_not_show_was_made_by_red_gates_stays",
+          "test_standing_lift.test_a_lift_the_money_rule_holds_keeps_the_fail_and_its_blocker_reaches_the_record",
+          "test_standing_lift.test_a_money_defect_from_before_them_or_no_risk_class_lets_it_lift",
+          "test_standing_lift.test_a_night_is_news_only_when_every_gate_passes",
+          "test_standing_lift.test_a_night_is_not_news_when_the_money_rule_would_hold_the_fail",
+          "test_standing_lift.test_a_paid_run_that_cleared_a_red_night_is_where_the_next_one_lifts_to",
+          "test_standing_lift.test_a_proven_money_defect_the_lifted_runs_made_holds_the_fail_and_blocks",
+          "test_standing_lift.test_a_record_stuck_before_the_marker_lifts_on_the_next_local_night",
+          "test_standing_lift.test_a_record_that_says_why_it_fails_is_not_read_from_history",
+          "test_standing_lift.test_a_red_night_then_a_green_one_lifts_to_the_verdict_before_them"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_swebench_home.py": {
+        "changed": 78,
+        "measured": 45,
+        "executed": 45,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_swebench_home.test_a_directory_that_only_starts_like_the_home_directory_is_left_alone",
+          "test_swebench_home.test_a_ledger_row_is_written_with_the_home_directory_as_a_tilde",
+          "test_swebench_home.test_rescore_finds_an_archive_the_ledger_wrote_with_a_tilde",
+          "test_swebench_home.test_the_home_directory_alone_is_written_as_a_tilde_too"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_tmp_scratch.py": {
+        "changed": 286,
+        "measured": 162,
+        "executed": 113,
+        "unexercised_ranges": [
+          [
+            31,
+            31
+          ],
+          [
+            37,
+            38
+          ],
+          [
+            203,
+            205
+          ],
+          [
+            207,
+            213
+          ],
+          [
+            216,
+            217
+          ],
+          [
+            225,
+            236
+          ],
+          [
+            238,
+            239
+          ],
+          [
+            242,
+            243
+          ],
+          [
+            263,
+            269
+          ],
+          [
+            271,
+            271
+          ],
+          [
+            273,
+            273
+          ],
+          [
+            276,
+            278
+          ],
+          [
+            280,
+            282
+          ],
+          [
+            284,
+            286
+          ]
+        ],
+        "tests": [
+          "test_tmp_scratch.test_a_finished_run_removes_its_scratch_and_a_lost_one_keeps_it",
+          "test_tmp_scratch.test_a_link_is_removed_as_a_link_and_what_it_points_at_stays",
+          "test_tmp_scratch.test_a_name_is_read_in_every_spelling_a_transcript_gives_it",
+          "test_tmp_scratch.test_a_root_that_cannot_be_listed_holds_nothing",
+          "test_tmp_scratch.test_a_transcript_that_cannot_be_read_names_nothing",
+          "test_tmp_scratch.test_an_entry_that_cannot_be_cleared_is_said_by_name",
+          "test_tmp_scratch.test_only_a_new_entry_the_transcript_names_is_the_runs_own",
+          "test_tmp_scratch.test_removing_takes_the_entry_and_moving_keeps_it_elsewhere",
+          "test_tmp_scratch.test_transcripts_it_cannot_read_leave_the_scratch_and_say_so"
+        ],
+        "unexercised_functions": [
+          "_run",
+          "test_verdict_run_clears_the_testers_own_scratch_once_the_run_is_over",
+          "test_an_eval_run_takes_its_testers_scratch_into_its_workdir"
+        ]
+      },
+      "tests/test_unstarted_gate.py": {
+        "changed": 174,
+        "measured": 104,
+        "executed": 104,
+        "unexercised_ranges": [],
+        "tests": [
+          "test_unstarted_gate.test_a_command_that_ran_is_judged_on_what_it_ran",
+          "test_unstarted_gate.test_a_fail_or_a_block_is_left_as_it_is",
+          "test_unstarted_gate.test_a_gate_whose_resolver_has_no_network_is_unavailable_not_red",
+          "test_unstarted_gate.test_a_green_verdict_over_a_gate_that_never_started_is_blocked",
+          "test_unstarted_gate.test_a_local_night_blocks_on_a_gate_that_never_started_and_lifts_when_it_starts",
+          "test_unstarted_gate.test_a_money_fail_stands_over_a_gate_that_never_started",
+          "test_unstarted_gate.test_a_resolver_that_cannot_reach_the_network_never_started_the_command",
+          "test_unstarted_gate.test_finalize_records_the_block_and_the_report_says_why",
+          "test_unstarted_gate.test_gates_that_all_started_leave_the_verdict_alone",
+          "test_unstarted_gate.test_the_block_a_never_started_gate_made_stands_at_the_verdict_it_blocked"
+        ],
+        "unexercised_functions": []
+      },
+      "tests/test_verification.py": {
+        "changed": 44,
+        "measured": 27,
+        "executed": 20,
+        "unexercised_ranges": [
+          [
+            415,
+            416
+          ],
+          [
+            421,
+            422
+          ],
+          [
+            424,
+            426
+          ]
+        ],
+        "tests": [
+          "test_verification.test_a_worktree_git_would_not_add_is_said_as_that_not_as_a_missing_commit"
+        ],
+        "unexercised_functions": [
+          "test_in_a_box_that_denies_the_git_directory_the_note_says_the_box_refused"
+        ]
       }
     },
     "tests_touching_diff": [
+      "test_accept.test_the_report_lists_accepted_risks_apart",
+      "test_ambient_env.test_the_suite_does_not_see_a_ranged_gates_environment",
       "test_anchors.test_a_baseline_measures_no_drift_and_finalize_says_when_it_could_not_anchor",
       "test_anchors.test_a_previous_state_without_anchors_reads_unavailable_not_unchanged",
       "test_anchors.test_a_reference_that_names_nothing_is_recorded_as_such_and_costs_nothing",
@@ -2112,7 +3357,6 @@
       "test_anchors.test_fixed_at_is_the_date_of_the_measured_fix_never_of_a_claim",
       "test_anchors.test_introduced_at_is_the_date_of_the_commit_the_origin_names",
       "test_anchors.test_last_verified_at_is_stamped_only_by_a_measurement",
-      "test_anchors.test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
       "test_anchors.test_the_class_sites_and_the_verified_intact_items_are_anchored_too",
       "test_anchors.test_the_code_under_an_accepted_risk_is_measured_in_its_own_bucket",
       "test_anchors.test_the_ids_still_open_can_carry_are_named_when_facts_end",
@@ -2127,260 +3371,505 @@
       "test_artifact_check.test_an_index_row_naming_another_project_is_named",
       "test_artifact_check.test_finalize_actually_runs_the_check_it_documents",
       "test_artifact_check.test_the_cli_says_it_out_loud_and_still_records_the_run",
+      "test_backfill.test_a_draft_that_crashes_on_a_wrong_argument_gets_one_repair",
+      "test_backfill.test_a_draft_that_dies_on_an_import_gets_one_repair",
+      "test_backfill.test_a_draft_that_never_touches_the_cited_code_is_refused_and_redrafted",
+      "test_backfill.test_a_draft_that_reproduces_nowhere_is_discarded",
+      "test_backfill.test_a_finding_gets_another_draft_told_why_the_last_one_failed",
+      "test_backfill.test_a_finding_left_without_a_repro_keeps_what_the_last_draft_ran_into",
+      "test_backfill.test_a_model_written_repro_never_runs_without_the_sandbox",
+      "test_backfill.test_a_model_written_repro_sees_none_of_the_callers_secrets",
+      "test_backfill.test_a_model_written_repro_that_cannot_start_could_not_run",
+      "test_backfill.test_a_repro_that_never_runs_the_cited_function_is_refused",
+      "test_backfill.test_a_repro_that_reproduces_at_head_says_still_broken",
+      "test_backfill.test_a_repro_that_reproduces_only_at_the_anchored_commit_says_looks_fixed",
+      "test_backfill.test_attempts_stop_at_the_limit",
       "test_backfill.test_finalize_attaches_a_still_broken_repro_to_its_old_finding",
+      "test_backfill.test_the_command_drafts_runs_and_writes_one_row_per_finding",
+      "test_backfill.test_the_draft_is_shown_how_the_projects_own_tests_set_up",
+      "test_backfill.test_the_sandbox_is_sandbox_exec_on_macos_and_nothing_elsewhere",
       "test_branch_coverage.test_a_changed_if_whose_false_side_no_test_takes_is_counted",
-      "test_branch_coverage.test_the_facts_carry_the_suggestion_when_the_profile_names_no_coverage_command",
-      "test_browser.test_verdict_local_mints_carries_and_resolves_what_the_browser_measured",
-      "test_chain.test_a_copied_link_does_not_verify",
-      "test_chain.test_a_correction_is_signed_and_the_signal_still_holds",
-      "test_chain.test_a_project_from_before_the_chain_still_passes",
-      "test_chain.test_a_rewritten_history_that_chains_perfectly_is_still_a_break",
-      "test_chain.test_a_signed_history_says_nothing",
-      "test_chain.test_a_state_may_not_claim_a_link_the_history_lacks",
-      "test_chain.test_an_unsigned_history_is_said_out_loud",
-      "test_chain.test_bumping_a_stored_revision_breaks_the_chain",
-      "test_chain.test_deleting_the_history_of_a_chained_project_is_a_break",
-      "test_chain.test_dropping_the_link_is_a_break_not_a_downgrade",
-      "test_chain.test_editing_a_signed_row_breaks_the_chain",
-      "test_chain.test_finalize_signs_the_run_and_the_state_agrees",
-      "test_chain.test_gate_accepts_a_signed_run",
-      "test_chain.test_gate_refuses_a_broken_chain_under_require_harness",
-      "test_chain.test_laundering_the_state_in_place_breaks_the_link",
-      "test_chain.test_no_history_file_at_all_is_not_a_failure",
-      "test_chain.test_state_must_describe_the_run_the_history_ends_on",
-      "test_chain.test_stripping_every_link_but_keeping_the_ledger_is_a_break",
-      "test_chain.test_the_chain_extends_over_a_correction_not_around_it",
-      "test_clusters.test_facts_carry_the_clusters_of_the_previous_record",
-      "test_clusters.test_no_previous_findings_means_no_clusters_in_the_facts"
+      "test_branch_coverage.test_a_probe_that_cannot_start_means_no_suggestion_never_a_guess",
+      "test_branch_coverage.test_a_pytest_suite_whose_interpreter_has_coverage_gets_a_suggestion",
+      "test_branch_coverage.test_a_quoted_interpreter_keeps_its_quotes_in_the_suggestion",
+      "test_branch_coverage.test_arcs_from_unchanged_lines_are_not_the_change_s",
+      "test_branch_coverage.test_branch_coverage_says_nothing_it_did_not_measure_and_names_only_files_with_untaken_arcs",
+      "test_branch_coverage.test_no_suggestion_for_another_runner_or_an_interpreter_without_coverage"
     ],
     "unexercised_functions": [
-      "src/verdict_mcp/sandbox.py:_raise_open_files",
-      "src/verdict_mcp/sandbox.py:_limit"
+      "eval/run_eval.py:run_once",
+      "eval/run_eval.py:main",
+      "eval/swebench.py:cmd_rescore",
+      "hooks/bash_scope_scripts.py:_to_label_end",
+      "src/verdict_mcp/sandbox.py:_cut_off",
+      "src/verdict_mcp/sandbox_base.py:prepare",
+      "src/verdict_mcp/sandbox_base.py:give_up_port",
+      "src/verdict_mcp/sandbox_base.py:drop_bootstrap",
+      "tests/test_sandbox_launchd.py:_probe",
+      "tests/test_sandbox_launchd.py:_domain",
+      "tests/test_sandbox_launchd.py:test_the_rules_alone_give_no_port_to_launchservices_or_apple_events",
+      "tests/test_sandbox_launchd.py:test_without_its_bootstrap_port_boxed_code_reaches_no_launchd",
+      "tests/test_sandbox_launchd.py:test_without_its_bootstrap_port_boxed_code_reaches_no_launchd.call",
+      "tests/test_sandbox_launchd.py:test_launchctl_and_lsappinfo_in_the_box_see_nothing",
+      "tests/test_sandbox_launchd.py:test_a_gate_in_the_box_knows_its_user_by_the_two_names_passed",
+      "tests/test_sandbox_launchd.py:test_a_model_written_repro_in_the_box_knows_its_user_too",
+      "tests/test_tmp_scratch.py:_run",
+      "tests/test_tmp_scratch.py:test_verdict_run_clears_the_testers_own_scratch_once_the_run_is_over",
+      "tests/test_tmp_scratch.py:test_an_eval_run_takes_its_testers_scratch_into_its_workdir",
+      "tests/test_verification.py:test_in_a_box_that_denies_the_git_directory_the_note_says_the_box_refused"
     ],
     "branches": {
       "status": "measured",
-      "changed_branches": 686,
-      "changed_branches_taken": 623,
-      "percent": 91,
+      "changed_branches": 980,
+      "changed_branches_taken": 865,
+      "percent": 88,
       "per_file": {
-        "hooks/bash_scope_copies.py": {
-          "branches": 34,
-          "taken": 32,
+        "eval/mutate.py": {
+          "branches": 6,
+          "taken": 5,
           "not_taken": [
-            "41->42",
-            "83->84"
+            "132->133"
           ]
         },
-        "hooks/bash_scope_editors.py": {
-          "branches": 40,
-          "taken": 35,
+        "eval/pin_check.py": {
+          "branches": 8,
+          "taken": 8,
+          "not_taken": []
+        },
+        "eval/run_eval.py": {
+          "branches": 8,
+          "taken": 3,
           "not_taken": [
-            "41->42",
-            "46->48",
-            "48->49",
-            "48->51",
-            "79->80"
+            "375->376",
+            "640->641",
+            "640->643",
+            "696->697",
+            "696->698"
           ]
         },
-        "hooks/bash_scope_formatters.py": {
-          "branches": 52,
-          "taken": 46,
+        "eval/swebench.py": {
+          "branches": 2,
+          "taken": 1,
           "not_taken": [
-            "108->118",
-            "113->114",
-            "115->117",
-            "129->130",
-            "134->135",
-            "205->206"
+            "962->963"
           ]
         },
-        "hooks/bash_scope_git.py": {
-          "branches": 30,
-          "taken": 28,
+        "hooks/bash_scope_gitslots.py": {
+          "branches": 94,
+          "taken": 81,
           "not_taken": [
-            "151->153",
-            "185->174"
+            "113->112",
+            "158->160",
+            "165->148",
+            "169->171",
+            "187->188",
+            "206->207",
+            "208->210",
+            "214->215",
+            "221->222",
+            "223->218"
           ]
         },
         "hooks/bash_scope_lex.py": {
-          "branches": 106,
-          "taken": 98,
-          "not_taken": [
-            "115->116",
-            "124->126",
-            "131->129",
-            "158->160",
-            "217->203",
-            "221->219",
-            "279->280",
-            "281->282"
-          ]
-        },
-        "hooks/bash_scope_paths.py": {
-          "branches": 38,
-          "taken": 37,
-          "not_taken": [
-            "105->106"
-          ]
-        },
-        "hooks/bash_scope_pens.py": {
-          "branches": 16,
-          "taken": 16,
+          "branches": 2,
+          "taken": 2,
           "not_taken": []
+        },
+        "hooks/bash_scope_scripts.py": {
+          "branches": 138,
+          "taken": 117,
+          "not_taken": [
+            "37->38",
+            "42->43",
+            "58->60",
+            "67->69",
+            "77->84",
+            "95->96",
+            "95->97",
+            "121->122",
+            "122->103",
+            "122->123"
+          ]
         },
         "hooks/bash_scope_tar.py": {
-          "branches": 38,
-          "taken": 38,
+          "branches": 2,
+          "taken": 2,
           "not_taken": []
         },
-        "hooks/bash_scope_trail.py": {
-          "branches": 96,
-          "taken": 84,
+        "hooks/bash_scope_tools.py": {
+          "branches": 44,
+          "taken": 40,
           "not_taken": [
-            "30->31",
-            "33->34",
-            "124->129",
-            "144->145",
-            "147->146",
-            "155->156",
-            "166->167",
-            "184->185",
-            "207->208",
-            "234->235"
+            "60->62",
+            "116->117",
+            "117->118",
+            "117->119"
           ]
         },
-        "hooks/bash_scope_writers.py": {
-          "branches": 88,
-          "taken": 70,
-          "not_taken": [
-            "41->40",
-            "101->106",
-            "112->exit",
-            "152->154",
-            "178->179",
-            "179->exit",
-            "179->180",
-            "181->184",
-            "184->exit",
-            "184->185"
-          ]
-        },
-        "src/verdict_mcp/anchors.py": {
-          "branches": 6,
-          "taken": 6,
+        "hooks/enforce_bash_scope.py": {
+          "branches": 26,
+          "taken": 26,
           "not_taken": []
         },
-        "src/verdict_mcp/facts_suite.py": {
+        "hooks/qa_paths.py": {
           "branches": 10,
           "taken": 10,
           "not_taken": []
         },
-        "src/verdict_mcp/gate_failures.py": {
-          "branches": 22,
-          "taken": 20,
-          "not_taken": [
-            "51->53",
-            "92->95"
-          ]
+        "src/verdict_mcp/facts_suite.py": {
+          "branches": 8,
+          "taken": 8,
+          "not_taken": []
         },
-        "src/verdict_mcp/harness.py": {
+        "src/verdict_mcp/facts_verify.py": {
+          "branches": 4,
+          "taken": 4,
+          "not_taken": []
+        },
+        "src/verdict_mcp/finalize_if_green.py": {
+          "branches": 4,
+          "taken": 4,
+          "not_taken": []
+        },
+        "src/verdict_mcp/finalize_policy.py": {
           "branches": 2,
           "taken": 2,
+          "not_taken": []
+        },
+        "src/verdict_mcp/finalize_unstarted.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "src/verdict_mcp/gate_failures.py": {
+          "branches": 6,
+          "taken": 4,
+          "not_taken": [
+            "88->89",
+            "94->86"
+          ]
+        },
+        "src/verdict_mcp/local_budget.py": {
+          "branches": 4,
+          "taken": 4,
+          "not_taken": []
+        },
+        "src/verdict_mcp/local_candidates.py": {
+          "branches": 4,
+          "taken": 4,
+          "not_taken": []
+        },
+        "src/verdict_mcp/local_contract.py": {
+          "branches": 70,
+          "taken": 67,
+          "not_taken": [
+            "50->51",
+            "52->54",
+            "74->68"
+          ]
+        },
+        "src/verdict_mcp/local_dedupe.py": {
+          "branches": 14,
+          "taken": 14,
           "not_taken": []
         },
         "src/verdict_mcp/local_findings.py": {
-          "branches": 2,
-          "taken": 1,
+          "branches": 14,
+          "taken": 11,
           "not_taken": [
-            "200->201"
+            "244->245",
+            "256->exit",
+            "269->271"
           ]
         },
-        "src/verdict_mcp/local_oracle.py": {
-          "branches": 70,
-          "taken": 66,
+        "src/verdict_mcp/local_lessons.py": {
+          "branches": 46,
+          "taken": 44,
           "not_taken": [
-            "154->151",
-            "157->159",
-            "171->186",
-            "180->182"
+            "82->83",
+            "171->161"
           ]
         },
-        "src/verdict_mcp/local_owner_summary.py": {
+        "src/verdict_mcp/local_model.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
-        "src/verdict_mcp/local_probes.py": {
+        "src/verdict_mcp/local_related.py": {
+          "branches": 122,
+          "taken": 121,
+          "not_taken": [
+            "138->140"
+          ]
+        },
+        "src/verdict_mcp/local_related_ask.py": {
+          "branches": 36,
+          "taken": 24,
+          "not_taken": [
+            "103->104",
+            "116->117",
+            "149->151",
+            "159->160",
+            "182->183",
+            "216->217",
+            "221->228",
+            "228->230",
+            "233->234",
+            "234->235"
+          ]
+        },
+        "src/verdict_mcp/local_related_sources.py": {
+          "branches": 8,
+          "taken": 8,
+          "not_taken": []
+        },
+        "src/verdict_mcp/local_seeded.py": {
+          "branches": 50,
+          "taken": 47,
+          "not_taken": [
+            "51->55",
+            "52->55",
+            "95->96"
+          ]
+        },
+        "src/verdict_mcp/local_suite.py": {
+          "branches": 10,
+          "taken": 10,
+          "not_taken": []
+        },
+        "src/verdict_mcp/local_summary.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
         "src/verdict_mcp/local_verdict.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "src/verdict_mcp/profile.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "src/verdict_mcp/readings.py": {
           "branches": 6,
           "taken": 6,
           "not_taken": []
         },
-        "src/verdict_mcp/report_render.py": {
-          "branches": 2,
-          "taken": 2,
+        "src/verdict_mcp/report_rule.py": {
+          "branches": 14,
+          "taken": 13,
+          "not_taken": [
+            "19->22"
+          ]
+        },
+        "src/verdict_mcp/repro_shape.py": {
+          "branches": 22,
+          "taken": 20,
+          "not_taken": [
+            "122->123",
+            "125->134"
+          ]
+        },
+        "src/verdict_mcp/runner_sweep.py": {
+          "branches": 4,
+          "taken": 4,
           "not_taken": []
         },
         "src/verdict_mcp/sandbox.py": {
-          "branches": 2,
-          "taken": 0,
+          "branches": 4,
+          "taken": 3,
           "not_taken": [
-            "406->exit",
-            "406->407"
+            "462->463"
           ]
         },
-        "tests/test_gate_failures.py": {
+        "src/verdict_mcp/sandbox_base.py": {
+          "branches": 8,
+          "taken": 0,
+          "not_taken": [
+            "72->73",
+            "72->74",
+            "90->91",
+            "90->92",
+            "102->103",
+            "102->104",
+            "105->106",
+            "105->107"
+          ]
+        },
+        "src/verdict_mcp/small.py": {
+          "branches": 8,
+          "taken": 5,
+          "not_taken": [
+            "218->219",
+            "220->218",
+            "220->221"
+          ]
+        },
+        "src/verdict_mcp/standing_lift.py": {
+          "branches": 28,
+          "taken": 28,
+          "not_taken": []
+        },
+        "src/verdict_mcp/tmp_scratch.py": {
+          "branches": 16,
+          "taken": 16,
+          "not_taken": []
+        },
+        "src/verdict_mcp/validate.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
-        "tests/test_gate_outcome.py": {
+        "tests/test_checker_counts.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
-        "tests/test_gate_policy.py": {
+        "tests/test_commands.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
-        "tests/test_hooks_pens.py": {
+        "tests/test_committed_record.py": {
+          "branches": 12,
+          "taken": 10,
+          "not_taken": [
+            "35->36",
+            "64->65"
+          ]
+        },
+        "tests/test_fail_policy.py": {
+          "branches": 6,
+          "taken": 6,
+          "not_taken": []
+        },
+        "tests/test_harness.py": {
+          "branches": 2,
+          "taken": 1,
+          "not_taken": [
+            "578->exit"
+          ]
+        },
+        "tests/test_hooks_1210.py": {
+          "branches": 4,
+          "taken": 2,
+          "not_taken": [
+            "29->30",
+            "119->120"
+          ]
+        },
+        "tests/test_hooks_git_slots.py": {
+          "branches": 4,
+          "taken": 3,
+          "not_taken": [
+            "157->158"
+          ]
+        },
+        "tests/test_hooks_scripts.py": {
+          "branches": 4,
+          "taken": 3,
+          "not_taken": [
+            "185->186"
+          ]
+        },
+        "tests/test_local_lessons.py": {
+          "branches": 10,
+          "taken": 10,
+          "not_taken": []
+        },
+        "tests/test_local_model_budget.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "tests/test_local_ranged_suite_reading.py": {
+          "branches": 6,
+          "taken": 5,
+          "not_taken": [
+            "42->44"
+          ]
+        },
+        "tests/test_local_reachable_end.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "tests/test_local_related.py": {
+          "branches": 12,
+          "taken": 12,
+          "not_taken": []
+        },
+        "tests/test_local_related_unavailable.py": {
+          "branches": 2,
+          "taken": 2,
+          "not_taken": []
+        },
+        "tests/test_local_seeded.py": {
           "branches": 4,
           "taken": 4,
           "not_taken": []
         },
-        "tests/test_local_delta.py": {
-          "branches": 2,
-          "taken": 2,
+        "tests/test_pin_check.py": {
+          "branches": 6,
+          "taken": 6,
           "not_taken": []
         },
-        "tests/test_local_oracle.py": {
+        "tests/test_readme_links.py": {
           "branches": 4,
           "taken": 4,
           "not_taken": []
         },
-        "tests/test_runner_recheck.py": {
+        "tests/test_sandbox.py": {
           "branches": 2,
           "taken": 2,
           "not_taken": []
         },
-        "tests/test_small.py": {
+        "tests/test_sandbox_launchd.py": {
+          "branches": 12,
+          "taken": 0,
+          "not_taken": [
+            "71->72",
+            "71->76",
+            "74->71",
+            "74->75",
+            "95->96",
+            "95->99",
+            "111->112",
+            "111->113",
+            "133->134",
+            "133->135"
+          ]
+        },
+        "tests/test_standing_lift.py": {
           "branches": 4,
           "taken": 4,
           "not_taken": []
+        },
+        "tests/test_tmp_scratch.py": {
+          "branches": 14,
+          "taken": 5,
+          "not_taken": [
+            "30->31",
+            "205->207",
+            "205->208",
+            "233->234",
+            "233->238",
+            "242->exit",
+            "242->243",
+            "285->exit",
+            "285->286"
+          ]
         }
       }
     }
   },
   "tests": {
-    "passed": 3869,
-    "skipped": 23,
-    "collected": 3892,
-    "duration_s": 455.44
+    "passed": 4313,
+    "skipped": 33,
+    "collected": 4346,
+    "duration_s": 447.75
   },
   "calibration": {
     "min_sample": 30,
@@ -2433,64 +3922,62 @@
   },
   "test_ids": {
     "status": "measured",
-    "count": 3892,
-    "added_count": 91,
-    "removed_count": 1,
+    "count": 4346,
+    "added_count": 454,
+    "removed_count": 0,
     "added": [
-      "tests/test_anchors.py::test_no_carry_line_when_drift_was_not_measured_or_nothing_can_be_carried",
-      "tests/test_anchors.py::test_the_ids_still_open_can_carry_are_named_when_facts_end",
-      "tests/test_gate_failures.py::test_a_green_gate_carries_no_failures",
-      "tests/test_gate_failures.py::test_a_real_red_suite_leaves_its_failures_in_the_facts_and_the_report",
-      "tests/test_gate_failures.py::test_go_failures_are_read_and_an_unknown_runner_gives_nothing",
-      "tests/test_gate_failures.py::test_the_report_and_the_sentence_name_the_error",
-      "tests/test_gate_failures.py::test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned",
-      "tests/test_gate_outcome.py::test_a_count_that_is_not_a_number_is_left_out_and_the_others_still_compared",
-      "tests/test_gate_outcome.py::test_a_fresh_entry_that_is_not_a_gate_is_passed_over_and_the_rest_still_compared",
-      "tests/test_gate_policy.py::test_a_rule_keeps_the_judgments_own_word_beside_the_verdict_it_overruled[one model]",
-      "tests/test_gate_policy.py::test_a_rule_keeps_the_judgments_own_word_beside_the_verdict_it_overruled[risk_class money]",
-      "tests/test_gate_policy.py::test_the_report_quotes_the_judgment_not_the_cap",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_copies.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_editors.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_formatters.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_git.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_lex.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_paths.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_pens.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_tables.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_tar.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_trail.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[bash_scope_writers.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gate_failures.py]",
-      "tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[local_oracle.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_copies.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_editors.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_formatters.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_git.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_lex.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_paths.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_pens.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_tables.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_tar.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_trail.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[bash_scope_writers.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gate_failures.py]",
-      "tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[local_oracle.py]",
-      "tests/test_local_delta.py::test_a_fail_judgment_gave_is_not_lifted_by_green_gates",
-      "tests/test_local_delta.py::test_a_fail_that_red_gates_alone_made_lifts_when_they_pass_again",
-      "tests/test_local_delta.py::test_only_a_fail_that_red_gates_alone_made_stands_at_its_green_verdict",
-      "tests/test_local_oracle.py::test_a_readme_sentence_is_found_whatever_its_wrapping_and_emphasis",
-      "tests/test_local_oracle.py::test_a_readme_sentence_the_readme_does_not_hold_is_not_a_rule_and_the_reason_says_so",
-      "tests/test_local_oracle.py::test_a_readme_that_cannot_be_read_is_passed_over_for_the_next_one_up",
-      "tests/test_local_oracle.py::test_a_rule_in_an_f_string_is_the_files_words_too",
-      "tests/test_local_oracle.py::test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks[\"A price at or above   the floor is listable (spec rule 1).\"]",
-      "tests/test_local_oracle.py::test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks[# a negative price is refused, never listed.]",
-      "tests/test_local_oracle.py::test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks[A price at or above the floor is listable]",
-      "tests/test_local_oracle.py::test_a_rule_is_found_word_for_word_whatever_its_spacing_case_and_quote_marks[the marketplace fee, 12 % since PRC-142]",
-      "tests/test_local_oracle.py::test_a_rule_the_file_does_not_hold_is_refused_before_any_judge_is_asked"
+      "tests/test_ambient_env.py::test_the_suite_does_not_see_a_ranged_gates_environment",
+      "tests/test_checker_counts.py::test_a_checker_alone_measures_no_test",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[36 errors, 2 warnings, 0 informations \\n-36]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[Found 36 errors in 27 files (checked 300 source files)\\n-36]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[Found 36 errors.\\n[*] 12 fixable with the `--fix` option.\\n-36]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[\\u2716 36 problems (30 errors, 6 warnings)\\n-30]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[a.py:3: error: Incompatible return value\\nFound 1 error in 1 file (checked 2 source files)\\n-1]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_are_read_as_a_checkers[typecheck ratchet: 36 errors in 27 files, none above the recorded count\\n-36]",
+      "tests/test_checker_counts.py::test_a_checkers_errors_never_add_to_the_tests",
+      "tests/test_checker_counts.py::test_a_night_with_a_type_gate_counts_only_its_tests",
+      "tests/test_checker_counts.py::test_a_test_runners_summary_is_still_pytests[1 failed, 1 passed, 2 errors in 0.51s\\n-counts1]",
+      "tests/test_checker_counts.py::test_a_test_runners_summary_is_still_pytests[5 passed\\n-counts3]",
+      "tests/test_checker_counts.py::test_a_test_runners_summary_is_still_pytests[==== 3 failed, 10 passed, 2 skipped in 1.23s ====\\n-counts0]",
+      "tests/test_checker_counts.py::test_a_test_runners_summary_is_still_pytests[ERROR test_a.py\\n!!! Interrupted: 2 errors during collection !!!\\n==== 2 errors in 0.31s ====\\n-counts2]",
+      "tests/test_checker_counts.py::test_the_last_summary_is_the_runs_not_one_a_failing_test_printed",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[baseline]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[bug]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[cause]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[charter]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[flake]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[regression]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[release]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[run]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[spec]",
+      "tests/test_commands.py::test_every_command_that_runs_hands_the_work_to_the_agent[status]",
+      "tests/test_committed_record.py::test_a_file_in_neither_place_is_said",
+      "tests/test_committed_record.py::test_a_record_file_a_gate_stripped_from_disk_is_read_from_the_index",
+      "tests/test_committed_record.py::test_no_committed_record_or_eval_ledger_names_a_home_directory",
+      "tests/test_fail_policy.py::test_a_gate_that_never_started_after_a_dispute_names_both",
+      "tests/test_fail_policy.py::test_a_red_nights_fail_is_not_lifted_past_a_proven_money_defect",
+      "tests/test_fail_policy.py::test_a_red_nights_fail_still_lifts_when_the_money_rule_has_nothing_to_say",
+      "tests/test_fail_policy.py::test_a_red_suites_fail_is_never_lowered_by_a_contract_dispute",
+      "tests/test_fail_policy.py::test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect[1-False]",
+      "tests/test_fail_policy.py::test_finalize_holds_a_red_nights_green_verdict_over_a_proven_money_defect[2-True]",
+      "tests/test_fail_policy.py::test_the_dispute_alone_says_what_it_capped",
+      "tests/test_fail_policy.py::test_the_dispute_lowered_and_the_money_rule_raised_and_both_are_on_the_record",
+      "tests/test_fail_policy.py::test_with_green_gates_the_dispute_still_lowers_a_fail_that_rested_on_it",
+      "tests/test_gate_failures.py::test_unittest_names_its_failing_tests_and_its_last_line_names_none",
+      "tests/test_harness.py::test_the_harness_path_does_not_name_the_home_directory",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[D=@REPO/src/a.tar; tar -cf $D @SCRATCH]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[D=@REPO/src; tar --remove-files -cf @SCRATCH/x.tar $D]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[D=@REPO/src; tar -x -f @SCRATCH/x.tar --directory=$D]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[D=@REPO/src; tar -xf @SCRATCH/x.tar -C $D]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[D=@REPO; tar --remove-files -cf @SCRATCH/x.tar -C $D src]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[cd .. && tar -xf @SCRATCH/x.tar -C $PWD/src]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[tar -xf @SCRATCH/x.tar -C $UNSET_IN_THIS_TEST]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_is_judged_where_it_points[tar -xf @SCRATCH/x.tar -C ~/repo/src]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_that_points_at_scratch_is_scratch[D=@REPO/.qa/unpacked; tar -xf @SCRATCH/x.tar -C $D]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_that_points_at_scratch_is_scratch[D=@SCRATCH/x.tar; tar -tf $D]",
+      "tests/test_hooks_1210.py::test_a_tar_path_held_in_a_variable_that_points_at_scratch_is_scratch[D=@SCRATCH; tar -cf $D/out.tar -C @REPO src]"
     ],
-    "removed": [
-      "tests/test_small.py::test_a_counterfactual_that_flips_the_value_proves_the_claim"
-    ],
+    "removed": [],
     "truncated": true,
     "source": "id set-diff, not summary arithmetic"
   },
@@ -2502,7 +3989,7 @@
         "finding": null,
         "asked_on": "2026-09-13",
         "asked_at_run": 15,
-        "age_days": 88
+        "age_days": 92
       }
     ],
     "answered_since_last_run": []
