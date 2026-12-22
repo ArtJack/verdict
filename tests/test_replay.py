@@ -62,9 +62,14 @@ def _filed(fid, repro=None, **over):
             if k not in ("first_seen", "age_days", "delta")}
 
 
+def _sha(repo, ref="HEAD"):
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
 def _state(repo, findings, **over):
     state = {"schema_version": 3, "project": "PRICER", "run_number": 7, "verdict": "fail",
-             "last_run": {"timestamp_utc": "2026-10-17T08:00:00Z", "git_sha": "x",
+             "last_run": {"timestamp_utc": "2026-10-17T08:00:00Z", "git_sha": _sha(repo),
                           "sha_range": "a..b"},
              "release_blockers": [], "not_tested": [], "findings": findings}
     state.update(over)
@@ -122,7 +127,8 @@ def test_a_missed_expectation_is_not_reproduced_and_exit_1(tmp_path, capsys):
 
 def test_a_wrong_exit_code_is_not_reproduced_and_no_expect_means_exit_0(tmp_path):
     repo = _repo(tmp_path)
-    _state(repo, [_finding("PRICER-F-3", {"command": ASSERT_CMD, "expect": {"exit": 0}}),
+    says_no = f"{PY} -c \"import sys; print('not shown'); sys.exit(1)\""
+    _state(repo, [_finding("PRICER-F-3", {"command": says_no, "expect": {"exit": 0}}),
                   _finding("PRICER-F-4", {"command": f"{PY} -c \"import pricer\""})])
     assert replay.main([str(repo)]) == 1
     by_id = {r["id"]: r for r in _rows(repo)}
@@ -352,12 +358,14 @@ def test_a_claimed_reproduction_that_crashed_needs_a_stderr_expectation(tmp_path
                   _finding("PRICER-F-4", {"command": crash,
                                            "expect": {"exit": 1, "stderr_contains": "RuntimeError: boom"}}),
                   _finding("PRICER-F-5", {"command": crash, "expect": {"exit": 0}})])
-    assert replay.main([str(repo)]) == 1
+    assert replay.main([str(repo)]) == 2
     by_id = {r["id"]: r for r in _rows(repo)}
     assert by_id["PRICER-F-3"]["result"] == "could not run"
     assert "an exit code alone cannot tell a crash from the defect" in by_id["PRICER-F-3"]["checks"][-1]
     assert by_id["PRICER-F-4"]["result"] == "reproduced"
-    assert by_id["PRICER-F-5"]["result"] == "not reproduced", "only a claimed reproduction is downgraded"
+    # 2026-12-22: and a crash does not say that the defect is gone either
+    assert by_id["PRICER-F-5"]["result"] == "could not run"
+    assert by_id["PRICER-F-5"]["stopped_early"] == "it stopped on another error (RuntimeError: boom)"
 
 
 def test_a_fresh_tree_that_cannot_be_imported_is_could_not_run_not_a_refutation(tmp_path):
@@ -411,14 +419,14 @@ def test_the_gate_marks_each_open_finding_with_its_latest_replay(tmp_path, capsy
     # a later row for the same finding supersedes the earlier one
     with (repo / ".qa" / "replays.jsonl").open("a", encoding="utf-8") as h:
         h.write(json.dumps({"id": "PRICER-F-4", "result": "reproduced", "at": "2026-10-18T00:00:00Z",
-                            "checkout": "abc"}) + "\n")
+                            "checkout": _sha(repo)}) + "\n")
     r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
     assert r["replays"] == {"reproduced": ["PRICER-F-3", "PRICER-F-4"], "not_reproduced": [],
                             "could_not_run": ["PRICER-F-5"], "not_isolated": [],
                             "unreplayed_proven": ["PRICER-F-6"]}
     by_id = {f["id"]: f for f in r["findings_open"]}
     assert by_id["PRICER-F-4"]["replay"] == {"result": "reproduced", "at": "2026-10-18T00:00:00Z",
-                                             "checkout": "abc", "isolated": True}
+                                             "checkout": _sha(repo), "isolated": True}
     assert "replay" not in by_id["PRICER-F-6"] and "replay" not in by_id["PRICER-F-7"]
     text = _fmt_text(r, 10)
     assert ("replay: 2 reproduced on a fresh checkout · 1 could not run (PRICER-F-5) · "

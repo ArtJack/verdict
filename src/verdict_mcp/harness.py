@@ -579,7 +579,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # the two is a fix the harness watched; one that persists holds the finding open against
     # any resolution. Silence changes nothing; measurement does.
     replays, rnotes = measure_findings(repo, [f for f in prev_findings if is_open(f)], prev_sha,
-                                       qa_root, str(facts.get("measured_at") or ""))
+                                       qa_root, str(facts.get("measured_at") or ""),
+                                       head=sha or "HEAD")
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
@@ -991,7 +992,7 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
     # anything is written (0.91.0): `proven` with a reproduction that fails on a tree the
     # tester never touched is not proven, and the run is refused with the check that failed.
     # Findings the previous record already carried were measured by verdict-facts.
-    repro_problems = _replay_fresh_findings(state, facts, qa_root)
+    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous)
     if repro_problems:
         print(f"verdict-finalize: {len(repro_problems)} finding(s) claim `proven` on a repro that "
               "did not reproduce on a fresh worktree at HEAD - fix the repro, or file the "

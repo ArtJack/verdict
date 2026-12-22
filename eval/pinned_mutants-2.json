@@ -1204,5 +1204,113 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "            + (f\" · {unread} not re-read this run\" if unread else \"\")\n",
   "new": ""
+ },
+ {
+  "label": "earned 1: a repro that stops for another reason reads as a defect that is gone",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    elif result == \"not reproduced\" and (why := unfinished(",
+  "new": "    elif False and (why := unfinished("
+ },
+ {
+  "label": "earned 2: a skipped test reads as a passing one",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        if returncode == 0 and counts.get(\"passed\") \\\n",
+  "new": "        if returncode == 0 \\\n"
+ },
+ {
+  "label": "earned 3: a broken fixture reads as a failing test",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if result == \"reproduced\" and errors_alone(row[\"expect\"], counts):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "earned 4: one run a side closes a finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "SAMPLES = 3\n",
+  "new": "SAMPLES = 1\n"
+ },
+ {
+  "label": "earned 5: a defect that shows one run in three reads as gone",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    row = dict(next((r for r in rows if r[\"result\"] == SHOWN), rows[0]))\n",
+  "new": "    row = dict(rows[0])\n"
+ },
+ {
+  "label": "earned 6: a race the ledger already caught may still close its finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    ledger = replay_rows(qa_root) if turned else []\n",
+  "new": "    ledger = []\n"
+ },
+ {
+  "label": "earned 7: HEAD is compared with itself",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    two = \"previous\" in refs and bool(previous_sha) and previous_sha != head_sha\n",
+  "new": "    two = \"previous\" in refs and bool(previous_sha)\n"
+ },
+ {
+  "label": "earned 8: a test bent to the defect counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    return f\"the test it runs changed too ({', '.join(changed[:3])})\" if changed else \"\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "earned 9: fewer tests ran, and nobody says so",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    return (fewer_tests(before[0].get(\"tests\") or {}, after[0].get(\"tests\") or {})\n            or _changed_tests(",
+  "new": "    return (_changed_tests("
+ },
+ {
+  "label": "earned 10: the old repro closes a finding filed again with another",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if (entry.get(\"repro\") or {}).get(\"command\") != rec.get(\"command\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "earned 11: a quiet repro outvotes a cited test that still fails",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if isinstance(v, dict) and v.get(\"at_head\") == \"fail\" and not v.get(\"not_weighed\"):\n        return f\"its cited",
+  "new": "    if False:\n        return f\"its cited"
+ },
+ {
+  "label": "earned 12: two readings are graded measured without the rules",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return (rec.get(\"shows_fix\") is True and rec.get(\"isolated\") is not False\n",
+  "new": "    return (rec.get(\"at_previous\") == \"reproduced\" and rec.get(\"isolated\") is not False\n"
+ },
+ {
+  "label": "earned 13: a repro that stops before its check proves a new claim",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        missed = rec.get(\"at_head\") == \"not reproduced\" or rec.get(\"stopped_early\")\n",
+  "new": "        missed = rec.get(\"at_head\") == \"not reproduced\"\n"
+ },
+ {
+  "label": "earned 14: a carried repro past the cap refuses the run",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                and held.get(str(f.get(\"id\"))) != f[\"repro\"].get(\"command\"):\n",
+  "new": "                and True:\n"
+ },
+ {
+  "label": "earned 15: a replay copied out of state.json is read as this run's",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        entry = {k: v for k, v in f.items() if k not in MEASURED_ON_A_FINDING}\n",
+  "new": "        entry = dict(f)\n"
+ },
+ {
+  "label": "earned 16: verdict-replay checks out HEAD, not the commit that was judged",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    gated = str((state.get(\"last_run\") or {}).get(\"git_sha\") or \"\") or \"HEAD\"\n",
+  "new": "    gated = \"HEAD\"\n"
+ },
+ {
+  "label": "earned 17: the gate counts a reading of another commit",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    return bool(sha and gated and sha != gated)\n",
+  "new": "    return False\n"
+ },
+ {
+  "label": "earned 18: the report does not say why a quiet repro settled nothing",
+  "path": "src/verdict_mcp/report_sections.py",
+  "old": "        if f.get(key) and is_open(f):\n",
+  "new": "        if False:\n"
  }
 ]

@@ -32,12 +32,15 @@ DECIDED = ("confirmed", "refuted")
 SEVERITIES_ASKED = ("Blocker", "Critical", "Major")
 
 
-def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]:
+def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
+                           previous: dict | None = None) -> list[str]:
     """Run the repro of every open finding this run filed - new, regressed, or carrying a repro
     the previous record lacked - on a fresh worktree at HEAD, Major+ first, stamp the reading,
     and name the Major+ ones filed `proven` that did not reproduce. A Minor's repro runs too
     (0.93.0) and its reading is stamped, but only a Major+ claim refuses the run: a capped run
-    refused over a Minor near its cap would write no state at all."""
+    refused over a Minor near its cap would write no state at all. A repro the record already
+    held, that verdict-facts did not reach under its cap, is stamped and refuses nothing: it is
+    not this run's claim, and a night with no judge could not mend it."""
     repo_dir = facts.get("repo")
     repo = Path(repo_dir) if repo_dir and Path(repo_dir).is_dir() else None
     if repo is None:
@@ -53,17 +56,22 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]
         return []
     records, notes = measure_findings(repo, fresh, None, qa_root,
                                       str(facts.get("measured_at") or ""), refs=("HEAD",),
-                                      source="finalize")
+                                      source="finalize", head=measured_commit(facts))
     for note in notes:
         print(f"verdict-finalize: {note}", file=sys.stderr)
+    held = {str(f.get("id")): (f.get("repro") or {}).get("command")
+            for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
     problems, minor = [], []
     for f in fresh:
         rec = records.get(str(f.get("id")))
         if not rec:
             continue
         f["replay"] = rec
-        if rec.get("at_head") == "not reproduced" and f.get("confidence") == "proven" \
-                and rec.get("isolated") is not False:
+        # Stopped before its check, or ran and did not show the defect: either way this command
+        # does not prove the finding, and its author is still here to mend it.
+        missed = rec.get("at_head") == "not reproduced" or rec.get("stopped_early")
+        if missed and f.get("confidence") == "proven" and rec.get("isolated") is not False \
+                and held.get(str(f.get("id"))) != f["repro"].get("command"):
             (problems if f.get("severity") in SEVERITIES_ASKED else minor).append(
                 f"{f.get('id')}: {'; '.join(rec.get('checks_head') or [])}")
     if minor:
@@ -73,23 +81,57 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]
     return problems
 
 
+def measured_commit(facts: dict) -> str:
+    """The commit this run measured. Finalize reads git there, never at `HEAD`: somebody may have
+    committed while the tester worked, and the record names the commit that was measured."""
+    return str((facts.get("last_run") or {}).get("git_sha") or "HEAD")
+
+
+def replay_shows_fix(finding: dict) -> bool:
+    """Whether the harness watched this finding's own repro stop showing the defect
+    (`replay_measure`). Not for a repro a model wrote (`verdict-backfill`): one checked by hand on
+    2026-10-18 tested something near its finding, so an unrelated change may be why it went
+    quiet (0.92.0). And not for a repro the finding no longer carries."""
+    rec = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
+    repro = finding.get("repro")
+    return (rec.get("shows_fix") is True and rec.get("isolated") is not False
+            and isinstance(repro, dict) and repro.get("command") == rec.get("command")
+            and not model_written(repro))
+
+
+def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
+    """Why a repro that showed the defect at the previous commit and not at HEAD settles nothing."""
+    if model_written(entry.get("repro") or (prior or {}).get("repro")):
+        return "a model wrote it, and it may test something near the finding"
+    if rec.get("unsettled"):
+        return str(rec["unsettled"])
+    if (entry.get("repro") or {}).get("command") != rec.get("command"):
+        return "the finding was filed again with another repro, or with none"
+    v = entry.get("verification")
+    if isinstance(v, dict) and v.get("at_head") == "fail" and not v.get("not_weighed"):
+        return f"its cited test still fails at HEAD ({v.get('test')})"
+    return "" if rec.get("shows_fix") else "the two readings do not show a fix"
+
+
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                   measured_at: str | None = None) -> None:
     """Stamp the repro measurement on a finding, and let it decide what prose cannot.
 
     `at_head: reproduced` refuses a claimed resolution the way a cited test that
-    still fails does. `at_previous: reproduced` with `at_head: not
-    reproduced` is a fix the harness watched: a claimed resolution becomes
-    `fix_verified`, and a finding nobody re-reported is resolved by measurement, which
-    is what a record that carried thirteen fixed findings open was missing (trace
-    2026-10-15). Anything inconclusive — could not run, not isolated, no previous
-    reading — is silence, and silence changes nothing.
+    still fails does. A repro that showed the defect at the previous commit and, by
+    every rule of `replay_measure`, no longer does is a fix the harness watched: a
+    claimed resolution becomes `fix_verified`, and a finding held open is resolved by
+    measurement, which is what a record that carried thirteen fixed findings open was
+    missing (trace 2026-10-15). A change that falls short of the rules is said on the
+    finding (`fix_suspected`, `repro_stopped`) and settles nothing.
     """
     key = str(entry.get("id") or (prior or {}).get("id") or "")
     rec = replays.get(key) if replays else None
     if not rec:
         return
     entry["replay"] = rec
+    for stale in ("fix_suspected", "repro_stopped"):
+        entry.pop(stale, None)
     if rec.get("at_head") in ("reproduced", "not reproduced") and measured_at:
         entry["last_verified_at"] = measured_at
     if entry.get("delta") == "WITHDRAWN" or norm_status(entry.get("status")) == "withdrawn":
@@ -109,33 +151,33 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
             entry["carried_forward"] = ("not named in this run's judgment, and its repro still "
                                         "reproduces at HEAD — held open by measurement")
         return
-    if rec.get("at_head") == "not reproduced" and rec.get("at_previous") == "reproduced":
-        sha7 = str(rec.get("previous_sha") or "")[:7]
-        line = (f"replay (measured): the repro reproduces at {sha7} and not at HEAD, on fresh "
-                "worktrees of each")
-        if model_written(entry.get("repro") or (prior or {}).get("repro")):
-            # A model wrote this repro (verdict-backfill), and one checked by hand on 2026-10-18
-            # tested something near its finding rather than the finding itself. When it stops
-            # reproducing, an unrelated change may be why: the finding stays open and is named
-            # for a run with judgment, and nothing is verified on its word (0.92.0).
-            if not resolving:
-                entry["fix_suspected"] = (f"its model-written repro reproduces at {sha7} and not at "
-                                          "HEAD — read it, then resolve or keep it")
-            return
+    if rec.get("at_previous") != "reproduced":
+        return
+    sha7 = str(rec.get("previous_sha") or "")[:7]
+    if rec.get("at_head") != "not reproduced":
+        if rec.get("stopped_early") and not resolving:
+            entry["repro_stopped"] = (f"its repro shows the defect at {sha7} and stops before its "
+                                      f"check at HEAD: {rec['stopped_early']}. Write it again for "
+                                      "today's code, or resolve the finding")
+        return
+    if why := _why_not_settled(entry, rec, prior):
         if not resolving:
-            entry["status"] = "resolved"
-            entry["delta"] = "RESOLVED"
-        if not resolving or entry.get("carried_forward"):
-            # The harness settled it: a finding held open, or resolved by nobody's claim.
-            entry["resolved_by"] = "measurement (repro)"
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not named in this run's judgment; its repro "
-                                            "reproduces at the previous commit and not at HEAD — "
-                                            "resolved by measurement")
-        entry["fix_verified"] = True
-        if measured_at:
-            entry["fixed_at"] = measured_at[:10]
-        entry["evidence"] = [*(str(e) for e in (entry.get("evidence") or [])), line]
+            entry["fix_suspected"] = (f"its repro shows the defect at {sha7} and not at HEAD, and "
+                                      f"that settles nothing: {why} — read it, then resolve or keep it")
+        return
+    line = (f"replay (measured): the repro reproduces at {sha7} and not at HEAD, on fresh "
+            "worktrees of each")
+    if not resolving:
+        # The harness settled it: a finding held open, or one nobody named.
+        entry.update(status="resolved", delta="RESOLVED", resolved_by="measurement (repro)")
+        if "carried_forward" in entry:
+            entry["carried_forward"] = ("not named in this run's judgment; its repro "
+                                        "reproduces at the previous commit and not at HEAD — "
+                                        "resolved by measurement")
+    entry["fix_verified"] = True
+    if measured_at:
+        entry["fixed_at"] = measured_at[:10]
+    entry["evidence"] = [*(str(e) for e in (entry.get("evidence") or [])), line]
 
 
 def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
@@ -208,8 +250,7 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     contradicts = (attempted and v.get("at_head") == "fail"
                    and not v.get("not_weighed"))
     r = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
-    shows_fix_by_repro = (r.get("at_previous") == "reproduced" and r.get("at_head") == "not reproduced"
-                          and r.get("isolated") is not False)
+    shows_fix_by_repro = replay_shows_fix(finding)
     contradicts = contradicts or (r.get("at_head") == "reproduced" and r.get("isolated") is not False)
     claimed = finding.get("fix_verified") is True
     if delta == "RESOLVED" and shows_fix:

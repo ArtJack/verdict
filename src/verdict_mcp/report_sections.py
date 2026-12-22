@@ -189,6 +189,10 @@ def _measured_lines(f: dict, drift: dict, carried_unread: bool = False) -> list[
                       if at_head else ""))
     elif is_open(f) and not f.get("verification_test"):
         out.append("- Never measured — no `verification_test` declared")
+    for key, says in (("fix_suspected", "Looks fixed, not settled"),
+                      ("repro_stopped", "Its repro no longer runs to its end")):
+        if f.get(key) and is_open(f):
+            out.append(f"- {says}: {f[key]}")
     ex = f.get("exercised_by_tests") or []
     if ex and is_open(f):
         out.append("- Exercised and green: " + ", ".join(f"`{t}`" for t in ex[:5])

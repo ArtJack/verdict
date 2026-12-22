@@ -203,7 +203,7 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
     out["fix_claims"] = fix_claims(repo_for_root(resolve_root(project)), last.get("git_sha"),
                                    folded)
     out["news"] = news_of(state, folded, rows, (qv or {}).get("parked"), out["fix_claims"])
-    _replay_overlay(out, state.get("_qa_root") or ".")
+    _replay_overlay(out, state.get("_qa_root") or ".", str(last.get("git_sha") or ""))
     _tracker_overlay(out, state.get("_qa_root") or ".")
     _backfill_overlay(out, state.get("_qa_root") or ".")
     if verdict not in ("pass", "pass with risks", "blocked", "fail"):
@@ -338,10 +338,18 @@ _REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT repro
                 "could not run": "? could not run"}
 
 
-def _replay_overlay(out, qa_root) -> None:
+def _elsewhere(replay, gated: str) -> bool:
+    """Whether this reading was taken on a commit other than the one the verdict is about."""
+    sha = (replay.get("checkout") or replay.get("head_sha")) if isinstance(replay, dict) else None
+    return bool(sha and gated and sha != gated)
+
+
+def _replay_overlay(out, qa_root, gated: str = "") -> None:
     """The latest `verdict-replay` result per open finding, from the sidecar ledger: a mark on
     the row and a tally for the reader. A record nobody replayed shows nothing — the nag for a
-    missing `repro` block is finalize's, said once, at the run."""
+    missing `repro` block is finalize's, said once, at the run. A reading of another commit
+    than the `gated` one is marked as that and counted nowhere: run from main, the replay of a
+    branch's finding said "NOT reproduced" about code the verdict never saw."""
     latest = load_replays(qa_root)
     if not latest:
         return
@@ -349,7 +357,10 @@ def _replay_overlay(out, qa_root) -> None:
     rows = []
     for f in out["findings_open"]:
         r = latest.get(str(f.get("id")))
-        if r and r.get("result") in tally:
+        if r and _elsewhere(r, gated):
+            f = dict(f, replay={"result": None, "at": r.get("at"), "checkout": r["checkout"],
+                                "elsewhere": True})
+        elif r and r.get("result") in tally:
             f = dict(f, replay={"result": r["result"], "at": r.get("at"),
                                 "checkout": r.get("checkout"), "isolated": r.get("isolated", True)})
             tally[r["result"]].append(str(f.get("id")))
@@ -381,6 +392,8 @@ def _replay_mark(replay: dict) -> str:
     """The mark on a finding's row. Read `result` alone, a stamp with no sidecar row behind it
     took the text output down with `KeyError: 'result'` (second-brain run 16, 2026-11-21, sb 261):
     the record was there, `--format json` read it, the default format could not."""
+    if replay.get("elsewhere"):
+        return f"? replayed at {str(replay.get('checkout'))[:7]}, not the gated commit"
     result = _replay_result(replay)
     mark = _REPLAY_MARK.get(result) or ("? not measured" if result in (None, "unavailable")
                                         else f"? {result}")

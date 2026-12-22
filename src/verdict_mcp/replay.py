@@ -7,7 +7,8 @@ the finding's script, the expected value. This is that pass as a command.
 
 For each open finding with a structured `repro` block — `{"command": …, "cwd": "repo" |
 "qa_root", "expect": {"exit": N, "stdout_contains": …, "stderr_contains": …}}` — the
-repository is checked out again as a detached git worktree at HEAD, the command runs there
+repository is checked out again as a detached git worktree at the commit the last run judged
+(`--at REF` for another), the command runs there
 with `PYTHONPATH` pointing at the fresh tree first (an editable install's `.pth` names the
 original checkout, and would quietly test it), bytecode writing and lazy git fetches off,
 and the result is compared with `expect`. Any spelling of the original checkout's path in
@@ -37,6 +38,7 @@ try:
     from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
     from .gitenv import git_env
+    from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,6 +46,7 @@ except ImportError:  # executed as a bare script
     import sandbox as box
     from state import is_open, load_state, repo_for_root
     from gitenv import git_env
+    from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
@@ -102,7 +105,6 @@ if _originals:
                _n.startswith(_os.path.normcase(_os.path.normpath(o)) + _os.sep) for o in _originals):
             del _sys.path_importer_cache[_k]
 """ % ORIGINAL_ENV
-TRACEBACK = "Traceback (most recent call last)"
 IMPORT_ERRORS = ("ImportError:", "ModuleNotFoundError:")
 
 
@@ -344,6 +346,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                 "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0},
                 "result": "could not run", "exit": None, "checks": [problem], "output_tail": ""}
     row = {"id": str(finding.get("id")), "command": command, "cwd": str(cwd),
+           "repro": str(r["command"]),      # as the finding writes it: the same in every tree
            "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0}}
     argv, own_env = command, {}
     wrap = None
@@ -410,6 +413,12 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     result, checks = _verdict(row["expect"], proc.returncode, proc.stdout, proc.stderr)
+    if counts := test_counts(argv, proc.stdout, proc.stderr):
+        row["tests"] = counts
+    if result == "reproduced" and errors_alone(row["expect"], counts):
+        result = "could not run"
+        checks.append("the tests ended in errors and none failed — an exit code alone cannot tell "
+                      "a broken fixture from the defect")
     if result == "reproduced" and TRACEBACK in proc.stderr and "stderr_contains" not in row["expect"]:
         # An exit code alone cannot tell the defect from a crash on the way to it.
         result = "could not run"
@@ -420,6 +429,12 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         result = "could not run"
         checks.append(f"the fresh tree could not be imported ({failure}) — a package with "
                       "compiled extensions needs its build step in `repro.command`")
+    elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,
+                                                           proc.stdout, proc.stderr)):
+        # It ended before the place that tells the defect from its absence.
+        result = "could not run"
+        row["stopped_early"] = why
+        checks.append(why)
     isolated = not _names_original(proc.stdout + proc.stderr, repo)
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
@@ -428,21 +443,26 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
     return row
 
 
-def load_replays(qa_root) -> dict:
-    """The latest replay per finding id, from `replays.jsonl`; {} when there is none."""
-    latest: dict = {}
+def replay_rows(qa_root) -> list:
+    """Every row of `replays.jsonl` that names a finding, oldest first; [] when there is none."""
+    rows = []
     try:
         lines = (Path(qa_root) / REPLAYS_FILE).read_text(encoding="utf-8").splitlines()
     except OSError:
-        return latest
+        return rows
     for line in lines:
         try:
             row = json.loads(line)
         except ValueError:
             continue
         if isinstance(row, dict) and row.get("id"):
-            latest[str(row["id"])] = row
-    return latest
+            rows.append(row)
+    return rows
+
+
+def load_replays(qa_root) -> dict:
+    """The latest replay per finding id, from `replays.jsonl`; {} when there is none."""
+    return {str(row["id"]): row for row in replay_rows(qa_root)}
 
 
 def main(argv=None) -> int:
@@ -458,6 +478,8 @@ def main(argv=None) -> int:
     ap.add_argument("--show", action="store_true",
                     help="print each finding's repro command and expectation; run nothing")
     ap.add_argument("--keep", action="store_true", help="keep the fresh worktree afterwards")
+    ap.add_argument("--at", default=None, metavar="REF",
+                    help="replay on another commit (default: the one the last run judged)")
     ap.add_argument("--timeout", type=int, default=600, help="seconds per command (default 600)")
     args = ap.parse_args(argv)
 
@@ -491,9 +513,13 @@ def main(argv=None) -> int:
             print(f"{f.get('id')}  cwd={r.get('cwd') or 'repo'}  expect={json.dumps(r.get('expect') or {'exit': 0})}\n"
                   f"    {r['command']}")
         return 0
-    scratch, head, problem = _fresh_checkout(repo)
+    # The commit the record judged, not whatever the checkout has out: in solo mode every
+    # worktree shares one record, and a finding about a branch read "not reproduced" from main.
+    gated = str((state.get("last_run") or {}).get("git_sha") or "") or "HEAD"
+    scratch, head, problem = _fresh_checkout(repo, args.at or gated)
     if scratch is None:
-        print(f"verdict-replay: {problem}", file=sys.stderr)
+        print(f"verdict-replay: {problem}" + ("" if args.at else ", and the last run judged it. "
+              "Fetch it, or name another commit with --at"), file=sys.stderr)
         return 2
     print(f"verdict-replay: fresh checkout of {repo} at {head[:7]} → {scratch}", file=sys.stderr)
     rows = []

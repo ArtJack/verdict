@@ -1,90 +1,222 @@
 """The replay inside a run: each open finding's `repro` on a fresh checkout of HEAD and of the
-previous commit, for `verdict-facts` and `verdict-finalize`.
+previous commit, for `verdict-facts` and `verdict-finalize`, and whether the two readings
+together show a fix.
 
-Split out of replay.py as a pure move: the block below is byte-identical to what it was there.
+They show one (`shows_fix` on the record) when the defect appeared at the previous commit, did
+not at HEAD, the two are different commits, the same tests ran, and three runs on each side said
+the same. One run a side closed a race that shows every other time: on a branch whose HEAD never
+moved it was "resolved, fix verified" within a few nights (2026-12-22). Anything short of that is
+said (`unsettled`) and left for a run with judgment.
 """
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 try:
+    from .gitenv import git_env
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
-                         replayable, repro_of)
+                         replay_rows, replayable, repro_of)
+    from .replay_reading import fewer_tests, test_runner
+    from .repro_shape import _split
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gitenv import git_env
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
-                        replayable, repro_of)
+                        replay_rows, replayable, repro_of)
+    from replay_reading import fewer_tests, test_runner
+    from repro_shape import _split
 
 MEASURE_MAX_FINDINGS = 12
 MEASURE_TIMEOUT_S = 180
 MEASURE_BUDGET_S = 600
+#: How often each side is asked before a change between them may close a finding.
+SAMPLES = 3
+SHOWN, GONE = "reproduced", "not reproduced"
+
+
+def _git_lines(repo: Path, *args) -> list | None:
+    proc = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
+                          env=git_env())
+    return proc.stdout.splitlines() if proc.returncode == 0 else None
+
+
+def _commit(repo: Path, ref: str) -> str:
+    return "".join(_git_lines(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}") or [])
+
+
+class _Trees:
+    """Runs repros on fresh checkouts of one repository, inside one budget of seconds."""
+
+    def __init__(self, repo, qa_root, stamp: dict, timeout: int, budget: int, run):
+        self.repo, self.qa_root, self.stamp, self.run = repo, qa_root, stamp, run
+        self.timeout, self.budget, self.started = timeout, budget, time.monotonic()
+        self.notes: list[str] = []
+        self.over: set[str] = set()
+
+    def look(self, ref: str, side: str, wanted: list, times: int = 1) -> dict:
+        """Run each wanted finding's repro `times` over on a fresh checkout of `ref`
+        → {finding id: its rows}."""
+        rows: dict = {}
+        if not wanted:
+            return rows
+        scratch, sha, problem = _fresh_checkout(self.repo, ref)
+        if scratch is None:
+            self.notes.append(f"replay at {'HEAD' if side == 'HEAD' else ref[:7]}: {problem}")
+            return rows
+        try:
+            for f in wanted * times:
+                fid = str(f.get("id"))
+                if time.monotonic() - self.started > self.budget:
+                    self.over.add(fid)
+                    continue
+                row = self.run(f, self.repo, scratch, self.qa_root, self.timeout, unattended=True)
+                row.update(self.stamp, checkout=sha, scratch=str(scratch), ref=side)
+                rows.setdefault(fid, []).append(row)
+        finally:
+            _remove_checkout(self.repo, scratch)
+        return rows
+
+
+def _reading(rows: list) -> dict | None:
+    """The one row that stands for every run on a side: a run that showed the defect, when any
+    did, because a defect that shows once in three is there."""
+    if not rows:
+        return None
+    row = dict(next((r for r in rows if r["result"] == SHOWN), rows[0]))
+    showed = sum(r["result"] == SHOWN for r in rows)
+    if len(rows) > 1:
+        row["samples"] = len(rows)
+    if any(r["result"] == GONE for r in rows) and showed:
+        row["both_ways"] = True
+        row["checks"] = [*row["checks"], f"it showed the defect in {showed} of {len(rows)} runs"]
+    return row
+
+
+def _answered_both_ways(finding: dict, ledger: list, now: list) -> bool:
+    """Whether this repro has shown the defect and not shown it on one and the same commit, in
+    this measurement or an earlier one. Such a repro can be quiet by chance."""
+    asked = repro_of(finding)["command"]
+    seen: dict = {}
+    for row in [r for r in ledger if str(r.get("id")) == str(finding.get("id"))] + now:
+        if row.get("repro") != asked:
+            continue
+        if row.get("both_ways"):
+            return True
+        seen.setdefault(row.get("checkout"), set()).add(row.get("result"))
+    return any({SHOWN, GONE} <= results for results in seen.values())
+
+
+def _changed_tests(finding: dict, repo: Path, before: str, after: str) -> str:
+    """Why the test a repro runs is not the same test at both commits, or "". A test that was
+    skipped, or made to expect the wrong value, goes quiet with the defect still there."""
+    repro = repro_of(finding)
+    words = _split(repro["command"].replace("{repo}", str(repo)))
+    if not test_runner(words):
+        return ""
+    where = str(repro.get("cwd") or "repo")
+    named, own = [], False
+    for word in words:
+        path = Path(word.split("::", 1)[0])
+        if path.suffix != ".py" or word.startswith("-"):
+            continue
+        if not path.is_absolute() and not word.startswith("{") and where != "qa_root":
+            path = repo / ("" if where == "repo" else where) / path
+        if repo in path.parents:
+            named.append(path.relative_to(repo).as_posix())
+        else:
+            own = True            # a probe of the tester's own: both commits ran the same file
+    if not named:
+        return "" if own else ("its command names no test file, so nothing says the same tests "
+                               "ran at both commits")
+    changed = _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", before, after, "--",
+                         *named)
+    if changed is None:
+        return f"git could not compare {', '.join(named[:3])} between the two commits"
+    return f"the test it runs changed too ({', '.join(changed[:3])})" if changed else ""
+
+
+def _unsettled(finding: dict, repo: Path, before: list, after: list, ledger: list) -> str:
+    """Why a repro that showed the defect at the previous commit and not at HEAD is no proof of
+    a fix, or "" when it is."""
+    if min(len(before), len(after)) < SAMPLES:
+        return "the replay's time ran out before the change was confirmed"
+    if _answered_both_ways(finding, ledger, before + after):
+        return "it has shown the defect and not shown it on one commit, so it may be quiet by chance"
+    if {r["result"] for r in before} != {SHOWN} or {r["result"] for r in after} != {GONE}:
+        return "its runs did not all end the same way"
+    return (fewer_tests(before[0].get("tests") or {}, after[0].get("tests") or {})
+            or _changed_tests(finding, repo, before[0]["checkout"], after[0]["checkout"]))
 
 
 def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Path,
                      measured_at: str, timeout: int = MEASURE_TIMEOUT_S,
                      cap: int = MEASURE_MAX_FINDINGS, source: str = "facts",
-                     refs: tuple = ("HEAD", "previous"),
-                     budget: int = MEASURE_BUDGET_S) -> tuple[dict, list[str]]:
+                     refs: tuple = ("HEAD", "previous"), budget: int = MEASURE_BUDGET_S,
+                     head: str = "HEAD", run=replay_one) -> tuple[dict, list[str]]:
     """Run each open finding's `repro` (Major+ first, 0.93.0) on a fresh worktree at HEAD and,
-    when the record names one, at the previous commit → ({finding id: record}, notes).
+    when the record names another commit, at the previous one → ({finding id: record}, notes).
 
     The `verification_test` shape, applied to the command a finding carries: a
-    reproduction at the previous commit and none at HEAD is a fix the harness watched;
-    a reproduction at HEAD is a defect still there, whatever a judgment says. Every row
-    also goes to `replays.jsonl`, so the gate shows the latest reading per finding.
+    reproduction at the previous commit and none at HEAD is a fix the harness watched
+    (`shows_fix`, above); a reproduction at HEAD is a defect still there, whatever a judgment
+    says. `head` is the commit this run measured, by its sha: HEAD can move while the tester
+    works. One row a side also goes to `replays.jsonl`, so the gate shows the latest reading.
     """
-    notes: list[str] = []
     todo = major_first(f for f in findings or [] if replayable(f))
     if not todo:
-        return {}, notes
+        return {}, []
+    trees = _Trees(repo, qa_root, {"at": measured_at, "source": source}, timeout, budget, run)
     if len(todo) > cap:
-        notes.append(f"replay capped at {cap} of {len(todo)} open findings with a repro (Major+ first)")
+        trees.notes.append(f"replay capped at {cap} of {len(todo)} open findings with a repro "
+                           "(Major+ first)")
         todo = todo[:cap]
-    want_previous = "previous" in refs and bool(previous_sha)
-    records: dict = {str(f.get("id")): {"command": repro_of(f)["command"],
-                                         "previous_sha": previous_sha if want_previous else None,
-                                         "at_head": "unavailable",
-                                         "at_previous": "unavailable" if want_previous else None}
-                     for f in todo}
-    rows, started, over_budget = [], time.monotonic(), set()
-    # The previous commit first, HEAD last: the gate reads the latest row per finding.
-    for ref, key in ((previous_sha, "at_previous"), ("HEAD", "at_head")):
-        if key == "at_previous" and not want_previous:
-            continue
-        scratch, sha, problem = _fresh_checkout(repo, ref)
-        if scratch is None:
-            notes.append(f"replay at {'HEAD' if ref == 'HEAD' else ref[:7]}: {problem}")
-            continue
-        try:
-            for f in todo:
-                if time.monotonic() - started > budget:
-                    over_budget.add(str(f.get("id")))
-                    continue
-                row = replay_one(f, repo, scratch, qa_root, timeout, unattended=True)
-                row.update(at=measured_at, checkout=sha, scratch=str(scratch), source=source,
-                           ref="HEAD" if ref == "HEAD" else "previous")
-                rows.append(row)
-                rec = records[str(f.get("id"))]
-                rec[key] = row["result"]
-                rec[f"checks_{'head' if key == 'at_head' else 'previous'}"] = row["checks"]
+    head_sha = _commit(repo, head)
+    two = "previous" in refs and bool(previous_sha) and previous_sha != head_sha
+    before = trees.look(previous_sha, "previous", todo) if two else {}
+    after = trees.look(head, "HEAD", todo)
+    first = {key: {fid: rows[0]["result"] for fid, rows in side.items()}
+             for key, side in (("before", before), ("after", after))}
+    turned = [f for f in todo if first["before"].get(str(f.get("id"))) == SHOWN
+              and first["after"].get(str(f.get("id"))) == GONE]
+    for side, ref, rows in (("HEAD", head, after), ("previous", previous_sha, before)):
+        for fid, more in trees.look(ref, side, turned, SAMPLES - 1).items():
+            rows[fid].extend(more)
+
+    ledger = replay_rows(qa_root) if turned else []
+    records: dict = {}
+    written = []
+    for f in todo:
+        fid = str(f.get("id"))
+        was, now = _reading(before.get(fid) or []), _reading(after.get(fid) or [])
+        rec = {"command": repro_of(f)["command"], "previous_sha": previous_sha if two else None,
+               "head_sha": head_sha or None, "at_head": now["result"] if now else "unavailable",
+               "at_previous": (was["result"] if was else "unavailable") if two else None}
+        for key, row in (("previous", was), ("head", now)):
+            if row:
+                rec[f"checks_{key}"] = row["checks"]
                 if row.get("isolated") is False:
                     rec["isolated"] = False
-        finally:
-            _remove_checkout(repo, scratch)
-    if rows:
+        if now and now.get("stopped_early"):
+            rec["stopped_early"] = now["stopped_early"]
+        if (rec["at_previous"], rec["at_head"]) == (SHOWN, GONE):
+            why = _unsettled(f, repo, before[fid], after[fid], ledger)
+            rec.update({"unsettled": why} if why else {"shows_fix": True})
+        records[fid] = rec
+        written += [row for row in (was, now) if row]
+    if written:
         with (Path(qa_root) / REPLAYS_FILE).open("a", encoding="utf-8") as handle:
-            for row in rows:      # the previous commit's row first: the gate reads the last
+            for row in sorted(written, key=lambda r: r["ref"] == "HEAD"):   # HEAD last: the gate reads it
                 handle.write(json.dumps(row, sort_keys=True) + "\n")
-    if over_budget:
-        notes.append(f"replay stopped at its {budget}s budget: {len(over_budget)} finding(s) "
-                     f"not measured at every commit ({', '.join(sorted(over_budget)[:5])})")
+    if trees.over:
+        trees.notes.append(f"replay stopped at its {budget}s budget: {len(trees.over)} finding(s) "
+                           f"not measured at every commit ({', '.join(sorted(trees.over)[:5])})")
     heads = [r["at_head"] for r in records.values()]
-    notes.append(f"replay: {len(records)} open finding(s) measured at HEAD"
-                 + (f" and {previous_sha[:7]}" if want_previous else "")
-                 + f" — {heads.count('reproduced')} reproduced, "
-                 f"{heads.count('not reproduced')} not reproduced, "
-                 f"{heads.count('could not run')} could not run")
-    return records, notes
+    trees.notes.append(f"replay: {len(records)} open finding(s) measured at HEAD"
+                       + (f" and {previous_sha[:7]}" if two else "")
+                       + f" — {heads.count(SHOWN)} reproduced, {heads.count(GONE)} not reproduced, "
+                       f"{heads.count('could not run')} could not run")
+    return records, trees.notes

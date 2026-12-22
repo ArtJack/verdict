@@ -45,6 +45,10 @@ except ImportError:  # executed as a bare script
 RUN_SCOPED_KEYS = ("run_label", "basis", "attacks")
 
 
+# What `_apply_replay` writes on a finding. A judgment's copy of one is dropped, never read.
+MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_by")
+
+
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
           ledger: dict | None = None, accepted: dict | None = None, qa_root=None) -> dict:
     """Facts + judgment → a state file, with identity and deltas computed.
@@ -79,7 +83,9 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     for f in judgment.get("findings", []) or []:
         if is_hygiene(f):
             continue  # a `still_open` copy of the harness's own finding — reconciled below
-        entry = dict(f)
+        # What the harness measured on an earlier run is not the author's to hand back: a finding
+        # copied out of state.json brought last month's replay with it.
+        entry = {k: v for k, v in f.items() if k not in MEASURED_ON_A_FINDING}
         h = finding_hash(entry)
         prior = prev_by_hash.get(h)
         if prior is None:

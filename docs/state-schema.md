@@ -106,7 +106,7 @@ here.
 | `calibration` | computed | The track record block: `by_confidence` and `by_proof_method` counts over every finding the project ever filed, with `precision` present only once a bucket reaches `min_sample` (30) settled outcomes. Rendered into the report as **Track record** |
 | `findings[].fix_breaks_tests` | no | How many tests that pass at HEAD fail under the counterfactual fix (0.90.11). Above 0, finalize marks the finding `contract_dispute: true`, caps Blocker/Critical at Major (`severity_was` keeps the filed level), drops it from the release blockers and parks a question for the maintainer; a `fail` that rested on it alone becomes `pass with risks` with `verdict_rule.rule: contract dispute`, unless a gate went red: that is a cause of its own, and the `fail` stays (VERDICT-F-95). Inside a money or security gate's own range the money rule keeps precedence. `contract_rule: off` in the profile disables it |
 | `findings[].repro` | no | `{command, cwd?, expect?}` — the finding as a command a stranger can run (0.90.12). `verdict-replay <key>` runs it on a detached worktree at HEAD with the fresh tree first on `PYTHONPATH`, `cwd` is `repo` (default), `qa_root` or a relative path inside the checkout, and `expect` is any of `exit` (int), `stdout_contains`, `stderr_contains` — what the defect produces; absent, exit 0 is the bar. Malformed is refused by the validator; absent on a proven Major+ finding is said once by finalize. Results live in `replays.jsonl`, never in this file |
-| `findings[].replay` | computed | The harness's own run of the finding's `repro` (0.91.0): `{command, previous_sha, at_head, at_previous, checks_head, checks_previous, isolated?}`, each reading `reproduced` · `not reproduced` · `could not run` · `unavailable` (`at_previous` is `null` for a finding first filed this run). `verdict-facts` measures every open finding the previous record carried that has a `repro`, Major+ first (0.93.0; before, Major+ only), at HEAD and at the previous commit; `verdict-finalize` measures the ones filed this run, at HEAD. `at_head: reproduced` refuses a resolution, claimed or by silence; `at_previous: reproduced` with `at_head: not reproduced` verifies a claimed fix and resolves a finding nobody re-reported (`resolved_by: measurement (repro)`, `fix_verified`, `fixed_at`, an evidence line, outcome `confirmed`/`measured`). A new Major+ finding filed `proven` whose repro did not reproduce is refused with the check that failed; a Minor-or-lower one is stamped and named, and the run stands (a capped run refused near its cap writes no state); `isolated: false` or `could not run` is silence |
+| `findings[].replay` | computed | The harness's own run of the finding's `repro` (0.91.0): `{command, previous_sha, head_sha, at_head, at_previous, checks_head, checks_previous, shows_fix?, unsettled?, stopped_early?, isolated?}`, each reading `reproduced` · `not reproduced` · `could not run` · `unavailable` (`at_previous` is `null` for a finding first filed this run, and while HEAD has not moved). `verdict-facts` measures every open finding the previous record carried that has a `repro`, Major+ first (0.93.0; before, Major+ only), at the measured commit and at the previous one; `verdict-finalize` measures the ones filed this run, at the measured commit. `at_head: reproduced` refuses a claimed resolution; `shows_fix` ([below](#when-two-readings-show-a-fix)) verifies a claimed fix and resolves a finding nobody closed (`resolved_by: measurement (repro)`, `fix_verified`, `fixed_at`, an evidence line, outcome `confirmed`/`measured`). A new Major+ finding filed `proven` whose repro did not reproduce, or stopped before its check, is refused with what it printed; a Minor-or-lower one is stamped and named, and the run stands (a capped run refused near its cap writes no state); `isolated: false` or `could not run` settles nothing |
 | `findings[].resolved_by` | computed | `measurement (repro)` when the harness, not the tester, resolved it |
 | `read_first` | computed | facts' ranking (top 10) and how the run accounted for it (0.91.0): `{basis, items, cited, declared_untested, unaccounted}` — a ranked function is `cited` when an open or resolved finding names its file (anchors or evidence) and its function name, `declared_untested` when `not_tested` names it, else `unaccounted`. finalize prints the unaccounted ones; the report renders **Read first**. The third question of the Opus check, answered without a model |
 | `assertion_gaps_accounting` | computed | When the census found survivors (0.91.1): `{functions, cited, declared_untested, unaccounted}` over the survivor functions, accounted like `read_first`. finalize prints the unaccounted ones, and under `repro_rule: on` refuses an agent's run until each is cited by a finding or named in `not_tested` (the local engine's runs are told, never refused) |
@@ -439,8 +439,9 @@ claim about third-party behaviour is filed.
 ## A finding replayed on a fresh checkout — `<qa-root>/replays.jsonl`
 
 `verdict-replay <key> [ID …]` takes every open finding with a `repro` block, Major+ first (0.93.0; or the
-ids named), checks the repository out again as a detached git worktree at HEAD — the same tree the
-run saw, in a place the run's scratch never touched — runs each `repro.command` there with
+ids named), checks the repository out again as a detached git worktree at the commit the last run
+judged (`last_run.git_sha`; `--at REF` for another, and a commit that is not here is refused, never
+replaced by HEAD) — the same tree the run saw, in a place the run's scratch never touched — runs each `repro.command` there with
 `PYTHONPATH` pointing at the fresh tree, `PYTHONDONTWRITEBYTECODE=1` and `GIT_NO_LAZY_FETCH=1`,
 and compares what happened with `repro.expect`. Any spelling of the original checkout's path in
 the command is rewritten to the fresh tree: an editable install's `.pth` names the original
@@ -462,8 +463,9 @@ about a finding, not a run, and does not touch `state.json`:
 
 Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither.
 
-`result` is `reproduced` (every expectation met), `not reproduced` (one was not — the finding
-does not hold on a fresh checkout at this HEAD, or its `expect` describes the author's tree) or
+`result` is `reproduced` (every expectation met), `not reproduced` (one was not, and the
+command ran to its own end: the finding does not hold on a fresh checkout of this commit, or its
+`expect` describes the author's tree) or
 `could not run` (the command never started: exit 126/127 or `cmd.exe`'s "is not recognized", a
 program that could not be found or executed — in the box, sandbox-exec's own exit 71 and its
 `execvp() … failed` line, never read as the command's exit — a timeout, a `cwd` outside the
@@ -473,6 +475,33 @@ and a traceback ending in `ImportError`/`ModuleNotFoundError`, which on a fresh 
 compiled package with no build: numpy-financial's `_cfinancial`, 2026-10-17; such a package
 needs its build step in `repro.command`, e.g. `uv pip install --no-build-isolation --no-deps
 --target {qa_root}/scratch/site {repo} && PYTHONPATH={qa_root}/scratch/site:$PYTHONPATH …`).
+
+**A quiet repro has to earn its reading** (2026-12-22). A command that missed `expect` says the
+defect is gone only when it got to its check: a test runner ended 0 with a test passed and none
+failed, broken or missing; a program ended 0, or where `expect` wants 0 with a code of its own (3 for
+"not shown"; 1 or 2 only when stderr is empty, because an interpreter ends on those too). A
+traceback, a skipped test, a script that is not there and an exit code nobody named are `could not
+run`, with the reason in `stopped_early`. Seven findings of a real branch were recorded as fixed
+and measured on 2026-11-01 because one changed signature stopped seven probes with a `TypeError`.
+
+`verdict-gate` counts a reading only when it was taken on the commit the verdict is about; any
+other reads "replayed at `<sha7>`, not the gated commit".
+
+### When two readings show a fix
+
+`verdict-facts` sets `replay.shows_fix` when all of this holds, and only then does a measurement
+close a finding:
+
+- the repro showed the defect at the previous commit and not at the measured one, and they are two
+  commits;
+- three runs on each side said the same, and `replays.jsonl` holds no night on which this repro
+  answered both ways at one commit. A defect that shows in one run of three is there;
+- as many tests ran, and the test file the command names did not change with the code;
+- the finding still carries that repro, no model wrote it, and the finding's `verification_test`
+  does not still fail.
+
+Otherwise the finding stays as the tester left it. `fix_suspected` on it says which rule fell
+short, and `repro_stopped` that the repro no longer runs to its end on today's code.
 `isolated` is false when the output cites a path into the original checkout other than its
 hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it

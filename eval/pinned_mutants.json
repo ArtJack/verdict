@@ -2471,7 +2471,7 @@
  {
   "label": "0.90.12 replay 6: the gate shows no replay",
   "path": "src/verdict_mcp/gate.py",
-  "old": "    _replay_overlay(out, state.get(\"_qa_root\") or \".\")\n",
+  "old": "    _replay_overlay(out, state.get(\"_qa_root\") or \".\", str(last.get(\"git_sha\") or \"\"))\n",
   "new": ""
  },
  {
@@ -2543,8 +2543,8 @@
  {
   "label": "0.91.0 replay-in-run 2: a repro that stopped reproducing no longer resolves a carried finding",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "        if not resolving:\n            entry[\"status\"] = \"resolved\"\n",
-  "new": "        if False:\n            entry[\"status\"] = \"resolved\"\n"
+  "old": "        entry.update(status=\"resolved\", delta=\"RESOLVED\", resolved_by=\"measurement (repro)\")\n",
+  "new": "        pass\n"
  },
  {
   "label": "0.91.0 replay-in-run 3: a new proven finding whose repro fails is accepted",
@@ -2555,7 +2555,7 @@
  {
   "label": "0.91.0 replay-in-run 4: the repro measurement is not a basis for a confirmed outcome",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    shows_fix_by_repro = (r.get(\"at_previous\") == \"reproduced\" and r.get(\"at_head\") == \"not reproduced\"\n                          and r.get(\"isolated\") is not False)\n",
+  "old": "    shows_fix_by_repro = replay_shows_fix(finding)\n",
   "new": "    shows_fix_by_repro = False\n"
  },
  {
@@ -2567,8 +2567,8 @@
  {
   "label": "0.91.0 replay-in-run 6: the harness runs a tester's pipeline unattended",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                row = replay_one(f, repo, scratch, qa_root, timeout, unattended=True)\n",
-  "new": "                row = replay_one(f, repo, scratch, qa_root, timeout)\n"
+  "old": "                row = self.run(f, self.repo, scratch, self.qa_root, self.timeout, unattended=True)\n",
+  "new": "                row = self.run(f, self.repo, scratch, self.qa_root, self.timeout)\n"
  },
  {
   "label": "0.91.0 replay-in-run 7: a shell operator outside quotes passes the unattended shape",
@@ -2825,8 +2825,8 @@
  {
   "label": "backfill 6: a model-written repro that stopped reproducing resolves its finding",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "        if model_written(entry.get(\"repro\") or (prior or {}).get(\"repro\")):\n",
-  "new": "        if False:\n"
+  "old": "    if model_written(entry.get(\"repro\") or (prior or {}).get(\"repro\")):\n",
+  "new": "    if False:\n"
  },
  {
   "label": "runner 1: a run that wrote its state is retried over a session-limit notice",
