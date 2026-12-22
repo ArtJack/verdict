@@ -1298,7 +1298,7 @@
  {
   "label": "earned 16: verdict-replay checks out HEAD, not the commit that was judged",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    gated = str((state.get(\"last_run\") or {}).get(\"git_sha\") or \"\") or \"HEAD\"\n",
+  "old": "    gated = str(last.get(\"git_sha\") or \"\") or \"HEAD\"\n",
   "new": "    gated = \"HEAD\"\n"
  },
  {
@@ -1792,5 +1792,11 @@
   "path": "src/verdict_mcp/tree_state.py",
   "old": "            shutil.copy2(real, index)\n",
   "new": "            shutil.copyfile(real, index)\n"
+ },
+ {
+  "label": "tree 21: a person's replay of uncommitted work looks where it never was",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    loose = bool(last.get(\"uncommitted\")) and not args.at\n",
+  "new": "    loose = False\n"
  }
 ]

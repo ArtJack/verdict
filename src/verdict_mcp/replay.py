@@ -34,7 +34,7 @@ import tempfile
 from pathlib import Path
 
 try:
-    from . import clock
+    from . import clock, tree_state
     from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
     from .gitenv import git_env
@@ -44,6 +44,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox as box
+    import tree_state
     from state import is_open, load_state, repo_for_root
     from gitenv import git_env
     from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
@@ -526,8 +527,19 @@ def main(argv=None) -> int:
         return 0
     # The commit the record judged, not whatever the checkout has out: in solo mode every
     # worktree shares one record, and a finding about a branch read "not reproduced" from main.
-    gated = str((state.get("last_run") or {}).get("git_sha") or "") or "HEAD"
-    scratch, head, problem = _fresh_checkout(repo, args.at or gated)
+    last = state.get("last_run") or {}
+    gated = str(last.get("git_sha") or "") or "HEAD"
+    # Work that was not committed when it was judged is in no commit, or in a later one: HEAD, with
+    # what is uncommitted in the checkout now.
+    loose = bool(last.get("uncommitted")) and not args.at
+    scratch, head, problem = _fresh_checkout(repo, args.at or ("HEAD" if loose else gated))
+    if loose and scratch is not None:
+        print(f"verdict-replay: the last run judged work that commit {gated[:7]} does not hold "
+              f"({tree_state.said(last['uncommitted'])}), so this replays the checkout as it is now",
+              file=sys.stderr)
+        if problem := tree_state.lay(repo, tree_state.read(repo, head, qa_root), scratch):
+            _remove_checkout(repo, scratch)
+            scratch = None
     if scratch is None:
         print(f"verdict-replay: {problem}" + ("" if args.at else ", and the last run judged it. "
               "Fetch it, or name another commit with --at"), file=sys.stderr)

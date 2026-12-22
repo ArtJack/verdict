@@ -11,6 +11,7 @@ import pytest
 
 from conftest import git, judgment
 from test_replay_earned import BUG, BY_CODE, BY_TEST, FIX, PY, TEST, commit, finding, run, sha
+from verdict_mcp import replay
 from verdict_mcp.anchors import line_sha
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
 from verdict_mcp.harness import facts_main, finalize_main
@@ -73,6 +74,25 @@ def test_a_proof_whose_code_is_nowhere_any_more_is_not_called_wrong(shop, qa_roo
     said = capsys.readouterr().err
     assert code == 0 and state["findings"][0]["replay"]["at_head"] == "unavailable"
     assert "shop.py was not committed when it was measured, and has changed since" in said
+
+
+@pytest.mark.parametrize("since", ["still uncommitted", "committed", "mended"])
+def test_a_person_replays_the_work_that_was_judged(since, shop, tmp_path, capsys):
+    """At the judged commit, which never held the defect, a true finding read NOT reproduced."""
+    qa_root = shop / ".qa"
+    qa_root.mkdir()
+    write(shop, {"shop.py": BUG})
+    measure(shop, qa_root)
+    assert judge(qa_root, findings=[finding(BY_CODE)])[0] == 0
+    if since == "committed":
+        commit(shop, {})
+    if since == "mended":
+        write(shop, {"shop.py": FIX})
+    capsys.readouterr()
+    assert replay.main([str(shop)]) == (1 if since == "mended" else 0)
+    said = capsys.readouterr().err
+    assert "the last run judged work that commit" in said and "does not hold (shop.py)" in said
+    assert replay.main([str(shop), "--at", "HEAD~1" if since == "committed" else "HEAD"]) == 1, "asked for that one"
 
 
 def test_a_false_proof_is_still_sent_back(shop, qa_root, capsys):
