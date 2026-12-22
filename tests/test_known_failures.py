@@ -153,6 +153,26 @@ def test_what_two_runs_say_about_one_test(here, there, said, shop):
     assert [side for side, *_ in run.asked] == (["here"] if here is GREEN else ["here", "there"])
 
 
+def test_a_parameter_with_a_space_in_it_is_part_of_the_name(shop, qa_root):
+    """`FAILED tests/a.py::test_rate[west 7kg] - assert …` was read up to the space, and no commit has
+    a test of that name."""
+    commit(shop, {"tests/test_old.py": "import pytest\n\n\n@pytest.mark.parametrize('w', ['west 7kg', 'a[0] - b'])\n"
+                                       "def test_rate(w):\n    assert w == ''\n"})
+    base = sha(shop)
+    commit(shop, {"n.md": "n"})
+    assert before(measure(shop, qa_root, "--range", f"{base}..HEAD"))["tests"] == {
+        "tests/test_old.py::test_rate[west 7kg]": "failing already",
+        "tests/test_old.py::test_rate[a[0] - b]": "failing already"}
+
+
+def test_a_name_no_runner_finds_is_not_called_a_new_test(shop):
+    gates = {"suite": {"result": "fail", "failures": {"tests": ["TestFee"], "tests_total": 1}}}
+    run = Scripted(AWAY, AWAY)
+    kf.ask(shop, gates, {"suite": ["TestFee"]}, sha(shop), ONE, run=run)
+    assert before({"gates": gates})["tests"] == {
+        "TestFee": "not asked: the runner finds no test by the name it printed"} and len(run.asked) == 1
+
+
 def test_every_red_gate_is_asked_inside_one_limit_of_time(shop):
     ids = [f"tests/test_old.py::t{n}" for n in range(4)]
     gates = {"suite": {"result": "fail", "failures": {"tests": ids[:3], "tests_total": 3}},

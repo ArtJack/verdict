@@ -36,7 +36,8 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # pytest's short summary, on by default (`-r fE`): `FAILED tests/a.py::t - …`, `ERROR tests/b.py`.
 # Not unittest's last line, `FAILED (failures=1, skipped=1436)`: measured 2026-12-10 on Django,
 # where it was recorded as the one failing test, `(failures=1,`.
-_PYTEST_ID = re.compile(r"^(?:FAILED|ERROR) (?!\()(\S+)", re.M)
+# A parameter may hold spaces, `test_rate[west 7kg]`: read to the bracket that closes the id's own.
+_PYTEST_ID = re.compile(r"^(?:FAILED|ERROR) (?!\()([^\s\[]+\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\](?= - |\s*$)|\S+)", re.M)
 # Go: `--- FAIL: TestName (0.00s)`, indented for a subtest.
 _GO_ID = re.compile(r"^\s*--- FAIL: (\S+)", re.M)
 _EXCEPTION = r"(?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:Error|Exception|Exit|Failure|Interrupt)\b.*?"

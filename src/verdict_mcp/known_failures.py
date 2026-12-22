@@ -107,6 +107,8 @@ def _one(repo: Path, scratch: Path, test: str, template: str, run, timeout: floa
     here = run(template, test, repo, repo, timeout)
     if here["result"] == "pass":
         return ALONE
+    if here.get("exit_code") in _NOTHING_TO_RUN and not here.get("error"):
+        return "not asked: the runner finds no test by the name it printed"
     paths = [str(p) for p in (scratch / "src", scratch) if p.is_dir()]
     _drop_bytecode(scratch)
     there = run(template, test, scratch, repo, timeout, pythonpath=paths)

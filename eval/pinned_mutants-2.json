@@ -560,8 +560,8 @@
  {
   "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
-  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) ("
  },
  {
   "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
@@ -2018,8 +2018,8 @@
  {
   "label": "red before 6: a test that passes alone is blamed on the change",
   "path": "src/verdict_mcp/known_failures.py",
-  "old": "    if here[\"result\"] == \"pass\":\n        return ALONE\n    paths",
-  "new": "    paths"
+  "old": "    if here[\"result\"] == \"pass\":\n        return ALONE\n    if here.get(\"exit_code\")",
+  "new": "    if here.get(\"exit_code\")"
  },
  {
   "label": "red before 7: a red night runs on without an end",
@@ -2074,5 +2074,17 @@
   "path": "src/verdict_mcp/server.py",
   "old": "_RO = ToolAnnotations(readOnlyHint=True)\n",
   "new": "_RO = ToolAnnotations()\n"
+ },
+ {
+  "label": "red before 13: a name the runner cut reads as a new test",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if here.get(\"exit_code\") in _NOTHING_TO_RUN and not here.get(\"error\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 14: a parameter with a space cuts a test's name",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "([^\\s\\[]+\\[(?:[^\\[\\]\\n]|\\[[^\\[\\]\\n]*\\])*\\](?= - |\\s*$)|\\S+)\", re.M)\n",
+  "new": "(\\S+)\", re.M)\n"
  }
 ]
