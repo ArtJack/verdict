@@ -146,7 +146,8 @@ def uncommitted(tree: dict | None) -> dict | None:
     if not dirty(tree):
         return None
     source = [p for p in tree["new"] if language_of(p)]
-    return _block([*tree["changed"], *source], tree["changed"])
+    return {**_block([*tree["changed"], *source], tree["changed"]),
+            **({"and_more": True} if tree.get("left_out") else {})}
 
 
 def sign(facts: dict, tree: dict | None) -> None:
@@ -231,7 +232,7 @@ def said(block: dict | None) -> str:
     more, new = int(block.get("changed_count") or 0) - len(names), int(block.get("new_count") or 0)
     parts = [", ".join(names) + (f" and {more} more" if more > 0 else "")] if names else []
     if new:
-        parts.append(f"{new} new source file{'' if new == 1 else 's'}")
+        parts.append(f"{new}{' or more' if block.get('and_more') else ''} new source file{'' if new == 1 else 's'}")
     return " and ".join(parts)
 
 
