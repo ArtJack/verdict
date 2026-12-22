@@ -114,13 +114,14 @@ def returning(ledger, h: str, fid: str) -> dict | None:
 
     state.json keeps a resolved finding for one run. `REGRESSED` was read off that state alone,
     so a defect that came back after a single quiet run was NEW, first seen today: the label the
-    README ranks first was on none of the 148 runs in the author's records (2026-12-22). A
-    finding that is not in the previous state and is in the ledger got there one way, by being
-    resolved. One the tester withdrew was never real, and one the hygiene scan filed is the
-    scan's to bring back (`_earlier_hygiene`)."""
+    README ranks first was on none of the 148 runs in the author's records (2026-12-22). A row
+    says how its finding stood when it was written, and only a resolved one was ever fixed: a
+    record restored from state.json.prev has rows of findings its state never held, still open. A
+    row written before rows said so is taken for resolved. One the tester withdrew was never
+    real, and one the hygiene scan filed is the scan's to bring back (`_earlier_hygiene`)."""
     rows = ledger if isinstance(ledger, dict) else {}
     known = [r for r in rows.values() if isinstance(r, dict) and r.get("source") != "hygiene"
-             and r.get("outcome") != "refuted"]
+             and r.get("outcome") != "refuted" and r.get("status") in (None, "resolved")]
     row = next((r for r in known if str(r.get("hash") or "") == h), None) \
         or next((r for r in known if fid and str(r.get("id") or "") == fid), None)
     return {**row, "status": "resolved"} if row else None

@@ -244,6 +244,17 @@ def worktree_note(reason, nested: bool) -> str:
     return f"could not add a worktree{where}: {reason} — verification ran at HEAD only"
 
 
+def _answers_both_ways(ask, scratch, pythonpath: list, repo: Path) -> str:
+    """Why a test that failed at the previous commit and passed at HEAD shows no fix, or "". Asked
+    twice more on each side, as a repro is (`replay_measure.SAMPLES`): one run a side closed a
+    finding for good on a test that fails every other time (2026-12-22)."""
+    for side, cwd, path, want in (("the previous commit", scratch, pythonpath, "fail"),
+                                  ("HEAD", repo, None, "pass")):
+        if any(ask(cwd, path) != want for _ in range(2)):
+            return f"it did not answer the same way three times at {side}, so it may be green by chance"
+    return ""
+
+
 def _drop_bytecode(root: Path) -> None:
     """Remove every `__pycache__` under `root`.
 
@@ -266,7 +277,7 @@ def _remove_scratch(repo: Path, tmp: Path) -> None:
 
 def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                     previous_sha: str | None, known_ids=None,
-                    added_ids=None) -> tuple[dict, list[str]]:
+                    added_ids=None, run=None) -> tuple[dict, list[str]]:
     """Re-run each open finding's cited test at HEAD and at the previous
     commit → ({finding id: record}, notes).
 
@@ -277,6 +288,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
     — or the old source was not what ran — and the harness cannot tell which.
     """
     notes: list[str] = []
+    run = run or _run_test
     open_prior = [f for f in ((previous or {}).get("findings") or [])
                   if isinstance(f, dict) and is_open(f)]
     if not open_prior:
@@ -347,7 +359,11 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
         return results, notes
 
     scratch = None
-    if previous_sha:
+    head_sha = _run(["git", "-C", str(repo), "rev-parse", "HEAD"], env=git_env()).stdout.strip()
+    if previous_sha and str(previous_sha) == head_sha:
+        # One commit is no fix, whatever a racing test says of it on two tries (2026-12-22).
+        notes.append("HEAD has not moved since the previous run — verification ran at HEAD only")
+    elif previous_sha:
         try:
             scratch = _scratch_checkout(repo, str(previous_sha))
         except NoWorktree as exc:
@@ -364,7 +380,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
                    "previous_sha": previous_sha,
                    "at_previous": "unavailable", "at_head": None}
-            head = _run_test(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
+            head = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
             rec["at_head"] = head["result"]
             parts = [head.get("summary", "")]
             if scratch is not None:
@@ -397,9 +413,12 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 # the main checkout regardless of cwd; PYTHONPATH outranks it.
                 pp = [str(p) for p in (scratch / "src", scratch) if p.is_dir()]
                 _drop_bytecode(scratch)
-                prev = _run_test(test_one_cmd, test_id, scratch, repo, VERIFY_TIMEOUT_S,
-                                 pythonpath=pp)
+                prev = run(test_one_cmd, test_id, scratch, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
                 rec["at_previous"] = prev["result"]
+                if (prev["result"], head["result"]) == ("fail", "pass") and (why := _answers_both_ways(
+                        lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
+                                              pythonpath=path)["result"], scratch, pp, repo)):
+                    rec["unsettled"] = why
                 rec["pythonpath"] = pp
                 parts.insert(0, prev.get("summary", ""))
             rec["summary"] = " → ".join(p for p in parts if p)
@@ -469,6 +488,8 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
                                   "confirmation must rest on a test somebody chose; declare "
                                   "`verification_test` to make it count")
             return
+        if rec.get("unsettled"):
+            return                 # said on the record, and left for a run with judgment
         if unnamed:
             entry.update(status="resolved", delta="RESOLVED",
                          resolved_by="measurement (verification_test)",

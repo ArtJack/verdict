@@ -428,6 +428,9 @@ def outcome_row(finding: dict, decided_on: str | None = None) -> dict:
         "hash": finding.get("hash"),
         "id": finding.get("id"),
         "severity": finding.get("severity"),
+        # A row outlives the finding, so it says how the finding stood when it was written: a row
+        # alone does not mean "was resolved" (a record restored from state.json.prev).
+        "status": norm_status(finding.get("status")) or None,
         "confidence": finding.get("confidence"),
         "proof_method": (root.get("proof") or {}).get("method"),
         "outcome": finding.get("outcome") or "unknown",

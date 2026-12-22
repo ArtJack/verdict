@@ -2,6 +2,7 @@
 was accepted, and a second defect does not take the first one's place (2026-12-22)."""
 
 import json
+from datetime import date, timedelta
 
 import pytest
 
@@ -88,6 +89,32 @@ def test_a_defect_that_comes_back_under_a_new_id_says_which_one_it_was(night, qa
     assert "earlier_id" not in by_id["W-F-3"] and by_id["W-F-3"]["delta"] == "NEW"
 
 
+def test_a_finding_that_was_never_fixed_does_not_come_back(night, qa_root):
+    """The way to retry a run is to put state.json.prev back (docs/state-schema.md). The ledger then
+    holds a row of a finding the state never had: it read as resolved, so a defect nobody had fixed
+    was "regressed: it was fixed and came back", confirmed for good."""
+    night()
+    night(finding())
+    (qa_root / "state.json").write_bytes((qa_root / "state.json.prev").read_bytes())
+    row, = json.loads((qa_root / "outcomes.json").read_text(encoding="utf-8"))["findings"].values()
+    assert row["id"] == "W-F-1" and row["status"] == "open"
+    _, by_id = night(finding("W-F-2"))
+    f = by_id["W-F-2"]
+    assert f["delta"] == "NEW" and "earlier_id" not in f and f["outcome"] == "unknown"
+
+
+def test_a_row_written_before_rows_said_how_a_finding_stood_is_a_resolved_one(night, qa_root):
+    night(finding())
+    night(resolved=["W-F-1"])
+    night()
+    ledger = json.loads((qa_root / "outcomes.json").read_text(encoding="utf-8"))
+    row, = ledger["findings"].values()
+    assert row.pop("status") == "resolved"
+    (qa_root / "outcomes.json").write_text(json.dumps(ledger), encoding="utf-8")
+    _, by_id = night(finding())
+    assert by_id["W-F-1"]["delta"] == "REGRESSED"
+
+
 def test_a_new_defect_is_new(night):
     night(finding())
     night(resolved=["W-F-1"])
@@ -99,14 +126,20 @@ def test_a_new_defect_is_new(night):
 def test_a_first_run_reports_no_regressions(night, qa_root):
     """A ledger without a state is a record somebody started over: a baseline has no deltas."""
     night(finding())
+    night(resolved=["W-F-1"])
     (qa_root / "state.json").unlink()
     _, by_id = night(finding())
     assert by_id["W-F-1"]["delta"] == "NEW"
 
 
-def test_a_finding_withdrawn_as_never_real_does_not_come_back_as_a_regression(night, qa_root):
+@pytest.mark.parametrize("old_row", [False, True], ids=["now", "a row that does not say how it stood"])
+def test_a_finding_withdrawn_as_never_real_does_not_come_back_as_a_regression(old_row, night, qa_root):
     night(finding())
     night(finding(status="withdrawn"))
+    if old_row:
+        ledger = json.loads((qa_root / "outcomes.json").read_text(encoding="utf-8"))
+        assert [row.pop("status") for row in ledger["findings"].values()] == ["withdrawn"]
+        (qa_root / "outcomes.json").write_text(json.dumps(ledger), encoding="utf-8")
     state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
     state["findings"] = []                                  # as a restored older state would read
     (qa_root / "state.json").write_text(json.dumps(state), encoding="utf-8")
@@ -152,6 +185,19 @@ def test_a_defect_back_the_next_night_under_a_new_id_says_which_one_it_was_too(n
     night(resolved=["W-F-1"])
     _, by_id = night(finding("W-F-2"))
     assert by_id["W-F-2"]["delta"] == "REGRESSED" and by_id["W-F-2"]["earlier_id"] == "W-F-1"
+
+
+def test_a_finding_grows_older_whether_or_not_a_run_names_it(night, qa_root):
+    """Held open by silence it kept the age it had: "0 days" on its fortieth."""
+    night(finding(), finding("W-F-2", title="another", severity="Minor"), finding("W-F-3", title="a third"))
+    accept_it(qa_root, "W-F-2")
+    state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
+    for f in state["findings"]:
+        f["first_seen"] = (date.fromisoformat(f["first_seen"]) - timedelta(days=40)).isoformat()
+    (qa_root / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    _, by_id = night(still_open=["W-F-3"])
+    assert {i: f["age_days"] for i, f in by_id.items()} == {"W-F-1": 40, "W-F-2": 40, "W-F-3": 40}
+    assert [by_id[i]["status"] for i in sorted(by_id)] == ["open", "accepted", "open"]
 
 
 # ── an accepted risk ─────────────────────────────────────────────────────────

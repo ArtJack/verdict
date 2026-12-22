@@ -256,7 +256,7 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     # …on a test somebody chose. A fail→pass on a test merely quoted in prose
     # is recorded and settles nothing (VERDICT-F-72).
     shows_fix = (attempted and v.get("at_previous") == "fail" and v.get("at_head") == "pass"
-                 and _chosen(v))
+                 and _chosen(v) and not v.get("unsettled"))
     # …but not one the harness itself declined to weigh. `_apply_verification`
     # stamps `not_weighed` on a test chosen by prose order from several
     # candidates and refuses to reopen the finding with it; reading the same

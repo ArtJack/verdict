@@ -1250,8 +1250,8 @@
  {
   "label": "earned 8: a test bent to the defect counts as a fix",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    return f\"the test it runs changed too ({', '.join(changed[:3])})\" if changed else \"\"\n",
-  "new": "    return \"\"\n"
+  "old": "    if changed:\n        return f\"the test it runs changed too ({', '.join(changed[:3])})\"\n",
+  "new": ""
  },
  {
   "label": "earned 9: fewer tests ran, and nobody says so",
@@ -1262,7 +1262,7 @@
  {
   "label": "earned 10: the old repro closes a finding filed again with another",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    if (entry.get(\"repro\") or {}).get(\"command\") != rec.get(\"command\"):\n",
+  "old": "    if not same_repro(entry.get(\"repro\"), rec):\n",
   "new": "    if False:\n"
  },
  {
@@ -1286,7 +1286,7 @@
  {
   "label": "earned 14: a carried repro past the cap refuses the run",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "                and held.get(str(f.get(\"id\"))) != f[\"repro\"].get(\"command\"):\n",
+  "old": "                and not same_repro(f[\"repro\"], held.get(str(f.get(\"id\")))):\n",
   "new": "                and True:\n"
  },
  {
@@ -1382,26 +1382,26 @@
  {
   "label": "identity 1: a defect that comes back after a quiet run is new",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "            if prior is None and previous:\n",
-  "new": "            if False:\n"
+  "old": "            prior = prev_by_hash.get(h) or (returning(ledger, h, fid) if previous else None)\n",
+  "new": "            prior = prev_by_hash.get(h)\n"
  },
  {
   "label": "identity 2: a finding withdrawn as never real comes back as a regression",
   "path": "src/verdict_mcp/finalize_ids.py",
-  "old": "             and r.get(\"outcome\") != \"refuted\"]\n",
-  "new": "             ]\n"
+  "old": "             and r.get(\"outcome\") != \"refuted\" and r.get(\"status\") in (None, \"resolved\")]\n",
+  "new": "             and r.get(\"status\") in (None, \"resolved\")]\n"
  },
  {
   "label": "identity 3: a first run over an old ledger reports regressions",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "            if prior is None and previous:\n                prior = returning(",
-  "new": "            if prior is None:\n                prior = returning("
+  "old": "(returning(ledger, h, fid) if previous else None)",
+  "new": "(returning(ledger, h, fid))"
  },
  {
   "label": "identity 4: a returning defect does not say which finding it was",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "                    entry[\"earlier_id\"] = prior[\"id\"]    # the same defect, filed under a new id\n",
-  "new": "                    pass\n"
+  "old": "                entry[\"earlier_id\"] = prior[\"id\"]\n",
+  "new": "                pass\n"
  },
  {
   "label": "identity 5: an acceptance covers whatever its finding becomes",
@@ -1426,5 +1426,143 @@
   "path": "src/verdict_mcp/accept.py",
   "old": "    if covers(prior, finding):\n",
   "new": "    if prior and not prior.get(\"revoked\"):\n"
+ },
+ {
+  "label": "same 1: a finding filed again in another one's words takes its place",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        prior = prev_by_id.get(fid)\n        if prior is None:\n",
+  "new": "        prior = prev_by_hash.get(h) or prev_by_id.get(fid)\n        if prior is None:\n"
+ },
+ {
+  "label": "same 2: a new expectation is judged by the old reading",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(\"command\", \"\"), (\"cwd\", \"repo\"), (\"expect\", {\"exit\": 0})))\n",
+  "new": "(\"command\", \"\"), (\"cwd\", \"repo\")))\n"
+ },
+ {
+  "label": "same 3: a repro run elsewhere is the same repro",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(\"command\", \"\"), (\"cwd\", \"repo\"), (\"expect\", {\"exit\": 0})))\n",
+  "new": "(\"command\", \"\"), (\"expect\", {\"exit\": 0})))\n"
+ },
+ {
+  "label": "same 4: a fixture bent in conftest.py counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "\"diff\", \"--name-only\", before, after, \"--\", *chain)\n",
+  "new": "\"diff\", \"--name-only\", before, after, \"--\", *chain[:0], \":(exclude)*\")\n"
+ },
+ {
+  "label": "same 5: a data file bent beside the test counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    held = [] if not folders else _git_lines(",
+  "new": "    held = [] if True else _git_lines("
+ },
+ {
+  "label": "same 6: a fix that comes with a test module of its own never closes",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": " and not _TEST_MODULE.match(Path(p).name)]\n",
+  "new": "]\n"
+ },
+ {
+  "label": "same 7: a test file run as a script may be bent",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        named = [n for n in named if is_test_file(n)]    # `python tests/test_a.py` runs tests too\n",
+  "new": "        named = []\n"
+ },
+ {
+  "label": "same 8: the assertion a probe was written around is another error",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        return \"\" if _own_check_failed(argv, expect, said, err) else ",
+  "new": "        return \"\" if False else "
+ },
+ {
+  "label": "same 9: any AssertionError on the way says the defect is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    if not frames or frames[-1] != frames[0]:          # raised in the code the probe called\n        return False\n",
+  "new": ""
+ },
+ {
+  "label": "same 10: a probe's precondition is taken for its check",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "for node in ast.walk(ast.parse(source))) == 1\n",
+  "new": "for node in ast.walk(ast.parse(source))) >= 1\n"
+ },
+ {
+  "label": "same 11: a probe that prints the defect and fails an assertion says it is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " or set(expect or {}) - {\"exit\"} \\\n",
+  "new": " \\\n"
+ },
+ {
+  "label": "hint 1: a fix nobody confirmed is said for one night",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            entry[hint] = said\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "hint 2: a defect that is back still looks fixed",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    for hint, over in ((\"fix_suspected\", (\"reproduced\",)),\n",
+  "new": "    for hint, over in ((\"fix_suspected\", ()),\n"
+ },
+ {
+  "label": "hint 3: a repro written again is still said to have stopped",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                and same_repro(entry.get(\"repro\"), prior.get(\"repro\")):\n            entry[hint]",
+  "new": "                and True:\n            entry[hint]"
+ },
+ {
+  "label": "two measures 1: an open finding is marked resolved by measurement",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            for settled in (\"fix_verified\", \"fixed_at\", \"resolved_by\"):\n",
+  "new": "            for settled in (\"fix_verified\",):\n"
+ },
+ {
+  "label": "two measures 2: a refused resolution is said again every night",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": " if k not in (\"re_reported\", \"resolution_refused\")},\n",
+  "new": " if k not in (\"re_reported\",)},\n"
+ },
+ {
+  "label": "guard 1: a racing test closes a finding nobody named",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if rec.get(\"unsettled\"):\n            return                 # said",
+  "new": "        if False:\n            return                 # said"
+ },
+ {
+  "label": "guard 2: a racing test confirms a finding its tester resolved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                 and _chosen(v) and not v.get(\"unsettled\"))\n",
+  "new": "                 and _chosen(v))\n"
+ },
+ {
+  "label": "guard 3: a commit is measured against itself",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if previous_sha and str(previous_sha) == head_sha:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "guard 4: HEAD is asked once",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                                  (\"HEAD\", repo, None, \"pass\")):\n",
+  "new": "                                  (\"HEAD\", repo, None, \"pass\"))[:1]:\n"
+ },
+ {
+  "label": "identity 9: a ledger row of an open finding reads as resolved",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": " and r.get(\"status\") in (None, \"resolved\")]\n",
+  "new": "]\n"
+ },
+ {
+  "label": "identity 10: a finding nobody names stops growing older",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "\"hash\": h, \"age_days\": _age(prior, today)}\n",
+  "new": "\"hash\": h}\n"
+ },
+ {
+  "label": "identity 11: an accepted finding stops growing older",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            carried[\"age_days\"] = _age(prior, today)\n",
+  "new": ""
  }
 ]

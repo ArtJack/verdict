@@ -813,8 +813,8 @@
  {
   "label": "0.79.0 S5 F-72: the ledger confirms on a prose-quoted test",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    shows_fix = (attempted and v.get(\"at_previous\") == \"fail\" and v.get(\"at_head\") == \"pass\"\n                 and _chosen(v))\n",
-  "new": "    shows_fix = (attempted and v.get(\"at_previous\") == \"fail\" and v.get(\"at_head\") == \"pass\"\n                 and True)\n"
+  "old": "                 and _chosen(v) and not v.get(\"unsettled\"))\n",
+  "new": "                 and not v.get(\"unsettled\"))\n"
  },
  {
   "label": "0.79.0 S6 a tester-authored accepted block survives the fold",
@@ -1289,8 +1289,8 @@
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    return {**{k: v for k, v in prior.items() if k != \"re_reported\"},\n            \"status\": \"open\"",
-  "new": "    return {**prior,\n            \"status\": \"open\""
+  "old": "    return {**{k: v for k, v in prior.items() if k not in (\"re_reported\", \"resolution_refused\")},\n",
+  "new": "    return {**{k: v for k, v in prior.items() if k not in (\"resolution_refused\",)},\n"
  },
  {
   "label": "0.86.0 N1 facts: the reading map is never measured",

@@ -82,12 +82,12 @@ def test_a_test_bent_beside_its_own_file_is_left_to_the_tester(repro, before, be
     assert f["status"] == "open" and named in f["fix_suspected"]
 
 
-def test_a_fix_that_brings_a_test_module_of_its_own_still_closes(shop, qa_root):
+def test_a_fix_that_changes_another_test_module_still_closes(shop, qa_root):
     """Another test module, and a data file the old test cannot have read, change nothing it runs."""
+    none = "from shop import total\n\n\ndef test_none():\n    assert total([]) == 0\n"
+    commit(shop, {"tests/test_none.py": none.replace("== 0", "== -1")})
     filed(shop, qa_root, BY_TEST)
-    commit(shop, {"shop.py": FIX, "tests/test_none.py": "from shop import total\n\n\ndef test_none():\n"
-                                                        "    assert total([]) == 0\n",
-                  "tests/none.json": "[]"})
+    commit(shop, {"shop.py": FIX, "tests/test_none.py": none, "tests/none.json": "[]"})
     _, state = run(shop, qa_root)
     assert state["findings"][0]["resolved_by"] == "measurement (repro)"
 

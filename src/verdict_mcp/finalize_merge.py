@@ -50,6 +50,15 @@ MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_b
                          "accepted_outgrown", "resolution_refused")
 
 
+def _age(finding: dict, today: date) -> int:
+    """Days since a finding was first seen. Counted on every run for every finding it keeps: one
+    nobody named kept the age it had, "0 days" on its fortieth (2026-12-22)."""
+    try:
+        return (today - date.fromisoformat(str(finding.get("first_seen")))).days
+    except ValueError:
+        return 0
+
+
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
           ledger: dict | None = None, accepted: dict | None = None, qa_root=None) -> dict:
     """Facts + judgment → a state file, with identity and deltas computed.
@@ -109,12 +118,8 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         entry["hash"] = h
         seen.add(h)
         seen_ids.add(fid)
-        first_seen = (prior or {}).get("first_seen") or today.isoformat()
-        entry["first_seen"] = first_seen
-        try:
-            entry["age_days"] = (today - date.fromisoformat(str(first_seen))).days
-        except ValueError:
-            entry["age_days"] = 0
+        entry["first_seen"] = (prior or {}).get("first_seen") or today.isoformat()
+        entry["age_days"] = _age(entry, today)
         status = norm_status(entry.get("status", "open")) or "open"
         entry["status"] = status
         if entry.get("delta") == "WITHDRAWN" or status == "withdrawn":
@@ -188,13 +193,14 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             st == "open" and covers((accepted or {}).get(str(prior.get("id") or "")), prior))
         if maintainers:
             carried = {k: v for k, v in prior.items() if k != "re_reported"}
+            carried["age_days"] = _age(prior, today)
             _fold_accepted(carried, accepted)
             carried.update(_stamp_outcome(carried, prior))
             findings.append(carried)
             continue
         if st == "resolved":
             continue
-        carried = {**hold_unmentioned(prior), "hash": h}
+        carried = {**hold_unmentioned(prior), "hash": h, "age_days": _age(prior, today)}
         _apply_verification(carried, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(carried, prior, facts.get("replay") or {}, measured_at)
         _suggest_tests(carried, facts)
