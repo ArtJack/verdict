@@ -160,10 +160,14 @@ def misplaced_root(qa_root, repo=None):
 def root_refusal(qa_root, who: str, repo=None):
     """The message a writer prints before refusing a QA root, or None: a root among
     the code (`misplaced_root`), or one that holds a link (`planted_links`).
-    Asked before anything is created or written, by every writer of a root."""
+    Asked before anything is created or written, by every writer of a root. A record file
+    that is there and cannot be read is refused too (`damaged_record`)."""
     misplaced = misplaced_root(qa_root, repo)
     if misplaced:
         return f"{who}: refusing the QA root — {misplaced}"
+    damaged = damaged_record(qa_root)
+    if damaged:
+        return f"{who}: refusing to run over a damaged record — {damaged}"
     links = planted_links(qa_root)
     if not links:
         return None
@@ -172,6 +176,36 @@ def root_refusal(qa_root, who: str, repo=None):
             + ("\n  …" if len(links) > 8 else "")
             + "\nA QA root's own files, its reports/ and its findings/ are plain files, and a "
               "run never creates a link there. Remove it and run again.")
+
+
+# The record files `verdict-finalize` rewrites whole, and what each one holds.
+REWRITTEN_WHOLE = (("state.json", "every open finding"), ("outcomes.json", "the track record"),
+                   ("questions.json", "every question waiting for a person"))
+
+
+def damaged_record(qa_root) -> str | None:
+    """The first record file that is there and cannot be read, as a message, or None.
+
+    Every reader takes a file that does not parse for a missing one, and finalize then writes
+    a new one over it. A merge conflict in a committed `state.json` made the next run a first
+    baseline: run 1, no findings, `state.json.prev` overwritten with the damaged text, and the
+    gate exited 0 over the open Criticals the file still held (2026-12-22)."""
+    for name, held in REWRITTEN_WHOLE:
+        path = Path(qa_root) / name
+        if not path.exists():
+            continue
+        try:
+            why = None if isinstance(json.loads(path.read_text(encoding="utf-8")), dict) \
+                else "it is not a JSON object"
+        except (OSError, ValueError) as exc:
+            why = str(exc)
+        if why:
+            return (f"{path} cannot be read ({why}). Taken for a missing file, it would be "
+                    f"replaced, and {held} would leave the record. Repair it (a merge conflict "
+                    "left in it?)"
+                    + (" or restore state.json.prev" if name == "state.json" else "")
+                    + ", then run again.")
+    return None
 
 
 def home() -> Path:
