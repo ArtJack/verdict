@@ -106,7 +106,7 @@ _ALIAS_ENV = ("ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL")
 
 
 def pin_model_aliases(env: dict, model: str) -> list:
-    """When `--model` names a model by its id (`claude-opus-5-5`), point the `opus` and
+    """When `--model` names a model by its id (`claude-opus-5-6`), point the `opus` and
     `sonnet` aliases at it too, so a subagent spawned with either alias runs on the model
     the operator chose → notes. An alias given as `--model` cannot be pinned (the runner
     does not know what it resolves to), and an alias the operator set is theirs."""

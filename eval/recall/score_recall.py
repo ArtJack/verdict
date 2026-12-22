@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 SEVERE = ("Blocker", "Critical", "Major")
-RATES = {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0}   # Opus 5.5, $/MTok
+RATES = {"input": 4.0, "output": 20.0, "cache_read": 0.20, "cache_write": 5.0}   # Opus 5.5 and 5.6, $/MTok
 
 
 def _text(finding: dict) -> str:

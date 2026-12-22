@@ -16,6 +16,9 @@ ships them moves them under its own heading.
 
 - **A capped run on Opus 5.6 closes with its price.** The bill line was priced for Opus 5.5
   alone, so a run on 5.6 named its tokens and no dollars. The two share one price list.
+- **The docs say which Opus `opus` is.** It is an alias: Opus 5.6 from Claude Code 2.1.354 on,
+  an older Opus before that. `docs/nightly.md` shows how to name the model by its id, and
+  `eval/README.md` says that no published row was measured on 5.6 yet.
 
 ## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
 
