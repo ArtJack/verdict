@@ -1378,5 +1378,53 @@
   "path": "src/verdict_mcp/harness.py",
   "old": "                                 at=measured_commit(facts))\n    for note in profile_notes",
   "new": "                                 at=\"HEAD\")\n    for note in profile_notes"
+ },
+ {
+  "label": "identity 1: a defect that comes back after a quiet run is new",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            if prior is None and previous:\n",
+  "new": "            if False:\n"
+ },
+ {
+  "label": "identity 2: a finding withdrawn as never real comes back as a regression",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": "             and r.get(\"outcome\") != \"refuted\"]\n",
+  "new": "             ]\n"
+ },
+ {
+  "label": "identity 3: a first run over an old ledger reports regressions",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            if prior is None and previous:\n                prior = returning(",
+  "new": "            if prior is None:\n                prior = returning("
+ },
+ {
+  "label": "identity 4: a returning defect does not say which finding it was",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                    entry[\"earlier_id\"] = prior[\"id\"]    # the same defect, filed under a new id\n",
+  "new": "                    pass\n"
+ },
+ {
+  "label": "identity 5: an acceptance covers whatever its finding becomes",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    return was == sev_rank(None) or sev_rank(finding.get(\"severity\")) >= was\n",
+  "new": "    return True\n"
+ },
+ {
+  "label": "identity 6: a new finding takes the place of an open one with its title",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    verb_problems = taken_places(judgment.get(\"findings\"), previous) \\\n        + _re_report(judgment, previous, facts)\n",
+  "new": "    verb_problems = _re_report(judgment, previous, facts)\n"
+ },
+ {
+  "label": "identity 7: a risk that got worse than what was accepted is not news",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "            or (f.get(\"accepted_outgrown\") or {}).get(\"at_run\") == run\n",
+  "new": "            or False\n"
+ },
+ {
+  "label": "identity 8: a larger risk cannot be accepted over a smaller one",
+  "path": "src/verdict_mcp/accept.py",
+  "old": "    if covers(prior, finding):\n",
+  "new": "    if prior and not prior.get(\"revoked\"):\n"
  }
 ]

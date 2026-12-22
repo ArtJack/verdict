@@ -112,8 +112,12 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         return {"id": f.get("id"), "severity": f.get("severity"), "delta": f.get("delta"),
                 "title": f.get("title")}
 
+    def came_back(f):           # new, back, or worse than the risk somebody accepted
+        return f.get("delta") in ("NEW", "REGRESSED") \
+            or (f.get("accepted_outgrown") or {}).get("at_run") == run
+
     serious = [f for f in findings if f.get("severity") in NEWS_SEVERITIES]
-    new = [brief(f) for f in serious if is_open(f) and f.get("delta") in ("NEW", "REGRESSED")]
+    new = [brief(f) for f in serious if is_open(f) and came_back(f)]
     resolved = [brief(f) for f in serious if f.get("delta") == "RESOLVED"]
     asked = {}
     for q in parked or []:

@@ -1001,6 +1001,16 @@ regression was visible for exactly one run and anything that did not look on tha
 `verdict-issues` filing a recurrence, for one — could never learn it happened
 (VERDICT-F-34).
 
+A finding is recognised for as long as the outcome ledger remembers it, not only while the state
+holds it (2026-12-22). state.json drops a resolved finding after one run, and a defect that came
+back after a single quiet run was `NEW`, first seen that day. It is `REGRESSED` now, with the
+`first_seen` it had, and `earlier_id` when it was filed under another id. A first run over an old
+ledger still reports no deltas.
+
+A new id that carries the title and the file of a finding the record still holds is refused, with
+both ways out named: the harness knows a finding by those two, and the second one used to take the
+first one's place.
+
 `findings[].verification` is written by `verdict-finalize` only. A judgment carrying it is
 rejected — the field is a measurement, and measurements are not claimed. The report's
 `Fix verification:` line counts the measurements themselves (`at_previous`/`at_head` plus
@@ -1412,6 +1422,11 @@ refuses `status: accepted` in a judgment — a finding cannot accept its own ris
   }
 }
 ```
+
+An acceptance covers the severity it was given for (2026-12-22). A finding filed again under its
+id at a higher one is open again, with `accepted_outgrown` saying what was accepted, by whom and
+when, and `verdict-accept` takes the larger risk without a `--revoke` first. The ledger is keyed
+by id alone, so a Minor accepted as cosmetic used to stay accepted when it turned out Critical.
 
 Keyed by finding id; `revoked` is present once an acceptance has been reversed, and the
 entry stays so the record shows both decisions. Readers between runs (`verdict-gate`, the

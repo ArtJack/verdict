@@ -13,12 +13,12 @@ from pathlib import Path
 
 try:
     from .anchors import anchors_for
-    from .state import is_open
+    from .state import is_open, norm_status
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from anchors import anchors_for
-    from state import is_open
+    from state import is_open, norm_status
     from harness_common import _git
 
 
@@ -81,6 +81,49 @@ def _earlier_hygiene(ledger, taken: set) -> list:
             if isinstance(row, dict) and row.get("source") == "hygiene"
             and isinstance(row.get("hygiene_identity"), str) and row.get("id")
             and str(row["id"]) not in taken]
+
+
+def taken_places(findings, previous: dict | None) -> list[str]:
+    """What is wrong with each new finding that carries the title and the file of one the record
+    holds under another id. The harness knows a finding by those two, so the new one took the
+    old one's place: a Critical left the record without a word when a second division by zero
+    was filed in the same file (2026-12-22)."""
+    held = {str(f.get("hash")): f for f in (previous or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("hash") and f.get("id")
+            and norm_status(f.get("status")) != "resolved"}
+    ids = {str(f.get("id")) for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
+    bad = []
+    for f in findings or []:
+        if not isinstance(f, dict) or str(f.get("id")) in ids:
+            continue
+        twin = held.get(finding_hash(f))
+        if twin is not None:
+            state = norm_status(twin.get("status"))
+            bad.append(f"{f.get('id')} has the title and the file of {twin['id']}, which is {state} "
+                       f"in the record. If it is the same defect, "
+                       + (f"name {twin['id']} in `still_open` or file it again under that id"
+                          if state == "open" else f"leave it out: {twin['id']} is already decided")
+                       + "; if it is another one, say in the title what tells them apart (the "
+                         "function, the input)")
+    return bad
+
+
+def returning(ledger, h: str, fid: str) -> dict | None:
+    """The finding the outcome ledger remembers under this identity or id, as the resolved
+    finding it was when it left the state, or None.
+
+    state.json keeps a resolved finding for one run. `REGRESSED` was read off that state alone,
+    so a defect that came back after a single quiet run was NEW, first seen today: the label the
+    README ranks first was on none of the 148 runs in the author's records (2026-12-22). A
+    finding that is not in the previous state and is in the ledger got there one way, by being
+    resolved. One the tester withdrew was never real, and one the hygiene scan filed is the
+    scan's to bring back (`_earlier_hygiene`)."""
+    rows = ledger if isinstance(ledger, dict) else {}
+    known = [r for r in rows.values() if isinstance(r, dict) and r.get("source") != "hygiene"
+             and r.get("outcome") != "refuted"]
+    row = next((r for r in known if str(r.get("hash") or "") == h), None) \
+        or next((r for r in known if fid and str(r.get("id") or "") == fid), None)
+    return {**row, "status": "resolved"} if row else None
 
 
 def _anchor_texts(finding: dict) -> list[str]:

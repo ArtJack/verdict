@@ -14,11 +14,11 @@ try:
     from .anchors import anchors_for
     from .hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                           reconcile as reconcile_hygiene)
-    from .state import calibration, in_force, is_open, merge_outcomes, norm_status
+    from .state import calibration, covers, is_open, merge_outcomes, norm_status
     from .facts_verify import _apply_verification
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                               moved_since, next_finding_id)
+                               moved_since, next_finding_id, returning)
     from .finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                  _stamp_outcome, hold_unmentioned, read_first_accounting,
                                  run_date)
@@ -28,11 +28,11 @@ except ImportError:  # executed as a bare script
     from anchors import anchors_for
     from hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                          reconcile as reconcile_hygiene)
-    from state import calibration, in_force, is_open, merge_outcomes, norm_status
+    from state import calibration, covers, is_open, merge_outcomes, norm_status
     from facts_verify import _apply_verification
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                              moved_since, next_finding_id)
+                              moved_since, next_finding_id, returning)
     from finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
                                 run_date)
@@ -45,8 +45,9 @@ except ImportError:  # executed as a bare script
 RUN_SCOPED_KEYS = ("run_label", "basis", "attacks")
 
 
-# What `_apply_replay` writes on a finding. A judgment's copy of one is dropped, never read.
-MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_by")
+# What finalize itself writes on a finding. A judgment's copy of one is dropped, never read.
+MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_by", "earlier_id",
+                         "accepted_outgrown")
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
@@ -103,6 +104,10 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             # nothing computable, so without the fallback no project could ever
             # take its first harness-driven run.
             prior = prev_by_id.get(str(entry.get("id") or ""))
+            if prior is None and previous:
+                prior = returning(ledger, h, str(entry.get("id") or ""))
+                if prior and str(prior.get("id")) != str(entry.get("id")):
+                    entry["earlier_id"] = prior["id"]    # the same defect, filed under a new id
             if prior is not None and prior.get("hash"):
                 h = str(prior["hash"])  # identity is continuous; the fingerprint moved
         entry["hash"] = h
@@ -145,6 +150,8 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             entry["regressed_at_run"] = facts.get("run_number")
         elif prior and prior.get("regressed_at_run") is not None:
             entry["regressed_at_run"] = prior["regressed_at_run"]
+        if prior and prior.get("earlier_id") and "earlier_id" not in entry:
+            entry["earlier_id"] = prior["earlier_id"]
 
         # The claim is frozen at filing. Calibration scores a prediction, and a
         # confidence revised after the outcome is known is hindsight wearing a
@@ -152,6 +159,9 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         if prior and prior.get("confidence"):
             entry["confidence"] = prior["confidence"]
         _fold_accepted(entry, accepted)
+        if "accepted_outgrown" in entry:     # the run it came back into the open list, once
+            entry["accepted_outgrown"]["at_run"] = (
+                ((prior or {}).get("accepted_outgrown") or {}).get("at_run") or facts.get("run_number"))
         _apply_verification(entry, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
         _introduce(entry, prior, repo)
@@ -179,7 +189,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         # accepted — in the previous state, or in the ledger since — stays accepted, or
         # comes back open if the ledger says the acceptance was revoked.
         maintainers = st == "accepted" or (
-            st == "open" and in_force((accepted or {}).get(str(prior.get("id") or ""))))
+            st == "open" and covers((accepted or {}).get(str(prior.get("id") or "")), prior))
         if maintainers:
             carried = {k: v for k, v in prior.items() if k != "re_reported"}
             _fold_accepted(carried, accepted)

@@ -44,13 +44,13 @@ import sys
 from pathlib import Path
 
 try:
-    from .state import ACCEPTED_FILE, is_open, load_state, norm_status, root_refusal
+    from .state import ACCEPTED_FILE, covers, is_open, load_state, norm_status, root_refusal
     from . import clock
     from .gitenv import git_env
 except ImportError:  # invoked as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from state import (ACCEPTED_FILE, is_open, load_state, norm_status,  # type: ignore
-                       root_refusal)
+    from state import (ACCEPTED_FILE, covers, is_open, load_state,  # type: ignore
+                       norm_status, root_refusal)
     import clock  # type: ignore
     from gitenv import git_env
 
@@ -117,14 +117,15 @@ def accept(root: Path, state: dict, fid: str, citation: str, reason: str,
             return 2, problem
     ledger = read_ledger(root)
     prior = ledger["accepted"].get(fid)
-    if prior and not prior.get("revoked"):
+    if covers(prior, finding):
         return 2, (f"{fid} is already accepted ({prior.get('on')} by {prior.get('by')}, "
                    f"citing {prior.get('citation')!r}); --revoke it first to change the record")
     entry = {"hash": finding.get("hash"), "severity": finding.get("severity"),
              "title": finding.get("title"), "by": by, "on": today,
              "citation": citation.strip(), "reason": reason.strip()}
     if prior:
-        # Accepted, revoked, accepted again: the reversal stays on the record.
+        # Accepted, then revoked or outgrown, and accepted again: the first decision stays on
+        # the record.
         entry["previously"] = prior
     ledger["accepted"][fid] = entry
     write_ledger(root, ledger)

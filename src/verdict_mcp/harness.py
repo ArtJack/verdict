@@ -120,7 +120,7 @@ try:
                                  _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from .hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                 tier2_items as tier2_items)
-    from .finalize_ids import finding_hash as finding_hash, next_finding_id
+    from .finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                  _stamp_outcome as _stamp_outcome, measured_commit,
                                  read_first_accounting as read_first_accounting, run_date,
@@ -150,7 +150,7 @@ except ImportError:  # executed as a bare script
                                 _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                tier2_items as tier2_items)
-    from finalize_ids import finding_hash as finding_hash, next_finding_id
+    from finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                 _stamp_outcome as _stamp_outcome, measured_commit,
                                 read_first_accounting as read_first_accounting, run_date,
@@ -921,9 +921,10 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
             "question": ("Two findings claim one site, and the record already held it before this "
                          f"run: {conflict}"),
             "finding": fid})
-    verb_problems = _re_report(judgment, previous, facts)
+    verb_problems = taken_places(judgment.get("findings"), previous) \
+        + _re_report(judgment, previous, facts)
     if verb_problems:
-        print(f"verdict-finalize: {len(verb_problems)} problem(s) with the ids you carried — "
+        print(f"verdict-finalize: {len(verb_problems)} problem(s) with the ids you used — "
               "fix the judgment, not the check:\n  " + "\n  ".join(verb_problems),
               file=sys.stderr)
         return 1

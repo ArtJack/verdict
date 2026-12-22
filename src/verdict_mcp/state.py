@@ -499,6 +499,25 @@ def in_force(entry) -> bool:
     return isinstance(entry, dict) and not entry.get("revoked")
 
 
+def covers(entry, finding: dict) -> bool:
+    """Whether an acceptance still decides about this finding: in force, and the finding is no
+    worse than what was accepted. The ledger is keyed by id alone, so a Minor accepted as
+    cosmetic and filed again under its id as "charges ten times the rate" stayed accepted: out of
+    the open list, out of the verdict, exit 0 (2026-12-22). An entry that names no severity
+    covers whatever its finding is."""
+    if not in_force(entry):
+        return False
+    was = sev_rank(entry.get("severity"))
+    return was == sev_rank(None) or sev_rank(finding.get("severity")) >= was
+
+
+def outgrown(entry, finding: dict) -> dict | None:
+    """The acceptance a finding has outgrown, for the record: who took on what, and when."""
+    if not in_force(entry) or covers(entry, finding):
+        return None
+    return {"severity": entry.get("severity"), **accepted_block(entry)}
+
+
 def accepted_block(entry: dict) -> dict:
     """What travels onto the finding: who, when, where it is written down, why."""
     return {k: entry[k] for k in ("by", "on", "citation", "reason") if entry.get(k) is not None}
@@ -521,11 +540,11 @@ def fold_accepted(findings: list, ledger: dict) -> list:
         entry = (ledger or {}).get(str(f.get("id") or ""))
         status = norm_status(f.get("status"))
         g = dict(f)
-        if status == "open" and in_force(entry):
+        if status == "open" and covers(entry, f):
             g["status"] = "accepted"
             g["accepted"] = accepted_block(entry)
             g.pop("accepted_revoked", None)
-        elif status == "accepted" and not in_force(entry):
+        elif status == "accepted" and not covers(entry, f):
             g["status"] = "open"
             g.pop("accepted", None)
             if entry and isinstance(entry.get("revoked"), dict):

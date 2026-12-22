@@ -14,7 +14,7 @@ from pathlib import Path
 try:
     from .replay import major_first, model_written
     from .replay_measure import measure_findings
-    from .state import accepted_block, in_force, is_open, norm_status
+    from .state import accepted_block, covers, is_open, norm_status, outgrown
     from . import clock
     from .harness_common import _chosen
 except ImportError:  # executed as a bare script
@@ -22,7 +22,7 @@ except ImportError:  # executed as a bare script
     import clock
     from replay import major_first, model_written
     from replay_measure import measure_findings
-    from state import accepted_block, in_force, is_open, norm_status
+    from state import accepted_block, covers, is_open, norm_status, outgrown
     from harness_common import _chosen
 
 
@@ -336,14 +336,18 @@ def _fold_accepted(entry: dict, ledger: dict | None) -> None:
     The tester writes `open`; the ledger says whether the maintainer has
     accepted that finding's risk. In force: the finding reads `accepted`,
     delta `ACCEPTED`, and carries who, when, the citation and the reason.
-    Gone or revoked while the state still says `accepted`: the finding is open
-    again, `STILL_OPEN`, with the revocation on it. Resolved and withdrawn
+    Gone or revoked while the state still says `accepted`, or given for a lesser
+    severity than the finding has now (`state.covers`): the finding is open again,
+    `STILL_OPEN`, with the revocation or the outgrown acceptance on it. Resolved and withdrawn
     findings are never touched — a defect that is gone has nothing left to
     accept, and a resolution can still be fix-verified as usual.
     """
     row = (ledger or {}).get(str(entry.get("id") or ""))
     status = norm_status(entry.get("status"))
-    if status == "open" and in_force(row):
+    entry.pop("accepted_outgrown", None)
+    if status in ("open", "accepted") and (was := outgrown(row, entry)):
+        entry["accepted_outgrown"] = was
+    if status == "open" and covers(row, entry):
         entry["status"] = "accepted"
         entry["delta"] = "ACCEPTED"
         entry["accepted"] = accepted_block(row)
@@ -355,7 +359,7 @@ def _fold_accepted(entry: dict, ledger: dict | None) -> None:
         # sit in the trust artifact verbatim (run 13, reported not filed).
         entry.pop("accepted", None)
     elif status == "accepted":
-        if in_force(row):
+        if covers(row, entry):
             entry["delta"] = "ACCEPTED"
             entry["accepted"] = accepted_block(row)
         else:
