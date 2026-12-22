@@ -1376,8 +1376,8 @@
  {
   "label": "measured commit 3: the money rule blames a HEAD that moved",
   "path": "src/verdict_mcp/harness.py",
-  "old": "                                 at=measured_commit(facts))\n    for note in profile_notes",
-  "new": "                                 at=\"HEAD\")\n    for note in profile_notes"
+  "old": "                                 at=measured_commit(facts), work=tree_state.work(facts))\n",
+  "new": "                                 at=\"HEAD\", work=tree_state.work(facts))\n"
  },
  {
   "label": "identity 1: a defect that comes back after a quiet run is new",
@@ -1916,8 +1916,8 @@
  {
   "label": "money lines 2: a cited line that is gone is guessed",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=None)\n",
-  "new": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=n)\n"
+  "old": "                   default=UNCOMMITTED if path in self.loose else None)\n",
+  "new": "                   default=UNCOMMITTED if path in self.loose else n)\n"
  },
  {
   "label": "money lines 3: a cited line that is gone is not said",
@@ -1972,5 +1972,17 @@
   "path": "src/verdict_mcp/small.py",
   "old": "    unread = non_python or bool(ranged and changed and not examined)   # a change nobody asked about\n",
   "new": "    unread = non_python\n"
+ },
+ {
+  "label": "money lines 4: a defect in uncommitted money code does not block",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "                   default=UNCOMMITTED if path in self.loose else None)\n",
+  "new": "                   default=None)\n"
+ },
+ {
+  "label": "money lines 5: the commit that got the measured work is not the change",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        commits |= set((_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split())\n",
+  "new": "        pass\n"
  }
 ]

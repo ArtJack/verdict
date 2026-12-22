@@ -74,6 +74,31 @@ def test_a_defect_the_change_made_still_blocks_after_it_moved(carried, qa_root):
     assert state["verdict_rule"]["raised_by"] == ["W-F-1"]
 
 
+@pytest.mark.parametrize("meanwhile", ["still uncommitted", "committed while the tester reads"])
+def test_a_defect_in_uncommitted_work_is_the_changes(meanwhile, carried, qa_root):
+    """A money gate asked for before the commit: blame knew no such line, and nothing blocked."""
+    base = sha(carried)
+    commit(carried, PAY + "\n\ndef noted(c):\n    return c\n", "a commit of the change")
+    (carried / "pay.py").write_text(HELPER + PAY.replace("return cents - 1", "return cents - 2"), encoding="utf-8")
+    assert facts_main(["--repo", str(carried), "--qa-root", str(qa_root), "--range", f"{base}..{sha(carried)}"]) == 0
+    if meanwhile != "still uncommitted":
+        git(["commit", "-qam", "the work"], carried)
+    (qa_root / "judgment.json").write_text(json.dumps(judgment(findings=[
+        finding(evidence=["pay.py:14 `return cents - 2`"])])), encoding="utf-8")
+    assert finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]) == 0
+    state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
+    assert state["verdict"] == "fail" and state["verdict_rule"]["raised_by"] == ["W-F-1"]
+
+
+def test_an_old_defect_in_a_file_with_uncommitted_work_is_not_the_changes(carried, qa_root):
+    base = sha(carried)
+    commit(carried, PAY + "\n\ndef noted(c):\n    return c\n", "a commit of the change")
+    (carried / "pay.py").write_text(HELPER + PAY, encoding="utf-8")       # the defect itself is untouched
+    state = run(carried, qa_root, "--range", f"{base}..{sha(carried)}",
+                findings=[finding(evidence=["pay.py:14 `return cents - 1`"])])
+    assert state["verdict"] == "pass with risks" and "verdict_rule" not in state
+
+
 def test_a_cited_line_that_is_gone_is_said_not_guessed(carried, qa_root, capsys):
     commit(carried, HELPER + PAY.replace("return cents - 1", "return cents"), "gone")
     # filed again with other evidence that names no line, and the old anchors read by the rule

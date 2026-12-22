@@ -997,7 +997,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
         repo_dir = facts.get("repo")
         in_change = change_lines(Path(repo_dir) if repo_dir else None,
                                  (facts.get("last_run") or {}).get("sha_range"),
-                                 at=measured_commit(facts))
+                                 at=measured_commit(facts), work=tree_state.work(facts))
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes),

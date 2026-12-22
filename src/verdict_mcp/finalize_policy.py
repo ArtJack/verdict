@@ -35,30 +35,38 @@ except ImportError:  # executed as a bare script
 _MINOR_OR_WORSE = ("Blocker", "Critical", "Major", "Minor")
 
 
-def change_lines(repo, sha_range, at: str = "HEAD"):
+def change_lines(repo, sha_range, at: str = "HEAD", work: dict | None = None):
     """`(path, line) -> bool`: whether `git blame` at `at`, the commit that was measured,
     attributes the line to a commit in `sha_range` — the change under review, told from the
     tree. None when the range is unknown or names no commit, because then nothing can be told
-    apart."""
+    apart. `work` is the uncommitted work that was measured with it (`tree_state.work`): it is the
+    change's too, and so is a commit that has got it since."""
     if not repo or not sha_range:
         return None
     listed = _git(["rev-list", str(sha_range)], repo)
     commits = set((listed or "").split())
     if not commits:
         return None
-    return _ChangeLines(Path(repo), at, commits)
+    if work:
+        commits |= set((_git(["rev-list", f"{work['since']}..HEAD"], repo) or "").split())
+    return _ChangeLines(Path(repo), at, commits, set(work["files"] if work else ()))
+
+
+UNCOMMITTED = "uncommitted"
 
 
 class _ChangeLines:
     """Which lines of the measured commit the change under review wrote, and where a line a
     finding cited earlier is there now."""
 
-    def __init__(self, repo: Path, at: str, commits: set):
-        self.repo, self.at, self.commits = repo, at, commits
+    def __init__(self, repo: Path, at: str, commits: set, loose: set):
+        self.repo, self.at, self.commits, self.loose = repo, at, commits, loose
         self.owners: dict = {}
         self.texts: dict = {}
 
     def __call__(self, path, line) -> bool:
+        if line == UNCOMMITTED:
+            return True
         key = str(path)
         if key not in self.owners:
             out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", self.at, "--", key], self.repo)
@@ -75,7 +83,8 @@ class _ChangeLines:
 
     def now(self, anchor: dict):
         """The line an anchor stands on in the measured commit: the number it was filed with
-        while the same text is still there, else the nearest line that has it, else None."""
+        while the same text is still there, else the nearest line that has it; UNCOMMITTED in a
+        file that held uncommitted work, else None."""
         path, want = str(anchor["path"]), anchor.get("line_sha")
         if path not in self.texts:
             data = file_bytes(self.repo, path, self.at)
@@ -88,7 +97,7 @@ class _ChangeLines:
         if not want or (1 <= n <= len(have) and have[n - 1] == want):
             return n
         return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),
-                   default=None)
+                   default=UNCOMMITTED if path in self.loose else None)
 
 
 def _cited_lines(finding: dict, in_change) -> list[tuple]:
@@ -128,7 +137,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     2. **A proven defect the change made blocks a money or security gate.** Under
        `risk_class: money` or `security`, an open, tester-filed finding that is `proven`, a
        `REAL_DEFECT`, Minor or worse, *and* cites a line `git blame` attributes to the gate's
-       range (`in_change`) makes the verdict `fail` and joins the release blockers. Measured
+       range (`in_change`), or uncommitted work measured with it, makes the verdict `fail` and
+       joins the release blockers. Measured
        on the 2026-10 money key: the tester located the right defect, proved it and returned
        `pass with risks` five times in nineteen, and three times in six on fresh positives.
        Unscoped, the rule also blocked three of eight clean changes for defects that were
