@@ -17,7 +17,8 @@ from pathlib import Path
 
 try:
     from .anchors import refs_in
-    from .harness import RETRY_WINDOW_HOURS, _git, _parse_marker_time, collect, split_hygiene
+    from .harness import _git, collect, split_hygiene
+    from .run_marker import MARKER, own_retry, parse_time
     from .filed import archive_findings
     from .profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from . import sandbox, clock
@@ -27,7 +28,8 @@ except ImportError:  # executed as a bare script
     import sandbox
     import clock
     from anchors import refs_in
-    from harness import RETRY_WINDOW_HOURS, _git, _parse_marker_time, collect, split_hygiene
+    from harness import _git, collect, split_hygiene
+    from run_marker import MARKER, own_retry, parse_time
     from filed import archive_findings
     from profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from state import norm_status
@@ -247,7 +249,7 @@ def reusable_facts(repo: Path, qa_root: Path) -> dict | None:
         return None
     if (facts.get("last_run") or {}).get("git_sha") != _git(["rev-parse", "HEAD"], repo):
         return None
-    measured = _parse_marker_time(facts.get("measured_at"))
+    measured = parse_time(facts.get("measured_at"))
     if measured is None:
         return None
     age_min = (clock.now() - measured).total_seconds() / 60
@@ -275,7 +277,7 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
     facts.json for the first time.
     """
     filing = hygiene_filing_from(config, profile_notes)
-    marker_path = qa_root / "run-in-progress.json"
+    marker_path = qa_root / MARKER
     reused = reusable_facts(repo, qa_root) if reuse else None
     if reused is not None:
         # The measurement is this run's own, taken by the sweep attempt a moment ago:
@@ -297,13 +299,10 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
         return reused
     abandoned = read_json(marker_path)
     head = _git(["rev-parse", "HEAD"], repo)
-    started = _parse_marker_time((abandoned or {}).get("started_utc")) if abandoned else None
-    retry = bool(abandoned) and abandoned.get("git_sha") == head and started is not None \
-        and (clock.now() - started).total_seconds() / 3600 <= RETRY_WINDOW_HOURS
     marker_path.write_text(json.dumps({
         "started_utc": clock.stamp(), "repo": str(repo), "git_sha": head,
         "engine": ENGINE}, indent=2) + "\n", encoding="utf-8")
-    archived = archive_findings(qa_root, keep=retry)
+    archived = archive_findings(qa_root, keep=own_retry(abandoned, head))
     # The assertion-gap census, as verdict-facts runs it (0.91.1): without it this engine's
     # reading order and hints had nothing to steer by — measured 2026-10-17, a local run whose
     # profile said `assertion_gaps: on` carried no census at all.

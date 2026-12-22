@@ -60,6 +60,7 @@ try:
     from .focus import risk_focus
     from .replay import adopt_backfill, load_backfill, without_repro
     from .replay_measure import measure_findings
+    from .run_marker import MARKER, age_hours, own_retry
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -86,6 +87,7 @@ except ImportError:  # bare-script execution
     from focus import risk_focus
     from replay import adopt_backfill, load_backfill, without_repro
     from replay_measure import measure_findings
+    from run_marker import MARKER, age_hours, own_retry
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -163,10 +165,6 @@ except ImportError:  # executed as a bare script
     from report_render import render_report
 
 RE_BASELINE_AFTER_DAYS = 7
-# A run marker at the same commit, this recent, is a retry rather than a night
-# that was lost. Generous: a mistyped gate command and a re-run can straddle a
-# long investigation.
-RETRY_WINDOW_HOURS = 6
 RE_BASELINE_FILES = 100
 RE_BASELINE_LINES = 10_000
 
@@ -260,13 +258,6 @@ def _ago(age_h: float) -> str:
     return f"{age_h:.1f} hours ago" if age_h >= 1.05 else "1 hour ago"
 
 
-def _parse_marker_time(value):
-    try:
-        return datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except (ValueError, TypeError):
-        return None
-
-
 def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
             test_ids_cmd: str | None = None, abandoned=_UNSET,
             test_one_cmd: str | None = None, coverage_suite_cmd: str | None = None,
@@ -307,7 +298,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # describes *this* run. Reading it here unconditionally made every healthy
     # run announce that the previous one had been abandoned, and a warning that
     # fires every time is one nobody reads.
-    marker_path = qa_root / "run-in-progress.json"
+    marker_path = qa_root / MARKER
     if abandoned is _UNSET:
         abandoned = None
         if marker_path.is_file():
@@ -448,11 +439,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         # exists to make a real gap visible and a reader who sees it fire on
         # every retry stops reading it. A marker at a *different* commit, or an
         # old one, is the real thing: coverage of that commit never happened.
-        started = _parse_marker_time(abandoned.get("started_utc"))
-        age_h = (now - started).total_seconds() / 3600 if started else None
-        retry = (abandoned.get("git_sha") == sha and sha is not None
-                 and age_h is not None and age_h <= RETRY_WINDOW_HOURS)
-        if retry:
+        age_h = age_hours(abandoned, now)
+        if own_retry(abandoned, sha, now):
             facts["previous_attempt_this_run"] = {
                 **abandoned,
                 "age_hours": round(age_h, 2),
@@ -751,9 +739,9 @@ def facts_main(argv=None) -> int:
     # Order matters: read whatever the last run left behind, *then* stake this
     # run's claim. The marker is written before the gates so a run killed
     # mid-suite still leaves a trace.
-    abandoned = _read_json(qa_root / "run-in-progress.json")
+    abandoned = _read_json(qa_root / MARKER)
     head = _git(["rev-parse", "HEAD"], repo)
-    (qa_root / "run-in-progress.json").write_text(json.dumps({
+    (qa_root / MARKER).write_text(json.dumps({
         "started_utc": clock.stamp(),
         "repo": str(repo),
         # The commit is what separates "my own retry" from "last night died".
@@ -767,10 +755,7 @@ def facts_main(argv=None) -> int:
     # Last run's finding files move aside before this run writes its own —
     # unless the marker says this is the same run trying again, in which case
     # the files are this attempt's and stay. Moved, never deleted.
-    started = _parse_marker_time((abandoned or {}).get("started_utc")) if abandoned else None
-    retry = bool(abandoned) and abandoned.get("git_sha") == head and started is not None \
-        and (clock.now() - started).total_seconds() / 3600 <= RETRY_WINDOW_HOURS
-    archived = archive_findings(qa_root, keep=retry)
+    archived = archive_findings(qa_root, keep=own_retry(abandoned, head))
     gaps_on, gaps_budget = assertion_gaps_from(config, profile_notes)
     # The box the project's own code runs in (`sandbox.py`), as the profile sets it. With no
     # profile, or under `--no-profile`, it is the default, on.
@@ -1108,7 +1093,7 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
               f"({len(problems)} problem(s)):\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
     questions.save(qa_root, qledger)
-    marker = qa_root / "run-in-progress.json"
+    marker = qa_root / MARKER
     marker.unlink(missing_ok=True)
     _record_bill(qa_root, state, bill, gateway_host)
     disagreements = check_artifacts(qa_root, state)
