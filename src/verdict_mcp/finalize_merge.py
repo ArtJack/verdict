@@ -88,31 +88,27 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         # What the harness measured on an earlier run is not the author's to hand back: a finding
         # copied out of state.json brought last month's replay with it.
         entry = {k: v for k, v in f.items() if k not in MEASURED_ON_A_FINDING}
-        h = finding_hash(entry)
-        prior = prev_by_hash.get(h)
+        h, fid = finding_hash(entry), str(entry.get("id") or "")
+        # An id the record holds is that finding, whatever its words are now. The hash is a
+        # *content fingerprint* — cited path plus normalized title — and it drifts the moment
+        # the tester rewords its own finding, which it does constantly as evidence
+        # accumulates. The id does not drift: §6 mints it once and forbids reuse, so a
+        # re-reported id is a deliberate identity claim. Every hash in four live projects was
+        # hand-authored before the harness existed and matches nothing computable.
+        #
+        # Asked by the fingerprint first, a finding filed again in another open one's words was
+        # taken for that one, and a Critical nobody had looked at left the record (2026-12-22).
+        # The fingerprint recognises what no id does: the same defect under a new one.
+        prior = prev_by_id.get(fid)
         if prior is None:
-            # Fall back to the id. The hash is a *content fingerprint* — cited
-            # path plus normalized title — and it drifts the moment the tester
-            # rewords its own finding, which it does constantly as evidence
-            # accumulates. The id does not drift: §6 mints it once and forbids
-            # reuse, so a re-reported id is a deliberate identity claim.
-            #
-            # Without this, a reworded re-report is filed as NEW *and* carried
-            # forward as resolved — two entries, one id, and a state the
-            # validator rightly refuses to write. Every hash in four live
-            # projects was hand-authored before the harness existed and matches
-            # nothing computable, so without the fallback no project could ever
-            # take its first harness-driven run.
-            prior = prev_by_id.get(str(entry.get("id") or ""))
-            if prior is None and previous:
-                prior = returning(ledger, h, str(entry.get("id") or ""))
-                if prior and str(prior.get("id")) != str(entry.get("id")):
-                    entry["earlier_id"] = prior["id"]    # the same defect, filed under a new id
-            if prior is not None and prior.get("hash"):
-                h = str(prior["hash"])  # identity is continuous; the fingerprint moved
+            prior = prev_by_hash.get(h) or (returning(ledger, h, fid) if previous else None)
+            if prior and prior.get("id") and str(prior["id"]) != fid:
+                entry["earlier_id"] = prior["id"]
+        if prior is not None and prior.get("hash"):
+            h = str(prior["hash"])  # identity is continuous; the fingerprint moved
         entry["hash"] = h
         seen.add(h)
-        seen_ids.add(str(entry.get("id") or ""))
+        seen_ids.add(fid)
         first_seen = (prior or {}).get("first_seen") or today.isoformat()
         entry["first_seen"] = first_seen
         try:

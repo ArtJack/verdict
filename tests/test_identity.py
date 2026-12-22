@@ -114,6 +114,46 @@ def test_a_finding_withdrawn_as_never_real_does_not_come_back_as_a_regression(ni
     assert by_id["W-F-2"]["delta"] == "NEW"
 
 
+# ── an id the record holds is that finding ───────────────────────────────────
+
+def test_a_finding_reworded_like_another_open_one_does_not_take_its_place(night, qa_root):
+    """One title in two files. The second was filed again with the first one's file in front: it was
+    taken for the first, and the Critical nobody had named was gone, exit 0, "no news"."""
+    title = "HTTP call has no timeout"
+    night(finding(severity="Critical", title=title, evidence=["client.py:1 get()"]),
+          finding("W-F-2", title=title, evidence=["sync.py:1 post()"]))
+    code, by_id = night(finding("W-F-2", title=title,
+                                evidence=["client.py:1 the same helper", "sync.py:1 post()"]))
+    assert code == 0 and set(by_id) == {"W-F-1", "W-F-2"}
+    assert by_id["W-F-1"]["severity"] == "Critical" and by_id["W-F-1"]["status"] == "open"
+    assert by_id["W-F-2"]["delta"] == "STILL_OPEN" and "earlier_id" not in by_id["W-F-2"]
+    assert len({f["hash"] for f in by_id.values()}) == 2
+    ledger = json.loads((qa_root / "outcomes.json").read_text(encoding="utf-8"))["findings"]
+    assert {row["id"] for row in ledger.values()} == {"W-F-1", "W-F-2"}
+
+
+def test_a_new_finding_in_a_reworded_ones_words_stops_no_later_night(night):
+    """A finding keeps the fingerprint of its first title. Another one filed later under its present
+    title shared no fingerprint with it that night, and every night after, when both were carried
+    by their ids: "shares hash", nothing written."""
+    night(finding(title="division by zero"))
+    night(finding(title="division by zero when the list is empty"))
+    code, by_id = night(finding("W-F-2", title="division by zero when the list is empty"))
+    assert code == 0 and set(by_id) == {"W-F-1", "W-F-2"}
+    for _ in range(2):
+        code, by_id = night(still_open=["W-F-1", "W-F-2"])
+        assert code == 0 and {f["delta"] for f in by_id.values()} == {"STILL_OPEN"}
+    code, by_id = night()
+    assert code == 0 and set(by_id) == {"W-F-1", "W-F-2"}
+
+
+def test_a_defect_back_the_next_night_under_a_new_id_says_which_one_it_was_too(night):
+    night(finding())
+    night(resolved=["W-F-1"])
+    _, by_id = night(finding("W-F-2"))
+    assert by_id["W-F-2"]["delta"] == "REGRESSED" and by_id["W-F-2"]["earlier_id"] == "W-F-1"
+
+
 # ── an accepted risk ─────────────────────────────────────────────────────────
 
 def accept_it(qa_root, fid="W-F-1"):
