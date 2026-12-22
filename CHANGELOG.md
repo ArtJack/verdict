@@ -9,6 +9,14 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+### Unreleased
+
+Merged after 0.96.5. Each line is written by the change it describes; the release that
+ships them moves them under its own heading.
+
+- **A capped run on Opus 5.6 closes with its price.** The bill line was priced for Opus 5.5
+  alone, so a run on 5.6 named its tokens and no dollars. The two share one price list.
+
 ## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
 
 - **A command the shell cannot parse never started; it is not a red suite.** A shell exits 2

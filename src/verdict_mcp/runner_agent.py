@@ -73,7 +73,8 @@ def agent_flags(repo, passthrough) -> list:
     return flags
 
 
-# Opus 5.5 list rates, $/MTok: what an escalation run's bill line prices its tokens at.
+# The list rates Opus 5.5 and 5.6 share, $/MTok: what a capped run's bill line prices its tokens at.
+OPUS_PRICED = ("claude-opus-5-5", "claude-opus-5-6")
 OPUS_RATES = {"input_tokens": 4.0, "output_tokens": 20.0, "cache_read_input_tokens": 0.20,
               "cache_creation_input_tokens": 5.0}
 
@@ -109,7 +110,7 @@ def print_bill(args, qa_root, before=0, capped=False) -> None:
 
 def bill_line(qa_root, before=0) -> str | None:
     """The bill of every run this invocation wrote (run_number above `before`), summed from
-    usage.jsonl and priced when the model is Opus 5.5: a session that finalized twice spent twice."""
+    usage.jsonl and priced when the model is one of OPUS_PRICED: a session that finalized twice spent twice."""
     try:
         rows = [json.loads(line) for line in
                 (Path(qa_root) / "usage.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -127,7 +128,7 @@ def bill_line(qa_root, before=0) -> str | None:
         return None
     line = (f"{usage['requests']} request(s), {usage.get('output_tokens', 0):,} output and "
             f"{usage.get('cache_read_input_tokens', 0):,} cache-read token(s)")
-    if str(usage.get("model") or "").startswith("claude-opus-5-5"):
+    if str(usage.get("model") or "").startswith(OPUS_PRICED):
         dollars = sum(usage.get(k, 0) * rate for k, rate in OPUS_RATES.items()) / 1e6
         line += f", about ${dollars:.2f} at list price"
     return line
