@@ -18,7 +18,7 @@ from pathlib import Path
 try:
     from .anchors import refs_in
     from .harness import _git, collect, split_hygiene
-    from .run_marker import MARKER, own_retry, parse_time
+    from .run_marker import MARKER, own_retry, parse_time, stake
     from .filed import archive_findings
     from .profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from . import sandbox, clock
@@ -29,7 +29,7 @@ except ImportError:  # executed as a bare script
     import clock
     from anchors import refs_in
     from harness import _git, collect, split_hygiene
-    from run_marker import MARKER, own_retry, parse_time
+    from run_marker import MARKER, own_retry, parse_time, stake
     from filed import archive_findings
     from profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from state import norm_status
@@ -277,16 +277,13 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
     facts.json for the first time.
     """
     filing = hygiene_filing_from(config, profile_notes)
-    marker_path = qa_root / MARKER
     reused = reusable_facts(repo, qa_root) if reuse else None
     if reused is not None:
         # The measurement is this run's own, taken by the sweep attempt a moment ago:
         # its marker, its archived findings, its ledger and its hygiene split all
         # stand. Only the engine's name is this one's to add.
-        marker_path.write_text(json.dumps({
-            "started_utc": clock.stamp(), "repo": str(repo),
-            "git_sha": (reused.get("last_run") or {}).get("git_sha"),
-            "engine": ENGINE}, indent=2) + "\n", encoding="utf-8")
+        reused["run_id"] = stake(qa_root, repo, (reused.get("last_run") or {}).get("git_sha"),
+                                 engine=ENGINE)
         if profile_notes:
             reused["profile_notes"] = list(dict.fromkeys(
                 list(reused.get("profile_notes") or []) + list(profile_notes)))
@@ -297,12 +294,11 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
                                    "measurement's"}
         reused.setdefault("last_run", {})["engine"] = ENGINE
         return reused
-    abandoned = read_json(marker_path)
+    abandoned = read_json(qa_root / MARKER)
     head = _git(["rev-parse", "HEAD"], repo)
-    marker_path.write_text(json.dumps({
-        "started_utc": clock.stamp(), "repo": str(repo), "git_sha": head,
-        "engine": ENGINE}, indent=2) + "\n", encoding="utf-8")
-    archived = archive_findings(qa_root, keep=own_retry(abandoned, head))
+    archived = archive_findings(qa_root, keep=own_retry(abandoned, head, engine=ENGINE),
+                                unfinished=abandoned)
+    run_id = stake(qa_root, repo, head, archived, engine=ENGINE)
     # The assertion-gap census, as verdict-facts runs it (0.91.1): without it this engine's
     # reading order and hints had nothing to steer by — measured 2026-10-17, a local run whose
     # profile said `assertion_gaps: on` carried no census at all.
@@ -312,9 +308,10 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
     facts = collect(repo, qa_root, gates, config.get("test_ids_cmd"), abandoned=abandoned,
                     test_one_cmd=config.get("test_one_cmd"),
                     coverage_suite_cmd=config.get("coverage_suite_cmd"), sha_range=sha_range,
-                    hygiene_filing=filing,
+                    hygiene_filing=filing, engine=ENGINE,
                     assertion_gaps=({"test_one_cmd": config.get("test_one_cmd"), "budget_s": gaps_budget,
                                      "globs": risk_paths_from(config, [])} if gaps_on else None))
+    facts["run_id"] = run_id
     facts.pop("_added_test_ids", None)
     ids = facts.pop("_test_ids", None)
     if ids is not None:

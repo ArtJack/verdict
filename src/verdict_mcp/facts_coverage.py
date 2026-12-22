@@ -21,7 +21,7 @@ try:
     from .gaps import BUDGET_S as GAPS_BUDGET_S, census as gap_census_of
     from . import sandbox
     from .facts_branches import branch_lines
-    from .harness_common import _git, _read_json, _session_identity
+    from .harness_common import _git
     from .facts_suite import _summary_line
     from .facts_reading import (SUBPROCESS_CONTEXT, _test_id_from_context, _tracked_python,
                                 exercised_by_from, is_test_file, reading_map_from)
@@ -30,7 +30,7 @@ except ImportError:  # executed as a bare script
     import sandbox
     from facts_branches import branch_lines
     from gaps import BUDGET_S as GAPS_BUDGET_S, census as gap_census_of
-    from harness_common import _git, _read_json, _session_identity
+    from harness_common import _git
     from facts_suite import _summary_line
     from facts_reading import (SUBPROCESS_CONTEXT, _test_id_from_context, _tracked_python,
                                exercised_by_from, is_test_file, reading_map_from)
@@ -177,14 +177,6 @@ PREMEASURED_ENV = "VERDICT_FACTS_PREMEASURED"
 
 
 PREMEASURED_MAX_AGE_MIN = 180
-
-
-def _restake_marker(qa_root: Path) -> None:
-    """The run marker verdict-run's measurement staked, claimed for this session — the stop
-    hook and finalize's bill read the session from it."""
-    marker = _read_json(qa_root / "run-in-progress.json") or {}
-    marker.update(_session_identity())
-    (qa_root / "run-in-progress.json").write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
 
 
 def _put(facts: dict, **values) -> None:

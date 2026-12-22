@@ -1145,7 +1145,7 @@
  {
   "label": "0.83.0 L1 finalize: cited lines are never anchored",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "            _anchor(entry, prior, repo, facts.get(\"run_number\"))\n",
+  "old": "            _anchor(entry, prior, repo, facts.get(\"run_number\"), at)\n",
   "new": "            pass\n"
  },
  {
@@ -1271,8 +1271,8 @@
  {
   "label": "0.84.0 M11 facts: last run's finding files are deleted instead of moved aside",
   "path": "src/verdict_mcp/filed.py",
-  "old": "    prev = Path(qa_root) / PREV_DIR\n    shutil.rmtree(prev, ignore_errors=True)\n    d.rename(prev)\n",
-  "new": "    prev = Path(qa_root) / PREV_DIR\n    shutil.rmtree(prev, ignore_errors=True)\n    shutil.rmtree(d)\n"
+  "old": "        path.rename(target)\n    d.rmdir()\n",
+  "new": "        path.unlink()\n    d.rmdir()\n"
  },
  {
   "label": "0.84.0 M12 validate: a verification_test that is not a collected id passes",
@@ -1474,9 +1474,9 @@
  },
  {
   "label": "0.89.0 Q7 harness: the run marker no longer names the session that staked it",
-  "path": "src/verdict_mcp/harness.py",
-  "old": "        **_session_identity()}, indent=2) + \"\\n\",",
-  "new": "        }, indent=2) + \"\\n\","
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        **({\"engine\": engine} if engine else _session_identity()),\n",
+  "new": "        **({\"engine\": engine} if engine else {}),\n"
  },
  {
   "label": "0.89.0 Q8 harness: a bill that cannot be written takes the run down with it",
@@ -2723,7 +2723,7 @@
  {
   "label": "0.91.1 premeasure 2: an adopted measurement keeps verdict-run's marker, not the tester's session",
   "path": "src/verdict_mcp/harness.py",
-  "old": "            if adopt:\n                _restake_marker(qa_root)\n",
+  "old": "            if adopt or (qa_root / MARKER).is_file():\n                restake(qa_root)              # this run's now, whoever measured it\n",
   "new": ""
  },
  {

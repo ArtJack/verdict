@@ -12,11 +12,21 @@ unknown keys on update**; bump `schema_version` only on structural change, and s
 the report; every timestamp is measured with `date -u +%Y-%m-%dT%H:%M:%SZ` at write time,
 never composed from memory.
 
+A record file that is there and cannot be read is a damaged record, never a missing one
+(2026-12-22). `verdict-facts`, `verdict-finalize` and `verdict-local` stop, with nothing written,
+when `state.json`, `outcomes.json` or `questions.json` does not parse. A merge conflict in a
+committed `.qa/` is the ordinary way that happens; read as "no previous state", it made the next
+run a first baseline, and every open finding left the record with exit 0.
+
 Concurrency is last-writer-wins **with collision detection**: the agent re-reads
 `state.json` immediately before its final write and aborts the write when `run_number`
 moved, recording the collision in its report. Deliberately no lock file — nightly + manual
 overlap is rare, and a stale lock would block every future run; detection beats prevention
-here.
+here. Two runs that meet before either has finished are detected by the run marker: the second
+`verdict-facts` is let in, and the first `verdict-finalize` is refused, because `facts.json` and
+the finding files in the root are no longer its own. It says so by the marker's `run_id`, by the
+Claude Code session, or outside one by the worktree the commands were typed in, and it names the
+folder the first run's finding files went to.
 
 ## Example
 
@@ -785,8 +795,9 @@ removed only by `verdict-finalize` — now also carries `session_id` and `entryp
 the CLI exports `CLAUDE_CODE_SESSION_ID` / `CLAUDE_CODE_ENTRYPOINT`. That is what lets the
 stop hook tell *the run this agent started and never finalized* from a marker another
 night left behind (see the README's hook table), and what lets finalize find this run's
-transcript without guessing from the working directory. Absent outside Claude Code;
-nothing depends on it. Recording a bill can never fail a run: every error path prints one
+transcript without guessing from the working directory. Absent outside Claude Code, where
+`started_in`, the worktree the command was typed in, stands in for it when two runs meet;
+`run_id` is the same in the marker and in `facts.json`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
 
 ## A clean `pass` needs a suite somebody could read
@@ -1169,8 +1180,10 @@ per-finding prose the report renders under it (what `prose.findings[id]` used to
 and may still carry `findings[]` inline — but files **and** inline findings in one run is
 refused, never merged. `verdict-facts` moves the previous run's `findings/` to
 `findings.prev/` before the run starts (`findings_archived` says so); a retry of the same
-run — a marker at this commit, minutes old — keeps the files, because they are this
-attempt's own. Nothing is deleted. `findings.prev/` is scratch, and a team-mode
+run — this session's own marker at this commit, minutes old — keeps the files, because they are
+this attempt's own. The files of a run that never finished go to
+`findings.prev/unfinished-<started>-<commit>/` and stay there: no state holds them.
+`findings.prev/` is scratch, and a team-mode
 `.qa/.gitignore` lists it: a finalized run's findings are in its `state.json`, and an
 abandoned run's never became the record.
 

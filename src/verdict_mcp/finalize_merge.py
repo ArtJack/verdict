@@ -18,7 +18,7 @@ try:
     from .facts_verify import _apply_verification
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                               next_finding_id)
+                               moved_since, next_finding_id)
     from .finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                  _stamp_outcome, hold_unmentioned, read_first_accounting,
                                  run_date)
@@ -32,7 +32,7 @@ except ImportError:  # executed as a bare script
     from facts_verify import _apply_verification
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                              next_finding_id)
+                              moved_since, next_finding_id)
     from finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
                                 run_date)
@@ -67,6 +67,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     # state, never silently.
     repo_path = facts.get("repo")
     repo = Path(repo_path) if repo_path and Path(repo_path).is_dir() else None
+    at = moved_since(repo, (facts.get("last_run") or {}).get("git_sha")) if repo else None
     measured_at = str(facts.get("measured_at")
                       or (facts.get("last_run") or {}).get("timestamp_utc") or "") or None
     prev_by_hash, prev_by_id = {}, {}
@@ -155,7 +156,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
         _introduce(entry, prior, repo)
         if repo is not None:
-            _anchor(entry, prior, repo, facts.get("run_number"))
+            _anchor(entry, prior, repo, facts.get("run_number"), at)
         _suggest_tests(entry, facts)
         entry.update(_stamp_outcome(entry, prior))
         findings.append(entry)
@@ -286,7 +287,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     # The verified-intact items are strings and stay strings; their anchors
     # sit beside them, aligned by index.
     if repo is not None:
-        state["verified_intact_anchors"] = [anchors_for(repo, [str(t)])
+        state["verified_intact_anchors"] = [anchors_for(repo, [str(t)], at)
                                             for t in (judgment.get("verified_intact") or [])]
         refs = [a for f in findings for a in (f.get("anchors") or [])]
         refs += [a for group in state["verified_intact_anchors"] for a in group]

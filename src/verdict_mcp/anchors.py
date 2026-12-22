@@ -17,14 +17,24 @@ is recorded `unresolvable` and costs nothing; the rule that will read drift
 
 Stdlib only, like the rest of the harness. git's blob id is computed here —
 `sha1("blob <size>\\0" + bytes)` — so an uncommitted file anchors the same way
-a committed one does and no subprocess runs per reference.
+a committed one does and no subprocess runs per reference, unless somebody
+committed while the tester worked: then the lines are read at the commit the
+run measured (`at`), because the ones on disk are another commit's.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
+import sys
 from pathlib import Path
+
+try:
+    from .gitenv import git_env
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gitenv import git_env
 
 # `src/pricer/money.py:14` — a path with an extension, a colon, a line number.
 # Not a pytest node id (`::` — a colon is not a digit), not a URL (the
@@ -79,13 +89,22 @@ def _file(repo: Path, path: str) -> Path | None:
     return p if p.is_file() else None
 
 
-def anchor(repo: Path, path: str, line: int) -> dict:
+def _bytes(repo: Path, path: str, at: str | None) -> bytes | None:
+    """What a referenced file holds: on disk, or at the commit `at`."""
+    if at is None:
+        p = _file(repo, path)
+        return p.read_bytes() if p else None
+    proc = subprocess.run(["git", "-C", str(repo), "show", f"{at}:{path}"], capture_output=True,
+                          env=git_env())
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def anchor(repo: Path, path: str, line: int, at: str | None = None) -> dict:
     ref = f"{path}:{line}"
-    p = _file(repo, path)
-    if p is None:
+    data = _bytes(repo, path, at)
+    if data is None:
         return {"ref": ref, "status": "unresolvable",
-                "reason": "no such file in the repository"}
-    data = p.read_bytes()
+                "reason": "no such file in the repository" + (f" at {at[:7]}" if at else "")}
     lines = data.splitlines()
     if line < 1 or line > len(lines):
         return {"ref": ref, "status": "unresolvable",
@@ -94,8 +113,8 @@ def anchor(repo: Path, path: str, line: int) -> dict:
             "blob": blob_sha(data)[:12], "line_sha": line_sha(lines[line - 1])}
 
 
-def anchors_for(repo: Path, texts) -> list[dict]:
-    return [anchor(repo, path, line) for path, line in refs_in(texts)]
+def anchors_for(repo: Path, texts, at: str | None = None) -> list[dict]:
+    return [anchor(repo, path, line, at) for path, line in refs_in(texts)]
 
 
 def drift_of(repo: Path, anchors) -> dict:

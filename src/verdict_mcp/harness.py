@@ -60,7 +60,7 @@ try:
     from .focus import risk_focus
     from .replay import adopt_backfill, load_backfill, without_repro
     from .replay_measure import measure_findings
-    from .run_marker import MARKER, age_hours, own_retry
+    from .run_marker import MARKER, age_hours, another_run, own_retry, restake, stake
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -87,7 +87,7 @@ except ImportError:  # bare-script execution
     from focus import risk_focus
     from replay import adopt_backfill, load_backfill, without_repro
     from replay_measure import measure_findings
-    from run_marker import MARKER, age_hours, own_retry
+    from run_marker import MARKER, age_hours, another_run, own_retry, restake, stake
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -104,7 +104,7 @@ except ImportError:  # bare-script execution
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from harness.
 try:
-    from .harness_common import _git, _read_json, _resolve_root, _session_identity
+    from .harness_common import _git, _read_json, _resolve_root
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing, total_counts)
@@ -115,14 +115,14 @@ try:
     from .facts_reading import (_test_id_from_context as _test_id_from_context, is_test_file,
                                 reading_map_from as reading_map_from)
     from .facts_coverage import (PREMEASURED_ENV, PREMEASURED_MAX_AGE_MIN, _changed_lines,
-                                 _coverage_with_gaps, _put, _restake_marker,
+                                 _coverage_with_gaps, _put,
                                  GAPS_MIN_S as GAPS_MIN_S, _diff_from_files as _diff_from_files,
                                  _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from .hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                 tier2_items as tier2_items)
     from .finalize_ids import finding_hash as finding_hash, next_finding_id
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                 _stamp_outcome as _stamp_outcome,
+                                 _stamp_outcome as _stamp_outcome, measured_commit,
                                  read_first_accounting as read_first_accounting, run_date,
                                  survivor_accounting, unmentioned_line)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
@@ -134,7 +134,7 @@ try:
     from .report_sections import _render_calibration as _render_calibration
     from .report_render import render_report
 except ImportError:  # executed as a bare script
-    from harness_common import _git, _read_json, _resolve_root, _session_identity
+    from harness_common import _git, _read_json, _resolve_root
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing, total_counts)
@@ -145,14 +145,14 @@ except ImportError:  # executed as a bare script
     from facts_reading import (_test_id_from_context as _test_id_from_context, is_test_file,
                                reading_map_from as reading_map_from)
     from facts_coverage import (PREMEASURED_ENV, PREMEASURED_MAX_AGE_MIN, _changed_lines,
-                                _coverage_with_gaps, _put, _restake_marker,
+                                _coverage_with_gaps, _put,
                                 GAPS_MIN_S as GAPS_MIN_S, _diff_from_files as _diff_from_files,
                                 _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                tier2_items as tier2_items)
     from finalize_ids import finding_hash as finding_hash, next_finding_id
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                _stamp_outcome as _stamp_outcome,
+                                _stamp_outcome as _stamp_outcome, measured_commit,
                                 read_first_accounting as read_first_accounting, run_date,
                                 survivor_accounting, unmentioned_line)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
@@ -262,7 +262,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
             test_ids_cmd: str | None = None, abandoned=_UNSET,
             test_one_cmd: str | None = None, coverage_suite_cmd: str | None = None,
             sha_range: str | None = None, hygiene_filing: str = "on",
-            assertion_gaps: dict | None = None) -> dict:
+            assertion_gaps: dict | None = None, engine: str | None = None) -> dict:
     """Measure everything about this run that is not a judgment.
 
     `hygiene_filing` is the profile's `hygiene:` setting, which each caller reads
@@ -440,7 +440,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         # every retry stops reading it. A marker at a *different* commit, or an
         # old one, is the real thing: coverage of that commit never happened.
         age_h = age_hours(abandoned, now)
-        if own_retry(abandoned, sha, now):
+        if own_retry(abandoned, sha, now, engine):
             facts["previous_attempt_this_run"] = {
                 **abandoned,
                 "age_hours": round(age_h, 2),
@@ -727,8 +727,8 @@ def facts_main(argv=None) -> int:
                                   "why": ("measured by verdict-run before the tester started"
                                           if adopt else "same HEAD, within the freshness window")
                                          + "; gates were not re-run"}
-            if adopt:
-                _restake_marker(qa_root)
+            if adopt or (qa_root / MARKER).is_file():
+                restake(qa_root)              # this run's now, whoever measured it
             print(json.dumps(existing, indent=2))
             print(f"verdict-facts: reusing facts measured {round(age, 1)} min ago at this HEAD. "
                   f"Judgment template → {judgment_template()}; one finding = one file, "
@@ -741,21 +741,11 @@ def facts_main(argv=None) -> int:
     # mid-suite still leaves a trace.
     abandoned = _read_json(qa_root / MARKER)
     head = _git(["rev-parse", "HEAD"], repo)
-    (qa_root / MARKER).write_text(json.dumps({
-        "started_utc": clock.stamp(),
-        "repo": str(repo),
-        # The commit is what separates "my own retry" from "last night died".
-        "git_sha": head,
-        # Which session staked this claim, when the CLI says. It is what lets the
-        # stop hook tell "the run this agent started and never finalized" from a
-        # marker somebody else's night left behind, and what lets finalize find this
-        # run's own transcript. Absent outside Claude Code; nothing depends on it.
-        **_session_identity()}, indent=2) + "\n",
-        encoding="utf-8")
     # Last run's finding files move aside before this run writes its own —
     # unless the marker says this is the same run trying again, in which case
     # the files are this attempt's and stay. Moved, never deleted.
-    archived = archive_findings(qa_root, keep=own_retry(abandoned, head))
+    archived = archive_findings(qa_root, keep=own_retry(abandoned, head), unfinished=abandoned)
+    run_id = stake(qa_root, repo, head, archived)
     gaps_on, gaps_budget = assertion_gaps_from(config, profile_notes)
     # The box the project's own code runs in (`sandbox.py`), as the profile sets it. With no
     # profile, or under `--no-profile`, it is the default, on.
@@ -765,6 +755,7 @@ def facts_main(argv=None) -> int:
                     sha_range=args.sha_range, hygiene_filing=filing,
                     assertion_gaps=({"test_one_cmd": args.test_one_cmd, "budget_s": gaps_budget,
                                      "globs": risk_paths_from(config, [])} if gaps_on else None))
+    facts["run_id"] = run_id
     if archived:
         facts["findings_archived"] = archived
     facts["sandbox"] = sandbox.current().as_fact()
@@ -872,6 +863,13 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
         print(f"verdict-finalize: refusing the QA root — {among}", file=sys.stderr)
         return 1
 
+    # Whose measurement this is, before anything is composed over it.
+    if theirs := another_run(qa_root, facts, engine="verdict-local" if gateway is not None else None,
+                             premeasured=os.environ.get(PREMEASURED_ENV)):
+        print(f"verdict-finalize: refusing to write - {theirs}. Nothing was written.",
+              file=sys.stderr)
+        return 1
+
     previous = _read_json(qa_root / "state.json")
 
     # The bill, and with it the model that actually answered — measured while the run
@@ -967,7 +965,8 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
     if risk_class:
         repo_dir = facts.get("repo")
         in_change = change_lines(Path(repo_dir) if repo_dir else None,
-                                 (facts.get("last_run") or {}).get("sha_range"))
+                                 (facts.get("last_run") or {}).get("sha_range"),
+                                 at=measured_commit(facts))
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes)):

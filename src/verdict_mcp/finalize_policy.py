@@ -29,10 +29,11 @@ except ImportError:  # executed as a bare script
 _MINOR_OR_WORSE = ("Blocker", "Critical", "Major", "Minor")
 
 
-def change_lines(repo, sha_range):
-    """`(path, line) -> bool`: whether `git blame` at HEAD attributes the line to a commit
-    in `sha_range` — the change under review, told from the tree. None when the range is
-    unknown or names no commit, because then nothing can be told apart."""
+def change_lines(repo, sha_range, at: str = "HEAD"):
+    """`(path, line) -> bool`: whether `git blame` at `at`, the commit that was measured,
+    attributes the line to a commit in `sha_range` — the change under review, told from the
+    tree. None when the range is unknown or names no commit, because then nothing can be told
+    apart."""
     if not repo or not sha_range:
         return None
     listed = _git(["rev-list", str(sha_range)], repo)
@@ -44,7 +45,7 @@ def change_lines(repo, sha_range):
     def in_change(path, line) -> bool:
         key = str(path)
         if key not in owners:
-            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", "HEAD", "--", key], repo)
+            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", at, "--", key], repo)
             lines = {}
             for row in (out or "").splitlines():
                 parts = row.split(" ")

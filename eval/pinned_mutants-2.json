@@ -1312,5 +1312,71 @@
   "path": "src/verdict_mcp/report_sections.py",
   "old": "        if f.get(key) and is_open(f):\n",
   "new": "        if False:\n"
+ },
+ {
+  "label": "two runs 1: finalize never asks whose measurement it holds",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if theirs := another_run(qa_root, facts, engine=\"verdict-local\" if gateway is not None else None,\n                             premeasured=os.environ.get(PREMEASURED_ENV)):\n",
+  "new": "    if theirs := None:\n"
+ },
+ {
+  "label": "two runs 2: a run that is still measuring is not seen",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if marker.get(\"run_id\") and facts.get(\"run_id\") and marker[\"run_id\"] != facts[\"run_id\"]:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "two runs 3: another session's measurement is signed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        if mine == theirs:\n            return None\n        why = \"another Claude",
+  "new": "        return None\n        why = \"another Claude"
+ },
+ {
+  "label": "two runs 4: another worktree's measurement is signed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    elif here := _elsewhere(marker.get(\"started_in\")):\n",
+  "new": "    elif here := None:\n"
+ },
+ {
+  "label": "two runs 5: the local checker's measurement is signed by a tester",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    elif marker.get(\"engine\") != engine:\n",
+  "new": "    elif False:\n"
+ },
+ {
+  "label": "two runs 6: a second session on one commit takes the first one's findings",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        and marker.get(\"engine\") == engine \\\n        and marker.get(\"session_id\") == _session_identity().get(\"session_id\")\n",
+  "new": "        and marker.get(\"engine\") == engine\n"
+ },
+ {
+  "label": "two runs 7: an unfinished run's finding files are replaced by the next night's",
+  "path": "src/verdict_mcp/filed.py",
+  "old": "    if unfinished:\n        when = re.sub(",
+  "new": "    if False:\n        when = re.sub("
+ },
+ {
+  "label": "two runs 8: any other repository's checkout refuses the run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    return here if shared[0] and shared[0] == shared[1] else None\n",
+  "new": "    return here\n"
+ },
+ {
+  "label": "measured commit 1: lines are anchored at a HEAD that moved",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "    at = moved_since(repo, (facts.get(\"last_run\") or {}).get(\"git_sha\")) if repo else None\n",
+  "new": "    at = None\n"
+ },
+ {
+  "label": "measured commit 2: a new claim is replayed at a HEAD that moved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                                      source=\"finalize\", head=measured_commit(facts))\n",
+  "new": "                                      source=\"finalize\")\n"
+ },
+ {
+  "label": "measured commit 3: the money rule blames a HEAD that moved",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "                                 at=measured_commit(facts))\n    for note in profile_notes",
+  "new": "                                 at=\"HEAD\")\n    for note in profile_notes"
  }
 ]
