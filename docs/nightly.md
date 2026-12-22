@@ -382,6 +382,10 @@ verdict-local --repo . --base main --qa-root /tmp/pr.qa \
 `--qa-root` is **required** with `--range`/`--base`: in a linked worktree `derive_key` returns
 the *main* worktree's key, so without it a judgment about an unmerged branch would overwrite
 the project's own record. Copy the key's `profile.md` into that directory and nothing else.
+A range is read before anything runs: a commit that is not in this clone (a shallow one holds
+only the last few), or a range whose end is not in the code checked out here, stops
+`verdict-local`, `verdict-facts` and `verdict-run` with exit 2 and nothing written. A commit that
+does not exist used to end in `pass` (2026-12-22).
 `--reference-state` reads the real state read-only, to say which of its open findings the diff
 touches. The run prints a short summary ending in `Claude tokens: 0`, and `facts.needs_claude`
 names what a real model run is still owed: changed lines nothing executed, open findings the

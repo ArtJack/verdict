@@ -1942,5 +1942,35 @@
   "path": "src/verdict_mcp/local_carry.py",
   "old": "            if not any(names_finding(str(b).split(\" \", 1)[0], fid) for fid in resolved_ids)]\n",
   "new": "            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
+ },
+ {
+  "label": "range 1: facts are measured over a range git cannot read",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if args.sha_range and (problem := range_problem(args.sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 2: the local checker passes a commit that does not exist",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    if sha_range and (problem := range_problem(sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 3: a paid run starts over a range or a record nothing can read",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    if refused_up_front(args, qa_root, repo, spends_claude):\n        return 2\n",
+  "new": ""
+ },
+ {
+  "label": "range 4: a gate over code that is not checked out",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if found[1] != head and _git([\"merge-base\", \"--is-ancestor\", found[1], head], repo) is None:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 5: a change nobody was asked about is a clean pass",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    unread = non_python or bool(ranged and changed and not examined)   # a change nobody asked about\n",
+  "new": "    unread = non_python\n"
  }
 ]

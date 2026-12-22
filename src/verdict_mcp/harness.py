@@ -105,7 +105,7 @@ except ImportError:  # bare-script execution
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from harness.
 try:
-    from .harness_common import _git, _read_json, _resolve_root
+    from .harness_common import _git, _read_json, _resolve_root, range_problem
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing, total_counts)
@@ -135,7 +135,7 @@ try:
     from .report_sections import _render_calibration as _render_calibration
     from .report_render import render_report
 except ImportError:  # executed as a bare script
-    from harness_common import _git, _read_json, _resolve_root
+    from harness_common import _git, _read_json, _resolve_root, range_problem
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing, total_counts)
@@ -655,6 +655,9 @@ def facts_main(argv=None) -> int:
     refusal = root_refusal(qa_root, "verdict-facts", repo)
     if refusal:
         print(refusal, file=sys.stderr)
+        return 2
+    if args.sha_range and (problem := range_problem(args.sha_range, repo)):
+        print(f"verdict-facts: {problem}. Nothing was measured.", file=sys.stderr)
         return 2
     qa_root.mkdir(parents=True, exist_ok=True)
     if args.out is not None:

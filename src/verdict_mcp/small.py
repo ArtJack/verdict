@@ -53,6 +53,7 @@ from pathlib import Path
 
 try:
     from .harness import finalize_main, finding_hash, is_test_file
+    from .harness_common import range_problem
     from .filed import FINDINGS_DIR
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
@@ -67,6 +68,7 @@ except ImportError:  # bare-script execution
     import clock
     import languages
     from harness import finalize_main, finding_hash, is_test_file
+    from harness_common import range_problem
     from filed import FINDINGS_DIR
     from profile import ProfileError, gates_from
     from profile import load as load_profile
@@ -574,7 +576,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     braced_read = examined > 0 and any(languages.language_of(rel) not in (None, "python")
                                        for rel in files)
     gates_red = gate_failed(facts)
-    ceiling = NO_CODE_READ if non_python else READ_NOT_RUN if braced_read else None
+    unread = non_python or bool(ranged and changed and not examined)   # a change nobody asked about
+    ceiling = NO_CODE_READ if unread else READ_NOT_RUN if braced_read else None
     verdict = local_verdict(prior_verdict, filed, carried_records, measured, cold_lines,
                             ceiling=ceiling, gates_failed=gates_red)
     # What this run would have said with green gates: the next run starts from it, if they
@@ -813,6 +816,9 @@ def main(argv=None) -> int:
         return 2
     sha_range = resolve_range(repo, args.sha_range, args.base)
     if args.base and not sha_range:
+        return 2
+    if sha_range and (problem := range_problem(sha_range, repo)):
+        print(f"verdict-local: {problem}. Nothing was measured.", file=sys.stderr)
         return 2
     if args.qa_root:
         qa_root = Path(args.qa_root).expanduser().resolve()
