@@ -1816,5 +1816,41 @@
   "path": "src/verdict_mcp/replay_measure.py",
   "old": "    idle = heads.count(\"unavailable\")\n",
   "new": "    idle = 0\n"
+ },
+ {
+  "label": "gate news 1: a suite that turns red under a standing fail is no news",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    gates = gate_outcome.news(prev, state.get(\"gates\"))\n",
+  "new": "    gates = []\n"
+ },
+ {
+  "label": "gate news 2: the news does not say which tests failed",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "                               + (f\" and {more} more\" if more > 0 else \"\") if tests else \"\"))\n",
+  "new": "                               + (f\" and {more} more\" if more > 0 else \"\") if False else \"\"))\n"
+ },
+ {
+  "label": "gate news 3: the history line forgets how the gates ended",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    if ended := how_gates_ended(state.get(\"gates\")):\n",
+  "new": "    if ended := None:\n"
+ },
+ {
+  "label": "gate news 4: how the gates ended breaks an older record's chain",
+  "path": "src/verdict_mcp/state.py",
+  "old": "_CHAIN_EXCLUDED = (\"chain\", \"gate_durations\", \"gate_results\")\n",
+  "new": "_CHAIN_EXCLUDED = (\"chain\", \"gate_durations\")\n"
+ },
+ {
+  "label": "gate news 5: a red suite an older version recorded is news again",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        was = {} if failed else {name:",
+  "new": "        was = {name:"
+ },
+ {
+  "label": "gate news 6: a standing red gate is not said",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    if news.get(\"gates_not_green\"):\n",
+  "new": "    if False:\n"
  }
 ]

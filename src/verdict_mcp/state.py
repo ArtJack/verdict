@@ -31,9 +31,11 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:
+    from .gate_outcome import how_gates_ended
     from .gitenv import git_env
 except ImportError:  # imported as a plain module: the hooks, and the Action's gate mode
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gate_outcome import how_gates_ended
     from gitenv import git_env
 
 SEVERITY_RANK = {"Blocker": 0, "Critical": 1, "Major": 2, "Minor": 3, "Trivial": 4}
@@ -705,7 +707,7 @@ RENDERED_BY_FINALIZE = "rendered from `state.json` by `verdict-finalize`"
 # row and fail its own binding check — every pre-upgrade state would read as
 # tampered. Tampering with a duration is not worth guarding against; tampering
 # with a verdict is, and that stays signed.
-_CHAIN_EXCLUDED = ("chain", "gate_durations")
+_CHAIN_EXCLUDED = ("chain", "gate_durations", "gate_results")
 
 
 def chain_link(prev: str, row: dict) -> str:
@@ -915,6 +917,10 @@ def history_row(state: dict, revision: int = 0) -> dict:
         # to 65s usually means a test started calling a live service. Excluded
         # from the chain body (see _CHAIN_EXCLUDED).
         row["gate_durations"] = durations
+    if ended := how_gates_ended(state.get("gates")):
+        # What the next night compares its own gates with (`gate.news_of`). Outside the chain
+        # body for the same reason: a state written before this existed re-derives with it.
+        row["gate_results"] = ended
     for optional in ("run_label",):
         if state.get(optional) is not None:
             row[optional] = state[optional]

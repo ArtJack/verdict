@@ -179,12 +179,15 @@ deserves a person. `verdict-run` and `verdict-gate` say it in one line (0.90.10)
 ```text
 verdict-run: no news — the verdict stands at 'fail' · waiting on a person: F-144 (Critical/P1) (SALES-Q-14) · blockers: F-096 (Critical/P1)
 verdict-run: news — 1 new at Major or worse: SALES-F-170 (Critical, NEW)
+verdict-run: news — gate suite: pass → fail (1 failed): tests/test_labels.py::test_the_label
 verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 75 recorded (suite fail (1 failed) · types pass)
 verdict-run: news — HEAD unchanged since run 17, and gate suite: pass → fail (1 failed)
 ```
 
-News is a verdict that moved against the run before it, or a finding at Major or worse that
-is new, came back, or was resolved. A release blocker whose finding a parked question has
+News is a verdict that moved against the run before it, a gate that did not end as it did then
+(red, green again, or never started), or a finding at Major or worse that is new, came back, was
+resolved, or outgrew the risk somebody accepted. Until 2026-12-22 the gates were left out: a
+suite that turned red under a standing `fail` was "no news", and nobody was told. A release blocker whose finding a parked question has
 handed to a person is listed apart from the rest, because no code change will clear it.
 `verdict-gate --format json` carries the same as `news` (`any` is the one bit to page on).
 Page on `^verdict-run: news — `, and stay quiet on the rest.

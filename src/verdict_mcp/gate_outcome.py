@@ -1,11 +1,12 @@
 """How a gate ended, said in words, and whether it ended as the record says.
 
-Two readers need the same answer. A night on an unchanged head re-runs the gates and repeats the
+Three readers need the same answer. A night on an unchanged head re-runs the gates and repeats the
 standing verdict only when every gate ends as the last run recorded (`runner_recheck.py`). The
 session banner opens with the gates that did not pass, because a `fail` whose only cause is a
 red suite named no blocker and no finding, and so the banner said nothing about why
 (second-brain's record, 2026-12-07: verdict `fail`, no release blocker, suite 1 failed, 22
-errors).
+errors). And the gate's news: a suite that turned red under a standing `fail` was "no news"
+(Sales run 75, 2026-12-05), so nobody was told for a day.
 
 Kept free of every other Verdict module: the banner hook imports it under the system Python.
 """
@@ -66,6 +67,47 @@ def changes(recorded: dict, fresh: dict) -> list[str]:
         if before.get("result") != now.get("result") \
                 or (now.get("result") != "pass" and _bad(before) != _bad(now)):
             out.append(f"gate {name}: {describe(before)} → {describe(now)}")
+    return out
+
+
+def how_gates_ended(gates: dict | None) -> dict:
+    """Each gate's result and how many of its tests did not pass: what a line of run history
+    keeps for the next night to compare with."""
+    out = {}
+    for name, gate in (gates or {}).items():
+        if not isinstance(gate, dict) or not gate.get("result"):
+            continue
+        out[name] = {"result": gate["result"]}
+        if gate["result"] != "pass":
+            counts = gate.get("counts") if isinstance(gate.get("counts"), dict) else {}
+            out[name].update({k: v for k, v in (("exit_code", gate.get("exit_code")), ("counts", {
+                k: counts[k] for k in BAD if counts.get(k)})) if v is not None and v != {}})
+    return out
+
+
+def news(before: dict | None, gates: dict | None) -> list[str]:
+    """The gates that did not end as they did the run before, in words, each with the tests it
+    named. `before` is that run's line of history, or None on a first run. A gate nobody ran
+    before is news only when it did not pass."""
+    if not before or not gates:
+        return []
+    was = before.get("gate_results")
+    if not isinstance(was, dict):
+        # A line written before 2026-12-22 kept the tests' counts and no gate's result.
+        failed = (before.get("tests") or {}).get("failed")
+        was = {} if failed else {name: {"result": "pass"} for name, gate in gates.items()
+                                 if isinstance(gate, dict) and _bad(gate)}
+        gates = {name: gate for name, gate in gates.items() if name in was}
+    out = []
+    for name in sorted(gates):
+        gate = gates[name]
+        if not isinstance(gate, dict) or (name not in was and gate.get("result") == "pass"):
+            continue
+        for line in changes(was, {name: gate}):
+            tests = (gate.get("failures") or {}).get("tests") or []
+            more = (gate.get("failures") or {}).get("tests_total", len(tests)) - 3
+            out.append(line + (": " + ", ".join(map(str, tests[:3]))
+                               + (f" and {more} more" if more > 0 else "") if tests else ""))
     return out
 
 
