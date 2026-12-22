@@ -1,14 +1,17 @@
 """A release blocker nobody re-read still blocks: found by the independent review of 2026-12-22."""
 
 import json
+import sys
 
 import pytest
 
-from test_identity import finding, gate, night as night
-from verdict_mcp.finalize_blockers import _subject, hold_blockers
+from test_identity import accept_it, finding, gate, night as night
+from verdict_mcp.finalize_blockers import _subject, cap_outgrown, hold_blockers
+from verdict_mcp.gate import news_line
 from verdict_mcp.state import names_finding
 
 LINE = "W-F-1 (Critical/P1) — charges twice"
+GREEN = f"suite=\"{sys.executable}\" -c \"print('3 passed in 0.10s')\""
 
 
 def state_of(qa_root):
@@ -88,3 +91,44 @@ def test_a_blocker_is_about_the_first_finding_it_names():
     assert _subject("F-1 (Critical/P1) — said by its number", findings)["id"] == "W-F-1"
     assert _subject("the keys are public", findings) is None
     assert names_finding("W-F-1, W-F-3", "W-F-3") and not names_finding("W-F-12", "W-F-1")
+
+
+# ── an accepted risk that grew, in a record an older harness wrote ───────────
+
+def test_an_old_record_with_an_outgrown_acceptance_loses_no_night(night, qa_root, capsys):
+    """Accepted as Minor, filed again as Critical, and still `accepted`: what the record held before
+    2026-12-22. The finding is open again, and every night that carries `pass` was refused for it."""
+    night(finding(severity="Minor", priority="P3"), verdict="pass", gate=GREEN)
+    assert accept_it(qa_root) == 0
+    state = state_of(qa_root)
+    state["findings"][0].update(severity="Critical", priority="P0", status="accepted", delta="ACCEPTED",
+                                accepted={"by": "Art", "on": "2026-12-01", "citation": "x", "reason": "y"})
+    (qa_root / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    capsys.readouterr()
+    code, by_id = night(verdict="pass", gate=GREEN)
+    said, state, f = capsys.readouterr().err, state_of(qa_root), by_id["W-F-1"]
+    assert code == 0 and state["verdict"] == "pass with risks" and f["status"] == "open"
+    assert "carried_forward" in f and f["accepted_outgrown"]["at_run"] == 2 and "accepted" not in f
+    assert "verdict capped at 'pass with risks', not 'pass': W-F-1 is worse than the risk" in said
+    assert "W-F-1 (Critical, " in news_line(gate(qa_root)), "and the night says so"
+    code, by_id = night(verdict="pass with risks")
+    assert code == 0 and by_id["W-F-1"]["accepted_outgrown"]["at_run"] == 2
+    assert not gate(qa_root)["news"]["new"], "once"
+
+
+def test_a_pass_the_tester_gives_over_its_own_critical_is_still_refused(night, qa_root, capsys):
+    night(finding(severity="Minor", priority="P3"), verdict="pass", gate=GREEN)
+    assert accept_it(qa_root) == 0
+    code, _ = night(finding(severity="Critical", priority="P0"), verdict="pass", gate=GREEN)
+    assert code == 1 and "`pass` with open Critical/Blocker findings: W-F-1" in capsys.readouterr().err
+
+
+def test_what_the_cap_is_for():
+    grew = {"id": "W-F-1", "status": "open", "severity": "Critical", "accepted_outgrown": {}, "carried_forward": "x"}
+    grew["accepted_outgrown"] = {"by": "Art"}
+    for f, verdict, now in ((grew, "pass", "pass with risks"), (grew, "blocked", "blocked"),
+                            ({**grew, "severity": "Major"}, "pass", "pass"),
+                            ({**grew, "status": "accepted"}, "pass", "pass")):
+        state = {"verdict": verdict, "findings": [f]}
+        notes = cap_outgrown(state, {"was": verdict})
+        assert state["verdict"] == now and bool(notes) is (now != verdict)

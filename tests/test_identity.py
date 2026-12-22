@@ -28,13 +28,14 @@ def night(repo, qa_root, monkeypatch):
     n = [0]
     start = datetime.now(timezone.utc) - timedelta(hours=20)
 
-    def run(*findings, **judged):
+    def run(*findings, gate=None, **judged):
         n[0] += 1
         monkeypatch.setattr(clock, "now", lambda: start + timedelta(minutes=n[0]))
         (repo / "n.md").write_text(f"{n[0]}\n", encoding="utf-8")
         git(["add", "-A"], repo)
         git(["commit", "-qm", f"night {n[0]}"], repo)
-        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root),
+                           *(["--gate", gate] if gate else [])]) == 0
         (qa_root / "judgment.json").write_text(
             json.dumps(judgment(findings=list(findings), **judged)), encoding="utf-8")
         code = finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")])
@@ -223,7 +224,7 @@ def test_an_acceptance_ends_when_the_finding_gets_worse(night, qa_root, capsys):
     report = "".join(p.read_text(encoding="utf-8") for p in (qa_root / "reports").glob("*.md"))
     assert "Accepted as Minor by Art on" in report and "it is Critical now" in report
 
-    night(still_open=["W-F-1"])                            # the next night it stands, and is not news
+    night(still_open=["W-F-1"], verdict="pass with risks")  # the next night it stands, and is not news
     r = gate(qa_root)
     assert [x["id"] for x in r["findings_open"]] == ["W-F-1"] and not r["news"]["new"]
 

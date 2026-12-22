@@ -1564,5 +1564,59 @@
   "path": "src/verdict_mcp/finalize_merge.py",
   "old": "            carried[\"age_days\"] = _age(prior, today)\n",
   "new": ""
+ },
+ {
+  "label": "blocker 1: a run that never looked opens the gate",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes = hold_blockers(state, previous, _overruled(state, judgment))\n",
+  "new": "    notes = []\n"
+ },
+ {
+  "label": "blocker 2: a blocker somebody re-read and dropped comes back",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or \"carried_forward\" not in f:\n",
+  "new": ":\n"
+ },
+ {
+  "label": "blocker 3: the blocker is kept and the verdict opens",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    now = \"fail\" if (previous or {}).get(\"verdict\") == \"fail\" and was in",
+  "new": "    now = \"fail\" if False and was in"
+ },
+ {
+  "label": "blocker 4: a blocker that is gone still blocks",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if f is None or not is_open(f) or ",
+  "new": "        if f is None or "
+ },
+ {
+  "label": "blocker 5: a blocker is about any finding it mentions",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    for n in range(1, len(words) + 1):\n",
+  "new": "    for n in range(len(words), len(words) + 1):\n"
+ },
+ {
+  "label": "blocker 6: the judgment's own word on a blocker is overruled",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if any(names_finding(b, f[\"id\"]) for b in own):\n            continue                       # the judgment speaks of it itself\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 1: a night over an outgrown acceptance is refused",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes += cap_outgrown(state, _overruled(state, judgment))\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 2: a finding the harness reopened is not marked unread",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                carried[\"carried_forward\"] = NOT_REREAD\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 3: an outgrown acceptance nobody named is no news",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                _date_outgrown(carried, prior, facts.get(\"run_number\"))\n",
+  "new": ""
  }
 ]

@@ -705,8 +705,8 @@
  {
   "label": "0.78.0 R2 the fold is never applied to a re-reported finding",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "        _fold_accepted(entry, accepted)\n        if \"accepted_outgrown\" in entry:",
-  "new": "        if \"accepted_outgrown\" in entry:"
+  "old": "        _fold_accepted(entry, accepted)\n        _date_outgrown(entry, prior, facts.get(\"run_number\"))\n",
+  "new": "        _date_outgrown(entry, prior, facts.get(\"run_number\"))\n"
  },
  {
   "label": "0.78.0 R3 an accepted finding nobody re-reports is resolved by silence",

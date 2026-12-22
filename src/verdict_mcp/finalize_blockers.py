@@ -66,3 +66,22 @@ def hold_blockers(state: dict, previous: dict | None, overruled: dict) -> list[s
                                        "was not re-read on this one", **after(state)}
     return [f"verdict held at {now!r}, not {was!r}: {named} blocked the release on the last run and "
             "was not re-read. Name it in `resolved`, or in `still_open` when it no longer blocks"]
+
+
+def cap_outgrown(state: dict, overruled: dict) -> list[str]:
+    """A `pass` over an open Critical is refused, and here the harness opened it: its acceptance
+    was for less than the finding is now (`state.covers`). Refused, a record that held one lost
+    every night after, because a night with no judge carries `pass` and cannot mend it. So the
+    harness caps what it opened itself, as it does for the hygiene scan. A tester who files a
+    Critical beside its own `pass` is still sent back, before any of this runs."""
+    ids = [str(f.get("id")) for f in state.get("findings") or []
+           if is_open(f) and f.get("accepted_outgrown")
+           and f.get("severity") in ("Critical", "Blocker")]
+    if state.get("verdict") != "pass" or not ids:
+        return []
+    state["verdict"] = "pass with risks"
+    state["verdict_rule"] = {"rule": "an accepted risk that grew", **overruled, "raised_by": ids,
+                             "reason": f"{', '.join(ids)} was accepted when it was less severe, and "
+                                       "is open again", **after(state)}
+    return [f"verdict capped at 'pass with risks', not 'pass': {', '.join(ids)} is worse than the "
+            "risk that was accepted, and is open again. verdict-accept takes the larger one on"]

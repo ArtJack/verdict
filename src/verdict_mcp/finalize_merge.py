@@ -19,7 +19,7 @@ try:
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
                                moved_since, next_finding_id, returning)
-    from .finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+    from .finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                  _stamp_outcome, hold_unmentioned, read_first_accounting,
                                  run_date)
     from .finalize_write import _ignored_hygiene_ids
@@ -33,7 +33,7 @@ except ImportError:  # executed as a bare script
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
                               moved_since, next_finding_id, returning)
-    from finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+    from finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
                                 run_date)
     from finalize_write import _ignored_hygiene_ids
@@ -57,6 +57,13 @@ def _age(finding: dict, today: date) -> int:
         return (today - date.fromisoformat(str(finding.get("first_seen")))).days
     except ValueError:
         return 0
+
+
+def _date_outgrown(entry: dict, prior: dict | None, run_number) -> None:
+    """The run an outgrown acceptance put its finding back into the open list: news once."""
+    if "accepted_outgrown" in entry:
+        entry["accepted_outgrown"]["at_run"] = (
+            ((prior or {}).get("accepted_outgrown") or {}).get("at_run") or run_number)
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
@@ -160,9 +167,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         if prior and prior.get("confidence"):
             entry["confidence"] = prior["confidence"]
         _fold_accepted(entry, accepted)
-        if "accepted_outgrown" in entry:     # the run it came back into the open list, once
-            entry["accepted_outgrown"]["at_run"] = (
-                ((prior or {}).get("accepted_outgrown") or {}).get("at_run") or facts.get("run_number"))
+        _date_outgrown(entry, prior, facts.get("run_number"))
         _apply_verification(entry, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
         _introduce(entry, prior, repo)
@@ -192,9 +197,12 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         maintainers = st == "accepted" or (
             st == "open" and covers((accepted or {}).get(str(prior.get("id") or "")), prior))
         if maintainers:
-            carried = {k: v for k, v in prior.items() if k != "re_reported"}
+            carried = {k: v for k, v in prior.items() if k not in ("re_reported", "carried_forward")}
             carried["age_days"] = _age(prior, today)
             _fold_accepted(carried, accepted)
+            if is_open(carried):       # revoked, or worse than what was accepted: open, unread
+                _date_outgrown(carried, prior, facts.get("run_number"))
+                carried["carried_forward"] = NOT_REREAD
             carried.update(_stamp_outcome(carried, prior))
             findings.append(carried)
             continue
