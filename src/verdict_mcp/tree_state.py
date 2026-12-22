@@ -208,7 +208,9 @@ def lay(repo, tree: dict | None, dest) -> str:
             elif _fingerprint(source) == was:
                 shutil.copy(source, target)
             else:
-                blob = _git(repo, "show", f"HEAD:./{name}")
+                # As a checkout holds it: where git ends lines its own way (Windows) or a filter
+                # runs, the committed bytes are not the ones that were measured on disk.
+                blob = _git(repo, "cat-file", "--filters", f"HEAD:./{name}")
                 if blob is None or _of(blob, len(blob)) != was:
                     return (f"{name} was not committed when it was measured, and has changed since: "
                             "the code that was measured is nowhere to put in a fresh checkout")

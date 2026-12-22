@@ -179,6 +179,18 @@ def test_work_that_changed_since_is_taken_from_the_commit_that_got_it(shop, fres
     assert "b.py was not committed when it was measured, and has changed since" in lay(shop, tree, fresh(head))
 
 
+def test_a_checkout_with_line_ends_of_its_own_is_no_other_version(shop, fresh):
+    """On Windows git writes `\\r\\n` into the checkout and `\\n` into the commit."""
+    git(["config", "core.autocrlf", "true"], shop)
+    head = sha(shop)
+    (shop / "b.py").write_bytes(b"b = 2\r\nc = 3\r\n")
+    tree = read(shop, head)
+    git(["commit", "-qam", "the work"], shop)
+    (shop / "b.py").write_bytes(b"b = 9\r\n")
+    dest = fresh(head)
+    assert lay(shop, tree, dest) == "" and (dest / "b.py").read_bytes() == b"b = 2\r\nc = 3\r\n"
+
+
 def test_nothing_is_written_outside_the_fresh_checkout(shop, fresh, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
