@@ -85,6 +85,24 @@ def how_gates_ended(gates: dict | None) -> dict:
     return out
 
 
+def known(gate: dict) -> str:
+    """Which of a red gate's tests were failing before the change (`known_failures.py`), in words,
+    or "": what a reader has to know before blaming the change for them."""
+    found = gate.get("failures") if isinstance(gate.get("failures"), dict) else {}
+    before = found.get("before") if isinstance(found.get("before"), dict) else {}
+    tests = before.get("tests") if isinstance(before.get("tests"), dict) else {}
+    already = [t for t, said in tests.items() if said == "failing already"]
+    if not already:
+        return ""
+    total, at = max(int(found.get("tests_total") or 0), len(tests)), str(before.get("commit") or "?")[:7]
+    if len(already) == total:
+        who = "it was" if total == 1 else f"all {total} were"
+    else:
+        who = (f"{len(already)} of {total} ({', '.join(already[:3])}"
+               + (", …" if len(already) > 3 else "") + f") {'was' if len(already) == 1 else 'were'}")
+    return f"{who} failing already at {at}, before this change"
+
+
 def news(before: dict | None, gates: dict | None) -> list[str]:
     """The gates that did not end as they did the run before, in words, each with the tests it
     named. `before` is that run's line of history, or None on a first run. A gate nobody ran
@@ -107,7 +125,8 @@ def news(before: dict | None, gates: dict | None) -> list[str]:
             tests = (gate.get("failures") or {}).get("tests") or []
             more = (gate.get("failures") or {}).get("tests_total", len(tests)) - 3
             out.append(line + (": " + ", ".join(map(str, tests[:3]))
-                               + (f" and {more} more" if more > 0 else "") if tests else ""))
+                               + (f" and {more} more" if more > 0 else "") if tests else "")
+                       + (f" ({was_red})" if (was_red := known(gate)) else ""))
     return out
 
 
@@ -120,5 +139,5 @@ def failing(gates: dict) -> list[str]:
             continue
         summary = plain(gate.get("summary"))[:120]
         lead = describe(gate) if gate.get("result") == "unavailable" or not summary else ""
-        out.append(f"{name}: " + " — ".join(part for part in (lead, summary) if part))
+        out.append(f"{name}: " + " — ".join(part for part in (lead, summary, known(gate)) if part))
     return out

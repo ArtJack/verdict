@@ -818,6 +818,27 @@ unfinished run this marker replaced. `facts.json` carries the same `run_id`, and
 marker as `staked`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
 
+## Red before the change
+
+A red gate names its failing tests in `gates.<name>.failures.tests` (at most ten). When the run has a
+change to look at, `verdict-facts` asks each of them whether it is that change's failure: it runs the
+test alone on this checkout and on a fresh checkout of the commit the change started from, which is
+where the branch left the other end of the range, or the commit itself under work nobody has
+committed. The answers are in `failures.before`: `{commit, tests: {<test>: <answer>}}`.
+
+| Answer | What happened |
+|---|---|
+| `failing already` | it fails there with the same error, numbers aside, and not one that a missing file or service gives |
+| `passed there` | it is this change's, or something around it |
+| `not there yet` | that commit has no such test |
+| `passes here when it runs alone` | it needs the rest of the suite to fail: order, or a flake |
+| `unclear: …` | it fails there too, with another error, or with one a fresh checkout gives for whatever is not committed |
+| `not asked: …` | no tree, or the 120 seconds for all of them ran out |
+
+It needs `test_one_cmd` in the profile, and says so in `failures.before.not_asked` when there is none.
+`verdict-facts`, the report, the gate's news line and the local tier's findings say which failures
+are old. It changes no verdict: a red gate is a red gate, and `verdict-local` still answers `fail`.
+
 ## The code behind a verdict
 
 What a run measures is the checkout, and the record names a commit (2026-12-22). `verdict-facts`

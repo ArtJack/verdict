@@ -16,7 +16,7 @@ try:
     from . import clock, sandbox
     from .facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
                               start_failure)
-    from .gate_failures import failures
+    from .gate_failures import failing_ids, failures
     from .profile import sandbox_from
     from .reports import read_report
 except ImportError:  # executed as a bare script
@@ -25,13 +25,15 @@ except ImportError:  # executed as a bare script
     import sandbox
     from facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
                              start_failure)
-    from gate_failures import failures
+    from gate_failures import failing_ids, failures
     from profile import sandbox_from
     from reports import read_report
 
 
-def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
-    """Each gate's result, keyed by name, and the test ids the first report-writing gate listed."""
+def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = None) -> tuple[dict, list]:
+    """Each gate's result, keyed by name, and the test ids the first report-writing gate listed.
+    `named`, when given, gets each red gate's failing tests as its runner printed them: the
+    record's copy is cleaned, and cannot always be run again."""
     gate_results = {}
     report_ids: list = []
     # A gate that writes a report file (`{report}` in its command) is read
@@ -92,6 +94,8 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
             **({"failures": found} if (proc.returncode != 0 or hidden) and not not_run
                and (found := failures(output, repo)) else {}),
         }
+        if named is not None and gate_results[name].get("failures"):
+            named[name] = failing_ids(output)
     if reports_dir is not None:
         shutil.rmtree(reports_dir, ignore_errors=True)
     return gate_results, report_ids

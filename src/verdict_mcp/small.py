@@ -61,11 +61,12 @@ try:
     from .state import home as state_home
     from .state import norm_status, resolve_root, root_refusal
     from .validate import known_tests, validate_finding
-    from . import browser, clock, languages
+    from . import browser, clock, known_failures, languages
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import browser
     import clock
+    import known_failures
     import languages
     from harness import finalize_main, finding_hash, is_test_file
     from harness_common import range_problem
@@ -435,6 +436,10 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         claim = classify(model, repo, failure)
         if claim:
             entry = failure_finding(claim, "@")
+            known = known_failures.of(facts, failure["id"])
+            if known and known[0] == known_failures.ALREADY:
+                entry["evidence"].append(f"{failure['id']} was failing already at {known[1][:7]}, before "
+                                         "this change: the harness ran it there")
             # A resolved finding whose own test fails again is back, and the suite measured it:
             # its own id, REGRESSED. Only a code defect re-opens it; a stale expectation, a
             # brittle test or the environment says nothing about the fixed code.

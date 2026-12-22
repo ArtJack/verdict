@@ -566,8 +566,8 @@
  {
   "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
-  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+  "old": "    return list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + _unittest(text)[0]))\n",
+  "new": "    return list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
  },
  {
   "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
@@ -584,7 +584,7 @@
  {
   "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "old": "                     for e in _PYTEST_E.findall(text) + _unittest(text)[1])\n",
   "new": "                     for e in _PYTEST_E.findall(text))\n"
  },
  {
@@ -1826,8 +1826,8 @@
  {
   "label": "gate news 2: the news does not say which tests failed",
   "path": "src/verdict_mcp/gate_outcome.py",
-  "old": "                               + (f\" and {more} more\" if more > 0 else \"\") if tests else \"\"))\n",
-  "new": "                               + (f\" and {more} more\" if more > 0 else \"\") if False else \"\"))\n"
+  "old": "                               + (f\" and {more} more\" if more > 0 else \"\") if tests else \"\")\n",
+  "new": "                               + (f\" and {more} more\" if more > 0 else \"\") if False else \"\")\n"
  },
  {
   "label": "gate news 3: the history line forgets how the gates ended",
@@ -1984,5 +1984,77 @@
   "path": "src/verdict_mcp/finalize_policy.py",
   "old": "        commits |= set((_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split())\n",
   "new": "        pass\n"
+ },
+ {
+  "label": "red before 1: nobody asks whether a test was red before",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    known_failures.ask(repo, gate_results, named, known_failures.started_from(\n",
+  "new": "    known_failures.ask(repo, {}, named, known_failures.started_from(\n"
+ },
+ {
+  "label": "red before 2: any failure there is the same failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if _shape(now) != _shape(then):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 3: a fresh checkout's missing file excuses a failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if _ENVIRONMENT.match(now):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 4: a test the commit does not have was failing there",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if not known_there or (there.get(\"exit_code\") in _NOTHING_TO_RUN and not then):\n        return ABSENT\n",
+  "new": ""
+ },
+ {
+  "label": "red before 5: two clocks are two errors",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return re.sub(r\"0x[0-9a-fA-F]+|\\d+\", \"#\", str(error or \"\"))\n",
+  "new": "    return str(error or \"\")\n"
+ },
+ {
+  "label": "red before 6: a test that passes alone is blamed on the change",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if here[\"result\"] == \"pass\":\n        return ALONE\n    paths",
+  "new": "    paths"
+ },
+ {
+  "label": "red before 7: a red night runs on without an end",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "                if left <= 0 else _one(",
+  "new": "                if False else _one("
+ },
+ {
+  "label": "red before 8: a change starts at main's newest commit",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    base = _git([\"merge-base\", re.split(r\"\\.{2,3}\", str(sha_range))[0], str(sha)], repo) \\\n",
+  "new": "    base = _git([\"rev-parse\", re.split(r\"\\.{2,3}\", str(sha_range))[0]], repo) \\\n"
+ },
+ {
+  "label": "red before 9: uncommitted work has no before",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "else str(sha) if sha and uncommitted else None\n",
+  "new": "else None\n"
+ },
+ {
+  "label": "red before 10: one old failure among three reads as all of them",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "    if len(already) == total:\n",
+  "new": "    if already:\n"
+ },
+ {
+  "label": "red before 11: a plain assertion says nothing",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    first = _FIRST_E.search(text)\n",
+  "new": "    first = None\n"
+ },
+ {
+  "label": "red before 12: the free checker files an old failure as new",
+  "path": "src/verdict_mcp/small.py",
+  "old": "            if known and known[0] == known_failures.ALREADY:\n",
+  "new": "            if False:\n"
  }
 ]

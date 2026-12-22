@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import questions, tree_state
+    from . import gate_outcome, known_failures, questions, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
@@ -78,6 +78,8 @@ try:
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import gate_outcome
+    import known_failures
     import questions
     import tree_state
     from anchors import carry_line, evidence_drift
@@ -368,9 +370,13 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         elif (files_changed or 0) > RE_BASELINE_FILES or (lines_changed or 0) > RE_BASELINE_LINES:
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
-    gate_results, report_ids = run_gates(repo, gates)
+    named: dict = {}
+    gate_results, report_ids = run_gates(repo, gates, named)
     # What ran is the checkout, which may hold work its commit does not (`tree_state.py`).
     tree = tree_state.read(repo, sha, qa_root)
+    # A test that was red before the change is not this change's failure (`known_failures.py`).
+    known_failures.ask(repo, gate_results, named, known_failures.started_from(
+        repo, sha_range, sha, tree_state.dirty(tree)), test_one_cmd)
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
@@ -830,6 +836,9 @@ def facts_main(argv=None) -> int:
         args.out.expanduser().parent.mkdir(parents=True, exist_ok=True)
         args.out.expanduser().write_text(text + "\n", encoding="utf-8")
     print(_shown(facts))
+    for name, gate in facts["gates"].items():
+        if was_red := gate_outcome.known(gate):
+            print(f"verdict-facts: gate {name}: {gate_outcome.describe(gate)}; {was_red}", file=sys.stderr)
     if held := facts["last_run"].get("uncommitted"):
         print(f"verdict-facts: measured the checkout as it is, with work that commit {head[:7]} does "
               f"not hold: {tree_state.said(held)}", file=sys.stderr)

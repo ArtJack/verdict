@@ -21,6 +21,7 @@ try:
     from .harness_common import _chosen, _run
     from .facts_suite import _counts, _summary_line
     from .fresh_tree import check_out, drop
+    from .gate_failures import why_it_failed
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -29,6 +30,7 @@ except ImportError:  # executed as a bare script
     from harness_common import _chosen, _run
     from facts_suite import _counts, _summary_line
     from fresh_tree import check_out, drop
+    from gate_failures import why_it_failed
     from gitenv import git_env
 
 
@@ -207,8 +209,9 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
     except OSError as exc:
         return {"result": "error", "summary": str(exc)}
     output = proc.stdout + proc.stderr
+    said = why_it_failed(output, cwd)
     return {"result": _classify(proc, output), "summary": _summary_line(output),
-            "exit_code": proc.returncode}
+            "exit_code": proc.returncode, **({"error": said} if said else {})}
 
 
 class NoWorktree(RuntimeError):
