@@ -4194,6 +4194,16 @@ tests/test_tmp_scratch.py::test_verdict_run_clears_the_testers_own_scratch_once_
 tests/test_total_counts.py::test_one_gate_keeps_the_runners_own_total_over_the_sum_of_its_parts
 tests/test_total_counts.py::test_the_facts_of_a_run_with_two_counting_gates_hold_both
 tests/test_total_counts.py::test_two_counting_gates_are_added_up_and_a_gate_without_counts_is_left_out
+tests/test_unparseable_gate.py::test_a_gate_the_shell_could_not_parse_is_unavailable_and_blames_the_profile
+tests/test_unparseable_gate.py::test_a_line_the_shell_could_not_parse_never_started[/bin/sh: 1: Syntax error: word unexpected (expecting ")")\n]
+tests/test_unparseable_gate.py::test_a_line_the_shell_could_not_parse_never_started[output0]
+tests/test_unparseable_gate.py::test_a_line_the_shell_could_not_parse_never_started[output1]
+tests/test_unparseable_gate.py::test_anything_else_ran[1-output4]
+tests/test_unparseable_gate.py::test_anything_else_ran[2-/bin/sh: 1: test: -eq: argument expected\n]
+tests/test_unparseable_gate.py::test_anything_else_ran[2-/bin/sh: line 0: test: 1: unary operator expected\n]
+tests/test_unparseable_gate.py::test_anything_else_ran[2-]
+tests/test_unparseable_gate.py::test_anything_else_ran[2-output3]
+tests/test_unparseable_gate.py::test_anything_else_ran[2-run_tests.sh: line 3: syntax error near unexpected token `('\n]
 tests/test_unstarted_gate.py::test_a_command_that_ran_is_judged_on_what_it_ran
 tests/test_unstarted_gate.py::test_a_fail_or_a_block_is_left_as_it_is[blocked]
 tests/test_unstarted_gate.py::test_a_fail_or_a_block_is_left_as_it_is[fail]
