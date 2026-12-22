@@ -259,6 +259,17 @@ def test_the_bill_sums_every_run_the_invocation_wrote(tmp_path):
     assert line.endswith("about $0.62 at list price")
 
 
+@pytest.mark.parametrize("model, priced", [
+    ("claude-opus-5-5", True), ("claude-opus-5-6", True),
+    ("claude-opus-5", False), ("claude-sonnet-5-6", False), (None, False)])
+def test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds(tmp_path, model, priced):
+    (tmp_path / "usage.jsonl").write_text(json.dumps(
+        {"run_number": 1, "usage": {"requests": 9, "output_tokens": 10000, "model": model}}) + "\n", encoding="utf-8")
+    line = runner.bill_line(tmp_path)
+    assert line.startswith("9 request(s), 10,000 output")
+    assert ("about $0.20 at list price" in line) is priced
+
+
 def test_the_packet_names_the_functions_the_risk_focus_names(tmp_path):
     repo = tmp_path / "repo"
     (repo / "scales").mkdir(parents=True)
