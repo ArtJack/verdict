@@ -915,8 +915,8 @@ just like a failure would, and reading it as "fail" would mint a false verificat
 
 **What `merge` does with it.** Three outcomes, all mechanical:
 
-- `at_previous: fail` and `at_head: pass` on a finding that resolves this run — explicitly
-  or by silence — stamps `fix_verified: true`, appends the measurement to the finding's
+- `at_previous: fail` and `at_head: pass` on a finding the run resolves, or does not name
+  at all, resolves it and stamps `fix_verified: true`, appends the measurement to the finding's
   evidence, and the outcome is `confirmed`. That is the loop closing: a decided outcome
   the tester never had to assert.
 - `at_head: fail` — the cited test **still fails** — refuses the resolution. The finding
@@ -1150,7 +1150,7 @@ finalize copies the finding from the previous state (title, severity, evidence, 
 cause, declared test; never the computed fields, never a fix claim) and it reads
 `STILL_OPEN` with `re_reported: still_open`; its anchors carry, because the evidence text
 is unchanged. `resolved: [ids]` — looked at, gone, not fix-verified: an explicit
-resolution, outside the silence guardrail, `outcome: unknown` unless the harness measured
+resolution, `outcome: unknown` unless the harness measured
 the fix. Both take only ids that are open in the previous state; an accepted risk is the
 maintainer's and is refused; an id in a list and in a file is refused. And the word
 "still there" is not available where the harness knows better: a `still_open` id whose
@@ -1262,31 +1262,26 @@ minted for the project, the outcome ledger included, so a finding resolved runs
 ago cannot have its number reused and two findings can no longer share an id by
 accident.
 
-## Silence, resolution, and `full_sweep`
+## Silence closes nothing
 
-A finding the previous run had and this run does not mention is normally resolved: the
-tester looked and it was gone, and that is how a backlog drains without ceremony. A
-*scoped* run breaks that inference. A merge gate over three files, or a charter aimed at
-one subsystem, says nothing about the rest of the backlog, and reading its silence as
-"fixed" closes findings nobody looked at.
+A finding the previous run had and this run's judgment does not name stays open:
+`status: open`, `delta: STILL_OPEN`, with `carried_forward` saying nobody re-read it, and
+`verdict-finalize` prints the ids. A finding leaves the open set in three ways only: a
+measurement settles it (its `verification_test` or its `repro`, run at both commits), a run
+names it (`resolved`, or a file with `status: resolved` or `withdrawn`), or a person accepts
+its risk.
 
-So silence resolves only at a scale a fix explains better than a narrow run does. When more
-than half the incoming open backlog goes unmentioned (and at least five findings do — below
-that, proportion is noise), those findings are held `STILL_OPEN` with the reason on each
-`carried_forward`, rather than resolved. Holding open is the recoverable error: a stale open
-finding costs a re-read, a wrongly-closed Critical costs the gate.
+Until 2026-12-22 silence resolved a finding, unless at least five went unmentioned and they
+were more than half of the open backlog. No count tells a run that looked from one that never
+did. A merge gate over three files closed 62 open findings, 14 of them Critical; the count was
+the answer to that, and a charter about typing then passed under it and closed 20, 4 of them
+Critical. Holding open is the recoverable error: a stale open finding costs a re-read, a
+wrongly closed Critical costs the gate. A `full_sweep` on a judgment used to switch silence
+back on, and is read as nothing now.
 
-A run that really did sweep everything sets `"full_sweep": true` on the judgment and gets
-silence-as-resolution back unconditionally. It must be a real boolean — a truthy string
-would grant the licence by accident, so `validate_judgment` rejects one. Resolving a finding
-explicitly, by re-reporting it with `status: "resolved"`, always works and is never subject
-to the guardrail.
-
-This guardrail is a floor, not a plan, and `verdict-local --delta` does not rely on it at
-all: it mentions every prior open finding by name (resolved by measurement, carried by id, or
-re-filed with the drift that moved it) and asserts that before it finalizes. It has to. A key
-with four open findings is below the floor, so silence there resolves all four — which is what
-0.88.0's local mode did, writing `still_open: []` on a project that already had a backlog.
+`verdict-local --delta` does not lean on this: it names every prior open finding (resolved by
+measurement, carried by id, or re-filed with the drift that moved it) and asserts that before
+it finalizes.
 
 Each row also carries **`chain`** — `sha256(previous chain + this row, canonical JSON)` —
 and `state.json` records the same value in `last_run.chain`. This is what makes

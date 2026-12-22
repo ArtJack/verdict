@@ -120,7 +120,7 @@ try:
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                  _stamp_outcome as _stamp_outcome,
                                  read_first_accounting as read_first_accounting, run_date,
-                                 survivor_accounting)
+                                 survivor_accounting, unmentioned_line)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                  index_row as index_row)
     from .finalize_merge import merge
@@ -150,7 +150,7 @@ except ImportError:  # executed as a bare script
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                 _stamp_outcome as _stamp_outcome,
                                 read_first_accounting as read_first_accounting, run_date,
-                                survivor_accounting)
+                                survivor_accounting, unmentioned_line)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                 index_row as index_row)
     from finalize_merge import merge
@@ -961,6 +961,8 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
     state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
                   accepted=load_accepted(qa_root), qa_root=qa_root)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
+    if unnamed := unmentioned_line(state, judgment):
+        print(f"verdict-finalize: {unnamed}", file=sys.stderr)
     # An escalation run says, in the harness's voice, what its tester was handed and that it read
     # nothing else (0.92.0): a short run must not read like a full one in the record.
     escalation = (state.get("last_run") or {}).get("escalation")

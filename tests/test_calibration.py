@@ -126,7 +126,7 @@ def test_confidence_survives_being_carried_forward_unmentioned():
     state = merge(facts(2), judgment([]), {"findings": [first]})
     carried = state["findings"][0]
     assert carried["confidence"] == "proven" and carried["outcome"] == "unknown"
-    assert "no one verified" in carried["outcome_reason"]
+    assert "nothing has settled it" in carried["outcome_reason"]
 
 
 # ── the false-positive record does not age off the page ───────────────────

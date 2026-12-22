@@ -436,6 +436,9 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
         # `error` or an `unavailable` did not run it, and dates nothing.
         entry["last_verified_at"] = measured_at
     resolving = entry.get("delta") == "RESOLVED"
+    # Nobody named it this run (`finalize_carry.hold_unmentioned`): silence closes nothing, and
+    # the finding's own test still may.
+    unnamed = "carried_forward" in entry and not resolving
     # Two directions, two bars. A prose citation, one or several, no longer
     # reaches here from `verify_findings` at all — it is reported
     # `unselectable` and nothing runs (VERDICT-F-26) — so a record here rests
@@ -450,11 +453,11 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
             entry["resolution_refused"] = (
                 f"{rec['test']} still fails at HEAD — measured by verdict-facts, so the "
                 "resolution is not accepted")
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run, but its cited test still "
-                                            "fails at HEAD — held open by measurement")
+        elif unnamed:
+            entry["carried_forward"] = ("not named in this run's judgment, and its cited test "
+                                        "still fails at HEAD — held open by measurement")
         return
-    if resolving and rec.get("at_previous") == "fail" and rec.get("at_head") == "pass":
+    if (resolving or unnamed) and rec.get("at_previous") == "fail" and rec.get("at_head") == "pass":
         if not _chosen(rec):
             # The flattering direction needs a chosen test. A pytest id merely
             # quoted in a finding's prose wrote `fix_verified: true`, a
@@ -466,6 +469,12 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
                                   "confirmation must rest on a test somebody chose; declare "
                                   "`verification_test` to make it count")
             return
+        if unnamed:
+            entry.update(status="resolved", delta="RESOLVED",
+                         resolved_by="measurement (verification_test)",
+                         carried_forward=("not named in this run's judgment; its cited test fails "
+                                          "at the previous commit and passes at HEAD — resolved "
+                                          "by measurement"))
         entry["fix_verified"] = True
         if measured_at:
             # The verified-fix date — when the harness watched the guard fail

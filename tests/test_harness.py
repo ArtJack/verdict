@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from verdict_mcp.harness import (
-    INDEX_HEADER, collect, finding_hash, index_row, merge, run_date, write_state)
+    INDEX_HEADER, collect, facts_main, finalize_main, finding_hash, index_row, merge, run_date,
+    write_state)
 
 HARNESS = Path(__file__).resolve().parent.parent / "src" / "verdict_mcp" / "harness.py"
 
@@ -171,85 +172,95 @@ def test_merge_ages_from_first_seen(repo, qa_root):
     assert state["findings"][0]["age_days"] == 6
 
 
-def test_merge_carries_forward_a_finding_this_run_did_not_mention(repo, qa_root):
-    facts = collect(repo, qa_root, [])
-    previous = {"findings": [{
-        "id": "W-F-9", "hash": "beefbeef", "status": "open", "severity": "Minor",
-        "priority": "P3", "first_seen": run_date(facts).isoformat(), "title": "old thing",
-        "evidence": ["z.py:1"]}]}
-    state = merge(facts, judgment(), previous)
-    carried = [f for f in state["findings"] if f["hash"] == "beefbeef"][0]
-    assert carried["delta"] == "RESOLVED" and carried["status"] == "resolved"
-    assert "not reported this run" in carried["carried_forward"]
-
-
-def _backlog(n):
+def _backlog(n, **over):
     """`n` prior open findings — the standing backlog a scoped run never reads."""
     return [{"id": f"W-B-{i}", "hash": f"b{i:07x}", "status": "open",
              "severity": "Critical", "priority": "P1", "title": f"old thing {i}",
              "first_seen": datetime.now(timezone.utc).date().isoformat(),
-             "evidence": [f"z{i}.py:1"]}
+             "evidence": [f"z{i}.py:1"], **over}
             for i in range(n)]
 
 
-def test_a_scoped_run_does_not_resolve_the_backlog_it_never_looked_at(repo, qa_root):
-    """Production, sales run 10: a merge gate over three files resolved 62 open
-    findings — 14 of them Critical — because the judgment only spoke to the
-    diff. The gate reads open Criticals, so silence from a run that never
-    looked had closed the backlog and would have gated on 3 instead of 17."""
+@pytest.mark.parametrize("named, unnamed", [(0, 1), (0, 4), (5, 5), (8, 2), (60, 20), (0, 62)])
+@pytest.mark.parametrize("over", [{}, {"full_sweep": True}])
+def test_a_finding_the_judgment_does_not_name_stays_open(named, unnamed, over, repo, qa_root):
+    """Silence closes nothing, at any count. Under five unmentioned, or under half the backlog,
+    it used to close them: a charter on Sales (run 56, 2026-10-29) re-reported most of the
+    backlog, said nothing of 20 open findings, 4 of them Critical, and closed all 20."""
     facts = collect(repo, qa_root, [])
-    state = merge(facts, judgment(), {"findings": _backlog(62)})
-    carried = [f for f in state["findings"] if str(f["id"]).startswith("W-B-")]
-    assert len(carried) == 62, "a held finding is still tracked, not dropped"
-    assert {f["delta"] for f in carried} == {"STILL_OPEN"}
-    assert {f["status"] for f in carried} == {"open"}
-    assert "62 of 62" in carried[0]["carried_forward"]
-    assert sum(1 for f in state["findings"] if f["status"] == "open") == 63
+    prior = _backlog(named + unnamed)
+    said = [{**f, "failure_classification": "REAL_DEFECT", "confidence": "proven"}
+            for f in prior[:named]]
+    state = merge(facts, judgment(findings=said, **over), {"findings": prior})
+    by_id = {f["id"]: f for f in state["findings"]}
+    assert set(by_id) == {f["id"] for f in prior}, "every finding is still on the record"
+    assert {(f["status"], f["delta"]) for f in by_id.values()} == {("open", "STILL_OPEN")}
+    quiet = [by_id[f["id"]] for f in prior[named:]]
+    assert all("not re-read" in f["carried_forward"] for f in quiet)
+    assert not any("carried_forward" in by_id[f["id"]] for f in prior[:named])
+    assert all(f["outcome"] == "unknown" for f in quiet), "nothing was decided about them"
 
 
-def test_full_sweep_licenses_silence_to_resolve_the_whole_backlog(repo, qa_root):
-    """The guardrail is a default, not a wall. A run that really did sweep
-    everything says so, and silence resolves exactly as it always did."""
+def test_a_finding_leaves_the_open_set_when_a_run_names_it(repo, qa_root):
     facts = collect(repo, qa_root, [])
-    state = merge(facts, judgment(full_sweep=True), {"findings": _backlog(62)})
-    carried = [f for f in state["findings"] if str(f["id"]).startswith("W-B-")]
-    assert {f["delta"] for f in carried} == {"RESOLVED"}
-    assert {f["status"] for f in carried} == {"resolved"}
+    prior = _backlog(2)
+    gone = {**prior[0], "status": "resolved", "failure_classification": "REAL_DEFECT",
+            "confidence": "proven"}
+    state = merge(facts, judgment(findings=[gone]), {"findings": prior})
+    assert {f["id"]: f["status"] for f in state["findings"]} == {"W-B-0": "resolved", "W-B-1": "open"}
 
 
-def test_silence_still_resolves_when_the_run_reported_most_of_the_backlog(repo, qa_root):
-    """The ordinary case the guardrail must not swallow: a delta run that
-    re-reported 8 of 10 and stopped mentioning 2 is describing two fixes."""
-    facts = collect(repo, qa_root, [])
-    prior = _backlog(10)
-    reported = [{**f, "failure_classification": "REAL_DEFECT", "confidence": "proven"}
-                for f in prior[:8]]
-    state = merge(facts, judgment(findings=reported), {"findings": prior})
-    seen = {}
-    for f in state["findings"]:
-        seen[f["delta"]] = seen.get(f["delta"], 0) + 1
-    assert seen == {"STILL_OPEN": 8, "RESOLVED": 2}
+def test_a_hand_written_finding_without_a_hash_is_kept_too(repo, qa_root):
+    """A state no harness wrote may carry no hash, and such a finding left the record without
+    a word on the next run."""
+    prior = _backlog(1)
+    del prior[0]["hash"]
+    state = merge(collect(repo, qa_root, []), judgment(findings=[]), {"findings": prior})
+    (kept,) = state["findings"]
+    assert kept["id"] == "W-B-0" and kept["status"] == "open" and kept["hash"]
+    # named under its id with a reworded title, it is the same finding and appears once
+    again = {**prior[0], "title": "other words", "failure_classification": "REAL_DEFECT",
+             "confidence": "proven"}
+    state = merge(collect(repo, qa_root, []), judgment(findings=[again]), {"findings": prior})
+    assert [(f["id"], f["title"]) for f in state["findings"]] == [("W-B-0", "other words")]
 
 
-def test_the_hold_has_a_floor_and_a_share_and_both_edges_are_exact(repo, qa_root):
-    """Below five unmentioned, proportion is noise and silence resolves even
-    when it is total; at exactly half of a real backlog it still resolves —
-    the hold needs *more* than half. One past either edge, it fires."""
-    facts = collect(repo, qa_root, [])
-    state = merge(facts, judgment(findings=[]), {"findings": _backlog(4)})
-    assert {f["delta"] for f in state["findings"]} == {"RESOLVED"}
+def test_finalize_names_the_open_findings_the_judgment_left_out(repo, qa_root, capsys):
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+    (qa_root / "judgment.json").write_text(json.dumps(judgment()), encoding="utf-8")
+    args = ["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]
+    assert finalize_main(args) == 0
+    assert "are not in this judgment" not in capsys.readouterr().err, "a first run left nothing out"
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0
+    (qa_root / "judgment.json").write_text(
+        json.dumps(judgment(findings=[], report="reports/r2.md", full_sweep=True)), encoding="utf-8")
+    assert finalize_main(args) == 0
+    err = capsys.readouterr().err
+    assert "1 open finding(s) are not in this judgment, and stay open, marked not re-read: W-F-1" in err
+    assert "`full_sweep` closes nothing any more" in err
+    report = (qa_root / "reports" / "r2.md").read_text(encoding="utf-8")
+    assert "(1 open of 1 tracked · 1 not re-read this run)" in report
 
-    def reported(prior, n):
-        return [{**f, "failure_classification": "REAL_DEFECT",
-                 "confidence": "proven"} for f in prior[:n]]
 
-    prior = _backlog(10)  # 5 of 10 unmentioned: at the share edge, resolves
-    state = merge(facts, judgment(findings=reported(prior, 5)), {"findings": prior})
-    assert sum(f["delta"] == "RESOLVED" for f in state["findings"]) == 5
-
-    prior = _backlog(10)  # 6 of 10 unmentioned: past the edge, held
-    state = merge(facts, judgment(findings=reported(prior, 4)), {"findings": prior})
-    assert sum(f["delta"] == "STILL_OPEN" for f in state["findings"]) == 10
+def test_a_pass_cannot_stand_over_a_critical_nobody_named(repo, qa_root, capsys):
+    """Silence and a `pass` together: the Critical left the record and the gate exited 0."""
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root),
+                       "--gate", "suite=echo '3 passed in 0.1s'"]) == 0
+    first = judgment(verdict="pass with risks")
+    first["findings"][0].update(severity="Critical", priority="P0")
+    (qa_root / "judgment.json").write_text(json.dumps(first), encoding="utf-8")
+    args = ["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]
+    assert finalize_main(args) == 0, capsys.readouterr().err
+    assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root),
+                       "--gate", "suite=echo '3 passed in 0.1s'"]) == 0
+    before = (qa_root / "state.json").read_text(encoding="utf-8")
+    (qa_root / "judgment.json").write_text(json.dumps(judgment(findings=[], verdict="pass")),
+                                           encoding="utf-8")
+    assert finalize_main(args) == 1
+    err = capsys.readouterr().err
+    assert "verdict is `pass` with open Critical/Blocker findings: W-F-1" in err
+    assert "marked not re-read: W-F-1" in err, "and the refusal says why that finding is open"
+    assert (qa_root / "state.json").read_text(encoding="utf-8") == before
 
 
 def test_a_held_backlog_is_a_state_the_pipeline_will_write(repo, qa_root):

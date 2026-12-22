@@ -19,9 +19,9 @@ try:
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
                                next_finding_id)
-    from .finalize_carry import (CARRY_RESOLVE_FLOOR, CARRY_RESOLVE_SHARE, READ_FIRST_ACCOUNTED,
-                                 _apply_replay, _fold_accepted, _stamp_outcome,
-                                 read_first_accounting, run_date)
+    from .finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
+                                 run_date)
     from .finalize_write import _ignored_hygiene_ids
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,9 +33,9 @@ except ImportError:  # executed as a bare script
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
                               next_finding_id)
-    from finalize_carry import (CARRY_RESOLVE_FLOOR, CARRY_RESOLVE_SHARE, READ_FIRST_ACCOUNTED,
-                                _apply_replay, _fold_accepted, _stamp_outcome,
-                                read_first_accounting, run_date)
+    from finalize_carry import (READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+                                _stamp_outcome, hold_unmentioned, read_first_accounting,
+                                run_date)
     from finalize_write import _ignored_hygiene_ids
 
 
@@ -67,13 +67,15 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
                       or (facts.get("last_run") or {}).get("timestamp_utc") or "") or None
     prev_by_hash, prev_by_id = {}, {}
     for f in ((previous or {}).get("findings") or []):
-        if f.get("hash"):
-            prev_by_hash[str(f["hash"])] = f
+        if f.get("hash") or f.get("id"):
+            # A state written by hand may carry no hash: computed here, or the finding would
+            # leave the record without a word.
+            prev_by_hash[finding_hash(f)] = f
         if f.get("id"):
             prev_by_id[str(f["id"])] = f
 
     findings = []
-    seen = set()
+    seen, seen_ids = set(), set()
     for f in judgment.get("findings", []) or []:
         if is_hygiene(f):
             continue  # a `still_open` copy of the harness's own finding — reconciled below
@@ -98,6 +100,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
                 h = str(prior["hash"])  # identity is continuous; the fingerprint moved
         entry["hash"] = h
         seen.add(h)
+        seen_ids.add(str(entry.get("id") or ""))
         first_seen = (prior or {}).get("first_seen") or today.isoformat()
         entry["first_seen"] = first_seen
         try:
@@ -151,24 +154,13 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         entry.update(_stamp_outcome(entry, prior))
         findings.append(entry)
 
-    # A finding the previous run had and this run did not mention is resolved —
-    # silence is not the same as an assertion, so it is carried, not dropped.
-    unmentioned, prior_open = [], 0
+    # A finding the previous run had and this run did not name stays in the record, open.
+    # Silence is not a reading (`finalize_carry.NOT_REREAD`), so nothing here counts how much
+    # of the backlog came back; only a measurement, below, can still settle one.
     for h, prior in prev_by_hash.items():
-        if is_hygiene(prior):
-            continue  # owned by the harness: re-measured below, never resolved by silence
+        if h in seen or str(prior.get("id")) in seen_ids or is_hygiene(prior):
+            continue  # named above; or the harness's own, re-measured below
         st = norm_status(prior.get("status"))
-        # The maintainer's decision outlives the tester's attention: a finding
-        # that is accepted — in the previous state, or in the ledger since —
-        # is not part of the open backlog whose silence the guardrail below
-        # weighs, and it is never resolved by silence. It stays accepted, or
-        # comes back open if the ledger says the acceptance was revoked.
-        maintainers = st == "accepted" or (
-            st == "open" and in_force((accepted or {}).get(str(prior.get("id") or ""))))
-        if st == "open" and not maintainers:
-            prior_open += 1
-        if h in seen:
-            continue
         if st == "withdrawn":
             # A withdrawal is the tester's own error record. Resolutions age out
             # of state into the reports and the ledger; this one stays visible,
@@ -176,6 +168,11 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             # the page next run is hiding the number that weighs all the others.
             findings.append({k: v for k, v in prior.items() if k != "re_reported"})
             continue
+        # The maintainer's decision outlives the tester's attention: a finding that is
+        # accepted — in the previous state, or in the ledger since — stays accepted, or
+        # comes back open if the ledger says the acceptance was revoked.
+        maintainers = st == "accepted" or (
+            st == "open" and in_force((accepted or {}).get(str(prior.get("id") or ""))))
         if maintainers:
             carried = {k: v for k, v in prior.items() if k != "re_reported"}
             _fold_accepted(carried, accepted)
@@ -184,30 +181,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             continue
         if st == "resolved":
             continue
-        unmentioned.append(prior)
-
-    # One decision for the whole set: whether this run's silence is credible as
-    # resolution at all. Judged on the incoming open backlog, not on what came
-    # back, because the question is how much of it this run actually looked at.
-    held = (not judgment.get("full_sweep")
-            and len(unmentioned) >= CARRY_RESOLVE_FLOOR
-            and len(unmentioned) > CARRY_RESOLVE_SHARE * prior_open)
-    for prior in unmentioned:
-        carried = {k: v for k, v in prior.items() if k != "re_reported"}
-        if held:
-            carried.update(
-                status="open", delta="STILL_OPEN",
-                carried_forward=(
-                    f"not reported this run, and not resolved: {len(unmentioned)} of "
-                    f"{prior_open} open findings went unmentioned, which reads as a "
-                    "scoped run rather than that many fixes — held open. Re-report "
-                    "it, resolve it explicitly, or declare full_sweep."))
-        else:
-            carried.update(status="resolved", delta="RESOLVED",
-                           carried_forward="not reported this run; no longer observed")
-        # Silence is not verification — but measurement is. A finding nobody
-        # re-reported proves nothing by itself; its cited test, re-run at both
-        # commits, can still settle it either way.
+        carried = {**hold_unmentioned(prior), "hash": h}
         _apply_verification(carried, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(carried, prior, facts.get("replay") or {}, measured_at)
         _suggest_tests(carried, facts)

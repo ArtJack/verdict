@@ -303,17 +303,15 @@ def test_a_revoked_acceptance_reopens_the_finding_at_the_next_run():
     assert s["findings"][0]["status"] == "open"
 
 
-def test_accepted_findings_do_not_count_toward_the_silence_guardrail():
-    """Six accepted, one open, a scoped run that mentions nothing: the open one
-    resolves by silence as it always did — the accepted ones are not an
-    'incoming open backlog' the run failed to sweep."""
+def test_silence_leaves_an_accepted_finding_accepted_and_an_open_one_open():
+    """Six accepted, one open, a scoped run that names none of them."""
     acc = [finding(i, status="accepted", delta="ACCEPTED",
                    accepted={"by": "Art", "on": "2026-09-04", "citation": CITE, "reason": WHY})
            for i in range(1, 7)]
     prev = state_with(*acc, finding(7))
     s = merge(facts(), judgment([]), prev, today=date.today(), accepted=ledger_for(*[f["id"] for f in acc]))
     by_id = {f["id"]: f for f in s["findings"]}
-    assert by_id["D-F-7"]["delta"] == "RESOLVED"
+    assert (by_id["D-F-7"]["status"], by_id["D-F-7"]["delta"]) == ("open", "STILL_OPEN")
     assert all(by_id[f"D-F-{i}"]["status"] == "accepted" for i in range(1, 7))
 
 

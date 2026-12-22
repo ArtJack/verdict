@@ -181,7 +181,6 @@ def sweep_judgment(facts: dict, previous: dict, changed: list, commits,
         "verdict": uncapped_verdict(previous),
         "isolation_check": {"result": "n/a", "method": "model-free sweep: no agent ran; "
                             "verdict-facts read the checkout and wrote only inside the QA root"},
-        "full_sweep": False,
         "release_blockers": list(previous.get("release_blockers") or []),
         "findings": [], "still_open": open_ids, "resolved": [], "questions": [],
         "not_tested": [f"everything a judgment covers — this run measured only: HEAD moved {n} "

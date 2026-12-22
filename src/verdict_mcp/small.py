@@ -32,7 +32,7 @@ Three shapes, all of them local:
 
 The delta is the one that took a release to get right. A cheap engine's real hazard
 is not a wrong finding — a hypothesis held at Minor is cheap to check — it is the
-*silence* of the findings it never mentions: `merge()` reads an unmentioned finding
+*silence* of the findings it never mentions: `merge()` once read an unmentioned finding
 as resolved, so a run that carried nothing forward closed a backlog it had never
 looked at. So every prior open finding leaves a delta in one of exactly three
 places: resolved by a measured fail→pass on a test somebody chose, carried by id
@@ -539,16 +539,16 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                 "context": "no model read the changed code this run; the severity above is "
                            "the one the finding was filed with"})
         else:
-            # Refused by the validator. Silence resolves it, so it goes back into
-            # the carried set — the conservative direction, always.
+            # Refused by the validator: back into the carried set, so the night still
+            # says what became of it.
             still_open_ids.append(fid)
 
     missing = carry_invariant(prior_open, resolved_ids, still_open_ids,
                               {str(f.get("id")) for f in filed + closed})
     if missing:
         print(f"verdict-local: refusing to finalize — {len(missing)} prior open finding(s) "
-              f"would go unmentioned ({', '.join(missing[:5])}), and the merge reads silence "
-              "as resolution. No state was written; the run marker is left in place.",
+              f"would go unmentioned ({', '.join(missing[:5])}), and a night says what became "
+              "of each one. No state was written; the run marker is left in place.",
               file=sys.stderr)
         return 1
 
@@ -687,7 +687,6 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "flaky_quarantine": quarantine_out,
         "release_blockers": blockers,
         "next_run_focus": focus,
-        "full_sweep": False,
     }
     (qa_root / "judgment.json").write_text(json.dumps(judgment, indent=1), encoding="utf-8")
 

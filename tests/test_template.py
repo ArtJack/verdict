@@ -35,15 +35,16 @@ def test_the_validator_accepts_the_template():
 def test_the_template_carries_every_shape_the_validator_has_refused():
     """The shapes real runs were rejected on (itsdangerous, changesets, run 14):
     `isolation_check` an object, `verified_intact` a list, `flaky_quarantine`
-    (not `quarantine`) with an expiry, `release_blockers` present, `full_sweep`
-    a bool, the verbs as lists — and, in the finding template, a finding with
+    (not `quarantine`) with an expiry, `release_blockers` present, the verbs
+    as lists — and, in the finding template, a finding with
     `root_cause.class.sites`, a declared `verification_test` and a narrative."""
     t = json.loads(judgment_template().read_text(encoding="utf-8"))
     assert isinstance(t["isolation_check"], dict) and t["isolation_check"].get("result")
     assert isinstance(t["verified_intact"], list) and t["verified_intact"]
     assert "quarantine" not in t and isinstance(t["flaky_quarantine"], list)
     assert all(q.get("quarantined_until") for q in t["flaky_quarantine"])
-    assert isinstance(t["release_blockers"], list) and isinstance(t["full_sweep"], bool)
+    assert isinstance(t["release_blockers"], list)
+    assert "full_sweep" not in t, "silence closes nothing, so nothing switches it on"
     assert t["findings"] == [], "findings are files now; the judgment template carries none"
     assert isinstance(t["still_open"], list) and isinstance(t["resolved"], list)
     assert isinstance(t["questions"], list) and t["questions"][0]["question"]

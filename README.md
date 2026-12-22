@@ -745,8 +745,8 @@ against, it caught none of 12 regressions: 24 Django commits gated on gpt-oss-12
 Since 0.90.0 it is a **delta** as well as a first
 pass, and safe over a project that already has state: every prior open finding is resolved by a
 measured fail→pass on a test somebody chose, carried by id, or re-filed under its own id with
-the drift that moved it — never left unmentioned, because the harness reads silence as
-resolution. Its verdict is monotone: it can make a verdict worse or leave it alone, and both a
+the drift that moved it — never left unmentioned, so each night says what became of every
+one. Its verdict is monotone: it can make a verdict worse or leave it alone, and both a
 `fail` and a `blocked` stand until something with judgment looks at them. `--range`/`--base` with a
 throwaway `--qa-root` judge a branch without touching the project's own state. It reads every
 language a website is built in, one function at a time, with readers that need no parser

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_carry import NOT_REREAD
     from .gate_failures import failure_lines
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
@@ -23,6 +24,7 @@ try:
                                   _render_questions, _render_read_first, _render_reading_map)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_carry import NOT_REREAD
     from gate_failures import failure_lines
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
@@ -212,7 +214,9 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     findings = order_findings(state.get("findings") or [])
     open_f = [f for f in findings if is_open(f)]
     accepted_f = [f for f in findings if norm_status(f.get("status")) == "accepted"]
+    unread = sum(f.get("carried_forward") == NOT_REREAD for f in open_f)
     out += ["", f"## Findings — REGRESSED first ({len(open_f)} open of {len(findings)} tracked"
+            + (f" · {unread} not re-read this run" if unread else "")
             + (f" · {len(accepted_f)} accepted" if accepted_f else "") + ")", ""]
     if not findings:
         out.append("_None recorded this run._")

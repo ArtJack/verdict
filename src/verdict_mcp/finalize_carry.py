@@ -75,8 +75,8 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                   measured_at: str | None = None) -> None:
     """Stamp the repro measurement on a finding, and let it decide what prose cannot.
 
-    `at_head: reproduced` refuses a resolution — claimed or by silence — the way a
-    cited test that still fails does. `at_previous: reproduced` with `at_head: not
+    `at_head: reproduced` refuses a claimed resolution the way a cited test that
+    still fails does. `at_previous: reproduced` with `at_head: not
     reproduced` is a fix the harness watched: a claimed resolution becomes
     `fix_verified`, and a finding nobody re-reported is resolved by measurement, which
     is what a record that carried thirteen fixed findings open was missing (trace
@@ -103,9 +103,9 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
             entry["resolution_refused"] = ("its repro still reproduces on a fresh worktree at "
                                            "HEAD — measured by verdict-facts, so the resolution "
                                            "is not accepted")
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run, but its repro still "
-                                            "reproduces at HEAD — held open by measurement")
+        elif "carried_forward" in entry:
+            entry["carried_forward"] = ("not named in this run's judgment, and its repro still "
+                                        "reproduces at HEAD — held open by measurement")
         return
     if rec.get("at_head") == "not reproduced" and rec.get("at_previous") == "reproduced":
         sha7 = str(rec.get("previous_sha") or "")[:7]
@@ -127,9 +127,9 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
             # The harness settled it: a finding held open, or resolved by nobody's claim.
             entry["resolved_by"] = "measurement (repro)"
             if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run; its repro reproduces at the "
-                                            "previous commit and not at HEAD — resolved by "
-                                            "measurement")
+                entry["carried_forward"] = ("not named in this run's judgment; its repro "
+                                            "reproduces at the previous commit and not at HEAD — "
+                                            "resolved by measurement")
         entry["fix_verified"] = True
         if measured_at:
             entry["fixed_at"] = measured_at[:10]
@@ -234,24 +234,33 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     return {"outcome": "unknown", "outcome_reason": "still open; nothing has settled it"}
 
 
-# Silence-as-resolution has a blast radius. A judgment that stops mentioning a
-# finding usually means it is gone, and that is how a backlog drains without
-# ceremony. But a *scoped* run — a merge gate over three files, a charter aimed
-# at one subsystem — legitimately says nothing about the rest of the backlog,
-# and reading that silence as "fixed" closes findings nobody looked at. Verdict
-# shipped exactly that: a merge-gate run on sales resolved 62 open findings, 14
-# of them Critical, because the judgment only spoke to the diff.
-#
-# So silence still resolves, but not at a scale better explained by a narrow run
-# than by that many fixes. Above the line the findings are held open and carry
-# the reason; a run that really did sweep everything declares `full_sweep` and
-# gets the old behaviour back. Holding open is the recoverable error — a stale
-# open finding costs a re-read, a wrongly-closed Critical costs the gate. Below
-# the floor, proportion is noise: two of three is not evidence of anything.
-CARRY_RESOLVE_FLOOR = 5
+# Silence closes nothing. A finding leaves the record by a measurement, or because a run named it:
+# in `resolved`, or in a file with `status: resolved` or `withdrawn`. Until 2026-12-22 a judgment
+# that stopped mentioning a finding resolved it, unless five or more went unmentioned and they
+# were more than half of the backlog. Both limits were crossed by ordinary runs: a merge gate
+# closed 62 open Sales findings, 14 of them Critical (2026-09), and a charter about typing closed
+# 20, 4 of them Critical, because it re-reported most of the rest (Sales run 56, 2026-10-29). No
+# count of ids tells a run that looked from one that did not; only the run can say.
+NOT_REREAD = ("not named in this run's judgment, so not re-read: still open. A run that finds it "
+              "gone names it in `resolved`")
 
 
-CARRY_RESOLVE_SHARE = 0.5
+def hold_unmentioned(prior: dict) -> dict:
+    """An open finding this run's judgment never named, carried open and marked as not re-read."""
+    return {**{k: v for k, v in prior.items() if k != "re_reported"},
+            "status": "open", "delta": "STILL_OPEN", "carried_forward": NOT_REREAD}
+
+
+def unmentioned_line(state: dict, judgment: dict) -> str:
+    """What finalize tells the tester about the open findings its judgment did not name, or ""."""
+    ids = [str(f.get("id")) for f in state.get("findings") or []
+           if is_open(f) and f.get("carried_forward") == NOT_REREAD]
+    if not ids:
+        return ""
+    shown = ", ".join(ids[:12]) + (f" and {len(ids) - 12} more" if len(ids) > 12 else "")
+    return (f"{len(ids)} open finding(s) are not in this judgment, and stay open, marked not "
+            f"re-read: {shown}. Name one in `resolved` if you found it gone"
+            + (" (`full_sweep` closes nothing any more)" if judgment.get("full_sweep") else ""))
 
 
 def run_date(facts: dict | None) -> date:

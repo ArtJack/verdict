@@ -514,15 +514,12 @@ lives there. Do not restate a measured number, compute an age or a delta, or lay
 table: `finalize` renders the report from the state and injects your prose, so the report
 and the state cannot disagree.
 
-**A finding you stop mentioning is treated as resolved — so only stop mentioning findings
-you actually looked at.** Re-report every still-open finding by `id` each run; that is what
-§6 continuity means. When a run is *scoped* — a merge gate over a diff, a charter aimed at
-one subsystem — you have not looked at the rest of the backlog, and `finalize` will hold
-those findings open rather than let your silence close them. That guardrail exists because
-a merge-gate run once resolved 62 open findings, 14 of them Critical, purely by not
-mentioning them. If you genuinely swept the whole backlog and everything unmentioned is
-gone, say so explicitly with `"full_sweep": true` (a real boolean). Resolving a finding by
-re-reporting it with `status: "resolved"` always works and needs no flag — prefer it.
+**A finding you do not name stays open, marked not re-read: silence closes nothing.** Name
+each open finding you looked at, every run; that is what §6 continuity means: still there
+in `still_open`, gone in `resolved`, changed in its own file. When a run is *scoped* — a
+merge gate over a diff, a charter aimed at one subsystem — you have not looked at the rest
+of the backlog, so leave it unnamed. Silence used to close findings, and two ordinary runs
+emptied a backlog that way: 62 findings, 14 of them Critical, then 20, 4 of them Critical.
 
 **`finalize` checks your judgment before it merges anything**, and its complaints name the
 finding, the field and what to put there. Nothing is written when it refuses — **fix the
