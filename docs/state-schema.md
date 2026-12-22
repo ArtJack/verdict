@@ -461,7 +461,9 @@ and compares what happened with `repro.expect`. Any spelling of the original che
 the command is rewritten to the fresh tree: an editable install's `.pth` names the original
 checkout and would quietly test it. `--show` prints the commands without running one (they run
 in a shell with your rights); `--keep` leaves the worktree for a look; `--timeout` is per command
-(600 s).
+(600 s). Inside the sandbox a paid run gives its tester, git may not write the repository's own
+directory, so no worktree can be added there; the tree is then a clone that borrows the
+repository's objects and writes only itself (2026-12-22).
 
 One JSON line per replayed finding, appended, outside the signed row — a replay is evidence
 about a finding, not a run, and does not touch `state.json`:

@@ -20,6 +20,7 @@ try:
     from .state import is_open
     from .harness_common import _chosen, _run
     from .facts_suite import _counts, _summary_line
+    from .fresh_tree import check_out, drop
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -27,6 +28,7 @@ except ImportError:  # executed as a bare script
     from state import is_open
     from harness_common import _chosen, _run
     from facts_suite import _counts, _summary_line
+    from fresh_tree import check_out, drop
     from gitenv import git_env
 
 
@@ -210,38 +212,32 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
 
 
 class NoWorktree(RuntimeError):
-    """The commit is in the repository and git still would not add a worktree of it; the
+    """The commit is in the repository and git still would not check it out anywhere; the
     message is git's reason."""
 
 
 def _scratch_checkout(repo: Path, sha: str):
-    """A detached worktree of `sha`, or None when the commit is not here. The
-    checkout tree itself is never touched; the worktree lives in a temp dir and
-    is removed when verification ends.
-
-    A commit that is here and still gets no worktree raises `NoWorktree`. Inside the
-    tester's sandbox the git directory is not writable (`runner.tester_sandbox`), and
+    """A checkout of `sha` in a temp dir (`fresh_tree.py`), or None when the commit is not
+    here. The checkout under test is never touched, and this one is removed when
+    verification ends. A commit that is here and still gets no tree raises `NoWorktree`:
     until 2026-12-12 that read as a commit missing from the repository."""
     known = _run(["git", "-C", str(repo), "rev-parse", "--verify", "-q", f"{sha}^{{commit}}"],
                  env=git_env())
     if known.returncode != 0:
         return None
     tmp = Path(tempfile.mkdtemp(prefix="verdict-verify-"))
-    proc = _run(["git", "-C", str(repo), "worktree", "add", "--detach", "-q", str(tmp), sha],
-                env=git_env())
-    if proc.returncode != 0:
+    problem = check_out(repo, known.stdout.strip(), tmp)
+    if problem:
         shutil.rmtree(tmp, ignore_errors=True)
-        said = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-        reason = said[-1].removeprefix("fatal: ") if said else f"git exited {proc.returncode}"
-        raise NoWorktree(reason[:240])
+        raise NoWorktree(problem)
     return tmp
 
 
 def worktree_note(reason, nested: bool) -> str:
-    """The note for a commit that is here and still got no worktree: what git said, and
+    """The note for a commit that is here and still got no checkout: what git said, and
     where, so it never reads as a missing commit."""
     where = " inside the box" if nested else ""
-    return f"could not add a worktree{where}: {reason} — verification ran at HEAD only"
+    return f"could not check out the previous commit{where}: {reason} — verification ran at HEAD only"
 
 
 def _answers_both_ways(ask, scratch, pythonpath: list, repo: Path) -> str:
@@ -271,8 +267,7 @@ def _drop_bytecode(root: Path) -> None:
 
 
 def _remove_scratch(repo: Path, tmp: Path) -> None:
-    _run(["git", "-C", str(repo), "worktree", "remove", "--force", str(tmp)], env=git_env())
-    shutil.rmtree(tmp, ignore_errors=True)
+    drop(repo, tmp)
 
 
 def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
