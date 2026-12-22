@@ -13,6 +13,7 @@ try:
     from .finalize_blockers import cap_outgrown, hold_blockers
     from .finalize_if_green import hold_if_green
     from .finalize_unstarted import after, block_unstarted
+    from .green_pass import cap_unjudged
     from .hygiene import is_hygiene
     from .profile import RISK_CLASSES
     from .state import is_open
@@ -22,6 +23,7 @@ except ImportError:  # executed as a bare script
     from finalize_blockers import cap_outgrown, hold_blockers
     from finalize_if_green import hold_if_green
     from finalize_unstarted import after, block_unstarted
+    from green_pass import cap_unjudged
     from hygiene import is_hygiene
     from profile import RISK_CLASSES
     from state import is_open
@@ -104,7 +106,10 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        off with `contract_rule: off`.
     4. **A gate that never started blocks a green verdict** (`finalize_unstarted.py`): a
        `pass` or `pass with risks` over a gate the environment kept from running is
-       `blocked`. Last, so a `fail` the money rule raised stands.
+       `blocked`. After the money rule, so a `fail` it raised stands.
+    5. **A `pass` nobody judged has nothing against it** (`green_pass.py`): over a red gate, a
+       suite that ran no test or a release blocker, a local night's `pass` or a sweep's is
+       `pass with risks`. A tester's is refused by the validator instead: it can mend its own.
 
     5. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
        blocker, when its finding is open and this run never named it, is carried with the
@@ -131,6 +136,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,
                                                                 None)))
     notes.extend(block_unstarted(state, _overruled(state, judgment)))
+    notes.extend(cap_unjudged(state, _overruled(state, judgment)))
     return notes
 
 

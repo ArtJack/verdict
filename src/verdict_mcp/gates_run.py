@@ -14,7 +14,7 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .facts_suite import (UNPARSEABLE, _counts, _summary_line, executed_nothing,
+    from .facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
                               start_failure)
     from .gate_failures import failures
     from .profile import sandbox_from
@@ -23,7 +23,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from facts_suite import (UNPARSEABLE, _counts, _summary_line, executed_nothing,
+    from facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
                              start_failure)
     from gate_failures import failures
     from profile import sandbox_from
@@ -66,11 +66,13 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
         unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
         if unparsed:    # any count is the shell quoting the line it could not parse
             counts, dialect = {}, None
+        hidden = hidden_failure(proc.returncode, counts, dialect)
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,
-            "result": ("pass" if proc.returncode == 0
+            "result": ("pass" if proc.returncode == 0 and not hidden
                        else "unavailable" if not_run else "fail"),
+            **({"exit_hidden": hidden} if hidden else {}),
             **({"unavailable": (f"{not_run} — "
                                 + ("the command in the profile is not one the shell can read"
                                    if unparsed else
@@ -83,11 +85,11 @@ def run_gates(repo: Path, gates: list[tuple[str, str]]) -> tuple[dict, list]:
             **({"counts": counts, "counts_dialect": dialect} if counts else
                {"counts_unparsed": "no recognised runner summary — the count-drop gate "
                                    "and the id set-diff cannot fire for this gate"}),
-            **({"executed_nothing": nothing_ran} if (nothing_ran := executed_nothing(counts))
+            **({"executed_nothing": idle} if (idle := ran_nothing(counts, dialect, output))
                else {}),
             **({"report": report} if report is not None else {}),
             # Why it went red, read from its own output (`gate_failures.py`).
-            **({"failures": found} if proc.returncode != 0 and not not_run
+            **({"failures": found} if (proc.returncode != 0 or hidden) and not not_run
                and (found := failures(output, repo)) else {}),
         }
     if reports_dir is not None:

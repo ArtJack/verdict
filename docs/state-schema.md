@@ -861,6 +861,14 @@ alone). `pass with risks` stays available — the rule refuses the unqualified v
 the run. A state with `gates: {}` and no `no_gates` predates the fact travelling and is
 left alone.
 
+An unqualified `pass` also has nothing measured or written against it (2026-12-22). `validate`
+refuses it over a gate that went red, over a run whose every counting suite ran no test, and
+beside a `release_blockers` entry, and names each. A local night or a sweep has no author to mend
+its judgment, so its `pass` is lowered to `pass with risks`, with the reasons in `verdict_rule`.
+Two gate readings changed with it: a command that ends 0 while its own runner counted failures is
+`result: fail` with `exit_hidden` saying why (`pytest -q | tail -5` ends with tail's exit code),
+and a runner that found no test at all (`# tests 0`, `0 examples`) is `executed_nothing`.
+
 ## Diff coverage — which changed lines any test executed
 
 "Coverage on changed files must not decrease" (§6) was a gate the agent could only declare

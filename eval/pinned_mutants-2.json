@@ -56,8 +56,8 @@
  {
   "label": "never wrong 10 (VRD-F8): a checker's errors measure a test for the local tier",
   "path": "src/verdict_mcp/local_verdict.py",
-  "old": "    return bool(gates) and any(runner_counts(g) for g in gates.values())\n",
-  "new": "    return bool(gates) and any(isinstance(g, dict) and g.get(\"counts\") for g in gates.values())\n"
+  "old": "    return bool(gates) and any(runner_counts(g) and not g.get(\"executed_nothing\")\n",
+  "new": "    return bool(gates) and any(g.get(\"counts\") and not g.get(\"executed_nothing\")\n"
  },
  {
   "label": "never wrong 11 (VRD-F8): a checker's errors are test counts for the sweep",
@@ -1852,5 +1852,59 @@
   "path": "src/verdict_mcp/gate.py",
   "old": "    if news.get(\"gates_not_green\"):\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 1: a pass stands over a red suite",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "           if g.get(\"result\") == \"fail\"]\n    counted",
+  "new": "           if False]\n    counted"
+ },
+ {
+  "label": "green pass 2: a pass stands beside a release blocker",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "    if blockers:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 3: a pass stands over a suite that ran no test",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "    if counted and all(",
+  "new": "    if False and all("
+ },
+ {
+  "label": "green pass 4: a pipe that hides the exit code makes a red suite green",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "        hidden = hidden_failure(proc.returncode, counts, dialect)\n",
+  "new": "        hidden = None\n"
+ },
+ {
+  "label": "green pass 5: a runner that found no test passes for a green suite",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "if (idle := ran_nothing(counts, dialect, output))\n",
+  "new": "if (idle := None)\n"
+ },
+ {
+  "label": "green pass 6: cargo's first, empty binary reads as an empty suite",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if any(int(m.group(1)) for p in fields.values() for m in p.finditer(text) if m.groups()):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 7: a night nobody judges is refused instead of lowered",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(cap_unjudged(state, _overruled(state, judgment)))\n",
+  "new": ""
+ },
+ {
+  "label": "green pass 8: a local night passes over a suite that skipped everything",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return bool(gates) and any(runner_counts(g) and not g.get(\"executed_nothing\")\n",
+  "new": "    return bool(gates) and any(runner_counts(g)\n"
+ },
+ {
+  "label": "green pass 9: a checker's ratchet reads as a hidden failure",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith(\"report/\")):\n",
+  "new": "    if returncode != 0:\n"
  }
 ]

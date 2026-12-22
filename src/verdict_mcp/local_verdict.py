@@ -41,13 +41,15 @@ def gate_failed(facts: dict) -> bool:
 
 
 def counts_measured(facts: dict) -> bool:
-    """Did any gate this run produce test counts? Nothing else establishes that a
-    test executed at all, and a verdict over that is `blocked`, not `pass`. A type checker's
-    error count is not one (`facts_suite.runner_counts`)."""
+    """Did any gate this run produce test counts, of tests that ran? Nothing else establishes
+    that a test executed at all, and a verdict over that is `blocked`, not `pass`. A type
+    checker's error count is not one (`facts_suite.runner_counts`), and neither is a suite
+    that skipped every test or found none."""
     if facts.get("no_gates"):
         return False
     gates = facts.get("gates") or {}
-    return bool(gates) and any(runner_counts(g) for g in gates.values())
+    return bool(gates) and any(runner_counts(g) and not g.get("executed_nothing")
+                               for g in gates.values())
 
 
 def unexercised_diff(facts: dict) -> int:

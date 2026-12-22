@@ -2279,7 +2279,7 @@
  {
   "label": "0.90.10 news 1: a standing night reads as news",
   "path": "src/verdict_mcp/gate.py",
-  "old": "    return {\"any\": bool(new or resolved or changed), \"verdict_was\": was, \"new\": new,",
+  "old": "    return {\"any\": bool(new or resolved or changed or gates), \"verdict_was\": was, \"new\": new,",
   "new": "    return {\"any\": True, \"verdict_was\": was, \"new\": new,"
  },
  {
