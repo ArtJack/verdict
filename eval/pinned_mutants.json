@@ -1289,8 +1289,8 @@
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    return {**{k: v for k, v in prior.items() if k not in (\"re_reported\", \"resolution_refused\")},\n",
-  "new": "    return {**{k: v for k, v in prior.items() if k not in (\"resolution_refused\",)},\n"
+  "old": "ONE_RUN_ONLY = (\"re_reported\", \"resolution_refused\", ",
+  "new": "ONE_RUN_ONLY = (\"resolution_refused\", "
  },
  {
   "label": "0.86.0 N1 facts: the reading map is never measured",

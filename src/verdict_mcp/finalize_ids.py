@@ -136,16 +136,7 @@ def _anchor_texts(finding: dict) -> list[str]:
     return [str(e) for e in (finding.get("evidence") or [])] + [str(x) for x in sites]
 
 
-def moved_since(repo: Path, sha) -> str | None:
-    """The commit this run measured, when HEAD has left it since; None while it is still HEAD, and
-    the files on disk are the ones the tester read."""
-    head = _git(["rev-parse", "HEAD"], repo)
-    if not sha or not head or head == sha:
-        return None
-    return str(sha) if _git(["cat-file", "-t", str(sha)], repo) == "commit" else None
-
-
-def _anchor(entry: dict, prior: dict | None, repo: Path, run_number, at: str | None = None) -> None:
+def _anchor(entry: dict, prior: dict | None, repo: Path, run_number, at=None) -> None:
     """Anchor the finding's cited lines — fresh when its evidence is new,
     carried when the evidence is the text the anchors were taken from.
     Carrying is what lets drift accumulate: an anchor dates from when the

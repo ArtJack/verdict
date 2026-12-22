@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 
 try:
+    from . import tree_state
     from .anchors import anchors_for
     from .hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                           reconcile as reconcile_hygiene)
@@ -18,13 +19,14 @@ try:
     from .facts_verify import _apply_verification
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                               moved_since, next_finding_id, returning)
+                               next_finding_id, returning)
     from .finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                  _stamp_outcome, hold_unmentioned, read_first_accounting,
                                  run_date)
     from .finalize_write import _ignored_hygiene_ids
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import tree_state
     from anchors import anchors_for
     from hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                          reconcile as reconcile_hygiene)
@@ -32,7 +34,7 @@ except ImportError:  # executed as a bare script
     from facts_verify import _apply_verification
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                              moved_since, next_finding_id, returning)
+                              next_finding_id, returning)
     from finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
                                 run_date)
@@ -84,7 +86,8 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     # state, never silently.
     repo_path = facts.get("repo")
     repo = Path(repo_path) if repo_path and Path(repo_path).is_dir() else None
-    at = moved_since(repo, (facts.get("last_run") or {}).get("git_sha")) if repo else None
+    # Each cited file as the tester read it, whatever has happened to the checkout since.
+    at = tree_state.reader(facts) if facts.get("tree") else None
     measured_at = str(facts.get("measured_at")
                       or (facts.get("last_run") or {}).get("timestamp_utc") or "") or None
     prev_by_hash, prev_by_id = {}, {}

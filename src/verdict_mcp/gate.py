@@ -53,11 +53,13 @@ try:
                     norm_status, order_findings,
                     parse_timestamp, repo_for_root, resolve_root,
                     verify_chain)
+    from .tree_state import notes as tree_notes
     from . import clock
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from project_key import derive_key
+    from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
     from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
@@ -189,6 +191,9 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
         "run_type": state.get("run_type"),
         "last_run_utc": last.get("timestamp_utc"),
         "sha_range": last.get("sha_range"),
+        "git_sha": last.get("git_sha"),
+        # What the commit alone does not say about the code behind the verdict (`tree_state.py`).
+        **{key: last[key] for key in ("uncommitted", "changed_during_run") if last.get(key)},
         "report": last.get("report"),
         "release_blockers": state.get("release_blockers", []),
         "not_tested": state.get("not_tested", []),
@@ -494,6 +499,7 @@ def _fmt_text(r, n):
         lines.append(f"run {r['run_number']} ({r.get('run_type')}) · {r.get('last_run_utc')} · {r.get('sha_range')}")
     if note := _drift_note(r):
         lines.append(note)
+    lines += tree_notes(r)
     if line := news_line(r):
         lines.append(line)
     if r.get("release_blockers"):
@@ -542,6 +548,8 @@ def _fmt_comment(r, n):
     # a note under the table arrives after the reader has already believed it.
     if note := _drift_note(r):
         head += ["> [!WARNING]", f"> Stale: {note}.", ""]
+    for note in tree_notes(r):
+        head += [f"> {note[0].upper()}{note[1:]}.", ""]
     if r.get("release_blockers"):
         head.append("**Release blockers:** " + ", ".join(r["release_blockers"]))
         head.append("")

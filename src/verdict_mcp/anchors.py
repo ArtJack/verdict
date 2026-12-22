@@ -89,22 +89,26 @@ def _file(repo: Path, path: str) -> Path | None:
     return p if p.is_file() else None
 
 
-def _bytes(repo: Path, path: str, at: str | None) -> bytes | None:
-    """What a referenced file holds: on disk, or at the commit `at`."""
+def _bytes(repo: Path, path: str, at) -> bytes | None:
+    """What a referenced file holds: on disk, or at the commit `at`. `at` may say which per path
+    (`tree_state.reader`)."""
+    at = at(path) if callable(at) else at
     if at is None:
         p = _file(repo, path)
         return p.read_bytes() if p else None
-    proc = subprocess.run(["git", "-C", str(repo), "show", f"{at}:{path}"], capture_output=True,
+    # `./`: from this folder. The repository under test may be a folder of a bigger one, and
+    # `src/x.py` there is not the `src/x.py` at its root.
+    proc = subprocess.run(["git", "-C", str(repo), "show", f"{at}:./{path}"], capture_output=True,
                           env=git_env())
     return proc.stdout if proc.returncode == 0 else None
 
 
-def anchor(repo: Path, path: str, line: int, at: str | None = None) -> dict:
+def anchor(repo: Path, path: str, line: int, at=None) -> dict:
     ref = f"{path}:{line}"
     data = _bytes(repo, path, at)
     if data is None:
         return {"ref": ref, "status": "unresolvable",
-                "reason": "no such file in the repository" + (f" at {at[:7]}" if at else "")}
+                "reason": "no such file in the repository"}
     lines = data.splitlines()
     if line < 1 or line > len(lines):
         return {"ref": ref, "status": "unresolvable",
@@ -113,7 +117,7 @@ def anchor(repo: Path, path: str, line: int, at: str | None = None) -> dict:
             "blob": blob_sha(data)[:12], "line_sha": line_sha(lines[line - 1])}
 
 
-def anchors_for(repo: Path, texts, at: str | None = None) -> list[dict]:
+def anchors_for(repo: Path, texts, at=None) -> list[dict]:
     return [anchor(repo, path, line, at) for path, line in refs_in(texts)]
 
 

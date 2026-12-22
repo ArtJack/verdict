@@ -1244,8 +1244,8 @@
  {
   "label": "earned 7: HEAD is compared with itself",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    two = \"previous\" in refs and bool(previous_sha) and previous_sha != head_sha\n",
-  "new": "    two = \"previous\" in refs and bool(previous_sha)\n"
+  "old": "and (previous_sha != head_sha or bool(trees.tree))\n",
+  "new": "and True\n"
  },
  {
   "label": "earned 8: a test bent to the defect counts as a fix",
@@ -1364,14 +1364,14 @@
  {
   "label": "measured commit 1: lines are anchored at a HEAD that moved",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "    at = moved_since(repo, (facts.get(\"last_run\") or {}).get(\"git_sha\")) if repo else None\n",
+  "old": "    at = tree_state.reader(facts) if facts.get(\"tree\") else None\n",
   "new": "    at = None\n"
  },
  {
   "label": "measured commit 2: a new claim is replayed at a HEAD that moved",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "                                      source=\"finalize\", head=measured_commit(facts))\n",
-  "new": "                                      source=\"finalize\")\n"
+  "old": "                                      head=str((facts.get(\"last_run\") or {}).get(\"git_sha\") or \"HEAD\"))\n",
+  "new": "                                      head=\"HEAD\")\n"
  },
  {
   "label": "measured commit 3: the money rule blames a HEAD that moved",
@@ -1460,8 +1460,8 @@
  {
   "label": "same 6: a fix that comes with a test module of its own never closes",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": " and not _TEST_MODULE.match(Path(p).name)]\n",
-  "new": "]\n"
+  "old": "                               *(p for p in held if not _TEST_MODULE.match(Path(p).name))]))\n",
+  "new": "                               *held]))\n"
  },
  {
   "label": "same 7: a test file run as a script may be bent",
@@ -1502,14 +1502,14 @@
  {
   "label": "hint 2: a defect that is back still looks fixed",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    for hint, over in ((\"fix_suspected\", (\"reproduced\",)),\n",
-  "new": "    for hint, over in ((\"fix_suspected\", ()),\n"
+  "old": "    still_there = at_head == \"reproduced\" or (",
+  "new": "    still_there = ("
  },
  {
   "label": "hint 3: a repro written again is still said to have stopped",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "                and same_repro(entry.get(\"repro\"), prior.get(\"repro\")):\n            entry[hint]",
-  "new": "                and True:\n            entry[hint]"
+  "old": "        said = entry.pop(hint, None) or ((prior or {}).get(hint) if _asks_the_same(entry, prior) else None)\n",
+  "new": "        said = entry.pop(hint, None) or (prior or {}).get(hint)\n"
  },
  {
   "label": "two measures 1: an open finding is marked resolved by measurement",
@@ -1520,8 +1520,8 @@
  {
   "label": "two measures 2: a refused resolution is said again every night",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": " if k not in (\"re_reported\", \"resolution_refused\")},\n",
-  "new": " if k not in (\"re_reported\",)},\n"
+  "old": "ONE_RUN_ONLY = (\"re_reported\", \"resolution_refused\", ",
+  "new": "ONE_RUN_ONLY = (\"re_reported\", "
  },
  {
   "label": "guard 1: a racing test closes a finding nobody named",
@@ -1538,7 +1538,7 @@
  {
   "label": "guard 3: a commit is measured against itself",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "    if previous_sha and str(previous_sha) == head_sha:\n",
+  "old": "    if previous_sha and str(previous_sha) == head_sha and not uncommitted:\n",
   "new": "    if False:\n"
  },
  {
@@ -1672,5 +1672,125 @@
   "path": "src/verdict_mcp/run_marker.py",
   "old": "        return                               # another run is measuring here now: its marker stays\n",
   "new": "        pass\n"
+ },
+ {
+  "label": "tree 1: a proof about uncommitted code is replayed without it",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        self.tree = tree if tree_state.dirty(tree) else None\n",
+  "new": "        self.tree = None\n"
+ },
+ {
+  "label": "tree 2: a fix nobody has committed closes a finding by itself",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if rec.get(\"uncommitted\") and entry.get(\"delta\") != \"RESOLVED\":\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tree 3: a cited test over an uncommitted fix closes a finding by itself",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if unnamed and rec.get(\"uncommitted\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tree 4: an uncommitted fix cannot be verified while HEAD stands still",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if previous_sha and str(previous_sha) == head_sha and not uncommitted:\n",
+  "new": "    if previous_sha and str(previous_sha) == head_sha:\n"
+ },
+ {
+  "label": "tree 5: a night over uncommitted work makes its repro a race",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        seen.setdefault((row.get(\"checkout\"), row.get(\"uncommitted\")), set())",
+  "new": "        seen.setdefault((row.get(\"checkout\"), None), set())"
+ },
+ {
+  "label": "tree 6: a file edited while the tester reads is not noticed",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if edited := tree_state.compare(facts, qa_root):\n",
+  "new": "    if edited := []:\n"
+ },
+ {
+  "label": "tree 7: committing the measured work counts as an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    now = read(repo, last.get(\"git_sha\"), qa_root)\n",
+  "new": "    now = read(repo, \"HEAD\", qa_root)\n"
+ },
+ {
+  "label": "tree 8: facts of edited code are reused",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        since = [] if adopt or not fresh else tree_state.edited(",
+  "new": "        since = [] if True else tree_state.edited("
+ },
+ {
+  "label": "tree 9: a file nobody committed is named in the record",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    named = [p for p in paths if p in known]\n",
+  "new": "    named = list(paths)\n"
+ },
+ {
+  "label": "tree 10: every new file is work under test",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    return bool((tree or {}).get(\"changed\")) or any(language_of(p) for p in (tree or {}).get(\"new\", {}))\n",
+  "new": "    return bool(_files(tree))\n"
+ },
+ {
+  "label": "tree 11: the run's own files are the project's",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "        return sorted(p for p in names if not p.startswith(tuple(own)))\n",
+  "new": "        return sorted(names)\n"
+ },
+ {
+  "label": "tree 12: a file laid through a link lands outside the checkout",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            return f\"{name} would land outside the fresh checkout\"\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "tree 13: a deleted file is still in the fresh checkout",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            if target.is_symlink() or target.is_file():\n                target.unlink()\n",
+  "new": "            if False:\n                target.unlink()\n"
+ },
+ {
+  "label": "tree 14: another version of a file is laid as the measured one",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "                if blob is None or _of(blob, len(blob)) != was:\n",
+  "new": "                if blob is None:\n"
+ },
+ {
+  "label": "tree 15: the cut of a long list reads as an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " or (cut and not (path in before and path in after))):\n",
+  "new": "):\n"
+ },
+ {
+  "label": "tree 16: a file in a folder is read at the root of its repository",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "f\"{at}:./{path}\"",
+  "new": "f\"{at}:{path}\""
+ },
+ {
+  "label": "tree 17: the tester is handed a list of fingerprints",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    return json.dumps({k: v for k, v in facts.items() if k != \"tree\"}, indent=2)\n",
+  "new": "    return json.dumps(facts, indent=2)\n"
+ },
+ {
+  "label": "tree 18: the test that turned green was changed in the same uncommitted work",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    changed += [p for p in named if p in (tree or {}).get(\"changed\", ()) and p not in changed]\n",
+  "new": ""
+ },
+ {
+  "label": "tree 19: reading a checkout refreshes its index",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "                       \"--ignore-submodules=all\", \"--relative\", \"-z\", str(sha), \"--\", index=index)\n",
+  "new": "                       \"--ignore-submodules=all\", \"--relative\", \"-z\", str(sha), \"--\")\n"
+ },
+ {
+  "label": "tree 20: an edit in the second of the last commit is missed",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            shutil.copy2(real, index)\n",
+  "new": "            shutil.copyfile(real, index)\n"
  }
 ]

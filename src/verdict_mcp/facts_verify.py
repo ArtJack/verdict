@@ -277,7 +277,7 @@ def _remove_scratch(repo: Path, tmp: Path) -> None:
 
 def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                     previous_sha: str | None, known_ids=None,
-                    added_ids=None, run=None) -> tuple[dict, list[str]]:
+                    added_ids=None, run=None, uncommitted: bool = False) -> tuple[dict, list[str]]:
     """Re-run each open finding's cited test at HEAD and at the previous
     commit → ({finding id: record}, notes).
 
@@ -360,7 +360,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
 
     scratch = None
     head_sha = _run(["git", "-C", str(repo), "rev-parse", "HEAD"], env=git_env()).stdout.strip()
-    if previous_sha and str(previous_sha) == head_sha:
+    if previous_sha and str(previous_sha) == head_sha and not uncommitted:
         # One commit is no fix, whatever a racing test says of it on two tries (2026-12-22).
         notes.append("HEAD has not moved since the previous run — verification ran at HEAD only")
     elif previous_sha:
@@ -419,6 +419,8 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                         lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
                                               pythonpath=path)["result"], scratch, pp, repo)):
                     rec["unsettled"] = why
+                if uncommitted:            # HEAD is the checkout here, uncommitted work and all
+                    rec["uncommitted"] = True
                 rec["pythonpath"] = pp
                 parts.insert(0, prev.get("summary", ""))
             rec["summary"] = " → ".join(p for p in parts if p)
@@ -490,6 +492,11 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
             return
         if rec.get("unsettled"):
             return                 # said on the record, and left for a run with judgment
+        if unnamed and rec.get("uncommitted"):
+            entry["fix_suspected"] = (f"its cited test {rec['test']} fails at the previous commit and "
+                                      "passes on this checkout, and that settles nothing: what mends "
+                                      "it is not committed yet")
+            return
         if unnamed:
             entry.update(status="resolved", delta="RESOLVED",
                          resolved_by="measurement (verification_test)",

@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import questions
+    from . import questions, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
@@ -79,6 +79,7 @@ except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import questions
+    import tree_state
     from anchors import carry_line, evidence_drift
     from census import code_census
     from hygiene import hygiene_census, is_hygiene
@@ -368,6 +369,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
     gate_results, report_ids = run_gates(repo, gates)
+    # What ran is the checkout, which may hold work its commit does not (`tree_state.py`).
+    tree = tree_state.read(repo, sha, qa_root)
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
@@ -556,7 +559,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
 
     verification, vnotes = verify_findings(repo, previous, test_one_cmd, prev_sha,
                                           known_ids=facts.get("_test_ids"),
-                                          added_ids=facts.get("_added_test_ids"))
+                                          added_ids=facts.get("_added_test_ids"),
+                                          uncommitted=tree_state.dirty(tree))
     if verification:
         facts["verification"] = verification
     if vnotes:
@@ -568,7 +572,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # any resolution. Silence changes nothing; measurement does.
     replays, rnotes = measure_findings(repo, [f for f in prev_findings if is_open(f)], prev_sha,
                                        qa_root, str(facts.get("measured_at") or ""),
-                                       head=sha or "HEAD")
+                                       head=sha or "HEAD", tree=tree)
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
@@ -587,10 +591,18 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     asked = questions.facts_view(qa_root, now.date())
     if asked:
         facts["questions"] = asked
+    # Read last: the suites above may have written in the checkout, and that is not an edit.
+    tree_state.sign(facts, tree_state.read(repo, sha, qa_root))
     return facts
 
 
 # ── finalize ──────────────────────────────────────────────────────────────
+
+
+def _shown(facts: dict) -> str:
+    """The facts as the tester reads them. The fingerprints of the uncommitted files stay in
+    facts.json: they are finalize's to compare, and nothing to read."""
+    return json.dumps({k: v for k, v in facts.items() if k != "tree"}, indent=2)
 
 
 def facts_main(argv=None) -> int:
@@ -721,14 +733,21 @@ def facts_main(argv=None) -> int:
         same_range = (existing.get("last_run") or {}).get("sha_range") == (args.sha_range or None) \
             or not args.sha_range
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range
-        if same_head and (adopt or (args.reuse_if_fresh and age <= args.reuse_max_age_min)):
+        fresh = same_head and args.reuse_if_fresh and age <= args.reuse_max_age_min
+        # The commit alone does not say it is the same code: an uncommitted edit keeps it.
+        since = [] if adopt or not fresh else tree_state.edited(existing.get("tree"),
+                                                                tree_state.read(repo, head, qa_root))
+        if since:
+            print(f"verdict-facts: the code changed since those facts were measured ({', '.join(since[:5])}); "
+                  "measuring again", file=sys.stderr)
+        elif same_head and (adopt or fresh):
             restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it
             existing["reused"] = {"measured_at": existing.get("measured_at"),
                                   "age_minutes": round(age, 1),
                                   "why": ("measured by verdict-run before the tester started"
                                           if adopt else "same HEAD, within the freshness window")
                                          + "; gates were not re-run"}
-            print(json.dumps(existing, indent=2))
+            print(_shown(existing))
             print(f"verdict-facts: reusing facts measured {round(age, 1)} min ago at this HEAD. "
                   f"Judgment template → {judgment_template()}; one finding = one file, "
                   f"{qa_root / FINDINGS_DIR}/<ID>.json; next id {existing.get('next_finding_id')}",
@@ -807,7 +826,10 @@ def facts_main(argv=None) -> int:
     if args.out and args.out.expanduser().resolve() != (qa_root / "facts.json").resolve():
         args.out.expanduser().parent.mkdir(parents=True, exist_ok=True)
         args.out.expanduser().write_text(text + "\n", encoding="utf-8")
-    print(text)
+    print(_shown(facts))
+    if held := facts["last_run"].get("uncommitted"):
+        print(f"verdict-facts: measured the checkout as it is, with work that commit {head[:7]} does "
+              f"not hold: {tree_state.said(held)}", file=sys.stderr)
     print(f"verdict-facts: judgment template → {judgment_template()} — copy it, replace every "
           f"value, keep every key. One finding = one file, {qa_root / FINDINGS_DIR}/<ID>.json, "
           f"the shape of {finding_template()}; next id {facts.get('next_finding_id')}",
@@ -945,6 +967,11 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
         gateway = gateway or stray
     gateway_host = _gateway_host(gateway)
 
+    if edited := tree_state.compare(facts, qa_root):
+        print(f"verdict-finalize: the code changed while this run was in progress: {', '.join(edited[:5])}"
+              f"{f' and {len(edited) - 5} more' if len(edited) > 5 else ''}. The gates ran before that, "
+              "and what you read may be either version: run verdict-facts again if it matters to the "
+              "verdict", file=sys.stderr)
     state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
                   accepted=load_accepted(qa_root), qa_root=qa_root)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's

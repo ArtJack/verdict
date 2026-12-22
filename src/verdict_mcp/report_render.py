@@ -19,6 +19,7 @@ try:
     from .report_rule import rule_lines
     from .report_summary import render_summary
     from .readings import as_printed
+    from .tree_state import notes as tree_notes
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
                                   _render_questions, _render_read_first, _render_reading_map)
@@ -32,6 +33,7 @@ except ImportError:  # executed as a bare script
     from report_rule import rule_lines
     from report_summary import render_summary
     from readings import as_printed
+    from tree_state import notes as tree_notes
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
                                  _render_questions, _render_read_first, _render_reading_map)
@@ -82,6 +84,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
             f"- Range: `{last.get('sha_range') or last.get('git_sha') or 'n/a'}`"
             + (f" · {last['diff_stat']}" if last.get("diff_stat") else ""),
             f"- Branch: `{last.get('git_branch') or 'n/a'}` · measured {last.get('timestamp_utc')}"]
+    out += [f"- **{note[0].upper()}{note[1:]}.**" for note in tree_notes(last)]
     harness = last.get("harness") or {}
     if harness.get("path"):
         prompt = harness.get("prompt_sha256")

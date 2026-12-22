@@ -15,11 +15,12 @@ try:
     from .replay import major_first, model_written, same_repro
     from .replay_measure import measure_findings
     from .state import accepted_block, covers, is_open, norm_status, outgrown
-    from . import clock
+    from . import clock, tree_state
     from .harness_common import _chosen
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import tree_state
     from replay import major_first, model_written, same_repro
     from replay_measure import measure_findings
     from state import accepted_block, covers, is_open, norm_status, outgrown
@@ -56,7 +57,8 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
         return []
     records, notes = measure_findings(repo, fresh, None, qa_root,
                                       str(facts.get("measured_at") or ""), refs=("HEAD",),
-                                      source="finalize", head=measured_commit(facts))
+                                      source="finalize", tree=facts.get("tree"),
+                                      head=str((facts.get("last_run") or {}).get("git_sha") or "HEAD"))
     for note in notes:
         print(f"verdict-finalize: {note}", file=sys.stderr)
     held = {str(f.get("id")): f.get("repro")
@@ -82,9 +84,11 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
 
 
 def measured_commit(facts: dict) -> str:
-    """The commit this run measured. Finalize reads git there, never at `HEAD`: somebody may have
-    committed while the tester worked, and the record names the commit that was measured."""
-    return str((facts.get("last_run") or {}).get("git_sha") or "HEAD")
+    """The commit that holds the code this run measured. Not `HEAD`: somebody may have committed
+    while the tester worked, and the record names the commit that was measured. But work that was
+    not committed yet is not in that one either, and if it has been committed since, it is at HEAD."""
+    return "HEAD" if tree_state.dirty(facts.get("tree")) \
+        else str((facts.get("last_run") or {}).get("git_sha") or "HEAD")
 
 
 def replay_shows_fix(finding: dict) -> bool:
@@ -100,6 +104,8 @@ def replay_shows_fix(finding: dict) -> bool:
 
 def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
     """Why a repro that showed the defect at the previous commit and not at HEAD settles nothing."""
+    if rec.get("uncommitted") and entry.get("delta") != "RESOLVED":
+        return "what mends it is not committed yet"
     if model_written(entry.get("repro") or (prior or {}).get("repro")):
         return "a model wrote it, and it may test something near the finding"
     if rec.get("unsettled"):
@@ -112,17 +118,23 @@ def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
     return "" if rec.get("shows_fix") else "the two readings do not show a fix"
 
 
+def _asks_the_same(entry: dict, prior: dict | None) -> bool:
+    """Whether a finding still carries the repro and the cited test it had."""
+    return bool(prior) and entry.get("verification_test") == prior.get("verification_test") and (
+        same_repro(entry.get("repro"), prior.get("repro")) or not (entry.get("repro") or prior.get("repro")))
+
+
 def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
     """Carry what an earlier night saw and could not settle, until a reading says otherwise. A fix
     nobody confirmed was a hint for one night: the next one compared two commits that both hold
     the fix, saw no change, and said nothing more (2026-12-22)."""
-    at_head = (rec or {}).get("at_head")
-    for hint, over in (("fix_suspected", ("reproduced",)),
-                       ("repro_stopped", ("reproduced", "not reproduced"))):
-        entry.pop(hint, None)
-        said = (prior or {}).get(hint)
-        if said and at_head not in over and is_open(entry) \
-                and same_repro(entry.get("repro"), prior.get("repro")):
+    at_head, cited = (rec or {}).get("at_head"), entry.get("verification") or {}
+    still_there = at_head == "reproduced" or (cited.get("at_head") == "fail" and _chosen(cited))
+    for hint, over in (("fix_suspected", still_there),
+                       ("repro_stopped", at_head in ("reproduced", "not reproduced"))):
+        # The entry's own was said a moment ago, by its cited test (`_apply_verification`).
+        said = entry.pop(hint, None) or ((prior or {}).get(hint) if _asks_the_same(entry, prior) else None)
+        if said and not over and is_open(entry):
             entry[hint] = said
 
 
@@ -303,9 +315,13 @@ NOT_REREAD = ("not named in this run's judgment, so not re-read: still open. A r
               "gone names it in `resolved`")
 
 
+# What a run says of a finding for itself. `_keep_hints` carries the two hints on, by its own rule.
+ONE_RUN_ONLY = ("re_reported", "resolution_refused", "fix_suspected", "repro_stopped")
+
+
 def hold_unmentioned(prior: dict) -> dict:
     """An open finding this run's judgment never named, carried open and marked as not re-read."""
-    return {**{k: v for k, v in prior.items() if k not in ("re_reported", "resolution_refused")},
+    return {**{k: v for k, v in prior.items() if k not in ONE_RUN_ONLY},
             "status": "open", "delta": "STILL_OPEN", "carried_forward": NOT_REREAD}
 
 
