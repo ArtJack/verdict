@@ -27,6 +27,8 @@ except ImportError:  # executed as a bare script
     from harness_common import _git, _read_json, _session_identity
 
 MARKER = "run-in-progress.json"
+#: `verdict-run` names its own run in every session it starts, a second attempt included.
+LAUNCH_ENV = "VERDICT_LAUNCH"
 # A run marker at the same commit, this recent, is a retry rather than a night
 # that was lost. Generous: a mistyped gate command and a re-run can straddle a
 # long investigation.
@@ -46,15 +48,27 @@ def age_hours(marker: dict | None, now=None) -> float | None:
     return ((now or clock.now()) - started).total_seconds() / 3600 if started else None
 
 
+def _identity(record: dict) -> str | None:
+    """Which run a marker belongs to, as far as it says: one `verdict-run` is one run however many
+    sessions it starts, and outside one a Claude Code session is."""
+    return record.get("launch") or record.get("session_id")
+
+
+def _me() -> dict:
+    launch = os.environ.get(LAUNCH_ENV)
+    return {**_session_identity(), **({"launch": launch} if launch else {})}
+
+
 def own_retry(marker: dict | None, sha, now=None, engine: str | None = None) -> bool:
-    """Whether the marker a run found is its own earlier attempt at this commit: the same session
-    (or, on both sides, none that says so) and the same engine. Two sessions on one commit are two
-    runs, and the second used to take the first one's finding files for its own."""
+    """Whether the marker a run found is its own earlier attempt at this commit: the same
+    `verdict-run` or session (or, on both sides, none that says so), or the same engine. Two
+    sessions on one commit are two runs, and the second used to take the first one's finding files
+    for its own. An engine is known by its name: its marker carries no session."""
     age = age_hours(marker, now)
     return bool(marker) and marker.get("git_sha") == sha and sha is not None \
         and age is not None and age <= RETRY_WINDOW_HOURS \
         and marker.get("engine") == engine \
-        and marker.get("session_id") == _session_identity().get("session_id")
+        and (engine is not None or _identity(marker) == _identity(_me()))
 
 
 def _worktree() -> str | None:
@@ -63,11 +77,11 @@ def _worktree() -> str | None:
 
 
 def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
-          engine: str | None = None) -> str:
-    """Write this run's marker → its run id, which goes into facts.json as well."""
-    run_id = uuid.uuid4().hex[:12]
+          engine: str | None = None) -> dict:
+    """Write this run's marker → the marker, which `sign` copies into the measurement."""
+    over = _read_json(Path(qa_root) / MARKER)
     marker = {
-        "run_id": run_id, "started_utc": clock.stamp(), "repo": str(repo),
+        "run_id": uuid.uuid4().hex[:12], "started_utc": clock.stamp(), "repo": str(repo),
         # The commit is what separates "my own retry" from "last night died".
         "git_sha": sha,
         # Which session staked this claim, when the CLI says. It is what lets the
@@ -75,22 +89,43 @@ def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
         # marker somebody else's night left behind, and what lets finalize find this
         # run's own transcript. Absent outside Claude Code, where the checkout the
         # command was typed in is the next best thing.
-        **({"engine": engine} if engine else _session_identity()),
+        **({"engine": engine} if engine else _me()),
         "started_in": _worktree(),
+        # Two testers one session started share its id. Where the one whose marker this
+        # replaces stands is what tells them apart.
+        **({"over": over["started_in"]} if isinstance(over, dict) and over.get("started_in") else {}),
         **({"moved_aside": archived["to"]} if archived and archived.get("to") else {})}
     write(qa_root, marker)
-    return run_id
+    return marker
+
+
+def sign(facts: dict, marker: dict) -> None:
+    """Say in the measurement whose it is. The marker alone could not: a night that measured, had
+    no judge and took its marker away left its facts.json behind, and the tester it had
+    interrupted signed them (2026-12-22)."""
+    facts["run_id"], facts["staked"] = marker["run_id"], marker
 
 
 def write(qa_root: Path, marker: dict) -> None:
     (Path(qa_root) / MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
 
 
-def restake(qa_root: Path) -> None:
-    """The marker `verdict-run`'s own measurement staked, claimed for this session: the stop hook
-    and finalize's bill read the session from it."""
-    write(qa_root, {**(_read_json(Path(qa_root) / MARKER) or {}), **_session_identity(),
-                    "started_in": _worktree()})
+def restake(qa_root: Path, facts: dict, claim: bool) -> None:
+    """Take over the measurement in this QA root for this run: `verdict-run`'s own, or one that is
+    fresh enough. The stop hook and finalize's bill read the session from the marker, which is
+    written when one is there, or when `claim` says a run is starting."""
+    path = Path(qa_root) / MARKER
+    held, me = _read_json(path) or {}, _me()
+    if held.get("run_id") and facts.get("run_id") and held["run_id"] != facts["run_id"] \
+            and _identity(held) != _identity(me):
+        return                               # another run is measuring here now: its marker stays
+    marker = {**(facts.get("staked") or {}), **held, **me, "started_in": _worktree(),
+              "run_id": facts.get("run_id") or held.get("run_id")}
+    marker.pop("over", None)
+    if claim or held:
+        write(qa_root, marker)
+    facts["staked"] = marker
+    (Path(qa_root) / "facts.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8")
 
 
 def _elsewhere(there) -> str | None:
@@ -102,36 +137,45 @@ def _elsewhere(there) -> str | None:
     return here if shared[0] and shared[0] == shared[1] else None
 
 
+def _why_not_mine(marker: dict) -> str | None:
+    """Why this process's run did not take the measurement `marker` signs, or None."""
+    me, theirs = _identity(_me()), _identity(marker)
+    if me and me != theirs:
+        who = ("another verdict-run" if marker.get("launch") else "another Claude Code session"
+               if theirs else "a run outside this Claude Code session")
+        return f"{who} measured this QA root after this one did"
+    here = _worktree()
+    if me and here and here == marker.get("over") and here != marker.get("started_in"):
+        return f"another tester of this session measured this QA root from {marker.get('started_in')}"
+    if not me and (elsewhere := _elsewhere(marker.get("started_in"))):
+        return f"this QA root was last measured from {marker['started_in']}, and this is {elsewhere}"
+    return None
+
+
 def another_run(qa_root: Path, facts: dict, engine: str | None = None,
-                premeasured: str | None = None) -> str | None:
+                run_id: str | None = None) -> str | None:
     """Why the measurement in this QA root is not this run's, or None when nothing says so.
 
-    `engine` is who asks: `verdict-local` finalizes in its own process. `premeasured` is the
-    commit `verdict-run` measured before it started this session (`$VERDICT_FACTS_PREMEASURED`):
-    that measurement is this session's, whoever staked it."""
+    `engine` is who asks: `verdict-local` finalizes in the process that measured, so it also
+    knows its own `run_id`."""
     marker = _read_json(Path(qa_root) / MARKER)
     if not isinstance(marker, dict) or not marker:
+        marker = facts.get("staked")        # taken away since: the measurement says whose it was
+    if not isinstance(marker, dict) or not marker:
         return None
-    sha = str((facts.get("last_run") or {}).get("git_sha") or "")
-    mine, theirs = _session_identity().get("session_id"), marker.get("session_id")
-    if marker.get("run_id") and facts.get("run_id") and marker["run_id"] != facts["run_id"]:
+    if (marker.get("run_id") and facts.get("run_id") and marker["run_id"] != facts["run_id"]) \
+            or (run_id and facts.get("run_id") != run_id):
         why = "facts.json is not the measurement of the run that holds this QA root"
     elif marker.get("engine") != engine:
         why = f"{marker.get('engine') or 'a tester'} measured this QA root after this run did"
-    elif engine or (premeasured and premeasured == sha):
-        return None
-    elif mine and theirs:
-        if mine == theirs:
-            return None
-        why = "another Claude Code session measured this QA root after this one did"
-    elif here := _elsewhere(marker.get("started_in")):
-        why = f"this QA root was last measured from {marker['started_in']}, and this is {here}"
-    else:
+    elif engine or not (why := _why_not_mine(marker)):
         return None
     moved = marker.get("moved_aside")
     return (f"{why}. It holds commit {str(marker.get('git_sha') or '?')[:7]} of {marker.get('repo')}, "
-            f"started {marker.get('started_utc')}. Two runs share this record, and only one can write "
-            "it at a time. When that run has finished, run verdict-facts again where your code is, "
+            f"started {marker.get('started_utc')}. If that measurement is this run's own, taken from "
+            "somewhere else, `verdict-facts --reuse-if-fresh` takes it over. If it is not, two runs "
+            "share this record, and only one can write it at a time: when that run has finished, "
+            "run verdict-facts again where your code is, "
             + (f"copy your finding files back from {Path(qa_root) / moved} under the ids it gives, "
                if moved else "")
             + "and finalize then")

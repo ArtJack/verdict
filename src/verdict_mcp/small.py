@@ -714,7 +714,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     code = finalize_main(["--qa-root", str(qa_root),
                           "--judgment", str(qa_root / "judgment.json")],
-                         gateway=model.base_url)
+                         gateway=model.base_url, run_id=facts.get("run_id"))
     if proven or disproven:
         print(f"verdict-local: {proven} claim(s) proven by counterfactual, {disproven} "
               f"withdrawn before filing", file=sys.stderr)

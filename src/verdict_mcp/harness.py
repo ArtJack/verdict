@@ -60,7 +60,7 @@ try:
     from .focus import risk_focus
     from .replay import adopt_backfill, load_backfill, without_repro
     from .replay_measure import measure_findings
-    from .run_marker import MARKER, age_hours, another_run, own_retry, restake, stake
+    from .run_marker import MARKER, age_hours, another_run, own_retry, restake, sign, stake
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -87,7 +87,7 @@ except ImportError:  # bare-script execution
     from focus import risk_focus
     from replay import adopt_backfill, load_backfill, without_repro
     from replay_measure import measure_findings
-    from run_marker import MARKER, age_hours, another_run, own_retry, restake, stake
+    from run_marker import MARKER, age_hours, another_run, own_retry, restake, sign, stake
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -722,13 +722,12 @@ def facts_main(argv=None) -> int:
             or not args.sha_range
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range
         if same_head and (adopt or (args.reuse_if_fresh and age <= args.reuse_max_age_min)):
+            restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it
             existing["reused"] = {"measured_at": existing.get("measured_at"),
                                   "age_minutes": round(age, 1),
                                   "why": ("measured by verdict-run before the tester started"
                                           if adopt else "same HEAD, within the freshness window")
                                          + "; gates were not re-run"}
-            if adopt or (qa_root / MARKER).is_file():
-                restake(qa_root)              # this run's now, whoever measured it
             print(json.dumps(existing, indent=2))
             print(f"verdict-facts: reusing facts measured {round(age, 1)} min ago at this HEAD. "
                   f"Judgment template → {judgment_template()}; one finding = one file, "
@@ -745,7 +744,7 @@ def facts_main(argv=None) -> int:
     # unless the marker says this is the same run trying again, in which case
     # the files are this attempt's and stay. Moved, never deleted.
     archived = archive_findings(qa_root, keep=own_retry(abandoned, head), unfinished=abandoned)
-    run_id = stake(qa_root, repo, head, archived)
+    marker = stake(qa_root, repo, head, archived)
     gaps_on, gaps_budget = assertion_gaps_from(config, profile_notes)
     # The box the project's own code runs in (`sandbox.py`), as the profile sets it. With no
     # profile, or under `--no-profile`, it is the default, on.
@@ -755,7 +754,7 @@ def facts_main(argv=None) -> int:
                     sha_range=args.sha_range, hygiene_filing=filing,
                     assertion_gaps=({"test_one_cmd": args.test_one_cmd, "budget_s": gaps_budget,
                                      "globs": risk_paths_from(config, [])} if gaps_on else None))
-    facts["run_id"] = run_id
+    sign(facts, marker)
     if archived:
         facts["findings_archived"] = archived
     facts["sandbox"] = sandbox.current().as_fact()
@@ -819,9 +818,10 @@ def facts_main(argv=None) -> int:
     return 0
 
 
-def finalize_main(argv=None, *, gateway: str | None = None) -> int:
+def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None = None) -> int:
     """`gateway` is the base URL a local run called, handed in by `verdict-local` so
-    that it reaches the bill and nothing else; the command line has no such flag."""
+    that it reaches the bill and nothing else, and `run_id` the measurement it took; the
+    command line has no such flags."""
     ap = argparse.ArgumentParser(
         prog="verdict-finalize",
         description="Merge measured facts with the agent's judgment into state.json.")
@@ -865,7 +865,7 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
 
     # Whose measurement this is, before anything is composed over it.
     if theirs := another_run(qa_root, facts, engine="verdict-local" if gateway is not None else None,
-                             premeasured=os.environ.get(PREMEASURED_ENV)):
+                             run_id=run_id):
         print(f"verdict-finalize: refusing to write - {theirs}. Nothing was written.",
               file=sys.stderr)
         return 1

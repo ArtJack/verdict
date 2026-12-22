@@ -1475,7 +1475,7 @@
  {
   "label": "0.89.0 Q7 harness: the run marker no longer names the session that staked it",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        **({\"engine\": engine} if engine else _session_identity()),\n",
+  "old": "        **({\"engine\": engine} if engine else _me()),\n",
   "new": "        **({\"engine\": engine} if engine else {}),\n"
  },
  {
@@ -2723,7 +2723,7 @@
  {
   "label": "0.91.1 premeasure 2: an adopted measurement keeps verdict-run's marker, not the tester's session",
   "path": "src/verdict_mcp/harness.py",
-  "old": "            if adopt or (qa_root / MARKER).is_file():\n                restake(qa_root)              # this run's now, whoever measured it\n",
+  "old": "            restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it\n",
   "new": ""
  },
  {

@@ -16,16 +16,18 @@ def _head(repo):
 def test_the_testers_facts_call_adopts_a_premeasurement_of_this_head(repo, qa_root, capsys, monkeypatch):
     assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0      # verdict-run's measurement
     capsys.readouterr()
-    first = (qa_root / "facts.json").read_text(encoding="utf-8")
+    first = json.loads((qa_root / "facts.json").read_text(encoding="utf-8"))
     monkeypatch.setenv(harness.PREMEASURED_ENV, _head(repo))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "tester-session")
     assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root)]) == 0      # the tester's call
     out, err = capsys.readouterr()
     assert json.loads(out)["reused"]["why"].startswith("measured by verdict-run before the tester started")
     assert "reusing facts measured" in err and "next id" in err
-    assert (qa_root / "facts.json").read_text(encoding="utf-8") == first, "nothing was re-measured"
+    now = json.loads((qa_root / "facts.json").read_text(encoding="utf-8"))
     marker = json.loads((qa_root / "run-in-progress.json").read_text(encoding="utf-8"))
     assert marker.get("session_id") == "tester-session", marker
+    assert now.pop("staked") == marker and first.pop("staked")["run_id"] == marker["run_id"]
+    assert now == first, "nothing was re-measured"
 
 
 def test_a_premeasurement_of_another_commit_is_not_adopted(repo, qa_root, capsys, monkeypatch):

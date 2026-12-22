@@ -24,9 +24,13 @@ moved, recording the collision in its report. Deliberately no lock file — nigh
 overlap is rare, and a stale lock would block every future run; detection beats prevention
 here. Two runs that meet before either has finished are detected by the run marker: the second
 `verdict-facts` is let in, and the first `verdict-finalize` is refused, because `facts.json` and
-the finding files in the root are no longer its own. It says so by the marker's `run_id`, by the
-Claude Code session, or outside one by the worktree the commands were typed in, and it names the
-folder the first run's finding files went to.
+the finding files in the root are no longer its own. `facts.json` carries the marker of the run
+that measured it (`staked`), so this holds after that run has taken its marker away. What tells
+two runs apart is the marker's `run_id`, then who staked it: a `verdict-run` (`$VERDICT_LAUNCH`,
+one run however many sessions it starts), a Claude Code session, or outside both the worktree the
+commands were typed in; two testers of one session, by the worktree each measured from. The
+refusal names the folder the first run's finding files went to. A measurement that is yours after
+all, taken in a terminal for instance, is taken over with `verdict-facts --reuse-if-fresh`.
 
 ## Example
 
@@ -797,7 +801,9 @@ stop hook tell *the run this agent started and never finalized* from a marker an
 night left behind (see the README's hook table), and what lets finalize find this run's
 transcript without guessing from the working directory. Absent outside Claude Code, where
 `started_in`, the worktree the command was typed in, stands in for it when two runs meet;
-`run_id` is the same in the marker and in `facts.json`. Recording a bill can never fail a run: every error path prints one
+`launch` names the `verdict-run` that started the session, and `over` the worktree of an
+unfinished run this marker replaced. `facts.json` carries the same `run_id`, and the whole
+marker as `staked`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
 
 ## A clean `pass` needs a suite somebody could read

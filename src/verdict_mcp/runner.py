@@ -55,11 +55,13 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 try:
     from .gate import evaluate, news_line
     from .project_key import derive_key
+    from .run_marker import LAUNCH_ENV
     from .state import home as state_home
     from .state import is_path_like, resolve_root
     from . import clock
@@ -73,6 +75,7 @@ except ImportError:  # bare-script execution
     import tmp_scratch
     from gate import evaluate, news_line
     from project_key import derive_key
+    from run_marker import LAUNCH_ENV
     from state import home as state_home
     from state import is_path_like, resolve_root
     from gitenv import git_env
@@ -509,6 +512,7 @@ def main(argv=None) -> int:
     told = bool(args.prompt_file or args.prompt)    # the operator's words, in either mode
     box = tester_sandbox(repo, qa_root, env, box_mode)
 
+    env[LAUNCH_ENV] = uuid.uuid4().hex[:12]     # one run, however many sessions it takes
     packet = ""
     # Every session this invocation launches, by the id it was given: the bill is read from
     # their transcripts once they are over, because verdict-finalize, inside the tester's

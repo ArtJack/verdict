@@ -17,14 +17,14 @@ def _no_ambient_session(monkeypatch):
     that had answered on two models made the one-model rule block the finalize tests
     (2026-10-14). A test that needs a session sets its own.
 
-    Nor inside a run: `verdict-run` exports the gate's range, its premeasured head, the
-    assertion-gap default and the strict guards, and a tester that ran this suite from its
+    Nor inside a run: `verdict-run` exports the gate's range, its premeasured head, its own
+    name, the assertion-gap default and the strict guards, and a tester that ran this suite from its
     own shell went red on the range alone (VERDICT-F-93). `VERDICT_HOME` stays: a run points
     it at a scratch root, and a test that forgot its own would otherwise reach the record."""
     for name in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "VERDICT_MODEL",
                  "VERDICT_LOCAL_MODEL", "VERDICT_SANDBOX", "VERDICT_OUTER_BOX",
-                 "VERDICT_RANGE", "VERDICT_FACTS_PREMEASURED", "VERDICT_ASSERTION_GAPS",
-                 "VERDICT_STRICT"):
+                 "VERDICT_RANGE", "VERDICT_FACTS_PREMEASURED", "VERDICT_LAUNCH",
+                 "VERDICT_ASSERTION_GAPS", "VERDICT_STRICT"):
         monkeypatch.delenv(name, raising=False)
 
 

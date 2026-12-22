@@ -17,7 +17,7 @@ from verdict_mcp.filed import archive_findings
 from verdict_mcp.harness import facts_main, finalize_main
 
 PY = sys.executable
-SESSION = "CLAUDE_CODE_SESSION_ID"
+SESSION, LAUNCH = "CLAUDE_CODE_SESSION_ID", "VERDICT_LAUNCH"
 
 
 def sha(repo, ref="HEAD"):
@@ -129,7 +129,7 @@ def test_the_local_checker_and_a_tester_are_two_runs(repo, qa_root, capsys):
     ran = facts(repo, qa_root)
     marker = json.loads((qa_root / "run-in-progress.json").read_text(encoding="utf-8"))
     run_marker.write(qa_root, {**marker, "engine": "verdict-local"})
-    assert run_marker.another_run(qa_root, ran, engine="verdict-local") is None
+    assert run_marker.another_run(qa_root, ran, engine="verdict-local", run_id=ran["run_id"]) is None
     assert finalize(qa_root) == 1
     assert "verdict-local measured this QA root after this run did" in capsys.readouterr().err
 
@@ -141,7 +141,9 @@ def test_an_ordinary_finalize_is_never_refused(where, pair, qa_root, tmp_path, m
     monkeypatch.chdir(a)
     if where != "another repository":
         monkeypatch.setenv(SESSION, "s")
-    ran = facts(a, qa_root)
+    if where == "measured by verdict-run first":
+        monkeypatch.setenv(LAUNCH, "one-run")
+    facts(a, qa_root)
     if where == "another worktree, same session":
         monkeypatch.chdir(b)                                  # a tester's own scratch worktree
     elif where == "outside any checkout":
@@ -154,7 +156,6 @@ def test_an_ordinary_finalize_is_never_refused(where, pair, qa_root, tmp_path, m
         monkeypatch.chdir(other)
     else:
         monkeypatch.setenv(SESSION, "tester")
-        monkeypatch.setenv("VERDICT_FACTS_PREMEASURED", ran["last_run"]["git_sha"])
     assert finalize(qa_root) == 0, capsys.readouterr().err
 
 

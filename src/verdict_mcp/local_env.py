@@ -18,7 +18,7 @@ from pathlib import Path
 try:
     from .anchors import refs_in
     from .harness import _git, collect, split_hygiene
-    from .run_marker import MARKER, own_retry, parse_time, stake
+    from .run_marker import MARKER, own_retry, parse_time, sign, stake
     from .filed import archive_findings
     from .profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from . import sandbox, clock
@@ -29,7 +29,7 @@ except ImportError:  # executed as a bare script
     import clock
     from anchors import refs_in
     from harness import _git, collect, split_hygiene
-    from run_marker import MARKER, own_retry, parse_time, stake
+    from run_marker import MARKER, own_retry, parse_time, sign, stake
     from filed import archive_findings
     from profile import assertion_gaps_from, risk_paths_from, sandbox_from, hygiene_filing_from
     from state import norm_status
@@ -282,8 +282,7 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
         # The measurement is this run's own, taken by the sweep attempt a moment ago:
         # its marker, its archived findings, its ledger and its hygiene split all
         # stand. Only the engine's name is this one's to add.
-        reused["run_id"] = stake(qa_root, repo, (reused.get("last_run") or {}).get("git_sha"),
-                                 engine=ENGINE)
+        sign(reused, stake(qa_root, repo, (reused.get("last_run") or {}).get("git_sha"), engine=ENGINE))
         if profile_notes:
             reused["profile_notes"] = list(dict.fromkeys(
                 list(reused.get("profile_notes") or []) + list(profile_notes)))
@@ -298,7 +297,7 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
     head = _git(["rev-parse", "HEAD"], repo)
     archived = archive_findings(qa_root, keep=own_retry(abandoned, head, engine=ENGINE),
                                 unfinished=abandoned)
-    run_id = stake(qa_root, repo, head, archived, engine=ENGINE)
+    marker = stake(qa_root, repo, head, archived, engine=ENGINE)
     # The assertion-gap census, as verdict-facts runs it (0.91.1): without it this engine's
     # reading order and hints had nothing to steer by — measured 2026-10-17, a local run whose
     # profile said `assertion_gaps: on` carried no census at all.
@@ -311,7 +310,7 @@ def measure(repo: Path, qa_root: Path, gates: list, config: dict, sha_range,
                     hygiene_filing=filing, engine=ENGINE,
                     assertion_gaps=({"test_one_cmd": config.get("test_one_cmd"), "budget_s": gaps_budget,
                                      "globs": risk_paths_from(config, [])} if gaps_on else None))
-    facts["run_id"] = run_id
+    sign(facts, marker)
     facts.pop("_added_test_ids", None)
     ids = facts.pop("_test_ids", None)
     if ids is not None:
