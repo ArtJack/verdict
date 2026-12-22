@@ -58,7 +58,8 @@ try:
     from .filed import FINDINGS_DIR, archive_findings, load_filed
     from .readfirst import read_first
     from .focus import risk_focus
-    from .replay import adopt_backfill, load_backfill, measure_findings, without_repro
+    from .replay import adopt_backfill, load_backfill, without_repro
+    from .replay_measure import measure_findings
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -83,7 +84,8 @@ except ImportError:  # bare-script execution
     from filed import FINDINGS_DIR, archive_findings, load_filed
     from readfirst import read_first
     from focus import risk_focus
-    from replay import adopt_backfill, load_backfill, measure_findings, without_repro
+    from replay import adopt_backfill, load_backfill, without_repro
+    from replay_measure import measure_findings
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,

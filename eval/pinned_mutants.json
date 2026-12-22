@@ -2566,7 +2566,7 @@
  },
  {
   "label": "0.91.0 replay-in-run 6: the harness runs a tester's pipeline unattended",
-  "path": "src/verdict_mcp/replay.py",
+  "path": "src/verdict_mcp/replay_measure.py",
   "old": "                row = replay_one(f, repo, scratch, qa_root, timeout, unattended=True)\n",
   "new": "                row = replay_one(f, repo, scratch, qa_root, timeout)\n"
  },

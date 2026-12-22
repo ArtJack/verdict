@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from conftest import git, judgment
-from verdict_mcp import replay
+from verdict_mcp import replay, replay_measure
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
 from verdict_mcp.harness import facts_main, finalize_main
 from verdict_mcp.validate import validate_finding
@@ -631,7 +631,7 @@ def test_a_minors_repro_runs_at_finalize_and_a_failed_proof_is_stamped_not_refus
 def test_the_replay_cap_cuts_minors_first(repo, qa_root):
     minor = {"id": "W-F-2", "severity": "Minor", "status": "open", "repro": REPRO_X_IS_1}
     major = {"id": "W-F-1", "severity": "Major", "status": "open", "repro": REPRO_X_IS_1}
-    records, notes = replay.measure_findings(repo, [minor, major], None, qa_root, "t", refs=("HEAD",), cap=1)
+    records, notes = replay_measure.measure_findings(repo, [minor, major], None, qa_root, "t", refs=("HEAD",), cap=1)
     assert list(records) == ["W-F-1"]
     assert any("replay capped at 1 of 2 open findings with a repro (Major+ first)" in n for n in notes)
 
@@ -860,7 +860,7 @@ def test_facts_does_not_run_a_pipeline_and_says_why(repo, qa_root, capsys):
 def test_a_measurement_past_its_budget_stops_and_says_so(repo, qa_root, capsys):
     _two_commits(repo)
     findings = [dict(_finding(f"W-F-{n}", REPRO_X_IS_1), id=f"W-F-{n}") for n in (1, 2)]
-    records, notes = replay.measure_findings(repo, findings, None, qa_root, "2026-10-17T00:00:00Z",
+    records, notes = replay_measure.measure_findings(repo, findings, None, qa_root, "2026-10-17T00:00:00Z",
                                              refs=("HEAD",), budget=-1)
     assert all(r["at_head"] == "unavailable" for r in records.values())
     assert any("replay stopped at its -1s budget: 2 finding(s)" in n for n in notes)

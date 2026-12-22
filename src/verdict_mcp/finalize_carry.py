@@ -12,14 +12,16 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:
-    from .replay import major_first, measure_findings, model_written
+    from .replay import major_first, model_written
+    from .replay_measure import measure_findings
     from .state import accepted_block, in_force, is_open, norm_status
     from . import clock
     from .harness_common import _chosen
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
-    from replay import major_first, measure_findings, model_written
+    from replay import major_first, model_written
+    from replay_measure import measure_findings
     from state import accepted_block, in_force, is_open, norm_status
     from harness_common import _chosen
 
