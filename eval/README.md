@@ -127,6 +127,11 @@ the fixture announcing itself to the tester — see
 [Fixture hygiene](#fixture-hygiene--the-checkout-stopped-announcing-itself-2026-09-17),
 which is why rows measured after 2026-09-17 are not strictly comparable with these.
 
+**No row is Opus 5.6 yet.** It came out on 2026-12-21, and `opus`, the default of `--model`,
+means 5.6 from Claude Code 2.1.354 on. The Opus rows from 2026-10-10 on are Opus 5.5: name
+`--model claude-opus-5-5` to repeat one. A score on 5.6 starts a new series and needs its own
+control.
+
 | Date | Model | Fixture / mode | Score | Notes |
 |---|---|---|---|---|
 | 2026-12-12 | **Opus 5.5, the agent pinned at `effort: xhigh`** (`run_eval.py --fixture front-door --repeat 3 --pair 4484f7b --keep --task-note "<the run sentence>"`, the change at **b3c6969**, whose one prompt difference from **4484f7b** is the first line of `commands/run.md` (`98858ba0` against `30c00491`; `agents/verdict.md` is `002d53d3` in both arms), b3c6969's harness, templates and fixtures in both arms, on API credits) | front-door: the pricer at rev-A, baseline, started by `/run`, **n=3 per arm** | head · control: **10/10 · 9/10** in every run. The only row apart is `6-brittle-exact-message`, **3/3 · 0/3**. 0 hard fails, and all 6 sessions wrote state through the harness | **The front door now runs the agent.** Until this change `/run` began "Run Verdict on this repository", so the session that read the command did the review itself and never loaded the agent's prompt. The head begins "Use the `verdict` agent to run Verdict", and each of its three sessions started the agent (`verdict-rc` in the eval); no control session started one. Every other row matched in all six runs, but only the agent filed `test_negative_price_message`, which pins the exact error text, as a brittle test: in all three of its runs, and in none of the control's, which never filed that test at all. **Cost:** the head runs the whole agent protocol, at 2.3× the control's bill: 117 requests against 71, output 165,236 against 56,851 tokens. List cost by the 2026-09-27 formula was head $9.65 and control $4.25 for three sessions each; at Opus 5.5's own list prices ($4/$20, cache read $0.20, cache write 1.25×) $6.46 and $2.82. Run 10:35–11:25 PST. The first row for this fixture, which arrives with this change. |

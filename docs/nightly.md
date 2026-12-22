@@ -105,6 +105,14 @@ ends its turn without writing state, and exits with the gate's code —
 a bare `--` goes to the `claude` CLI verbatim (MCP configs, permission flags).
 The sections below describe what it does, for runners you build yourself.
 
+`opus` in that command is an alias, and the Claude Code that runs it decides
+which Opus it means: Opus 5.6 from version 2.1.354 on, an older Opus before that.
+To hold every night to one model, name it by its id: `--model claude-opus-5-6`.
+`verdict-run` then points the `opus` and `sonnet` aliases at that id for the
+session, so a subagent stays on it too, and `last_run.model` names the version
+instead of `opus`. Run `claude update` first: a Claude Code older than the model
+still sends the id, but caps each reply at 32,000 output tokens instead of 128,000.
+
 Two things it does that the hand-rolled loop above gets for free from the
 installed plugin, because `verdict-run` launches the session **isolated**
 (`--setting-sources project,local` — your user-scope plugins and settings stay
