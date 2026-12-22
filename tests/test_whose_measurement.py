@@ -6,6 +6,8 @@ again, it ran outside any Claude Code session, or both testers were started by o
 """
 
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -49,7 +51,7 @@ def test_a_night_that_measured_and_left_without_a_judge_is_not_signed_for(interr
     clear_marker(qa_root)
     said = refused(qa_root, capsys)
     assert "a run outside this Claude Code session measured this QA root after this one did" in said
-    assert "findings.prev/unfinished-" in said, "and where its finding is"
+    assert str(Path("findings.prev") / "unfinished-") in said, "and where its finding is"
 
 
 def test_a_job_started_nowhere_near_a_checkout_is_another_run(interrupted, qa_root, tmp_path, capsys):
@@ -125,7 +127,7 @@ def test_verdict_run_names_its_run_in_every_session_it_starts(tmp_path, monkeypa
     monkeypatch.setenv("VERDICT_HOME", str(tmp_path))
     (tmp_path / "r").mkdir()
     for _ in range(2):
-        runner.main(["r", "--repo", str(tmp_path / "r"), "--claude-cmd", "/bin/sh", "--no-provision",
+        runner.main(["r", "--repo", str(tmp_path / "r"), "--claude-cmd", sys.executable, "--no-provision",
                      "--no-premeasure"])
     assert len(seen) == 4 and seen[0] == seen[1] != seen[2] == seen[3], "two attempts each"
 

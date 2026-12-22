@@ -1798,5 +1798,11 @@
   "path": "src/verdict_mcp/replay.py",
   "old": "    loose = bool(last.get(\"uncommitted\")) and not args.at\n",
   "new": "    loose = False\n"
+ },
+ {
+  "label": "tree 22: work committed under Windows line ends is another version",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "\"cat-file\", \"--filters\", f\"HEAD:./{name}\")\n",
+  "new": "\"show\", f\"HEAD:./{name}\")\n"
  }
 ]
