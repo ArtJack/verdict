@@ -67,11 +67,11 @@ def _fingerprint(path: Path) -> str:
         return "unreadable"
 
 
-def read(repo, sha, qa_root=None) -> dict | None:
+def read(repo, sha, qa_root=None, most: int = MAX_FILES) -> dict | None:
     """The files of a checkout that are not as commit `sha` holds them, each with its fingerprint:
     `changed`, which the commit has, and `new`, which it has not. None when git cannot say. The QA
     root is the run's own to write, `.claude/` is where a paid run puts its agent, and installed or
-    built code is nobody's work."""
+    built code is nobody's work. At most `most` of each kind, and how many were `left_out`."""
     where = _git(repo, "rev-parse", "--git-path", "index") if sha else None
     if where is None:
         return None
@@ -89,11 +89,9 @@ def read(repo, sha, qa_root=None) -> dict | None:
         return None
     pairs = _names(against)
     status = dict(zip(pairs[1::2], pairs[0::2]))
-    own = [".qa/", ".claude/"]
-    try:
-        own.append(Path(qa_root).resolve().relative_to(Path(repo).resolve()).as_posix() + "/")
-    except (TypeError, ValueError):
-        pass                                # the solo root is nowhere near the checkout
+    own, here = [".qa/", ".claude/"], Path(repo).resolve()
+    if qa_root and here in (root := Path(qa_root).resolve()).parents:
+        own.append(root.relative_to(here).as_posix() + "/")
 
     def kept(names):
         return sorted(p for p in names if not p.startswith(tuple(own)))
@@ -103,9 +101,9 @@ def read(repo, sha, qa_root=None) -> dict | None:
     new = kept({p for p, how in status.items() if how == "A"}
                | {p for p in _names(others) if not p.endswith("/") and not is_generated(p)})
     new.sort(key=lambda p: (language_of(p) is None, p))
-    out = max(0, len(changed) - MAX_FILES) + max(0, len(new) - MAX_FILES)
-    return {"changed": {p: _fingerprint(Path(repo) / p) for p in changed[:MAX_FILES]},
-            "new": {p: _fingerprint(Path(repo) / p) for p in new[:MAX_FILES]},
+    out = max(0, len(changed) - most) + max(0, len(new) - most)
+    return {"changed": {p: _fingerprint(Path(repo) / p) for p in changed[:most]},
+            "new": {p: _fingerprint(Path(repo) / p) for p in new[:most]},
             **({"left_out": out} if out else {})}
 
 

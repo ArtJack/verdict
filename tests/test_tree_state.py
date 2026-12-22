@@ -119,13 +119,12 @@ def test_committing_the_work_is_no_change_and_editing_it_is(shop):
     assert edited(None, was) == edited(was, None) == []
 
 
-def test_a_checkout_full_of_copies_is_cut_and_the_cut_is_no_edit(shop, monkeypatch):
-    monkeypatch.setattr(tree_state, "MAX_FILES", 3)
+def test_a_checkout_full_of_copies_is_cut_and_the_cut_is_no_edit(shop):
     write(shop, {f"copy/{n}.py": f"n = {n}\n" for n in range(5)})
-    was = read(shop, sha(shop))
+    was = read(shop, sha(shop), most=3)
     assert len(was["new"]) == 3 and was["left_out"] == 2
     write(shop, {"0.py": "first = 1\n", "copy/1.py": "n = 9\n"})  # one more moves the cut along
-    assert edited(was, read(shop, sha(shop))) == ["copy/1.py"]
+    assert edited(was, read(shop, sha(shop), most=3)) == ["copy/1.py"]
 
 
 def test_where_a_cited_file_is_read(shop):
