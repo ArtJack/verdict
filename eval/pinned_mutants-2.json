@@ -1906,5 +1906,41 @@
   "path": "src/verdict_mcp/facts_suite.py",
   "old": "    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith(\"report/\")):\n",
   "new": "    if returncode != 0:\n"
+ },
+ {
+  "label": "money lines 1: the rule blames the line number a finding was filed with",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "            line = in_change.now(a) if hasattr(in_change, \"now\") else a[\"line\"]\n",
+  "new": "            line = a[\"line\"]\n"
+ },
+ {
+  "label": "money lines 2: a cited line that is gone is guessed",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=None)\n",
+  "new": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=n)\n"
+ },
+ {
+  "label": "money lines 3: a cited line that is gone is not said",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if not proven:\n        return unplaced\n",
+  "new": "    if not proven:\n        return []\n"
+ },
+ {
+  "label": "whole ids 1: a dispute over F-1 takes F-12 off the blockers",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "                if not any(names_finding(b, fid) for fid in ids)]\n",
+  "new": "                if not any(fid in str(b) for fid in ids)]\n"
+ },
+ {
+  "label": "whole ids 2: a blocker for F-12 hides that F-1 blocks",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        if not any(names_finding(b, fid) for b in blockers):\n",
+  "new": "        if not any(fid in str(b) for b in blockers):\n"
+ },
+ {
+  "label": "whole ids 3: a resolved F-1 takes F-12 off a local night's blockers",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "            if not any(names_finding(str(b).split(\" \", 1)[0], fid) for fid in resolved_ids)]\n",
+  "new": "            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
  }
 ]

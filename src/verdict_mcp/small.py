@@ -103,7 +103,7 @@ try:
                               failure_finding, failures_of, flaky_finding, focus_finding,
                               rerun_failures, unstable, deterministic_kind as deterministic_kind,
                               words_of as words_of)
-    from .local_carry import (carry_invariant, drift_note, partition_prior, refiled_finding,
+    from .local_carry import (blockers_left, carry_invariant, drift_note, partition_prior, refiled_finding,
                               measured_resolution as measured_resolution)
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                    merge_quarantine, released_ids, requarantine, resolved_by_test)
@@ -158,7 +158,7 @@ except ImportError:  # executed as a bare script
                              failure_finding, failures_of, flaky_finding, focus_finding,
                              rerun_failures, unstable, deterministic_kind as deterministic_kind,
                              words_of as words_of)
-    from local_carry import (carry_invariant, drift_note, partition_prior, refiled_finding,
+    from local_carry import (blockers_left, carry_invariant, drift_note, partition_prior, refiled_finding,
                              measured_resolution as measured_resolution)
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
@@ -586,8 +586,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     owed = needs_claude(facts, filed, refiled, touched, len(asked_questions),
                         over_limit and ranged, non_python)
 
-    blockers = _unique([b for b in (previous or {}).get("release_blockers") or []
-                        if not any(str(b).startswith(fid) for fid in resolved_ids)]
+    blockers = _unique(blockers_left(previous, resolved_ids)
                        + [f["id"] for f in filed if f.get("severity") == "Blocker"]
                        + list((lifted or {}).get("held") or []))
     # Deduplicated, and this run's lines first: a nightly that appends its own

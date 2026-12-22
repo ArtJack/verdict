@@ -15,8 +15,9 @@ try:
     from .finalize_unstarted import after, block_unstarted
     from .green_pass import cap_unjudged
     from .hygiene import is_hygiene
+    from .anchors import file_bytes, line_sha
     from .profile import RISK_CLASSES
-    from .state import is_open
+    from .state import is_open, names_finding
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -25,8 +26,9 @@ except ImportError:  # executed as a bare script
     from finalize_unstarted import after, block_unstarted
     from green_pass import cap_unjudged
     from hygiene import is_hygiene
+    from anchors import file_bytes, line_sha
     from profile import RISK_CLASSES
-    from state import is_open
+    from state import is_open, names_finding
     from harness_common import _git
 
 
@@ -44,23 +46,63 @@ def change_lines(repo, sha_range, at: str = "HEAD"):
     commits = set((listed or "").split())
     if not commits:
         return None
-    owners: dict = {}
+    return _ChangeLines(Path(repo), at, commits)
 
-    def in_change(path, line) -> bool:
+
+class _ChangeLines:
+    """Which lines of the measured commit the change under review wrote, and where a line a
+    finding cited earlier is there now."""
+
+    def __init__(self, repo: Path, at: str, commits: set):
+        self.repo, self.at, self.commits = repo, at, commits
+        self.owners: dict = {}
+        self.texts: dict = {}
+
+    def __call__(self, path, line) -> bool:
         key = str(path)
-        if key not in owners:
-            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", at, "--", key], repo)
+        if key not in self.owners:
+            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", self.at, "--", key], self.repo)
             lines = {}
             for row in (out or "").splitlines():
                 parts = row.split(" ")
                 if len(parts) >= 3 and len(parts[0]) == 40 and parts[2].isdigit():
                     lines[int(parts[2])] = parts[0]
-            owners[key] = lines
+            self.owners[key] = lines
         try:
-            return owners[key].get(int(line)) in commits
+            return self.owners[key].get(int(line)) in self.commits
         except (TypeError, ValueError):
             return False
-    return in_change
+
+    def now(self, anchor: dict):
+        """The line an anchor stands on in the measured commit: the number it was filed with
+        while the same text is still there, else the nearest line that has it, else None."""
+        path, want = str(anchor["path"]), anchor.get("line_sha")
+        if path not in self.texts:
+            data = file_bytes(self.repo, path, self.at)
+            self.texts[path] = [line_sha(t) for t in (data or b"").splitlines()]
+        try:
+            n = int(anchor["line"])
+        except (TypeError, ValueError):
+            return None
+        have = self.texts[path]
+        if not want or (1 <= n <= len(have) and have[n - 1] == want):
+            return n
+        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),
+                   default=None)
+
+
+def _cited_lines(finding: dict, in_change) -> list[tuple]:
+    """`(path, line)` for every line a finding cites that is still there, as it is numbered
+    now. The rules below asked blame about the number the finding was *filed* with: a helper
+    added at the top of a file made a year-old defect "proven in the change" (2026-12-22; on one
+    real record 47 of 71 cited lines had moved)."""
+    out = []
+    for a in finding.get("anchors") or []:
+        if isinstance(a, dict) and a.get("path") and a.get("line"):
+            line = in_change.now(a) if hasattr(in_change, "now") else a["line"]
+            if line is not None:
+                out.append((a["path"], line))
+    return out
 
 
 def _overruled(state: dict, judgment: dict | None) -> dict:
@@ -147,25 +189,29 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
     if in_change is None:
         return [f"risk_class {risk_class}: no gate range, so a defect the change made "
                 "cannot be told from one it found — the judgment's verdict stands"]
-    proven = []
+    proven, gone = [], []
     for f in state.get("findings") or []:
         if not (is_open(f) and not is_hygiene(f)
                 and str(f.get("confidence") or "") == "proven"
                 and str(f.get("failure_classification") or "") == "REAL_DEFECT"
                 and str(f.get("severity") or "") in _MINOR_OR_WORSE):
             continue
-        if any(isinstance(a, dict) and a.get("path") and a.get("line")
-               and in_change(a["path"], a["line"]) for a in f.get("anchors") or []):
+        cited = _cited_lines(f, in_change)
+        if any(in_change(path, line) for path, line in cited):
             proven.append(f)
+        elif not cited and any(isinstance(a, dict) and a.get("line") for a in f.get("anchors") or []):
+            gone.append(str(f.get("id")))
+    unplaced = [f"risk_class {risk_class}: the code {', '.join(gone)} cite{'s' if len(gone) == 1 else ''} "
+                "is not in this commit any more, so the rule cannot say whether the change made "
+                "it"] if gone else []
     if not proven:
-        return []
+        return unplaced
     overruled = _overruled(state, judgment)
     was = overruled["was"]
     blockers = list(state.get("release_blockers") or [])
-    named = " ".join(str(b) for b in blockers)
     for f in proven:
         fid = str(f.get("id"))
-        if fid not in named:
+        if not any(names_finding(b, fid) for b in blockers):
             blockers.append(f"{fid}: {f.get('title') or ''} ({f.get('severity')}, proven, in "
                             f"the change; risk_class {risk_class}: a proven defect blocks)")
     state["release_blockers"] = blockers
@@ -175,7 +221,7 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
                              **overruled, "raised_by": [str(f.get("id")) for f in proven],
                              **after(state)}
     return [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
-            f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
+            f"{', '.join(str(f.get('id')) for f in proven)} proven in the change", *unplaced]
 
 
 _SEVERITY_CAP = "Major"
@@ -189,9 +235,8 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
         if not (is_open(f) and not is_hygiene(f) and isinstance(n, int)
                 and not isinstance(n, bool) and n > 0):
             continue
-        if in_change is not None and any(
-                isinstance(a, dict) and a.get("path") and a.get("line")
-                and in_change(a["path"], a["line"]) for a in f.get("anchors") or []):
+        if in_change is not None and any(in_change(path, line)
+                                         for path, line in _cited_lines(f, in_change)):
             continue            # the change's own defect: the money rule judges it
         f["contract_dispute"] = True
         if str(f.get("severity") or "") in ("Blocker", "Critical"):
@@ -202,7 +247,7 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
         return []
     ids = [str(f.get("id")) for f in capped]
     blockers = [b for b in (state.get("release_blockers") or [])
-                if not any(fid in str(b) for fid in ids)]
+                if not any(names_finding(b, fid) for fid in ids)]
     state["release_blockers"] = blockers
     if judgment is not None:
         for f in capped:

@@ -11,10 +11,10 @@ import sys
 from pathlib import Path
 
 try:
-    from .state import norm_status
+    from .state import names_finding, norm_status
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from state import norm_status
+    from state import names_finding, norm_status
 
 
 # ── every prior finding is mentioned ──────────────────────────────────────────
@@ -95,6 +95,13 @@ def partition_prior(previous: dict | None, facts: dict) -> tuple:
         else:
             still_open.append(fid)
     return resolved, still_open, refile
+
+
+def blockers_left(previous: dict | None, resolved_ids) -> list:
+    """The previous run's release blockers, without the ones that open with a finding this run
+    resolved. Whole ids: resolving F-1 took F-12 off the list too."""
+    return [b for b in (previous or {}).get("release_blockers") or []
+            if not any(names_finding(str(b).split(" ", 1)[0], fid) for fid in resolved_ids)]
 
 
 _REFILE_NARRATIVE = (

@@ -194,7 +194,10 @@ cap had already made a judged `pass` into `pass with risks`, `judgment_said` kee
 judgment's own word, which the report quotes (0.96.3). When the contract dispute rule had
 lowered a judged `fail` first, the money rule keeps that rule's record under `after`, and the
 report names both: until 2026-12-12 it said the hygiene scan had capped the verdict, which it
-had not (VERDICT-F-91). Without a range there is no
+had not (VERDICT-F-91). A cited line is looked up where it is now: by the number it was filed
+with while the same text stands there, else at the nearest line that has it, and a line that is
+gone is said to be, not guessed (2026-12-22; on one real record 47 of 71 cited lines had moved, so
+the rule could blame a change for a defect a year older than it). Without a range there is no
 rule, because a defect the change made cannot be told from one the tester found. Any other
 value is reported in the profile notes and applies nothing.
 
