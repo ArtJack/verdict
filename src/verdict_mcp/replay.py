@@ -195,6 +195,17 @@ def repro_of(finding: dict) -> dict | None:
     return None
 
 
+def same_repro(repro, other) -> bool:
+    """Whether two repro blocks, or a block and the reading of one, ask the same thing: the
+    command, where it runs, and what it has to show. Compared by the command alone, a Critical
+    filed again with a new `expect` was closed as a verified fix by the reading of the old one
+    (2026-12-22)."""
+    if not (isinstance(repro, dict) and isinstance(other, dict)):
+        return False
+    return all((repro.get(key) or usual) == (other.get(key) or usual)
+               for key, usual in (("command", ""), ("cwd", "repo"), ("expect", {"exit": 0})))
+
+
 def wants_replay(finding: dict) -> bool:
     """An open Major-or-worse finding: the ones a repro is asked of (`repro_rule`), and named
     when they carry none."""

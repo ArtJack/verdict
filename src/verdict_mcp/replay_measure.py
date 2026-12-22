@@ -11,22 +11,25 @@ said (`unsettled`) and left for a run with judgment.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 try:
+    from .facts_reading import is_test_file
     from .gitenv import git_env
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
-                         replay_rows, replayable, repro_of)
+                         replay_rows, replayable, repro_of, same_repro)
     from .replay_reading import fewer_tests, test_runner
     from .repro_shape import _split
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from facts_reading import is_test_file
     from gitenv import git_env
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
-                        replay_rows, replayable, repro_of)
+                        replay_rows, replayable, repro_of, same_repro)
     from replay_reading import fewer_tests, test_runner
     from repro_shape import _split
 
@@ -36,6 +39,7 @@ MEASURE_BUDGET_S = 600
 #: How often each side is asked before a change between them may close a finding.
 SAMPLES = 3
 SHOWN, GONE = "reproduced", "not reproduced"
+_TEST_MODULE = re.compile(r"test_.*\.py$|.*_test\.py$")
 
 
 def _git_lines(repo: Path, *args) -> list | None:
@@ -99,10 +103,11 @@ def _reading(rows: list) -> dict | None:
 def _answered_both_ways(finding: dict, ledger: list, now: list) -> bool:
     """Whether this repro has shown the defect and not shown it on one and the same commit, in
     this measurement or an earlier one. Such a repro can be quiet by chance."""
-    asked = repro_of(finding)["command"]
+    asked = repro_of(finding)
     seen: dict = {}
     for row in [r for r in ledger if str(r.get("id")) == str(finding.get("id"))] + now:
-        if row.get("repro") != asked:
+        if not same_repro({"command": asked["command"], "expect": asked.get("expect")},
+                          {"command": row.get("repro"), "expect": row.get("expect")}):
             continue
         if row.get("both_ways"):
             return True
@@ -110,13 +115,26 @@ def _answered_both_ways(finding: dict, ledger: list, now: list) -> bool:
     return any({SHOWN, GONE} <= results for results in seen.values())
 
 
+def _beside(repo: Path, tests: list, before: str, after: str) -> list | None:
+    """What stands beside the tests a repro names and changed between the two commits: every
+    conftest.py above them, and the helpers and data of a folder of tests (another test module
+    there is not theirs to read). None when git could not say."""
+    chain = sorted({(folder / "conftest.py").as_posix() for t in tests for folder in Path(t).parents})
+    folders = sorted({Path(t).parent.as_posix() for t in tests if is_test_file(f"{Path(t).parent.as_posix()}/x")})
+    found = _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", before, after, "--", *chain)
+    held = [] if not folders else _git_lines(repo, "--literal-pathspecs", "diff", "--name-only",
+                                             "--diff-filter=a", before, after, "--", *folders)
+    if found is None or held is None:
+        return None
+    return found + [p for p in held if p not in found and not _TEST_MODULE.match(Path(p).name)]
+
+
 def _changed_tests(finding: dict, repo: Path, before: str, after: str) -> str:
     """Why the test a repro runs is not the same test at both commits, or "". A test that was
-    skipped, or made to expect the wrong value, goes quiet with the defect still there."""
+    skipped, or made to expect the wrong value, goes quiet with the defect still there; so does
+    one whose fixture was."""
     repro = repro_of(finding)
     words = _split(repro["command"].replace("{repo}", str(repo)))
-    if not test_runner(words):
-        return ""
     where = str(repro.get("cwd") or "repo")
     named, own = [], False
     for word in words:
@@ -129,14 +147,21 @@ def _changed_tests(finding: dict, repo: Path, before: str, after: str) -> str:
             named.append(path.relative_to(repo).as_posix())
         else:
             own = True            # a probe of the tester's own: both commits ran the same file
+    if not test_runner(words):
+        named = [n for n in named if is_test_file(n)]    # `python tests/test_a.py` runs tests too
+        if not named:
+            return ""
     if not named:
         return "" if own else ("its command names no test file, so nothing says the same tests "
                                "ran at both commits")
     changed = _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", before, after, "--",
                          *named)
-    if changed is None:
+    beside = _beside(repo, named, before, after)
+    if changed is None or beside is None:
         return f"git could not compare {', '.join(named[:3])} between the two commits"
-    return f"the test it runs changed too ({', '.join(changed[:3])})" if changed else ""
+    if changed:
+        return f"the test it runs changed too ({', '.join(changed[:3])})"
+    return f"what the test it runs stands on changed too ({', '.join(beside[:3])})" if beside else ""
 
 
 def _unsettled(finding: dict, repo: Path, before: list, after: list, ledger: list) -> str:
@@ -192,7 +217,10 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
     for f in todo:
         fid = str(f.get("id"))
         was, now = _reading(before.get(fid) or []), _reading(after.get(fid) or [])
-        rec = {"command": repro_of(f)["command"], "previous_sha": previous_sha if two else None,
+        asked = repro_of(f)
+        rec = {"command": asked["command"],
+               **{key: asked[key] for key in ("cwd", "expect") if asked.get(key)},
+               "previous_sha": previous_sha if two else None,
                "head_sha": head_sha or None, "at_head": now["result"] if now else "unavailable",
                "at_previous": (was["result"] if was else "unavailable") if two else None}
         for key, row in (("previous", was), ("head", now)):

@@ -47,7 +47,7 @@ RUN_SCOPED_KEYS = ("run_label", "basis", "attacks")
 
 # What finalize itself writes on a finding. A judgment's copy of one is dropped, never read.
 MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_by", "earlier_id",
-                         "accepted_outgrown")
+                         "accepted_outgrown", "resolution_refused")
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,

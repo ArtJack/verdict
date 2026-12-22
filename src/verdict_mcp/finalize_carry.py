@@ -12,7 +12,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:
-    from .replay import major_first, model_written
+    from .replay import major_first, model_written, same_repro
     from .replay_measure import measure_findings
     from .state import accepted_block, covers, is_open, norm_status, outgrown
     from . import clock
@@ -20,7 +20,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
-    from replay import major_first, model_written
+    from replay import major_first, model_written, same_repro
     from replay_measure import measure_findings
     from state import accepted_block, covers, is_open, norm_status, outgrown
     from harness_common import _chosen
@@ -48,7 +48,7 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
     measured = facts.get("replay") if isinstance(facts.get("replay"), dict) else {}
     def unmeasured(f):
         rec = measured.get(str(f.get("id")))
-        return not rec or rec.get("command") != f["repro"].get("command")   # re-filed with a new repro
+        return not rec or not same_repro(f["repro"], rec)       # re-filed with a new repro
     fresh = major_first(f for f in state.get("findings") or []
                         if isinstance(f.get("repro"), dict) and unmeasured(f) and is_open(f)
                         and str(f["repro"].get("command") or "").strip())
@@ -59,7 +59,7 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
                                       source="finalize", head=measured_commit(facts))
     for note in notes:
         print(f"verdict-finalize: {note}", file=sys.stderr)
-    held = {str(f.get("id")): (f.get("repro") or {}).get("command")
+    held = {str(f.get("id")): f.get("repro")
             for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
     problems, minor = [], []
     for f in fresh:
@@ -71,7 +71,7 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
         # does not prove the finding, and its author is still here to mend it.
         missed = rec.get("at_head") == "not reproduced" or rec.get("stopped_early")
         if missed and f.get("confidence") == "proven" and rec.get("isolated") is not False \
-                and held.get(str(f.get("id"))) != f["repro"].get("command"):
+                and not same_repro(f["repro"], held.get(str(f.get("id")))):
             (problems if f.get("severity") in SEVERITIES_ASKED else minor).append(
                 f"{f.get('id')}: {'; '.join(rec.get('checks_head') or [])}")
     if minor:
@@ -95,8 +95,7 @@ def replay_shows_fix(finding: dict) -> bool:
     rec = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
     repro = finding.get("repro")
     return (rec.get("shows_fix") is True and rec.get("isolated") is not False
-            and isinstance(repro, dict) and repro.get("command") == rec.get("command")
-            and not model_written(repro))
+            and same_repro(repro, rec) and not model_written(repro))
 
 
 def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
@@ -105,12 +104,26 @@ def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
         return "a model wrote it, and it may test something near the finding"
     if rec.get("unsettled"):
         return str(rec["unsettled"])
-    if (entry.get("repro") or {}).get("command") != rec.get("command"):
+    if not same_repro(entry.get("repro"), rec):
         return "the finding was filed again with another repro, or with none"
     v = entry.get("verification")
     if isinstance(v, dict) and v.get("at_head") == "fail" and not v.get("not_weighed"):
         return f"its cited test still fails at HEAD ({v.get('test')})"
     return "" if rec.get("shows_fix") else "the two readings do not show a fix"
+
+
+def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
+    """Carry what an earlier night saw and could not settle, until a reading says otherwise. A fix
+    nobody confirmed was a hint for one night: the next one compared two commits that both hold
+    the fix, saw no change, and said nothing more (2026-12-22)."""
+    at_head = (rec or {}).get("at_head")
+    for hint, over in (("fix_suspected", ("reproduced",)),
+                       ("repro_stopped", ("reproduced", "not reproduced"))):
+        entry.pop(hint, None)
+        said = (prior or {}).get(hint)
+        if said and at_head not in over and is_open(entry) \
+                and same_repro(entry.get("repro"), prior.get("repro")):
+            entry[hint] = said
 
 
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,
@@ -127,11 +140,10 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
     """
     key = str(entry.get("id") or (prior or {}).get("id") or "")
     rec = replays.get(key) if replays else None
+    _keep_hints(entry, prior, rec)
     if not rec:
         return
     entry["replay"] = rec
-    for stale in ("fix_suspected", "repro_stopped"):
-        entry.pop(stale, None)
     if rec.get("at_head") in ("reproduced", "not reproduced") and measured_at:
         entry["last_verified_at"] = measured_at
     if entry.get("delta") == "WITHDRAWN" or norm_status(entry.get("status")) == "withdrawn":
@@ -143,11 +155,13 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
         if resolving:
             entry["status"] = "open"
             entry["delta"] = "STILL_OPEN"
-            entry.pop("fix_verified", None)
+            # Its cited test may have turned green and closed it a moment ago: that word goes too.
+            for settled in ("fix_verified", "fixed_at", "resolved_by"):
+                entry.pop(settled, None)
             entry["resolution_refused"] = ("its repro still reproduces on a fresh worktree at "
                                            "HEAD — measured by verdict-facts, so the resolution "
                                            "is not accepted")
-        elif "carried_forward" in entry:
+        if "carried_forward" in entry:
             entry["carried_forward"] = ("not named in this run's judgment, and its repro still "
                                         "reproduces at HEAD — held open by measurement")
         return
@@ -167,6 +181,7 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
         return
     line = (f"replay (measured): the repro reproduces at {sha7} and not at HEAD, on fresh "
             "worktrees of each")
+    entry.pop("fix_suspected", None)
     if not resolving:
         # The harness settled it: a finding held open, or one nobody named.
         entry.update(status="resolved", delta="RESOLVED", resolved_by="measurement (repro)")
@@ -290,7 +305,7 @@ NOT_REREAD = ("not named in this run's judgment, so not re-read: still open. A r
 
 def hold_unmentioned(prior: dict) -> dict:
     """An open finding this run's judgment never named, carried open and marked as not re-read."""
-    return {**{k: v for k, v in prior.items() if k != "re_reported"},
+    return {**{k: v for k, v in prior.items() if k not in ("re_reported", "resolution_refused")},
             "status": "open", "delta": "STILL_OPEN", "carried_forward": NOT_REREAD}
 
 

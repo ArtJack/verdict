@@ -10,7 +10,9 @@ was not there. Anything else is `could not run`, which closes nothing and verifi
 """
 from __future__ import annotations
 
+import ast
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -25,6 +27,7 @@ except ImportError:  # executed as a bare script
 TRACEBACK = "Traceback (most recent call last)"
 TEST_RUNNERS = ("pytest", "unittest")
 _ASSIGNS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
+_FRAME = re.compile(r'^  File "([^"]+)", line \d+', re.M)
 _IN_A_SHELL = re.compile(r"(?:^|[\s;&|/])(pytest)(?=\s|$)|-m\s*(pytest|unittest)\b")
 
 
@@ -64,7 +67,7 @@ def unfinished(argv, expect: dict, returncode: int, out: str, err: str) -> str:
                 f"{_summary_line(out + chr(10) + err)[:100] or 'it printed nothing'})")
     said = next((line.strip() for line in reversed(err.splitlines()) if line.strip()), "")
     if TRACEBACK in err:
-        return f"it stopped on another error ({said[:140]})"
+        return "" if _own_check_failed(argv, expect, said, err) else f"it stopped on another error ({said[:140]})"
     if returncode == 0:
         return ""
     # A probe may say "not shown" with an exit code of its own, 3 where 0 shows the defect. 1 and
@@ -74,6 +77,24 @@ def unfinished(argv, expect: dict, returncode: int, out: str, err: str) -> str:
         return ""
     return (f"it ended with exit {returncode}{f' ({said[:140]})' if said else ''}, which does not "
             "say that the defect is gone")
+
+
+def _own_check_failed(argv, expect: dict, said: str, err: str) -> bool:
+    """Whether a probe that asserts the defect and expects exit 0, the first shape a tester is
+    taught (`python -c "…; assert …"`), got to that assertion and it did not hold. Only when it is
+    the probe's one `assert`: of two, the first may be what the probe needs, not what it checks."""
+    if not said.startswith("AssertionError") or set(expect or {}) - {"exit"} \
+            or (expect or {}).get("exit") not in (0, None):
+        return False
+    frames = _FRAME.findall(err[err.rindex(TRACEBACK):])
+    if not frames or frames[-1] != frames[0]:          # raised in the code the probe called
+        return False
+    try:
+        kind, code = _program(shlex.split(argv) if isinstance(argv, str) else [str(w) for w in argv])
+        source = code if kind == "-c" else Path(frames[0]).read_text(encoding="utf-8")
+        return sum(isinstance(node, ast.Assert) for node in ast.walk(ast.parse(source))) == 1
+    except (OSError, ValueError, SyntaxError):         # no shape this can read: nothing is said
+        return False
 
 
 def errors_alone(expect: dict, counts: dict) -> bool:
