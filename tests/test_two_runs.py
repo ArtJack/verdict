@@ -81,7 +81,8 @@ def test_the_first_run_is_told_and_its_finding_is_kept(pair, qa_root, monkeypatc
     capsys.readouterr()
     assert finalize(qa_root) == 1
     err = capsys.readouterr().err
-    assert "refusing to write" in err and f"last measured from {b}" in err and sha(b)[:7] in err
+    assert "refusing to write" in err and "this QA root was last measured from" in err
+    assert b.name in err and sha(b)[:7] in err
     assert str(qa_root / kept) in err, "and where its finding files are"
     assert not (qa_root / "state.json").exists()
 
