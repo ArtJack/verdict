@@ -1288,9 +1288,9 @@
  },
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",
-  "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "    for prior in unmentioned:\n        carried = {k: v for k, v in prior.items() if k != \"re_reported\"}\n",
-  "new": "    for prior in unmentioned:\n        carried = dict(prior)\n"
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return {**{k: v for k, v in prior.items() if k != \"re_reported\"},\n            \"status\": \"open\"",
+  "new": "    return {**prior,\n            \"status\": \"open\""
  },
  {
   "label": "0.86.0 N1 facts: the reading map is never measured",
@@ -1853,8 +1853,8 @@
  {
   "label": "0.91.0 H5 merge: hygiene findings are resolved by the tester's silence",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "        if is_hygiene(prior):\n            continue  # owned by the harness: re-measured below, never resolved by silence\n",
-  "new": ""
+  "old": "        if h in seen or str(prior.get(\"id\")) in seen_ids or is_hygiene(prior):\n",
+  "new": "        if h in seen or str(prior.get(\"id\")) in seen_ids:\n"
  },
  {
   "label": "0.91.0 H6 merge: a still_open copy of a hygiene finding is filed twice",

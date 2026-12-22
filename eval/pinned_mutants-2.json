@@ -1156,5 +1156,53 @@
   "path": "src/verdict_mcp/gates_run.py",
   "old": "                                   if unparsed else\n",
   "new": "                                   if False else\n"
+ },
+ {
+  "label": "record 1: a damaged state.json reads as no previous state",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    damaged = damaged_record(qa_root)\n",
+  "new": "    damaged = None\n"
+ },
+ {
+  "label": "record 2: a damaged ledger or question list is replaced without a word",
+  "path": "src/verdict_mcp/state.py",
+  "old": "REWRITTEN_WHOLE = ((\"state.json\", \"every open finding\"), (\"outcomes.json\", \"the track record\"),\n                   (\"questions.json\", \"every question waiting for a person\"))\n",
+  "new": "REWRITTEN_WHOLE = ((\"state.json\", \"every open finding\"),)\n"
+ },
+ {
+  "label": "record 3: a record file that holds no JSON object is taken for a missing one",
+  "path": "src/verdict_mcp/state.py",
+  "old": "                else \"it is not a JSON object\"\n",
+  "new": "                else None\n"
+ },
+ {
+  "label": "silence 1: a finding nobody names is resolved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            \"status\": \"open\", \"delta\": \"STILL_OPEN\", \"carried_forward\": NOT_REREAD}\n",
+  "new": "            \"status\": \"resolved\", \"delta\": \"RESOLVED\", \"carried_forward\": NOT_REREAD}\n"
+ },
+ {
+  "label": "silence 2: a hand-written finding with no hash leaves the record",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        if f.get(\"hash\") or f.get(\"id\"):\n",
+  "new": "        if f.get(\"hash\"):\n"
+ },
+ {
+  "label": "silence 3: finalize says nothing of the findings a judgment left out",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if unnamed := unmentioned_line(state, judgment):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "silence 4: a chosen test that turned no longer settles a finding nobody named",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if (resolving or unnamed) and rec.get(\"at_previous\") == \"fail\" and rec.get(\"at_head\") == \"pass\":\n",
+  "new": "    if resolving and rec.get(\"at_previous\") == \"fail\" and rec.get(\"at_head\") == \"pass\":\n"
+ },
+ {
+  "label": "silence 5: the report does not count what nobody re-read",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "            + (f\" · {unread} not re-read this run\" if unread else \"\")\n",
+  "new": ""
  }
 ]
