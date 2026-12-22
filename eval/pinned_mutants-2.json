@@ -2056,5 +2056,23 @@
   "path": "src/verdict_mcp/small.py",
   "old": "            if known and known[0] == known_failures.ALREADY:\n",
   "new": "            if False:\n"
+ },
+ {
+  "label": "protection 1: the tester can edit the code it judges",
+  "path": "agents/verdict.md",
+  "old": "  - Bash\n  - Write\n---\n",
+  "new": "  - Bash\n  - Write\n  - Edit\n---\n"
+ },
+ {
+  "label": "protection 2: an edit goes past the write guard",
+  "path": "hooks/hooks.json",
+  "old": "        \"matcher\": \"Write|Edit|MultiEdit|NotebookEdit\",\n",
+  "new": "        \"matcher\": \"Write|MultiEdit|NotebookEdit\",\n"
+ },
+ {
+  "label": "protection 3: the MCP tools do not say they only read",
+  "path": "src/verdict_mcp/server.py",
+  "old": "_RO = ToolAnnotations(readOnlyHint=True)\n",
+  "new": "_RO = ToolAnnotations()\n"
  }
 ]
