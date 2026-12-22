@@ -1019,6 +1019,23 @@ _OWN_ID = re.compile(r"(?:([A-Z][A-Z0-9]*)-)?F-(\d+)$")
 _SEVERITY_ORDER = {"Blocker": 0, "Critical": 1, "Major": 2, "Minor": 3, "Trivial": 4}
 
 
+def names_finding(text, fid) -> bool:
+    """Whether a line somebody wrote names this finding: its whole id, or its number with no
+    prefix (`F-096 (Critical/P1) — …`), never a part of another's. `R-F-1` is inside `R-F-12`,
+    and read that way a contract dispute over the first took the second, a proven Major, off the
+    release blockers and turned the `fail` into `pass with risks` (2026-12-22)."""
+    own = _OWN_NO.search(str(fid or ""))
+    if own is None:
+        return bool(fid) and str(fid) in str(text)
+    prefix, number = str(fid)[:own.start()].rstrip("-"), int(own.group(1))
+    return any(int(n) == number and (not p or p.rstrip("-") == prefix)
+               for p, n in _ANY_ID.findall(str(text)))
+
+
+_OWN_NO = re.compile(r"F-(\d+)$")
+_ANY_ID = re.compile(r"(?<![A-Za-z0-9_.-])((?:[A-Za-z0-9_.]+-)*?)F-(\d+)(?!\d)")
+
+
 def fix_claims(repo, sha, findings, qa_dir: str = ".qa", timeout: float = 10.0) -> list:
     """Open findings that a commit in the measured code names in its subject, on or after the
     day the finding was first seen: a fix somebody claimed, and no run has verified.

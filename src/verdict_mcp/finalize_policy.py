@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_blockers import hold_blockers
     from .finalize_if_green import hold_if_green
     from .finalize_unstarted import after, block_unstarted
     from .hygiene import is_hygiene
@@ -18,6 +19,7 @@ try:
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_blockers import hold_blockers
     from finalize_if_green import hold_if_green
     from finalize_unstarted import after, block_unstarted
     from hygiene import is_hygiene
@@ -71,7 +73,7 @@ def _overruled(state: dict, judgment: dict | None) -> dict:
 
 def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                 in_change=None, judgment: dict | None = None,
-                contract_rule: bool = True) -> list[str]:
+                contract_rule: bool = True, previous: dict | None = None) -> list[str]:
     """The verdict rules a judgment cannot talk its way past → what each did, for the run.
 
     1. **One model.** A tester whose own transcript answers on more than one model did not
@@ -104,6 +106,10 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        `pass` or `pass with risks` over a gate the environment kept from running is
        `blocked`. Last, so a `fail` the money rule raised stands.
 
+    5. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
+       blocker, when its finding is open and this run never named it, is carried with the
+       `fail` it stood behind. Read before the others, so they see it.
+
     Between rules 2 and 4 the money rule also reads the verdict a red-gates `fail` recorded for
     green gates (`finalize_if_green.py`, VERDICT-F-94). A rule that sets the verdict over one
     that set it first keeps that one's record under `after` (VERDICT-F-91).
@@ -116,7 +122,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                                  "reason": reason}
         state["verdict"] = "blocked"
         return [f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
-    notes: list[str] = []
+    notes = hold_blockers(state, previous, _overruled(state, judgment))
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
     notes.extend(_money_rule(state, risk_class, in_change, judgment))

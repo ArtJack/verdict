@@ -970,8 +970,10 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
                                  at=measured_commit(facts))
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
-                                                                             profile_notes)):
-        if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute")):
+                                                                             profile_notes),
+                                            previous=previous):
+        if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute",
+                            "release blocker")):
             print(f"verdict-finalize: {note}", file=sys.stderr)
     # A finding filed this run with a `repro` is run on a fresh worktree at HEAD before
     # anything is written (0.91.0): `proven` with a reproduction that fails on a tree the
