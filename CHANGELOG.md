@@ -9,16 +9,95 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
-### Unreleased
+## 0.97.0 — 2026-12-23 · "silence closes nothing, and a pass has nothing against it"
 
-Merged after 0.96.5. Each line is written by the change it describes; the release that
-ships them moves them under its own heading.
+An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding, and for ways a
+run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
+put first. Each was shown by a script on 0.96.5 before it was fixed, three rounds of independent
+review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
 
-- **A capped run on Opus 5.6 closes with its price.** The bill line was priced for Opus 5.5
+**The record keeps its findings (#242)**
+
+- **Silence closes nothing.** A finding the judgment did not name was resolved, unless five or
+  more went unnamed and they were more than half of the backlog. A charter about typing closed 20
+  open findings of one project that way on 2026-10-29, four of them Critical.
+  - A finding nobody names stays open, marked not re-read, and `verdict-finalize` lists the ids. A
+    measurement closes it, or a run that names it in `resolved`.
+  - Its release blocker is held with it, and so is the `fail` it stood behind, also across a
+    `blocked` run. A gate over a README change used to turn exit 1 into exit 0.
+  - `full_sweep` has left the template and is read as nothing. One paragraph of the tester's
+    contract says the new rule.
+- **A repro or a test that stops for another reason closes nothing.** "Not reproduced" meant that
+  the exit code or the text did not match, whatever the reason: a skipped test, a renamed file or
+  function closed a live Critical as a verified fix.
+  - The command has to end on its own, with a test passed when it runs tests. A change is asked
+    three times on each side of two commits. A proof that ever answered both ways at one commit is
+    never proof again. The test, and what stands beside it, must not have changed with the code.
+  - A fix nobody has committed closes nothing by itself.
+  - What falls short stays open and says why, in `fix_suspected` or `repro_stopped`.
+- **An earlier commit's run imports that commit's code.** A package installed editable (a folder
+  on the path, or the finder that setuptools and editables leave), a project that is a folder of a
+  bigger repository, and a command that names the checkout by its full path ran today's code, so a
+  test that had been red read as green before the fix.
+- **The code behind a verdict is the checkout, not only its commit.** `verdict-facts` keeps a
+  fingerprint of every file that is not as the commit holds it.
+  - A true proof about work nobody has committed was refused, since 0.91.0. It now runs on a fresh
+    checkout with that work laid over it.
+  - The report, the gate and its comment say what was not committed (`last_run.uncommitted`) and
+    what changed during the run (`changed_during_run`). `--reuse-if-fresh` measures again after an
+    uncommitted edit.
+- **A damaged record stops the run.** A merge conflict in `state.json` read as "no previous state":
+  run 1, no findings, exit 0.
+- **Two runs in one QA root are told apart.** The second `verdict-facts` took the first one's finding
+  files away, and the first `verdict-finalize` signed its verdict on the second one's commit. The
+  first is now refused and told where its files are.
+- **A defect that comes back is `REGRESSED` for as long as the ledger remembers it.** It was `NEW`
+  after one quiet run.
+- **An acceptance covers the severity it was given for,** and an id the record holds is that finding,
+  whatever words it carries now.
+
+**No false OK, and no quiet night (#243)**
+
+- **A suite that turns red is news, whatever the verdict.** Under a standing `fail` it was "no news",
+  so nobody was told. A gate that ends another way than in the run before, or with another number of
+  failing tests, is said with the names of the tests.
+- **A `pass` has nothing against it.** It is refused over a red gate, over a suite that ran no test
+  and beside a release blocker. A command that ends 0 while its own runner counted failures
+  (`pytest | tee log`) is a red gate. A sweep or a local night, which nobody can send back, is
+  lowered to `pass with risks`.
+  - A local night whose suite ran no test is `blocked`, and the night after it starts from what the
+    run would have said (`last_run.local.verdict_if_measured`).
+- **The money rule reads a cited line where it is now,** and whole ids. It asked blame about the line
+  number a finding was filed with, so a helper added at the top of a file made a year-old defect "in
+  the change". Uncommitted work counts as the change's, with or without a range.
+- **A range nobody can read stops the run:** a commit that does not exist, a base missing from a
+  shallow clone, a range that ends outside the checkout, one typed the wrong way round. `verdict-facts`,
+  `verdict-local` and `verdict-run` exit 2 before anything is measured or paid for.
+- **Proofs are replayed inside a paid run's sandbox.** `git worktree add` writes into the repository,
+  which that sandbox forbids, so no proof was replayed there. The tree is a clone that borrows the
+  repository's objects when git may not add a worktree.
+- **A test that was red before the change is said to be.** Each failing test runs alone on this
+  checkout and on the commit the change started from (`gates.<name>.failures.before`). It needs
+  `test_one_cmd` in the profile, takes two minutes at most, and changes no verdict.
+- **Three protections are held by a test:** the tester has no `Edit` tool, the write guard covers
+  edits, the MCP tools say they only read.
+
+**Before you upgrade**
+
+- More findings stay open than before. A record that relied on silence to close them will grow until
+  a run names them.
+- A script that passed a range git cannot read used to go on; it now exits 2.
+- 0.96.5's `verdict-gate --require-harness` still accepts a record this version writes, and records of
+  six older versions (0.46.0 to 0.93.1) were read without losing a finding.
+- Not solved: two testers at work at the same moment in one QA root still share its `findings/` folder
+  and its `judgment.json`.
+
+**Also**
+
+- **A capped run on Opus 5.6 closes with its price (#240).** The bill line was priced for Opus 5.5
   alone, so a run on 5.6 named its tokens and no dollars. The two share one price list.
-- **The docs say which Opus `opus` is.** It is an alias: Opus 5.6 from Claude Code 2.1.354 on,
-  an older Opus before that. `docs/nightly.md` shows how to name the model by its id, and
-  `eval/README.md` says that no published row was measured on 5.6 yet.
+- **The docs say which Opus `opus` is (#241).** It is an alias: Opus 5.6 from Claude Code 2.1.354 on,
+  an older Opus before that. `docs/nightly.md` shows how to name the model by its id.
 
 ## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
 
