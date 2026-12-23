@@ -11,10 +11,11 @@ import sys
 import pytest
 
 from conftest import git
-from test_replay_earned import commit, sha
-from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, verify_findings
+from test_replay_earned import BUG, BY_CODE, FIX, commit, sha
+from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, _run_test, verify_findings
 from verdict_mcp.finalize_carry import _stamp_outcome, hold_unmentioned
 from verdict_mcp.local_carry import measured_resolution
+from verdict_mcp.replay_measure import measure_findings
 
 ANSWER = {"F": "fail", "P": "pass", "E": "error"}
 
@@ -114,6 +115,47 @@ def test_the_free_checker_closes_nothing_its_own_record_calls_open(word):
     rec = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit"}
     assert measured_resolution({"verification": {"W-F-1": rec}}, "W-F-1") is rec
     assert measured_resolution({"verification": {"W-F-1": {**rec, word: True}}}, "W-F-1") is None
+
+
+@pytest.fixture()
+def monorepo(repo, monkeypatch):
+    """The package sits in backend/ and is installed editable from there: a path into the checkout,
+    whichever commit's tests run."""
+    test = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) == 5\n"
+    commit(repo, {"backend/shop.py": BUG, "backend/tests/test_total.py": test})
+    monkeypatch.setenv("PYTHONPATH", str(repo / "backend"))
+    return repo
+
+
+def test_a_command_that_names_the_checkout_runs_in_the_one_it_was_given(repo, tmp_path):
+    """`cd /full/path && pytest {id}` ran today's tests, whichever commit was asked about."""
+    earlier = tmp_path / "earlier"
+    earlier.mkdir()
+    for tree, said in ((repo, "1 passed in 0.1s"), (earlier, "1 failed in 0.1s")):
+        (tree / "suite.py").write_text(f"print('{said}')\n", encoding="utf-8")
+    ask = f'cd "{repo}" && "{sys.executable}" suite.py {{id}}'
+    assert _run_test(ask, "t", repo, repo, 60)["result"] == "pass"
+    assert _run_test(ask, "t", earlier, repo, 60, pythonpath=[str(earlier)])["result"] == "fail"
+
+
+def test_the_earlier_commits_run_imports_the_earlier_commits_code(monorepo):
+    """It imported today's: a test that had been red read as green before the fix, so no fix of such a
+    project was ever verified."""
+    before = sha(monorepo)
+    commit(monorepo, {"backend/shop.py": FIX})
+    f = {"id": "W-F-1", "status": "open", "verification_test": "backend/tests/test_total.py::test_total"}
+    records, _ = verify_findings(monorepo, {"findings": [f]},
+                                 f'"{sys.executable}" -m pytest -q -p no:cacheprovider {{id}}', before)
+    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass")
+    assert "unsettled" not in records["W-F-1"]
+
+
+def test_a_repro_imports_the_package_of_its_own_tree(monorepo, qa_root):
+    f = {"id": "W-F-1", "status": "open", "severity": "Major", "repro": BY_CODE}
+    before = sha(monorepo)
+    head = commit(monorepo, {"backend/shop.py": FIX})
+    records, notes = measure_findings(monorepo, [f], before, qa_root, "2026-12-22T00:00:00Z", head=head)
+    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("reproduced", "not reproduced"), notes
 
 
 def test_a_venvs_python_is_run_by_its_own_name(repo):

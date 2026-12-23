@@ -236,8 +236,8 @@
  {
   "label": "box user names 1: a model-written repro loses USER and LOGNAME, so getpass.getuser() fails in the box",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, *own_env)\n",
-  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, *own_env)\n"
+  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, TREE_ENV, *own_env)\n",
+  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, TREE_ENV, *own_env)\n"
  },
  {
   "label": "box user names 2: a gate loses USER and LOGNAME, so getpass.getuser() fails in the box",
@@ -1960,5 +1960,23 @@
   "path": "src/verdict_mcp/finalize_ids.py",
   "old": "    held = {finding_hash(f): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"id\")\n",
   "new": "    held = {str(f.get(\"hash\")): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"hash\") and f.get(\"id\")\n"
+ },
+ {
+  "label": "fresh code 1: a cited test at the earlier commit imports today's package",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        extra.update(guard_env(guard, Path(repo), Path(cwd), pythonpath))\n",
+  "new": "        extra[\"PYTHONPATH\"] = os.pathsep.join([*pythonpath, os.environ.get(\"PYTHONPATH\", \"\")])\n"
+ },
+ {
+  "label": "fresh code 2: a command that names the checkout runs there",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        cmd = _rewrite_paths(cmd, Path(repo), Path(cwd))\n",
+  "new": ""
+ },
+ {
+  "label": "fresh code 3: a package in a folder is on no path in the fresh tree",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            p = tree + v[len(root):] if tree else \"\"\n",
+  "new": "            p = \"\"\n"
  }
 ]

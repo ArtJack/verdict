@@ -529,7 +529,9 @@ isolated`: the fresh tree may not be what ran. Two things make the fresh tree wh
 comes first on `PYTHONPATH`, and a `sitecustomize` the command inherits disarms, after
 site-packages and before the command, an editable install of the original checkout — a `.pth`
 line naming it, or a meta-path finder carrying its build directory (meson-python) — keeping
-everything under the interpreter's own prefix, where the dependencies live. `{repo}` and
+everything under the interpreter's own prefix, where the dependencies live. A folder of the
+original that was on the path becomes the same folder of the fresh tree, so a package in
+`backend/` is imported from there (2026-12-22); a cited test at the previous commit runs the same way. `{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
 directory of the repro's own, made beside the fresh tree and removed with it: what a repro
 needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run

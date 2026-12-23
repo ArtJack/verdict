@@ -51,18 +51,20 @@ except ImportError:  # executed as a bare script
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
-ORIGINAL_ENV = "VERDICT_REPLAY_ORIGINAL"
+ORIGINAL_ENV, TREE_ENV = "VERDICT_REPLAY_ORIGINAL", "VERDICT_REPLAY_TREE"
 # Runs at interpreter start, after site-packages' `.pth` files and before the command: an
 # editable install of the original checkout — a `.pth` line naming it, or meson-python's
 # meta-path finder carrying its build directory — would import the original quietly. On
 # 2026-10-17 numpy-financial's replay said "reproduced" with every import from the tester's
 # own tree, PYTHONPATH notwithstanding. Entries under the interpreter's own prefix stay: the
-# checkout's `.venv` is where the dependencies live.
+# checkout's `.venv` is where the dependencies live. A folder of the original becomes the same
+# folder of the fresh tree: a package in `backend/`, installed editable, is imported from there.
 GUARD = """# written by verdict-replay: the fresh tree is what runs
 import os as _os, sys as _sys
 
-def disarm(path, meta_path, originals, prefixes):
-    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout.\"\"\"
+def disarm(path, meta_path, originals, prefixes, tree=""):
+    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout: a folder of it
+    is replaced by the same folder of the fresh tree, where there is one.\"\"\"
     def norm(p):
         return _os.path.normcase(_os.path.normpath(p))
 
@@ -86,7 +88,16 @@ def disarm(path, meta_path, originals, prefixes):
             for item in list(obj.keys()) + list(obj.values()):
                 yield from strings(item)
 
-    path = [p for p in path if not original(p)]
+    kept = []
+    for p in path:
+        if original(p):
+            v = norm(p)
+            root = max((r for r in roots if v == r or v.startswith(r + _os.sep)), key=len)
+            p = tree + v[len(root):] if tree else ""
+            if not p or not _os.path.isdir(p) or p in kept:
+                continue
+        kept.append(p)
+    path = kept
     finders = []
     for f in meta_path:
         attrs = getattr(f, "__dict__", None) or {}
@@ -99,13 +110,14 @@ _originals = [o for o in _os.environ.get(%r, "").split(_os.pathsep) if o]
 if _originals:
     _sys.path[:], _sys.meta_path[:] = disarm(
         list(_sys.path), list(_sys.meta_path), _originals,
-        [_sys.prefix, _sys.exec_prefix, _sys.base_prefix, _sys.base_exec_prefix])
+        [_sys.prefix, _sys.exec_prefix, _sys.base_prefix, _sys.base_exec_prefix],
+        _os.environ.get(%r, ""))
     for _k in [k for k in _sys.path_importer_cache if isinstance(k, str)]:
         _n = _os.path.normcase(_os.path.normpath(_k))
         if any(_n == _os.path.normcase(_os.path.normpath(o)) or
                _n.startswith(_os.path.normcase(_os.path.normpath(o)) + _os.sep) for o in _originals):
             del _sys.path_importer_cache[_k]
-""" % ORIGINAL_ENV
+""" % (ORIGINAL_ENV, TREE_ENV)
 IMPORT_ERRORS = ("ImportError:", "ModuleNotFoundError:")
 
 
@@ -290,6 +302,15 @@ def _guard_dir(base: Path) -> Path:
     return site
 
 
+def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
+    """The environment in which python runs `tree` and not the checkout it was taken from: the guard
+    first, then `paths`, then what the caller's PYTHONPATH holds."""
+    inherited = [os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []
+    return {"PYTHONPATH": os.pathsep.join([str(_guard_dir(base)), *map(str, paths), *inherited]),
+            ORIGINAL_ENV: os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)])),
+            TREE_ENV: str(tree)}
+
+
 def _names_original(text: str, repo: Path) -> bool:
     """The output cites a path into the original checkout — an import, a traceback frame —
     other than its hidden directories (`.venv`, `.git`, `.qa`) and a venv by any usual name."""
@@ -381,11 +402,8 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             return row
     extra = dict(own_env)
     own_path = extra.pop("PYTHONPATH", "")
-    extra["PYTHONPATH"] = os.pathsep.join(
-        [str(_guard_dir(scratch.parent)), str(scratch / "src"), str(scratch)]
-        + ([own_path] if own_path else [])
-        + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
-    extra[ORIGINAL_ENV] = os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)]))
+    extra.update(guard_env(scratch.parent, repo, scratch,
+                           [scratch / "src", scratch, *([own_path] if own_path else [])]))
     extra["PYTHONDONTWRITEBYTECODE"] = "1"
     extra["GIT_NO_LAZY_FETCH"] = "1"
     try:
@@ -398,7 +416,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             tmp = scratch.parent / "tmp"
             tmp.mkdir(exist_ok=True)
             keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH",
-                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, *own_env)
+                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, TREE_ENV, *own_env)
             env = {k: v for k, v in {**os.environ, **extra}.items() if k in keep}
             env.update(TMPDIR=str(tmp), HOME=str(tmp))
             # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).

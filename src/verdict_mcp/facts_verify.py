@@ -19,6 +19,7 @@ try:
     from . import sandbox
     from .state import is_open
     from .harness_common import _chosen, _run
+    from .replay import _rewrite_paths, guard_env
     from .facts_suite import _counts, _summary_line
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
@@ -26,6 +27,7 @@ except ImportError:  # executed as a bare script
     import sandbox
     from state import is_open
     from harness_common import _chosen, _run
+    from replay import _rewrite_paths, guard_env
     from facts_suite import _counts, _summary_line
     from gitenv import git_env
 
@@ -194,10 +196,14 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
     # silently executes the first's bytecode. Fix verification is exactly that
     # shape: the same test id is run against two versions of a tree, and this
     # scratch has files copied into it from HEAD (VERDICT-F-50).
-    extra = {"PYTHONDONTWRITEBYTECODE": "1"}
+    extra, guard = {"PYTHONDONTWRITEBYTECODE": "1"}, None
     if pythonpath:
-        extra["PYTHONPATH"] = os.pathsep.join(
-            [*pythonpath, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        # Another commit's checkout, and its code is what has to run: a package installed editable
+        # from a folder of this checkout, or a command that names it by its full path, ran today's
+        # code there, and a test that had been red read as green before the fix.
+        guard = Path(tempfile.mkdtemp(prefix="verdict-guard-"))
+        cmd = _rewrite_paths(cmd, Path(repo), Path(cwd))
+        extra.update(guard_env(guard, Path(repo), Path(cwd), pythonpath))
     try:
         # The project's test is target code: it runs in the box (`sandbox.py`).
         proc = sandbox.run(cmd, cwd=str(cwd), shell=True, writable=[cwd], extra_env=extra,
@@ -206,6 +212,9 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
         return {"result": "error", "summary": f"timed out after {timeout:.0f}s"}
     except OSError as exc:
         return {"result": "error", "summary": str(exc)}
+    finally:
+        if guard is not None:
+            shutil.rmtree(guard, ignore_errors=True)
     output = proc.stdout + proc.stderr
     return {"result": _classify(proc, output), "summary": _summary_line(output),
             "exit_code": proc.returncode}
