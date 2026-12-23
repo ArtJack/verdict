@@ -6,7 +6,10 @@ measured fix, for good, within a few nights, once on a HEAD that had never moved
 independent review of 2026-12-22). A repro has been asked three times a side since the same day.
 """
 
+import os
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +18,7 @@ from test_replay_earned import BUG, BY_CODE, FIX, commit, sha
 from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, _run_test, verify_findings
 from verdict_mcp.finalize_carry import _stamp_outcome, hold_unmentioned
 from verdict_mcp.local_carry import measured_resolution
+from verdict_mcp.replay import _cwd_for, _rewrite_paths
 from verdict_mcp.replay_measure import measure_findings
 
 ANSWER = {"F": "fail", "P": "pass", "E": "error"}
@@ -158,6 +162,73 @@ def test_a_repro_imports_the_package_of_its_own_tree(monorepo, qa_root):
     assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("reproduced", "not reproduced"), notes
 
 
+SETUPTOOLS = """import sys
+from importlib.util import spec_from_file_location
+from pathlib import Path
+MAPPING = {mapping!r}
+class _EditableFinder:
+    @classmethod
+    def find_spec(cls, fullname, path=None, target=None):
+        file = Path(MAPPING.get(fullname, "-")) / "__init__.py"
+        return spec_from_file_location(fullname, file) if file.exists() else None
+sys.meta_path.append(_EditableFinder)
+"""
+
+
+def test_a_package_that_setuptools_installed_editable_is_the_earlier_commits(repo, tmp_path):
+    """`pip install -e backend` of a flat package puts no folder on the path: it leaves a finder, with
+    the folders in a table of its module. The base read `pass`, so no fix was ever verified."""
+    test = "from app import total\n\n\ndef test_total():\n    assert total([2, 3]) == 5\n"
+    commit(repo, {"backend/app/__init__.py": BUG, "backend/tests/test_total.py": test})
+    before = sha(repo)
+    commit(repo, {"backend/app/__init__.py": FIX})
+    venv = tmp_path / "Widget-venv"                       # beside the checkout, and it starts like it
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(venv)], check=True)
+    python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    site = Path(subprocess.run([str(python), "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+                               capture_output=True, text=True, check=True).stdout.strip())
+    (site / "__editable___app_finder.py").write_text(
+        SETUPTOOLS.format(mapping={"app": str(repo / "backend" / "app")}), encoding="utf-8")
+    (site / "__editable__.app.pth").write_text("import __editable___app_finder\n", encoding="utf-8")
+    (site / "deps.pth").write_text(f"{Path(pytest.__file__).parents[1]}\n", encoding="utf-8")
+    f = {"id": "W-F-1", "status": "open", "verification_test": "backend/tests/test_total.py::test_total"}
+    records, notes = verify_findings(repo, {"findings": [f]}, f'"{python}" -m pytest -q -p no:cacheprovider {{id}}',
+                                     before)
+    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass"), (records, notes)
+
+
+def test_a_package_beside_the_project_is_the_earlier_commits_too(repo, monkeypatch):
+    """A monorepo: the change is in libs/, and the project that is measured imports it."""
+    project = repo / "services" / "billing"
+    test = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) == 5\n"
+    commit(repo, {"libs/shop.py": BUG, "services/billing/test_total.py": test})
+    before = sha(repo)
+    commit(repo, {"libs/shop.py": FIX})
+    monkeypatch.setenv("PYTHONPATH", str(repo / "libs"))
+    f = {"id": "W-F-1", "status": "open", "verification_test": "test_total.py::test_total"}
+    records, _ = verify_findings(project, {"findings": [f]},
+                                 f'"{sys.executable}" -m pytest -q -p no:cacheprovider {{id}}', before)
+    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass")
+
+
+@pytest.mark.parametrize("name, moved", [("Widget-venv/bin/python", False), ("Widget.bak/x", False), ("Widget2/x", False),
+                                         ("Widget/a.py", True), ("Widget", True), ("Widget/.venv/bin/python", False)])
+def test_only_a_whole_path_into_the_checkout_is_rewritten(name, moved, repo, tmp_path):
+    """`app-venv/` beside `app/` was taken for a folder of it: "No such file or directory", and no fix of
+    that project was verified any more."""
+    tree = tmp_path / "fresh"
+    tree.mkdir()
+    (tree / "a.py").write_text("x = 1\n", encoding="utf-8")
+    path = str(repo.parent / name)
+    for spelled in (f"{path} x", f"'{path}' x", f"--root={path}", f"cd {path}; ls", f"cd {path}&&ls",
+                    f"pytest {path}::test_x", f"PYTHONPATH={path}:/y x", f"cc -I{path} x", f"file://{path}"):
+        said = _rewrite_paths(spelled, repo, tree)
+        assert (said != spelled) is moved, said
+        assert not moved or str(tree) in said
+    for outside in (f"/srv{repo.as_posix()}/a.py", f".{repo.as_posix()}/a.py"):
+        assert _rewrite_paths(outside, repo, tree) == outside, "a longer path that ends the same way"
+
+
 def test_a_project_in_a_folder_of_its_repository_is_run_in_that_folder(repo):
     """The earlier commit's test was looked for at the top of the checkout, where there is none: no fix
     of such a project was ever verified."""
@@ -173,6 +244,22 @@ def test_a_project_in_a_folder_of_its_repository_is_run_in_that_folder(repo):
     (project / "loose.py").write_text("x = 1\n", encoding="utf-8")
     records, _ = verify_findings(project, {"findings": [f]}, ask, before, uncommitted=True)
     assert "uncommitted" not in records["W-F-1"], "the commit is green in that folder too"
+
+
+@pytest.mark.parametrize("cwd", [None, "tests", "services/billing/tests"])
+def test_a_repro_of_a_project_in_a_folder_runs_in_that_folder(cwd, repo, qa_root):
+    """It ran at the top of the repository, where the project's test is not: a true proof was refused."""
+    project = repo / "services" / "billing"
+    test = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) == 5\n"
+    head = commit(repo, {"services/billing/shop.py": BUG, "services/billing/tests/test_total.py": test})
+    f = {"id": "W-F-1", "status": "open", "severity": "Major", "repro": {
+        "command": f'"{sys.executable}" -m pytest -q -p no:cacheprovider {"" if cwd else "tests/"}test_total.py',
+        **({"cwd": cwd} if cwd else {}), "expect": {"exit": 1}}}
+    records, notes = measure_findings(project, [f], None, qa_root, "2026-12-22T00:00:00Z", head=head)
+    assert records["W-F-1"]["at_head"] == "reproduced", (records, notes)
+    assert _cwd_for("../..", repo, project, qa_root)[0] == repo.resolve(), "its own repository's top"
+    assert "outside" in _cwd_for("../../..", repo, project, qa_root)[1]
+    assert "not a directory" in _cwd_for("nowhere", repo, project, qa_root)[1]
 
 
 def test_a_venvs_python_is_run_by_its_own_name(repo):

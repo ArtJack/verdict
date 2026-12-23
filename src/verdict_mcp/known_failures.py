@@ -22,14 +22,12 @@ import time
 from pathlib import Path
 
 try:
-    from .facts_verify import (NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout,
-                               in_checkout)
-    from .harness_common import _git
+    from .facts_verify import NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout
+    from .harness_common import _git, in_checkout
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from facts_verify import (NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout,
-                              in_checkout)
-    from harness_common import _git
+    from facts_verify import NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout
+    from harness_common import _git, in_checkout
 
 MAX_SECONDS = 120               # for every test together: a red night is still a night
 TEST_TIMEOUT_S = 60

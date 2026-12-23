@@ -28,9 +28,14 @@ the finding files in the root are no longer its own. `facts.json` carries the ma
 that measured it (`staked`), so this holds after that run has taken its marker away. What tells
 two runs apart is the marker's `run_id`, then who staked it: a `verdict-run` (`$VERDICT_LAUNCH`,
 one run however many sessions it starts), a Claude Code session, or outside both the worktree the
-commands were typed in; two testers of one session, by the worktree each measured from. The
-refusal names the folder the first run's finding files went to. A measurement that is yours after
-all, taken in a terminal for instance, is taken over with `verdict-facts --reuse-if-fresh`.
+commands were typed in. Testers that one session started share its id, so the marker lists the
+ones that measured another checkout before it and have not finished (`over`, a day at most), and
+while there are any, `verdict-finalize` has to be typed in the checkout that was measured, or in the
+folder it was measured from when no other of them was typed there. The refusal names the folder the
+first run's finding files went to. A measurement that is yours after all, taken in a terminal for
+instance, is taken over with `verdict-facts --reuse-if-fresh`; what `verdict-local` had filed over it
+moves to `findings.prev/`, because no tester has read it. Not solved: two testers at work at the same
+time still write into one `findings/` folder and one `judgment.json`.
 
 ## Example
 
@@ -540,7 +545,10 @@ site-packages and before the command, an editable install of the original checko
 line naming it, or a meta-path finder carrying its build directory (meson-python) — keeping
 everything under the interpreter's own prefix, where the dependencies live. A folder of the
 original that was on the path becomes the same folder of the fresh tree, so a package in
-`backend/` is imported from there (2026-12-22); a cited test at the previous commit runs the same way. `{repo}` and
+`backend/` is imported from there, and so does one that the finder of an editable install names
+(setuptools, editables). A project may be a folder of its repository: commands run in that folder,
+and what it imports from beside it comes from the fresh tree too. A cited test at the previous
+commit runs the same way (2026-12-22). `{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
 directory of the repro's own, made beside the fresh tree and removed with it: what a repro
 needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run
@@ -819,9 +827,9 @@ stop hook tell *the run this agent started and never finalized* from a marker an
 night left behind (see the README's hook table), and what lets finalize find this run's
 transcript without guessing from the working directory. Absent outside Claude Code, where
 `started_in`, the worktree the command was typed in, stands in for it when two runs meet;
-`launch` names the `verdict-run` that started the session, and `over` the worktree of an
-unfinished run this marker replaced. `facts.json` carries the same `run_id`, and the whole
-marker as `staked`. Recording a bill can never fail a run: every error path prints one
+`launch` names the `verdict-run` that started the session, `checkout` the one that was measured, and
+`over` the unfinished runs over other checkouts that came before. `facts.json` carries the same
+`run_id`, and the whole marker as `staked`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
 
 ## Red before the change
@@ -865,7 +873,8 @@ From that:
 - `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when a
   run has already been written from the measurement.
 - Uncommitted work beside a fix is not the fix. What mends a finding is asked of the bare commit too,
-  and a fix that is in it counts whatever else the checkout holds.
+  three times, by the test as the checkout has it: an older test of that name may ask less. A fix that
+  is in the commit counts whatever else the checkout holds.
 - What the gates write themselves is nobody's work: a file that is no program source and changed while
   they ran (a database, a snapshot) is left out and named under `tree.written`. Source that changed
   meanwhile is somebody at work.

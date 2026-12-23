@@ -39,6 +39,7 @@ try:
     from .state import is_open, load_state, repo_for_root
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
+    from .harness_common import folder_of, in_checkout
     from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
@@ -49,6 +50,7 @@ except ImportError:  # executed as a bare script
     from state import is_open, load_state, repo_for_root
     from fresh_tree import check_out, drop
     from gitenv import git_env
+    from harness_common import folder_of, in_checkout
     from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
@@ -59,14 +61,16 @@ ORIGINAL_ENV, TREE_ENV = "VERDICT_REPLAY_ORIGINAL", "VERDICT_REPLAY_TREE"
 # meta-path finder carrying its build directory — would import the original quietly. On
 # 2026-10-17 numpy-financial's replay said "reproduced" with every import from the tester's
 # own tree, PYTHONPATH notwithstanding. Entries under the interpreter's own prefix stay: the
-# checkout's `.venv` is where the dependencies live. A folder of the original becomes the same
-# folder of the fresh tree: a package in `backend/`, installed editable, is imported from there.
+# checkout's `.venv` is where the dependencies live. What pointed into the original points at the
+# same place in the fresh tree, where there is one: a package in `backend/`, installed editable, is
+# imported from there. An install names it as a folder on the path, in an attribute of its finder
+# (editables, meson-python), or in a table of the finder's module (setuptools).
 GUARD = """# written by verdict-replay: the fresh tree is what runs
 import os as _os, sys as _sys
 
-def disarm(path, meta_path, originals, prefixes, tree=""):
-    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout: a folder of it
-    is replaced by the same folder of the fresh tree, where there is one.\"\"\"
+def disarm(path, meta_path, originals, prefixes, tree="", modules=None):
+    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout: it points at the
+    same place in `tree`, or is gone when `tree` has none.\"\"\"
     def norm(p):
         return _os.path.normcase(_os.path.normpath(p))
 
@@ -90,30 +94,61 @@ def disarm(path, meta_path, originals, prefixes, tree=""):
             for item in list(obj.keys()) + list(obj.values()):
                 yield from strings(item)
 
+    def here(value):
+        v = norm(value)
+        root = max((r for r in roots if v == r or v.startswith(r + _os.sep)), key=len)
+        p = tree + v[len(root):]
+        return p if tree and (_os.path.exists(p) or _os.path.exists(p + ".py")) else None
+
+    def lost(obj):
+        return any(original(s) and here(s) is None for s in strings(obj))
+
+    def moved(obj):
+        if isinstance(obj, str):
+            return here(obj) if original(obj) else obj
+        if isinstance(obj, dict):
+            for key in list(obj):
+                obj[key] = moved(obj[key])
+        elif isinstance(obj, list):
+            obj[:] = [moved(item) for item in obj]
+        elif isinstance(obj, (tuple, set, frozenset)):
+            return type(obj)(moved(item) for item in obj)
+        return obj
+
     kept = []
     for p in path:
         if original(p):
-            v = norm(p)
-            root = max((r for r in roots if v == r or v.startswith(r + _os.sep)), key=len)
-            p = tree + v[len(root):] if tree else ""
+            p = here(p)
             if not p or not _os.path.isdir(p) or p in kept:
                 continue
         kept.append(p)
-    path = kept
     finders = []
     for f in meta_path:
-        attrs = getattr(f, "__dict__", None) or {}
-        if any(original(v) for v in strings(list(attrs.values()))):
+        module = (modules or {}).get(getattr(f, "__module__", None))
+        for table in (getattr(module, "MAPPING", None), getattr(module, "NAMESPACES", None)):
+            for package in list(table) if isinstance(table, dict) else ():
+                if lost(table[package]):
+                    del table[package]
+                else:
+                    table[package] = moved(table[package])
+        attrs = dict(getattr(f, "__dict__", None) or {})
+        try:
+            if lost(list(attrs.values())):
+                continue
+            for name, value in attrs.items():
+                if any(original(s) for s in strings(value)):
+                    setattr(f, name, moved(value))
+        except Exception:
             continue
         finders.append(f)
-    return path, finders
+    return kept, finders
 
 _originals = [o for o in _os.environ.get(%r, "").split(_os.pathsep) if o]
 if _originals:
     _sys.path[:], _sys.meta_path[:] = disarm(
         list(_sys.path), list(_sys.meta_path), _originals,
         [_sys.prefix, _sys.exec_prefix, _sys.base_prefix, _sys.base_exec_prefix],
-        _os.environ.get(%r, ""))
+        _os.environ.get(%r, ""), _sys.modules)
     for _k in [k for k in _sys.path_importer_cache if isinstance(k, str)]:
         _n = _os.path.normcase(_os.path.normpath(_k))
         if any(_n == _os.path.normcase(_os.path.normpath(o)) or
@@ -248,19 +283,18 @@ def without_repro(findings) -> list[str]:
             if wants_replay(f) and f.get("confidence") == "proven" and repro_of(f) is None]
 
 
-def _cwd_for(raw, scratch: Path, qa_root: Path) -> tuple[Path | None, str]:
-    """`repo` (default), `qa_root`, or a relative path inside the fresh checkout."""
+def _cwd_for(raw, scratch: Path, project: Path, qa_root: Path) -> tuple[Path | None, str]:
+    """`repo` (default), `qa_root`, or a relative path inside the fresh checkout: from the project, or
+    from the top of the repository the project is a folder of."""
     name = str(raw or "repo")
-    if name == "repo":
-        return scratch, ""
     if name == "qa_root":
         return qa_root, ""
-    candidate = (scratch / name).resolve()
-    if os.path.isabs(name) or candidate != scratch.resolve() and scratch.resolve() not in candidate.parents:
-        return None, f"cwd {name!r} is outside the fresh checkout"
-    if not candidate.is_dir():
-        return None, f"cwd {name!r} is not a directory in the checkout"
-    return candidate, ""
+    for candidate in ((project / ("." if name == "repo" else name)).resolve(), (scratch / name).resolve()):
+        if os.path.isabs(name) or candidate != scratch.resolve() and scratch.resolve() not in candidate.parents:
+            return None, f"cwd {name!r} is outside the fresh checkout"
+        if candidate.is_dir():
+            return candidate, ""
+    return None, f"cwd {name!r} is not a directory in the checkout"
 
 
 def _fresh_checkout(repo: Path, ref: str = "HEAD") -> tuple[Path | None, str, str]:
@@ -303,13 +337,21 @@ def _guard_dir(base: Path) -> Path:
     return site
 
 
+def _tops(repo: Path, tree: Path) -> list[Path]:
+    """The tops of two checkouts of one repository, from where one project stands in each: what the
+    project imports may lie beside it."""
+    deep = len(Path(folder_of(repo)).parts)
+    return [Path(p).parents[deep - 1] if deep else Path(p) for p in (repo, tree)]
+
+
 def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
     """The environment in which python runs `tree` and not the checkout it was taken from: the guard
     first, then `paths`, then what the caller's PYTHONPATH holds."""
     inherited = [os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []
+    whole, fresh = _tops(repo, tree)
     return {"PYTHONPATH": os.pathsep.join([str(_guard_dir(base)), *map(str, paths), *inherited]),
-            ORIGINAL_ENV: os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)])),
-            TREE_ENV: str(tree)}
+            ORIGINAL_ENV: os.pathsep.join(dict.fromkeys([str(whole.resolve()), str(whole)])),
+            TREE_ENV: str(fresh)}
 
 
 def _names_original(text: str, repo: Path) -> bool:
@@ -347,18 +389,26 @@ def _either_sep(root: str) -> str:
     return r"[\\/]".join(re.escape(part) for part in re.split(r"[\\/]", root))   # a leading '/' is a part
 
 
-def _rewrite_paths(command: str, repo: Path, scratch: Path) -> str:
+def _rewrite_paths(command: str, repo: Path, tree: Path) -> str:
     """A path into the original checkout would quietly test the original — rewritten to the
     fresh tree when the fresh tree has it. What the tree lacks stays where it is: the
-    interpreter in the checkout's own `.venv` is untracked, and the fresh tree has no venv."""
+    interpreter in the checkout's own `.venv` is untracked, and the fresh tree has no venv.
+    A whole path only: `app-venv/` beside the checkout `app/` is no folder of it, and an
+    interpreter there was looked for in the fresh tree."""
+    whole, fresh = _tops(repo, tree)
+    ends = r"\s'\"`;&|<>():,"             # what ends a path in a command: `a.py::test_x`, `src:lib`, `sub;`
+
     def swap(m):
-        rest = m.group(2)
-        target = scratch / rest.lstrip("/\\") if rest else scratch
-        if target.exists():
-            return str(scratch) + rest
+        before, rest = m.group("before"), m.group("rest")
+        target = fresh / rest.lstrip("/\\") if rest else fresh
+        # What stands before it in the same word is an option (`-I/x/app`), or a longer path that
+        # ends the same way (`/srv/x/app`).
+        if (before.startswith("-") or not re.search(r"[\w.~]", before)) and target.exists():
+            return before + str(fresh) + rest
         return m.group(0)
-    for root in {str(repo.resolve()), str(repo)}:
-        command = re.sub(rf"({_either_sep(root)})((?:[\\/][^\s'\"]*)?)", swap, command)
+    for root in {str(whole.resolve()), str(whole)}:
+        command = re.sub(rf"(?P<before>[^={ends}]*?){_either_sep(root)}(?![^\\/{ends}])(?P<rest>(?:[\\/][^{ends}]*)?)",
+                         swap, command)
     return command
 
 
@@ -369,12 +419,13 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         return {"id": str(finding.get("id")), "command": "", "cwd": "", "expect": {},
                 "result": "could not run", "exit": None, "output_tail": "",
                 "checks": ["no structured repro (`repro.command`) on the finding"]}
-    command = _rewrite_paths(str(r["command"]), repo, scratch)
-    command = command.replace("{repo}", str(scratch)).replace("{qa_root}", str(qa_root))
+    project = in_checkout(repo, scratch)
+    command = _rewrite_paths(str(r["command"]), repo, project)
+    command = command.replace("{repo}", str(project)).replace("{qa_root}", str(qa_root))
     if TMP in command:
         # Beside the fresh tree, so it goes when the checkout does; one per repro.
         command = command.replace(TMP, tempfile.mkdtemp(prefix="repro-", dir=scratch.parent))
-    cwd, problem = _cwd_for(r.get("cwd"), scratch, qa_root)
+    cwd, problem = _cwd_for(r.get("cwd"), scratch, project, qa_root)
     if cwd is None:
         return {"id": str(finding.get("id")), "command": command, "cwd": str(r.get("cwd")),
                 "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0},
@@ -403,8 +454,8 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             return row
     extra = dict(own_env)
     own_path = extra.pop("PYTHONPATH", "")
-    extra.update(guard_env(scratch.parent, repo, scratch,
-                           [scratch / "src", scratch, *([own_path] if own_path else [])]))
+    extra.update(guard_env(scratch.parent, repo, project,
+                           [project / "src", project, *([own_path] if own_path else [])]))
     extra["PYTHONDONTWRITEBYTECODE"] = "1"
     extra["GIT_NO_LAZY_FETCH"] = "1"
     try:
@@ -466,7 +517,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         result = "could not run"
         row["stopped_early"] = why
         checks.append(why)
-    isolated = not _names_original(proc.stdout + proc.stderr, repo)
+    isolated = not _names_original(proc.stdout + proc.stderr, _tops(repo, project)[0])
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
     row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated,

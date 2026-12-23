@@ -2447,7 +2447,7 @@
  {
   "label": "0.90.12 replay 2: the command runs in the tester's own checkout, not the fresh one",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, scratch)\n",
+  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, project)\n",
   "new": "    command = str(r[\"command\"])\n"
  },
  {
@@ -2465,7 +2465,7 @@
  {
   "label": "0.90.12 replay 5: the fresh tree is not on the import path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                           [scratch / \"src\", scratch, *([own_path] if own_path else [])]))\n",
+  "old": "                           [project / \"src\", project, *([own_path] if own_path else [])]))\n",
   "new": "                           [*([own_path] if own_path else [])]))\n"
  },
  {
@@ -2483,8 +2483,8 @@
  {
   "label": "0.90.12 replay 8: a path the fresh tree lacks is rewritten anyway",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        if target.exists():\n",
-  "new": "        if True:\n"
+  "old": "        if (before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before)) and target.exists():\n",
+  "new": "        if before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before):\n"
  },
  {
   "label": "0.90.12 replay 9: a crash is a reproduction whenever the exit code matches",

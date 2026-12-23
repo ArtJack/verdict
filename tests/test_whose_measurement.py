@@ -7,18 +7,21 @@ again, it ran outside any Claude Code session, or both testers were started by o
 
 import json
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
-from test_two_runs import (LAUNCH, SESSION, facts, file_finding, finalize, pair as pair, record, sha)
+from test_two_runs import (LAUNCH, SESSION, facts, file_finding, finalize, finding, pair as pair, record, sha)
 from test_local_delta import ScriptedModel
 from test_replay_earned import commit
-from verdict_mcp import run_marker, runner, runner_sweep, small
+from verdict_mcp import clock, run_marker, runner, runner_sweep, small
+from verdict_mcp.filed import write_filed
 from verdict_mcp.local_env import measure
 from verdict_mcp.runner_local import clear_marker
 
 GREEN = f"\"{sys.executable}\" -c \"print('3 passed in 0.10s')\""
+ANOTHER = "another tester of this session has measured in this QA root, and nothing says which of you this is"
 
 
 @pytest.fixture()
@@ -65,7 +68,8 @@ def test_a_job_started_nowhere_near_a_checkout_is_another_run(interrupted, qa_ro
 
 def test_two_testers_of_one_session_are_two_runs(pair, interrupted, qa_root, monkeypatch, capsys):
     ran = interrupted("A")
-    assert "another tester of this session measured this QA root from" in refused(qa_root, capsys)
+    said = refused(qa_root, capsys)
+    assert ANOTHER in said and f"type this command in {pair[1]}" in said
     monkeypatch.chdir(pair[1])                            # the second one finishes as it would alone
     assert finalize(qa_root) == 0, capsys.readouterr().err
     assert record(qa_root)["last_run"]["git_sha"] == ran["last_run"]["git_sha"] == sha(pair[1])
@@ -84,9 +88,76 @@ def test_however_many_testers_one_session_started(others, pair, qa_root, monkeyp
         (b / "b2.py").write_text(f"y = {n}\n", encoding="utf-8")
         facts(b, qa_root)
     monkeypatch.chdir(a)
-    assert "another tester of this session" in refused(qa_root, capsys)
+    assert ANOTHER in refused(qa_root, capsys)
     monkeypatch.chdir(b)
     assert finalize(qa_root) == 0, capsys.readouterr().err
+
+
+@pytest.fixture()
+def testers(pair, qa_root, monkeypatch, capsys):
+    """Two testers of one session: `do(folder, checkout, *args)` measures, `end(folder)` finalizes."""
+    monkeypatch.setenv(SESSION, "one")
+
+    def do(folder, checkout, *args):
+        monkeypatch.chdir(folder)
+        return facts(checkout, qa_root, *args)
+
+    def end(folder):
+        monkeypatch.chdir(folder)
+        capsys.readouterr()
+        return "signed" if finalize(qa_root) == 0 else capsys.readouterr().err
+    return do, end
+
+
+def test_a_tester_who_looks_at_its_facts_again_is_no_other_one(pair, testers, qa_root):
+    (a, b), (do, end) = pair, testers
+    do(a, a), do(b, b), do(b, b, "--reuse-if-fresh")
+    assert ANOTHER in end(a), "the list of who was there went with the second look"
+    assert end(b) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
+
+
+def test_a_tester_who_finished_leaves_the_one_at_work_remembered(pair, repo, testers, qa_root):
+    (a, b), (do, end) = pair, testers
+    do(a, a), do(b, b)
+    assert end(b) == "signed"
+    do(repo, repo)
+    assert ANOTHER in end(a), "it would have signed the third one's commit"
+    assert end(repo) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(repo)
+
+
+def test_two_testers_typed_in_one_folder_are_told_apart_in_the_checkouts(pair, repo, testers, qa_root):
+    (a, b), (do, end) = pair, testers
+    do(repo, a), do(repo, b)
+    assert f"type this command in {b}" in end(repo), "it may be either"
+    assert ANOTHER in end(a)
+    assert end(b) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
+
+
+def test_a_tester_who_has_gone_somewhere_else_has_to_show_it(pair, testers, tmp_path):
+    (a, b), (do, end) = pair, testers
+    do(a, a), do(b, b)
+    assert ANOTHER in end(tmp_path)
+
+
+@pytest.mark.parametrize("before", ["another session's, yesterday", "its own, over the same checkout",
+                                    "its own, a day ago"])
+def test_a_tester_who_is_alone_may_finalize_from_where_it_likes(before, pair, repo, testers, monkeypatch):
+    """A run that somebody else's session left behind in this very worktree is no tester of this one."""
+    (a, b), (do, end) = pair, testers
+    if before == "another session's, yesterday":
+        monkeypatch.setenv(SESSION, "somebody")
+        do(a, a)
+        monkeypatch.setenv(SESSION, "one")
+        do(repo, a)
+    elif before == "its own, over the same checkout":
+        do(a, a), do(repo, a)
+    else:
+        then = clock.now() - timedelta(hours=25)
+        with monkeypatch.context() as past:
+            past.setattr(clock, "now", lambda: then)
+            do(a, a)
+        do(repo, b)
+    assert end(a) == "signed"
 
 
 def test_a_finalize_from_a_folder_that_is_gone(repo, qa_root, tmp_path, monkeypatch, capsys):
@@ -106,6 +177,16 @@ def test_a_measurement_of_ones_own_from_a_terminal_is_taken_over(repo, qa_root, 
     assert "`verdict-facts --reuse-if-fresh` takes it over" in refused(qa_root, capsys)
     facts(repo, qa_root, "--reuse-if-fresh")
     assert "reusing facts measured" in capsys.readouterr().err
+    assert finalize(qa_root) == 0, capsys.readouterr().err
+
+
+def test_a_session_may_take_over_what_a_dead_paid_run_measured(repo, qa_root, monkeypatch, capsys):
+    """The marker kept the paid run's name, so the way out it was given led back to the refusal."""
+    monkeypatch.setenv(LAUNCH, "died")
+    facts(repo, qa_root)
+    monkeypatch.delenv(LAUNCH)
+    monkeypatch.setenv(SESSION, "a person's")
+    facts(repo, qa_root, "--reuse-if-fresh")
     assert finalize(qa_root) == 0, capsys.readouterr().err
 
 
@@ -195,15 +276,17 @@ def test_a_tester_may_take_over_what_a_dead_local_run_measured(session, repo, qa
         "opus" if session else None), "and the tester judged it"
 
 
-def test_a_night_that_was_overtaken_writes_nothing_over_the_testers_files(repo, qa_root, tmp_path, capsys):
+@pytest.mark.parametrize("how", ["measured again", "took its measurement over"])
+def test_a_night_that_was_overtaken_writes_nothing_over_the_testers_files(how, repo, qa_root, tmp_path, capsys):
     """It wrote its judgment.json over the tester's before anyone asked whose root it was: the tester,
-    who had written `fail`, signed the night's `pass with risks`."""
+    who had written `fail`, signed the night's `pass with risks`. A measurement that is taken over
+    keeps its run id, so by that alone the night still held it."""
     base = sha(repo)
     commit(repo, {"other.py": "def other(x):\n    return x + 1\n"})
     class Overtaken(ScriptedModel):
         def ask(self, prompt, max_tokens=1200):
             if not self.prompts and self.name == "overtaken":     # while it reads its first function
-                facts(repo, qa_root)
+                facts(repo, qa_root, *(["--reuse-if-fresh"] if how != "measured again" else []))
                 file_finding(qa_root, "WIDGET-F-9", title="refunds are paid twice", evidence=["other.py:2 x"])
                 (qa_root / "judgment.json").write_text("the tester's", encoding="utf-8")
             return super().ask(prompt, max_tokens)
@@ -225,6 +308,30 @@ def test_a_night_that_was_overtaken_writes_nothing_over_the_testers_files(repo, 
     assert (qa_root / "judgment.json").read_text(encoding="utf-8") == "the tester's"
     assert finalize(qa_root, verdict="fail") == 0, capsys.readouterr().err
     assert record(qa_root)["verdict"] == "fail" and [f["id"] for f in record(qa_root)["findings"]] == ["WIDGET-F-9"]
+
+
+def test_what_a_dead_local_run_had_filed_is_not_the_testers_word(repo, qa_root, capsys):
+    """Killed after it filed two guesses. The tester who took its measurement over signed them."""
+    seen = measure(repo, qa_root, [], {}, None, [])
+    (qa_root / "facts.json").write_text(json.dumps(seen), encoding="utf-8")
+    (qa_root / "findings").mkdir()
+    for fid in ("W-F-1", "W-F-2"):
+        write_filed(qa_root / "findings", finding(fid, title=f"a guess ({fid})"), "verdict-local")
+    file_finding(qa_root, "W-F-2", title="refunds are paid twice")       # the tester's, under an id it was given
+    took = facts(repo, qa_root, "--reuse-if-fresh")["findings_archived"]
+    assert took["moved"] == 1 and "no tester has read them" in took["why"]
+    aside = json.loads((qa_root / took["to"] / "W-F-1.json").read_text(encoding="utf-8"))
+    assert aside["title"] == "a guess (W-F-1)" and aside["_filed_by"] == "verdict-local"
+    assert finalize(qa_root) == 0, capsys.readouterr().err
+    assert [(f["id"], f["title"]) for f in record(qa_root)["findings"]] == [("W-F-2", "refunds are paid twice")]
+
+
+def test_the_record_does_not_say_which_file_an_engine_wrote(repo, qa_root, capsys):
+    facts(repo, qa_root)
+    (qa_root / "findings").mkdir()
+    write_filed(qa_root / "findings", finding(), "verdict-local")
+    assert finalize(qa_root) == 0, capsys.readouterr().err
+    assert "_filed_by" not in record(qa_root)["findings"][0]
 
 
 def test_a_sweep_that_was_refused_is_the_same_verdict_run(repo, qa_root, monkeypatch):
