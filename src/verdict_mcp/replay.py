@@ -339,8 +339,14 @@ def _guard_dir(base: Path) -> Path:
 def _tops(repo: Path, tree: Path) -> list[Path]:
     """The tops of two checkouts of one repository, from where one project stands in each: what the
     project imports may lie beside it."""
-    deep = len(Path(folder_of(repo)).parts)
-    return [Path(p).parents[deep - 1] if deep else Path(p) for p in (repo, tree)]
+    inside = Path(folder_of(repo)).parts
+
+    def top(p: Path) -> Path:
+        if not inside:
+            return p
+        # git counts from the real folder: a link to one has other folders above it
+        return (p if p.parts[-len(inside):] == inside else p.resolve()).parents[len(inside) - 1]
+    return [top(Path(p)) for p in (repo, tree)]
 
 
 def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
