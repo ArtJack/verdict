@@ -18,7 +18,7 @@ from test_replay_earned import BUG, BY_CODE, FIX, commit, sha
 from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, _run_test, verify_findings
 from verdict_mcp.finalize_carry import _stamp_outcome, hold_unmentioned
 from verdict_mcp.local_carry import measured_resolution
-from verdict_mcp.replay import _cwd_for, _rewrite_paths
+from verdict_mcp.replay import _cwd_for, _rewrite_paths, _tops
 from verdict_mcp.replay_measure import measure_findings
 
 ANSWER = {"F": "fail", "P": "pass", "E": "error"}
@@ -209,6 +209,19 @@ def test_a_package_beside_the_project_is_the_earlier_commits_too(repo, monkeypat
     records, _ = verify_findings(project, {"findings": [f]},
                                  f'"{sys.executable}" -m pytest -q -p no:cacheprovider {{id}}', before)
     assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass")
+
+
+def test_the_top_of_a_repository_is_counted_from_the_real_folder(repo, tmp_path):
+    commit(repo, {"services/billing/a.py": "x = 1\n"})
+    project, tree = repo / "services" / "billing", tmp_path / "fresh" / "services" / "billing"
+    assert _tops(project, tree) == [repo, tmp_path / "fresh"] and _tops(repo, tree) == [repo, tree]
+    link = tmp_path / "somewhere" / "billing"
+    link.parent.mkdir()
+    try:
+        link.symlink_to(project, target_is_directory=True)
+    except OSError:
+        pytest.skip("no links here")
+    assert _tops(link, tree) == [repo.resolve(), tmp_path / "fresh"]
 
 
 @pytest.mark.parametrize("name, moved", [("Widget-venv/bin/python", False), ("Widget.bak/x", False), ("Widget2/x", False),

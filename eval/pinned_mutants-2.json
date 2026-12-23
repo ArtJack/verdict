@@ -2474,8 +2474,8 @@
  {
   "label": "fresh code 8: a package beside the project is today's",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    deep = len(Path(folder_of(repo)).parts)\n",
-  "new": "    deep = 0\n"
+  "old": "    inside = Path(folder_of(repo)).parts\n",
+  "new": "    inside = ()\n"
  },
  {
   "label": "fresh code 9: a venv beside the checkout is looked for in the fresh tree",
@@ -2548,5 +2548,11 @@
   "path": "src/verdict_mcp/replay.py",
   "old": "                    setattr(f, name, moved(value))\n",
   "new": "                    pass\n"
+ },
+ {
+  "label": "fresh code 13: a link to a project's folder makes a stranger's folder the repository",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(p if p.parts[-len(inside):] == inside else p.resolve())",
+  "new": "p"
  }
 ]
