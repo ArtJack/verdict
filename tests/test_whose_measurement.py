@@ -133,6 +133,23 @@ def test_two_testers_typed_in_one_folder_are_told_apart_in_the_checkouts(pair, r
     assert end(b) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
 
 
+def test_a_tester_who_has_finished_does_not_sign_the_next_ones_run(pair, repo, testers, qa_root):
+    """It finalizes again, to mend its judgment, and another one has measured since."""
+    (a, b), (do, end) = pair, testers
+    do(a, a)
+    assert end(a) == "signed"
+    do(repo, b)
+    assert ANOTHER in end(a)
+    assert end(repo) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
+
+
+def test_one_tester_checks_two_checkouts_in_turn_from_one_folder(pair, repo, testers, qa_root):
+    (a, b), (do, end) = pair, testers
+    for checkout in (a, b, a):
+        do(repo, checkout)
+        assert end(repo) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(checkout)
+
+
 def test_a_tester_who_has_gone_somewhere_else_has_to_show_it(pair, testers, tmp_path):
     (a, b), (do, end) = pair, testers
     do(a, a), do(b, b)
