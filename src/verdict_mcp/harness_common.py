@@ -57,6 +57,9 @@ def range_problem(sha_range, repo) -> str | None:
         return (f"the range {text} ends at {found[1][:7]}, which is not in the code checked out here "
                 f"(HEAD is {head[:7]}), so the suite would run on other code. Check that commit out, "
                 "or run from its worktree")
+    if found[0] != found[1] and _git(["merge-base", "--is-ancestor", found[1], found[0]], repo) is not None:
+        return (f"the range {text} names no commit: {ends[0]} already holds {ends[1]}. The commit the "
+                f"change started from comes first, so the other way round it is {ends[1]}..{ends[0]}")
     return None
 
 

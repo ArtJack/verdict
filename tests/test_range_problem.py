@@ -57,6 +57,8 @@ def test_what_a_readable_range_is(branches):
     ("origin/main..HEAD", "no commit origin/main here"),
     ("HEAD", "is not BASE..HEAD"),
     ("main..feature", "which is not in the code checked out here"),
+    ("HEAD..HEAD~1", "names no commit: HEAD already holds HEAD~1"),
+    ("main...main~1", "the other way round it is main~1..main"),
 ])
 @pytest.mark.parametrize("asker", ["facts", "local", "run"])
 def test_every_entry_refuses_before_it_measures(asker, asked, why, branches, tmp_path, monkeypatch, capsys):

@@ -2380,5 +2380,11 @@
   "path": "src/verdict_mcp/known_failures.py",
   "old": "            \"harness ran it there\"] if said.startswith(ALREADY) else []\n",
   "new": "            \"harness ran it there\"] if said else []\n"
+ },
+ {
+  "label": "range 6: a range typed the wrong way round is a clean pass",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if found[0] != found[1] and _git([\"merge-base\", \"--is-ancestor\", found[1], found[0]], repo) is not None:\n",
+  "new": "    if False:\n"
  }
 ]
