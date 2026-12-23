@@ -37,10 +37,24 @@ def _subject(line, findings: list) -> dict | None:
     return None
 
 
-def hold_blockers(state: dict, previous: dict | None, overruled: dict) -> list[str]:
+def stood(previous: dict | None, rows: list | None) -> str | None:
+    """The verdict the last run's blockers stand behind: its own, or, when it was `blocked`, that of
+    the last run that could judge. A `blocked` run between two others tested nothing, and a `fail`
+    was lifted by the silence of the one after it."""
+    verdict = (previous or {}).get("verdict")
+    for row in reversed(rows or []):
+        if verdict != "blocked":
+            break
+        verdict = row.get("verdict")
+    return verdict
+
+
+def hold_blockers(state: dict, previous: dict | None, overruled: dict,
+                  rows: list | None = None) -> list[str]:
     """Carry the previous run's release blockers whose finding is open and was not named this run,
     and hold the verdict they stood behind: `fail` stays `fail`, and nothing over one is a clean
-    `pass`. `overruled` is `_overruled(state, judgment)`, taken by the caller."""
+    `pass`. `overruled` is `_overruled(state, judgment)`, taken by the caller, and `rows` the run
+    history before this run."""
     findings = [f for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")]
     own = [str(b) for b in state.get("release_blockers") or []]
     held, ids = [], []
@@ -56,7 +70,7 @@ def hold_blockers(state: dict, previous: dict | None, overruled: dict) -> list[s
         return []
     state["release_blockers"] = list(state.get("release_blockers") or []) + held
     was, named = state.get("verdict"), ", ".join(dict.fromkeys(ids))
-    now = "fail" if (previous or {}).get("verdict") == "fail" and was in ("pass", "pass with risks") \
+    now = "fail" if stood(previous, rows) == "fail" and was in ("pass", "pass with risks") \
         else "pass with risks" if was == "pass" else was
     if now == was:
         return [f"release blocker(s) kept, not re-read this run: {named}"]
@@ -69,19 +83,20 @@ def hold_blockers(state: dict, previous: dict | None, overruled: dict) -> list[s
 
 
 def cap_outgrown(state: dict, overruled: dict) -> list[str]:
-    """A `pass` over an open Critical is refused, and here the harness opened it: its acceptance
-    was for less than the finding is now (`state.covers`). Refused, a record that held one lost
+    """A `pass` over an open Critical is refused, and here the harness opened it: its acceptance was
+    taken back, or was for less than the finding is now (`state.covers`). Refused, a record that held one lost
     every night after, because a night with no judge carries `pass` and cannot mend it. So the
     harness caps what it opened itself, as it does for the hygiene scan. A tester who files a
     Critical beside its own `pass` is still sent back, before any of this runs."""
     ids = [str(f.get("id")) for f in state.get("findings") or []
-           if is_open(f) and f.get("accepted_outgrown")
+           if is_open(f) and (f.get("accepted_outgrown") or f.get("accepted_revoked"))
            and f.get("severity") in ("Critical", "Blocker")]
     if state.get("verdict") != "pass" or not ids:
         return []
     state["verdict"] = "pass with risks"
-    state["verdict_rule"] = {"rule": "an accepted risk that grew", **overruled, "raised_by": ids,
-                             "reason": f"{', '.join(ids)} was accepted when it was less severe, and "
-                                       "is open again", **after(state)}
-    return [f"verdict capped at 'pass with risks', not 'pass': {', '.join(ids)} is worse than the "
-            "risk that was accepted, and is open again. verdict-accept takes the larger one on"]
+    state["verdict_rule"] = {"rule": "an acceptance that no longer holds", **overruled, "raised_by": ids,
+                             "reason": f"the acceptance of {', '.join(ids)} was taken back, or was for a "
+                                       "less severe finding, and it is open again", **after(state)}
+    return [f"verdict capped at 'pass with risks', not 'pass': the acceptance of {', '.join(ids)} was taken "
+            "back, or was for a less severe finding, and it is open again. verdict-accept takes it on "
+            "as it is now"]

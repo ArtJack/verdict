@@ -6,12 +6,15 @@ measured fix, for good, within a few nights, once on a HEAD that had never moved
 independent review of 2026-12-22). A repro has been asked three times a side since the same day.
 """
 
+import sys
+
 import pytest
 
 from conftest import git
 from test_replay_earned import commit, sha
-from verdict_mcp.facts_verify import _apply_verification, verify_findings
+from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, verify_findings
 from verdict_mcp.finalize_carry import _stamp_outcome, hold_unmentioned
+from verdict_mcp.local_carry import measured_resolution
 
 ANSWER = {"F": "fail", "P": "pass", "E": "error"}
 
@@ -52,9 +55,9 @@ def test_three_answers_a_side_close_a_finding_nobody_named(repo, prior):
 
 
 @pytest.mark.parametrize("answers, side", [
-    ({"before": "FP", "head": "P"}, "the previous commit"), ({"before": "FFP", "head": "P"}, "the previous commit"),
-    ({"before": "FFF", "head": "PF"}, "HEAD"), ({"before": "FFF", "head": "PPF"}, "HEAD"),
-    ({"before": "FFF", "head": "PE"}, "HEAD")])
+    ({"before": "FPF", "head": "P"}, "the previous commit"), ({"before": "FFP", "head": "P"}, "the previous commit"),
+    ({"before": "FFF", "head": "PFP"}, "HEAD"), ({"before": "FFF", "head": "PPF"}, "HEAD"),
+    ({"before": "FFF", "head": "PEP"}, "HEAD")])
 def test_a_test_that_answers_both_ways_closes_nothing(answers, side, repo, prior):
     before = sha(repo)
     commit(repo, {"b.py": "b = 1\n"})
@@ -67,6 +70,62 @@ def test_a_test_that_answers_both_ways_closes_nothing(answers, side, repo, prior
     _apply_verification(named, prior, {"W-F-1": rec}, "2026-12-22T00:00:00Z")
     assert named["status"] == "resolved" and "fix_verified" not in named
     assert _stamp_outcome(named, prior)["outcome"] == "unknown"
+
+
+def nights(repo, prior, *scripts):
+    """One night after another, each on a commit of its own, each finding the record of the last."""
+    out = []
+    for n, (before, head) in enumerate(scripts):
+        was = sha(repo)
+        commit(repo, {"b.py": f"b = {n}\n"})
+        rec, prior, _ = measured(repo, prior, was, Scripted(before, head))
+        out.append((rec, prior["status"]))
+    return out
+
+
+def test_a_race_seen_once_is_remembered_until_another_test_is_cited(repo, prior):
+    """Three runs a side agree by chance too. Without a memory such a test closed its finding for good
+    on nights 23, 37, 196 and 226 of four trials, after up to 55 nights that said it races."""
+    (first, one), (second, two), (third, three) = nights(repo, prior, ("FPF", "PPP"), ("P", "P"), ("FFF", "PPP"))
+    assert first["races"] is second["races"] is third["races"] is True and one == two == three == "open"
+    assert third["unsettled"] == first["unsettled"]
+    was = sha(repo)
+    commit(repo, {"tests/test_b.py": "def test_b():\n    pass\n"})
+    cited = {**prior, "verification": third, "verification_test": "tests/test_b.py::test_b"}
+    rec, f, _ = measured(repo, cited, was, Scripted("FFF", "PPP"))
+    assert "races" not in rec and f["status"] == "resolved"
+
+
+def test_two_nights_on_one_commit_are_a_memory_too(repo, prior):
+    rec, f, _ = measured(repo, prior, sha(repo), Scripted(head="P"))
+    assert rec["head_sha"] == sha(repo) and "races" not in rec
+    rec, f, _ = measured(repo, f, sha(repo), Scripted(head="F"))
+    assert rec["races"] is True and "it has failed and passed on one commit" in rec["unsettled"]
+
+
+def test_a_run_that_broke_once_is_no_race(repo, prior):
+    (first, one), (second, two) = nights(repo, prior, ("FFF", "PEP"), ("FFF", "PPP"))
+    assert "unsettled" in first and "races" not in first and one == "open"
+    assert "unsettled" not in second and two == "resolved"
+
+
+@pytest.mark.parametrize("word", ["unsettled", "uncommitted"])
+def test_the_free_checker_closes_nothing_its_own_record_calls_open(word):
+    rec = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit"}
+    assert measured_resolution({"verification": {"W-F-1": rec}}, "W-F-1") is rec
+    assert measured_resolution({"verification": {"W-F-1": {**rec, word: True}}}, "W-F-1") is None
+
+
+def test_a_venvs_python_is_run_by_its_own_name(repo):
+    """`.venv/bin/python -m pytest {id}` is how the docs spell it, and that python is a link. Followed,
+    it is the bare interpreter with none of the project's packages, and every cited test read `error`."""
+    link = repo / ".venv" / "bin" / "python"
+    link.parent.mkdir(parents=True)
+    try:
+        link.symlink_to(sys.executable)
+    except OSError:
+        pytest.skip("no links here")
+    assert _one_test_cmd(".venv/bin/python -m pytest {id}", "t.py::a", repo).startswith(f"{link} -m pytest ")
 
 
 def test_a_reading_that_did_not_change_is_asked_once(repo, prior):

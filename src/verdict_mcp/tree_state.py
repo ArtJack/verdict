@@ -33,8 +33,14 @@ except ImportError:  # executed as a bare script
     from gitenv import git_env
     from languages import is_generated, language_of
 
-MAX_FILES = 2000                # of each kind; more new files than this are somebody's folder of copies
+MAX_CHANGED, MAX_NEW = 10_000, 2_000    # more new files than this are somebody's folder of copies
 MAX_BYTES = 8 * 1024 * 1024     # read for a fingerprint; past it the size has to do
+# Folders a tool fills. Not `languages.is_generated`, which asks what is worth a question: a
+# migration, a script in bin/ and a patched vendor/ are somebody's work, and the code needs them.
+_INSTALLED = frozenset({
+    "node_modules", "bower_components", ".venv", "venv", "site-packages", "__pycache__", ".tox", ".nox",
+    ".mypy_cache", ".ruff_cache", ".pytest_cache", ".hypothesis", ".gradle", ".terraform", ".next",
+    ".nuxt", ".svelte-kit", ".turbo", ".parcel-cache"})
 NAMED = 10
 GONE = "gone"
 
@@ -67,11 +73,12 @@ def _fingerprint(path: Path) -> str:
         return "unreadable"
 
 
-def read(repo, sha, qa_root=None, most: int = MAX_FILES) -> dict | None:
+def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW)) -> dict | None:
     """The files of a checkout that are not as commit `sha` holds them, each with its fingerprint:
     `changed`, which the commit has, and `new`, which it has not. None when git cannot say. The QA
-    root is the run's own to write, `.claude/` is where a paid run puts its agent, and installed or
-    built code is nobody's work. At most `most` of each kind, and how many were `left_out`."""
+    root is the run's own to write, `.claude/` is where a paid run puts its agent, and an installed
+    package is nobody's work. At most `most` of each kind, program source first and folders git knows
+    before folders it does not; `left_out` says how many of each were more than that."""
     where = _git(repo, "rev-parse", "--git-path", "index") if sha else None
     if where is None:
         return None
@@ -85,6 +92,7 @@ def read(repo, sha, qa_root=None, most: int = MAX_FILES) -> dict | None:
         against = _git(repo, "diff", "--name-status", "--no-renames", "--no-ext-diff",
                        "--ignore-submodules=all", "--relative", "-z", str(sha), "--", index=index)
         others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z", index=index)
+        held = _git(repo, "ls-files", "-z", index=index)
     if against is None or others is None:
         return None
     pairs = _names(against)
@@ -99,12 +107,29 @@ def read(repo, sha, qa_root=None, most: int = MAX_FILES) -> dict | None:
     changed = kept(p for p, how in status.items() if how != "A")
     # A nested repository is listed as `folder/`: another project's checkout, or a worktree.
     new = kept({p for p, how in status.items() if how == "A"}
-               | {p for p in _names(others) if not p.endswith("/") and not is_generated(p)})
-    new.sort(key=lambda p: (language_of(p) is None, p))
-    out = max(0, len(changed) - most) + max(0, len(new) - most)
-    return {"changed": {p: _fingerprint(Path(repo) / p) for p in changed[:most]},
-            "new": {p: _fingerprint(Path(repo) / p) for p in new[:most]},
+               | {p for p in _names(others) if not p.endswith("/") and not _INSTALLED & set(p.split("/")[:-1])})
+    known = {p.split("/", 1)[0] for p in _names(held or b"") if "/" in p}
+    new.sort(key=lambda p: ("/" in p and p.split("/", 1)[0] not in known, language_of(p) is None, p))
+    out = {kind: len(names) - cap for kind, names, cap in (("changed", changed, most[0]), ("new", new, most[1]))
+           if len(names) > cap}
+    return {"changed": {p: _fingerprint(Path(repo) / p) for p in changed[:most[0]]},
+            "new": {p: _fingerprint(Path(repo) / p) for p in new[:most[1]]},
             **({"left_out": out} if out else {})}
+
+
+def less_written(before: dict | None, tree: dict | None) -> dict | None:
+    """`tree` without what the project's own suite wrote since `before`: whatever changed and is no
+    program source (a database, a snapshot) or is built (`dist/`). Rewritten on every run, one tracked
+    file of that kind made every checkout "uncommitted work" and every later run of the suite an
+    edit. Their names stay under `written`, so nothing that reads the tree again takes them for more.
+    Source that changed meanwhile is somebody at work."""
+    if not before or not tree:
+        return tree
+    was = _files(before)
+    written = set(before.get("written") or ()) | {
+        p for p, now in _files(tree).items() if was.get(p) != now and (not language_of(p) or is_generated(p))}
+    return {**tree, **{kind: {p: v for p, v in tree[kind].items() if p not in written}
+                       for kind in ("changed", "new")}, **({"written": sorted(written)} if written else {})}
 
 
 def _files(tree: dict | None) -> dict:
@@ -123,9 +148,9 @@ def edited(was: dict | None, now: dict | None) -> list[str]:
     if not was or not now:
         return []
     before, after = _files(was), _files(now)
-    cut = was.get("left_out") or now.get("left_out")
+    cut, written = was.get("left_out") or now.get("left_out"), set(was.get("written") or ())
     out = []
-    for path in sorted(before.keys() | after.keys()):
+    for path in sorted((before.keys() | after.keys()) - written):
         if before.get(path) == after.get(path):
             continue
         if path not in was["changed"] and path not in now["changed"] and (
@@ -147,7 +172,7 @@ def uncommitted(tree: dict | None) -> dict | None:
         return None
     source = [p for p in tree["new"] if language_of(p)]
     return {**_block([*tree["changed"], *source], tree["changed"]),
-            **({"and_more": True} if tree.get("left_out") else {})}
+            **({"and_more": True} if (tree.get("left_out") or {}).get("new") else {})}
 
 
 def sign(facts: dict, tree: dict | None) -> None:
@@ -189,10 +214,15 @@ def lay(repo, tree: dict | None, dest) -> str:
     """Put the uncommitted files of `tree` over `dest`, a fresh checkout of its commit → "", or why
     that is not the code that was measured. A file edited since is taken from HEAD when it was
     committed as it was."""
-    root = Path(dest).resolve()
+    if more := ((tree or {}).get("left_out") or {}).get("changed"):
+        return (f"{more} more files are changed than a run keeps, so the code that was measured cannot be "
+                "put together")
+    # The checkout is the whole repository's, and the project may be a folder of it.
+    dest = Path(dest) / os.fsdecode(_git(repo, "rev-parse", "--show-prefix") or b"").strip()
+    root = dest.resolve()
     files = sorted(_files(tree).items(), key=lambda item: item[1] != GONE)     # the deletions first
     for name, was in files:
-        source, target = Path(repo) / name, Path(dest) / name
+        source, target = Path(repo) / name, dest / name
         if root not in (target.parent.resolve(), *target.parent.resolve().parents):
             return f"{name} would land outside the fresh checkout"
         try:

@@ -368,9 +368,11 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         elif (files_changed or 0) > RE_BASELINE_FILES or (lines_changed or 0) > RE_BASELINE_LINES:
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
-    gate_results, report_ids = run_gates(repo, gates)
-    # What ran is the checkout, which may hold work its commit does not (`tree_state.py`).
+    # What runs is the checkout, which may hold work its commit does not (`tree_state.py`). Read
+    # before the gates as well: what they write themselves is nobody's work.
     tree = tree_state.read(repo, sha, qa_root)
+    gate_results, report_ids = run_gates(repo, gates)
+    tree = tree_state.less_written(tree, tree_state.read(repo, sha, qa_root))
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
@@ -591,8 +593,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     asked = questions.facts_view(qa_root, now.date())
     if asked:
         facts["questions"] = asked
-    # Read last: the suites above may have written in the checkout, and that is not an edit.
-    tree_state.sign(facts, tree_state.read(repo, sha, qa_root))
+    # Read last: the coverage suite and the cited tests ran in the checkout after the gates.
+    tree_state.sign(facts, tree_state.less_written(tree, tree_state.read(repo, sha, qa_root)))
     return facts
 
 
@@ -998,7 +1000,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes),
-                                            previous=previous):
+                                            previous=previous, rows=load_runs(qa_root)[0]):
         if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute",
                             "release blocker")):
             print(f"verdict-finalize: {note}", file=sys.stderr)

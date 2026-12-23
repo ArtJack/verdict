@@ -531,13 +531,14 @@ def main(argv=None) -> int:
     gated = str(last.get("git_sha") or "") or "HEAD"
     # Work that was not committed when it was judged is in no commit, or in a later one: HEAD, with
     # what is uncommitted in the checkout now.
-    loose = bool(last.get("uncommitted")) and not args.at
+    loose, work = bool(last.get("uncommitted")) and not args.at, None
     scratch, head, problem = _fresh_checkout(repo, args.at or ("HEAD" if loose else gated))
     if loose and scratch is not None:
         print(f"verdict-replay: the last run judged work that commit {gated[:7]} does not hold "
               f"({tree_state.said(last['uncommitted'])}), so this replays the checkout as it is now",
               file=sys.stderr)
-        if problem := tree_state.lay(repo, tree_state.read(repo, head, qa_root), scratch):
+        work = tree_state.read(repo, head, qa_root)
+        if problem := tree_state.lay(repo, work, scratch):
             _remove_checkout(repo, scratch)
             scratch = None
     if scratch is None:
@@ -551,7 +552,8 @@ def main(argv=None) -> int:
             print(f"verdict-replay: running {f.get('id')}: {repro_of(f)['command']}", file=sys.stderr)
             row = replay_one(f, repo, scratch, qa_root, args.timeout)
             row.update(at=clock.stamp(), run_number=state.get("run_number"), checkout=head,
-                       scratch=str(scratch))
+                       scratch=str(scratch), **({"uncommitted": tree_state.digest(work)}
+                                                if tree_state.dirty(work) else {}))
             rows.append(row)
             mark = {"reproduced": "✓", "not reproduced": "✗", "could not run": "?"}[row["result"]]
             print(f"verdict-replay: {mark} {row['id']} {row['result']}"

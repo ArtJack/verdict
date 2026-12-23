@@ -1568,7 +1568,7 @@
  {
   "label": "blocker 1: a run that never looked opens the gate",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    notes = hold_blockers(state, previous, _overruled(state, judgment))\n",
+  "old": "    notes = hold_blockers(state, previous, _overruled(state, judgment), rows)\n",
   "new": "    notes = []\n"
  },
  {
@@ -1580,7 +1580,7 @@
  {
   "label": "blocker 3: the blocker is kept and the verdict opens",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "    now = \"fail\" if (previous or {}).get(\"verdict\") == \"fail\" and was in",
+  "old": "    now = \"fail\" if stood(previous, rows) == \"fail\" and was in",
   "new": "    now = \"fail\" if False and was in"
  },
  {
@@ -1634,7 +1634,7 @@
  {
   "label": "whose 3: a second tester of one session is signed for",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "    if me and here and here == marker.get(\"over\") and here != marker.get(\"started_in\"):\n",
+  "old": "    if me and here and here in (marker.get(\"over\") or []) and here != marker.get(\"started_in\"):\n",
   "new": "    if False:\n"
  },
  {
@@ -1646,8 +1646,8 @@
  {
   "label": "whose 5: verdict-run does not name its run",
   "path": "src/verdict_mcp/runner.py",
-  "old": "    env[LAUNCH_ENV] = uuid.uuid4().hex[:12]     # one run, however many sessions it takes\n",
-  "new": "    env[LAUNCH_ENV] = \"a run\"\n"
+  "old": "    launch = uuid.uuid4().hex[:12]              # one run, its sweep and every session it takes\n",
+  "new": "    launch = \"a run\"\n"
  },
  {
   "label": "whose 6: the free checker signs a measurement it did not take",
@@ -1796,13 +1796,169 @@
  {
   "label": "tree 21: a person's replay of uncommitted work looks where it never was",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    loose = bool(last.get(\"uncommitted\")) and not args.at\n",
-  "new": "    loose = False\n"
+  "old": "    loose, work = bool(last.get(\"uncommitted\")) and not args.at, None\n",
+  "new": "    loose, work = False, None\n"
  },
  {
   "label": "tree 22: work committed under Windows line ends is another version",
   "path": "src/verdict_mcp/tree_state.py",
   "old": "\"cat-file\", \"--filters\", f\"HEAD:./{name}\")\n",
   "new": "\"show\", f\"HEAD:./{name}\")\n"
+ },
+ {
+  "label": "whose 10: what a dead local run measured is never a tester's",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if marker.pop(\"engine\", None):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "whose 11: a measurement taken over is still signed by the local model",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        for key in (\"engine\", \"local\", \"model\"):\n",
+  "new": "        for key in (\"engine\",):\n"
+ },
+ {
+  "label": "whose 12: of many testers only the last one's folder is remembered",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        **({\"over\": sorted({*(over.get(\"over\") or []), over[\"started_in\"]})}\n",
+  "new": "        **({\"over\": [over[\"started_in\"]]}\n"
+ },
+ {
+  "label": "whose 13: a night overtaken by a tester writes over its judgment",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    if theirs := overtaken(qa_root, facts, ENGINE):\n",
+  "new": "    if theirs := None:\n"
+ },
+ {
+  "label": "whose 14: a night overtaken by a tester files into its folder",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        if overtaken(qa_root, facts, ENGINE):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "whose 15: a refused sweep is another run than the one it was for",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "env={**os.environ, LAUNCH_ENV: launch} if launch else None)\n",
+  "new": "env=None)\n"
+ },
+ {
+  "label": "whose 16: a finalize from a folder that is gone crashes",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    except OSError:\n        return None\n\n\ndef stake(",
+  "new": "    except ValueError:\n        return None\n\n\ndef stake("
+ },
+ {
+  "label": "blocker 7: a blocked run in between lifts a fail",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if verdict != \"blocked\":\n            break\n",
+  "new": "        break\n"
+ },
+ {
+  "label": "blocker 8: a run on two models loses what blocked the last one",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        return [*notes, f\"verdict blocked: {reason} — no verdict is signed by a model nobody chose\"]\n",
+  "new": "        state[\"release_blockers\"] = list((judgment or {}).get(\"release_blockers\") or [])\n        return [*notes, f\"verdict blocked: {reason} — no verdict is signed by a model nobody chose\"]\n"
+ },
+ {
+  "label": "blocker 9: taking an acceptance back costs every night",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or f.get(\"accepted_revoked\"))\n",
+  "new": ")\n"
+ },
+ {
+  "label": "guard 5: a race seen on an earlier night is forgotten",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if was.get(\"races\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "guard 6: two answers on one commit are no race",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    elif rec.get(\"head_sha\") and was.get(\"head_sha\") == rec[\"head_sha\"] \\\n",
+  "new": "    elif False \\\n"
+ },
+ {
+  "label": "guard 7: a run that broke once is a race for good",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "**({\"races\": True} if {\"pass\", \"fail\"} & set(odd) else {})}\n",
+  "new": "\"races\": True}\n"
+ },
+ {
+  "label": "guard 8: the free checker closes what its own record calls open",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "    if rec.get(\"unsettled\") or rec.get(\"uncommitted\"):\n        return None",
+  "new": "    if False:\n        return None"
+ },
+ {
+  "label": "guard 9: a venv's python is followed out of its venv",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        cmd = os.path.abspath(Path(repo) / first) + sep + rest\n",
+  "new": "        cmd = str((Path(repo) / first).resolve()) + sep + rest\n"
+ },
+ {
+  "label": "tree 23: a migration nobody committed is no work",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " and not _INSTALLED & set(p.split(\"/\")[:-1])})\n",
+  "new": " and not is_generated(p)})\n"
+ },
+ {
+  "label": "tree 24: a folder's work is laid at the repository's root",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "dest = Path(dest) / os.fsdecode(_git(repo, \"rev-parse\", \"--show-prefix\") or b\"\").strip()\n",
+  "new": "dest = Path(dest)\n"
+ },
+ {
+  "label": "tree 25: half a tree is laid without a word",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    if more := ((tree or {}).get(\"left_out\") or {}).get(\"changed\"):\n",
+  "new": "    if more := 0:\n"
+ },
+ {
+  "label": "tree 26: the cut falls on the project's own new files",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    new.sort(key=lambda p: (\"/\" in p and p.split(\"/\", 1)[0] not in known, language_of(p) is None, p))\n",
+  "new": "    new.sort()\n"
+ },
+ {
+  "label": "tree 27: a database the suite rewrites is uncommitted work",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " if was.get(p) != now and (not language_of(p) or is_generated(p))}\n",
+  "new": " if False}\n"
+ },
+ {
+  "label": "tree 28: source edited while the gates ran is the suite's",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " if was.get(p) != now and (not language_of(p) or is_generated(p))}\n",
+  "new": " if was.get(p) != now}\n"
+ },
+ {
+  "label": "tree 29: a later run of the suite is an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    for path in sorted((before.keys() | after.keys()) - written):\n",
+  "new": "    for path in sorted(before.keys() | after.keys()):\n"
+ },
+ {
+  "label": "tree 30: any uncommitted file keeps a committed fix open",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    mended = {fid for fid, rows in (trees.look(",
+  "new": "    mended = {fid for fid, rows in ({} and trees.look("
+ },
+ {
+  "label": "tree 31: any uncommitted file keeps a test's committed fix open",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                    if uncommitted and not _green_on_the_commit(",
+  "new": "                    if uncommitted and True or not _green_on_the_commit("
+ },
+ {
+  "label": "tree 32: a person's replay of uncommitted work passes for one of the commit",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                                                if tree_state.dirty(work) else {}))\n",
+  "new": "                                                if False else {}))\n"
+ },
+ {
+  "label": "identity 12: a record with no fingerprints lets a new finding take a place",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": "    held = {finding_hash(f): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"id\")\n",
+  "new": "    held = {str(f.get(\"hash\")): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"hash\") and f.get(\"id\")\n"
  }
 ]

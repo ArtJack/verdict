@@ -1361,7 +1361,8 @@ its risk.
 
 A release blocker is held the same way. When its finding is open and this run never named it, the
 blocker is carried and the `fail` it stood behind stands (`verdict_rule.rule: a release blocker nobody
-re-read`); over a verdict that was no `fail` it caps a `pass` at `pass with risks`. A run that names
+re-read`), also when a `blocked` run came between; over a verdict that was no `fail` it caps a `pass` at
+`pass with risks`. A run that names
 the finding, in `still_open`, in `resolved` or in a file of its own, has the last word on what blocks.
 
 Until 2026-12-22 silence resolved a finding, unless at least five went unmentioned and they
@@ -1469,7 +1470,8 @@ id at a higher one is open again, with `accepted_outgrown` saying what was accep
 when, and `verdict-accept` takes the larger risk without a `--revoke` first. The ledger is keyed
 by id alone, so a Minor accepted as cosmetic used to stay accepted when it turned out Critical. A
 record written before that may still hold one: the next run opens it, and caps its own `pass` at
-`pass with risks` (`verdict_rule.rule: an accepted risk that grew`) instead of refusing every night.
+`pass with risks` (`verdict_rule.rule: an acceptance that no longer holds`) instead of refusing every
+night. Taking back the acceptance of a Critical under a `pass` works the same way.
 
 Keyed by finding id; `revoked` is present once an acceptance has been reversed, and the
 entry stays so the record shows both decisions. Readers between runs (`verdict-gate`, the

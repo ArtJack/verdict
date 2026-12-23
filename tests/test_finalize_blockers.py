@@ -6,7 +6,9 @@ import sys
 import pytest
 
 from test_identity import accept_it, finding, gate, night as night
-from verdict_mcp.finalize_blockers import _subject, cap_outgrown, hold_blockers
+from verdict_mcp import accept
+from verdict_mcp.finalize_blockers import _subject, cap_outgrown, hold_blockers, stood
+from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.gate import news_line
 from verdict_mcp.state import names_finding
 
@@ -59,6 +61,35 @@ def test_a_judgment_that_speaks_of_the_blocker_itself_is_not_corrected(blocked, 
     assert state["verdict"] == "pass with risks" and state["release_blockers"] == ["W-F-1 waits for the owner"]
 
 
+@pytest.mark.parametrize("between", [1, 3])
+def test_a_blocked_run_in_between_lifts_nothing(between, blocked, qa_root):
+    """The rule looked one run back. A night whose environment was broken stood between, and the
+    silence of the one after it opened the gate: exit 1, 3, 0."""
+    for _ in range(between):
+        blocked(verdict="blocked")
+        state = state_of(qa_root)
+        assert state["verdict"] == "blocked" and state["release_blockers"] == [LINE]
+    blocked(verdict="pass with risks")
+    assert state_of(qa_root)["verdict"] == "fail" and gate(qa_root)["exit_code"] == 1
+    blocked(still_open=["W-F-1"], verdict="pass with risks")
+    assert state_of(qa_root)["verdict"] == "pass with risks", "a run that looked may"
+
+
+def test_a_run_nobody_signs_still_carries_what_blocked_the_last_one():
+    """On two models the rule returned before the blockers were read, and they left the record."""
+    state = {"verdict": "pass with risks", "release_blockers": [],
+             "findings": [{"id": "W-F-1", "status": "open", "severity": "Critical", "carried_forward": "x"}]}
+    notes = gate_policy(state, {"models": {"a": 1, "b": 2}}, previous={"verdict": "fail", "release_blockers": [LINE]})
+    assert state["verdict"] == "blocked" and state["release_blockers"] == [LINE] and len(notes) == 2
+    assert state["verdict_rule"]["rule"] == "one model" and state["verdict_rule"]["after"]["was"] == "pass with risks"
+
+
+def test_what_the_blockers_stand_behind():
+    rows = [{"verdict": v} for v in ("pass", "fail", "blocked", "blocked")]
+    assert stood({"verdict": "blocked"}, rows) == "fail" and stood({"verdict": "pass"}, rows) == "pass"
+    assert stood({"verdict": "blocked"}, []) == "blocked" and stood(None, None) is None
+
+
 def held(previous, verdict="pass with risks", own=(), **f):
     state = {"verdict": verdict, "release_blockers": list(own),
              "findings": [{"id": "W-F-1", "status": "open", "carried_forward": "x", **f},
@@ -93,7 +124,7 @@ def test_a_blocker_is_about_the_first_finding_it_names():
     assert names_finding("W-F-1, W-F-3", "W-F-3") and not names_finding("W-F-12", "W-F-1")
 
 
-# ── an accepted risk that grew, in a record an older harness wrote ───────────
+# ── an acceptance that no longer holds ───────────────────────────────────────
 
 def test_an_old_record_with_an_outgrown_acceptance_loses_no_night(night, qa_root, capsys):
     """Accepted as Minor, filed again as Critical, and still `accepted`: what the record held before
@@ -109,11 +140,25 @@ def test_an_old_record_with_an_outgrown_acceptance_loses_no_night(night, qa_root
     said, state, f = capsys.readouterr().err, state_of(qa_root), by_id["W-F-1"]
     assert code == 0 and state["verdict"] == "pass with risks" and f["status"] == "open"
     assert "carried_forward" in f and f["accepted_outgrown"]["at_run"] == 2 and "accepted" not in f
-    assert "verdict capped at 'pass with risks', not 'pass': W-F-1 is worse than the risk" in said
+    assert "verdict capped at 'pass with risks', not 'pass': the acceptance of W-F-1 was taken back, or" in said
     assert "W-F-1 (Critical, " in news_line(gate(qa_root)), "and the night says so"
     code, by_id = night(verdict="pass with risks")
     assert code == 0 and by_id["W-F-1"]["accepted_outgrown"]["at_run"] == 2
     assert not gate(qa_root)["news"]["new"], "once"
+
+
+def test_taking_an_acceptance_back_loses_no_night(night, qa_root, capsys):
+    """A Critical somebody had accepted, under a `pass`. The gate says fail at once; every sweep and
+    every local night after it was refused, until a tester ran."""
+    night(finding(severity="Critical", priority="P0"), verdict="pass with risks", gate=GREEN)
+    assert accept_it(qa_root) == 0
+    code, by_id = night(verdict="pass", gate=GREEN)
+    assert code == 0 and by_id["W-F-1"]["status"] == "accepted" and state_of(qa_root)["verdict"] == "pass"
+    assert accept.main([str(qa_root), "W-F-1", "--revoke", "--by", "Art", "--reason", "it is real money"]) == 0
+    code, by_id = night(verdict="pass", gate=GREEN)
+    state = state_of(qa_root)
+    assert code == 0 and by_id["W-F-1"]["status"] == "open" and state["verdict"] == "pass with risks"
+    assert state["verdict_rule"]["rule"] == "an acceptance that no longer holds"
 
 
 def test_a_pass_the_tester_gives_over_its_own_critical_is_still_refused(night, qa_root, capsys):

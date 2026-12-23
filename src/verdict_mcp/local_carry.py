@@ -63,6 +63,8 @@ def measured_resolution(facts: dict, fid: str) -> dict | None:
         return None
     if rec.get("selected_by") not in ("explicit", "added_this_run"):
         return None
+    if rec.get("unsettled") or rec.get("uncommitted"):
+        return None                # `verdict-facts` says on the record itself that it settles nothing
     return rec
 
 

@@ -1787,8 +1787,8 @@
  {
   "label": "0.90.1 P42 runner: the harness child's source root leaks into the project's test command through PYTHONPATH",
   "path": "src/verdict_mcp/runner_sweep.py",
-  "old": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\")\n",
-  "new": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\",\n                          env=dict(os.environ, PYTHONPATH=src))\n"
+  "old": "                          env={**os.environ, LAUNCH_ENV: launch} if launch else None)\n",
+  "new": "                          env=dict(os.environ, PYTHONPATH=src))\n"
  },
  {
   "label": "0.90.1 P43 filed: a finding file named with the project's prefix-less id (Sales' F-163) is refused at finalize",

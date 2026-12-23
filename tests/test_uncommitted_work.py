@@ -92,7 +92,20 @@ def test_a_person_replays_the_work_that_was_judged(since, shop, tmp_path, capsys
     assert replay.main([str(shop)]) == (1 if since == "mended" else 0)
     said = capsys.readouterr().err
     assert "the last run judged work that commit" in said and "does not hold (shop.py)" in said
+    assert ("uncommitted" in replay.replay_rows(qa_root)[-1]) is (since == "still uncommitted"), \
+        "a reading of the checkout as it is, not of the commit"
     assert replay.main([str(shop), "--at", "HEAD~1" if since == "committed" else "HEAD"]) == 1, "asked for that one"
+
+
+def test_a_true_proof_that_needs_a_new_migration_holds(shop, qa_root, capsys):
+    """A folder called `migrations` was passed over as generated code."""
+    write(shop, {"app/migrations/m0002.py": "COLUMNS = ['price', 'price']\n"})
+    measure(shop, qa_root)
+    proof = {"command": f"{PY} -c \"from app.migrations.m0002 import COLUMNS; print('TWICE' if len(COLUMNS) > 1 else '')\"",
+             "expect": {"stdout_contains": "TWICE"}}
+    code, state = judge(qa_root, findings=[finding(proof, evidence=["app/migrations/m0002.py:1 x"])])
+    assert code == 0, capsys.readouterr().err
+    assert state["last_run"]["uncommitted"]["new_count"] == 1
 
 
 def test_a_false_proof_is_still_sent_back(shop, qa_root, capsys):
@@ -133,6 +146,31 @@ def test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix(bent, named, s
     _, state = run(shop, qa_root, resolved=["W-F-1"])
     (f,) = state["findings"]
     assert named in f["replay"]["unsettled"] and "fix_verified" not in f and f["outcome"] == "unknown"
+
+
+@pytest.mark.parametrize("proof", [{"repro": BY_CODE}, {"repro": None, "verification_test": GUARD}],
+                         ids=["its repro", "its cited test"])
+def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, shop, qa_root):
+    """A README in progress kept every fixed finding open: "what mends it is not committed yet"."""
+    commit(shop, {"shop.py": BUG, "README.md": "one\n"})
+    filed = finding(proof["repro"], verification_test=proof.get("verification_test"))
+    assert run(shop, qa_root, *ONE, findings=[filed])[0] == 0
+    commit(shop, {"shop.py": FIX})
+    write(shop, {"README.md": "two\n", "other.py": "o = 1\n"})
+    _, state = run(shop, qa_root, *ONE)
+    (f,) = state["findings"]
+    assert f["status"] == "resolved" and "fix_suspected" not in f, f
+    assert state["last_run"]["uncommitted"]["changed"] == ["README.md"]
+
+
+def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
+    commit(shop, {"shop.py": BUG, "app.db": "0", "touch.py": "open('app.db', 'a').write('x')\nprint('3 passed in 0.1s')\n"})
+    gate = ("--gate", f"suite={PY} touch.py")
+    assert run(shop, qa_root, *gate, findings=[finding(BY_CODE)])[0] == 0
+    commit(shop, {"shop.py": FIX})
+    _, state = run(shop, qa_root, *gate)
+    assert state["findings"][0]["resolved_by"] == "measurement (repro)"
+    assert not {"uncommitted", "changed_during_run"} & set(state["last_run"])
 
 
 def test_a_committed_fix_closes_it_as_ever(shop, qa_root):

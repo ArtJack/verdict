@@ -73,7 +73,8 @@ def _overruled(state: dict, judgment: dict | None) -> dict:
 
 def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                 in_change=None, judgment: dict | None = None,
-                contract_rule: bool = True, previous: dict | None = None) -> list[str]:
+                contract_rule: bool = True, previous: dict | None = None,
+                rows: list | None = None) -> list[str]:
     """The verdict rules a judgment cannot talk its way past → what each did, for the run.
 
     1. **One model.** A tester whose own transcript answers on more than one model did not
@@ -108,22 +109,24 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
 
     5. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
        blocker, when its finding is open and this run never named it, is carried with the
-       `fail` it stood behind. And a `pass` over an accepted risk that grew, which this run
-       never named, is `pass with risks`. Read before the others, so they see it.
+       `fail` it stood behind, also when a `blocked` run came between. And a `pass` over a
+       Critical whose acceptance no longer holds is `pass with risks`. Read before the others,
+       so they see it.
 
     Between rules 2 and 4 the money rule also reads the verdict a red-gates `fail` recorded for
     green gates (`finalize_if_green.py`, VERDICT-F-94). A rule that sets the verdict over one
     that set it first keeps that one's record under `after` (VERDICT-F-91).
     """
+    # Before the rule that returns: a run nobody signs still carries what blocked the last one.
+    notes = hold_blockers(state, previous, _overruled(state, judgment), rows)
     models = {str(m): int(n) for m, n in ((bill or {}).get("models") or {}).items() if m}
     if len(models) > 1:
         reason = ("the tester answered on more than one model ("
                   + ", ".join(f"{m} ×{n}" for m, n in sorted(models.items())) + ")")
         state["verdict_rule"] = {"rule": "one model", **_overruled(state, judgment),
-                                 "reason": reason}
+                                 "reason": reason, **after(state)}
         state["verdict"] = "blocked"
-        return [f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
-    notes = hold_blockers(state, previous, _overruled(state, judgment))
+        return [*notes, f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
     notes += cap_outgrown(state, _overruled(state, judgment))
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))

@@ -53,6 +53,7 @@ from pathlib import Path
 
 try:
     from .harness import finalize_main, finding_hash, is_test_file
+    from .run_marker import overtaken
     from .filed import FINDINGS_DIR
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
@@ -67,6 +68,7 @@ except ImportError:  # bare-script execution
     import clock
     import languages
     from harness import finalize_main, finding_hash, is_test_file
+    from run_marker import overtaken
     from filed import FINDINGS_DIR
     from profile import ProfileError, gates_from
     from profile import load as load_profile
@@ -225,6 +227,23 @@ def _quarantine_questions(notes: list) -> list:
     return asked
 
 
+def sign_off(qa_root: Path, facts: dict, judgment: dict, leads: list | None, model) -> int:
+    """Write what this run measured and judged, and finalize it → finalize's exit code. Nothing is
+    written in a QA root that another run has taken since: its judgment.json may be there."""
+    if theirs := overtaken(qa_root, facts, ENGINE):
+        print(f"verdict-local: refusing to write - {theirs}. Nothing was written.", file=sys.stderr)
+        return 1
+    (qa_root / "judgment.json").write_text(json.dumps(judgment, indent=1), encoding="utf-8")
+    (qa_root / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
+    # The report's leads as data, for the run that judges them next: `verdict-run --escalate`
+    # hands them to the tester with the census survivors and this engine's own filings.
+    (qa_root / LEADS_FILE).write_text(json.dumps({"engine": ENGINE, "model": model.name,
+                                                  "leads": leads or []}, indent=1),
+                                      encoding="utf-8")
+    return finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")],
+                         gateway=model.base_url, run_id=facts.get("run_id"))
+
+
 def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         reruns: int, prove: bool = True, delta: bool = False,
         sha_range: str | None = None, reference_state=None,
@@ -335,6 +354,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     def mint(entry: dict, into: Path, into_list: list, keep_id: bool = False) -> None:
         """File a finding, or refuse it — the validator decides, never the model."""
+        if overtaken(qa_root, facts, ENGINE):
+            return                         # not into another run's folder: said once, at the end
         # One identity, one finding. The harness recognises a finding by its cited path and
         # its title, and refuses a run that files the same identity twice — a refusal that
         # costs the whole night. Anything this run already filed under the same identity is
@@ -688,8 +709,6 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "release_blockers": blockers,
         "next_run_focus": focus,
     }
-    (qa_root / "judgment.json").write_text(json.dumps(judgment, indent=1), encoding="utf-8")
-
     # No gateway in it: this block becomes the state's `last_run.local`, which a team
     # commits. The address goes to finalize below, and from there to the bill only.
     facts["last_run"]["local"] = {
@@ -705,16 +724,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     }
     if owed:
         facts["needs_claude"] = owed
-    (qa_root / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
-    # The report's leads as data, for the run that judges them next: `verdict-run --escalate`
-    # hands them to the tester with the census survivors and this engine's own filings.
-    (qa_root / LEADS_FILE).write_text(json.dumps({"engine": ENGINE, "model": model.name,
-                                                  "leads": leads or []}, indent=1),
-                                      encoding="utf-8")
-
-    code = finalize_main(["--qa-root", str(qa_root),
-                          "--judgment", str(qa_root / "judgment.json")],
-                         gateway=model.base_url, run_id=facts.get("run_id"))
+    code = sign_off(qa_root, facts, judgment, leads, model)
     if proven or disproven:
         print(f"verdict-local: {proven} claim(s) proven by counterfactual, {disproven} "
               f"withdrawn before filing", file=sys.stderr)
