@@ -187,8 +187,10 @@ verdict-run: news — HEAD unchanged since run 17, and gate suite: pass → fail
 News is a verdict that moved against the run before it, a gate that did not end as it did then
 (red, green again, or never started), or a finding at Major or worse that is new, came back, was
 resolved, or outgrew the risk somebody accepted. Until 2026-12-22 the gates were left out: a
-suite that turned red under a standing `fail` was "no news", and nobody was told. A release blocker whose finding a parked question has
-handed to a person is listed apart from the rest, because no code change will clear it.
+suite that turned red under a standing `fail` was "no news", and nobody was told. How each gate
+ended on the run before is in the state, as `last_run.gates_before`. A release blocker whose
+finding a parked question has handed to a person is listed apart from the rest, because no code
+change will clear it.
 `verdict-gate --format json` carries the same as `news` (`any` is the one bit to page on).
 Page on `^verdict-run: news — `, and stay quiet on the rest.
 

@@ -13,6 +13,7 @@ from pathlib import Path
 try:
     from . import tree_state
     from .anchors import anchors_for
+    from .gate_outcome import how_gates_ended
     from .hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                           reconcile as reconcile_hygiene)
     from .state import calibration, covers, is_open, merge_outcomes, norm_status
@@ -28,6 +29,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
     from anchors import anchors_for
+    from gate_outcome import how_gates_ended
     from hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                          reconcile as reconcile_hygiene)
     from state import calibration, covers, is_open, merge_outcomes, norm_status
@@ -260,7 +262,10 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         "schema_version": facts.get("schema_version", 1),
         "run_type": facts["run_type"],
         "run_number": facts["run_number"],
-        "last_run": {**facts["last_run"], "report": judgment.get("report", "")},
+        "last_run": {**facts["last_run"], "report": judgment.get("report", ""),
+                     # Here and not in the run's line of history: that line is signed, and a
+                     # reader that does not know a key in it takes the record for forged.
+                     **({"gates_before": how_gates_ended(previous.get("gates"))} if previous else {})},
         "isolation_check": judgment.get("isolation_check", {}),
         "gates": facts.get("gates", {}),
         # `gates: {}` alone is overloaded: a design review that ran no suite and

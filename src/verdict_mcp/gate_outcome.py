@@ -71,8 +71,8 @@ def changes(recorded: dict, fresh: dict) -> list[str]:
 
 
 def how_gates_ended(gates: dict | None) -> dict:
-    """Each gate's result and how many of its tests did not pass: what a line of run history
-    keeps for the next night to compare with."""
+    """Each gate's result and how many of its tests did not pass: what a run keeps of the gates
+    of the run before it (`last_run.gates_before`), to say what is news."""
     out = {}
     for name, gate in (gates or {}).items():
         if not isinstance(gate, dict) or not gate.get("result"):
@@ -105,23 +105,16 @@ def known(gate: dict) -> str:
 
 def news(before: dict | None, gates: dict | None) -> list[str]:
     """The gates that did not end as they did the run before, in words, each with the tests it
-    named. `before` is that run's line of history, or None on a first run. A gate nobody ran
-    before is news only when it did not pass."""
-    if not before or not gates:
+    named. `before` is `how_gates_ended` of that run; None on a first run, and in a record an older
+    version wrote, where nothing is said. A gate nobody ran before is news only when it did not
+    pass."""
+    if not isinstance(before, dict):
         return []
-    was = before.get("gate_results")
-    if not isinstance(was, dict):
-        # A line written before 2026-12-22 kept the tests' counts and no gate's result.
-        failed = (before.get("tests") or {}).get("failed")
-        was = {} if failed else {name: {"result": "pass"} for name, gate in gates.items()
-                                 if isinstance(gate, dict) and _bad(gate)}
-        gates = {name: gate for name, gate in gates.items() if name in was}
     out = []
-    for name in sorted(gates):
-        gate = gates[name]
-        if not isinstance(gate, dict) or (name not in was and gate.get("result") == "pass"):
+    for name, gate in sorted((gates or {}).items()):
+        if not isinstance(gate, dict) or (name not in before and gate.get("result") == "pass"):
             continue
-        for line in changes(was, {name: gate}):
+        for line in changes(before, {name: gate}):
             tests = (gate.get("failures") or {}).get("tests") or []
             more = (gate.get("failures") or {}).get("tests_total", len(tests)) - 3
             out.append(line + (": " + ", ".join(map(str, tests[:3]))

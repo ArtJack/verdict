@@ -12,7 +12,7 @@ from conftest import git, judgment
 from verdict_mcp.gate import evaluate, news_line, news_of
 from verdict_mcp.gate_outcome import how_gates_ended, news
 from verdict_mcp.harness import facts_main, finalize_main
-from verdict_mcp.state import chain_link, history_row
+from verdict_mcp.state import history_row
 
 GREEN = {"result": "pass", "exit_code": 0, "counts": {"passed": 7447}}
 RED = {"result": "fail", "exit_code": 1, "counts": {"passed": 7446, "failed": 1},
@@ -21,23 +21,24 @@ RED = {"result": "fail", "exit_code": 1, "counts": {"passed": 7446, "failed": 1}
 UNSTARTED = {"result": "unavailable", "exit_code": 127, "unavailable": "the command could not start"}
 
 
-def standing(gates, before, run=75):
-    """A run under a standing `fail` in which no finding moved."""
-    state = {"run_number": run, "verdict": "fail", "release_blockers": [], "gates": gates}
-    rows = [{"run_number": run - 1, "verdict": "fail", **before}, {"run_number": run, "verdict": "fail"}]
+def standing(gates, before):
+    """A run under a standing `fail` in which no finding moved; `before` are the last run's gates."""
+    state = {"run_number": 75, "verdict": "fail", "release_blockers": [], "gates": gates,
+             "last_run": {"gates_before": how_gates_ended(before)}}
+    rows = [{"run_number": 74, "verdict": "fail"}, {"run_number": 75, "verdict": "fail"}]
     said = news_of(state, [{"id": "F-1", "severity": "Critical", "status": "open", "delta": "STILL_OPEN"}],
                    rows, [])
     return said, news_line({"verdict": "fail", "news": said})
 
 
 def test_a_suite_that_turns_red_under_a_standing_fail_is_news():
-    said, line = standing({"suite": RED}, {"gate_results": how_gates_ended({"suite": GREEN})})
+    said, line = standing({"suite": RED}, {"suite": GREEN})
     assert said["any"] is True
     assert line == "news — gate suite: pass → fail (1 failed): tests/test_labels.py::test_the_label"
 
 
 def test_a_suite_that_is_green_again_is_news_too():
-    said, line = standing({"suite": GREEN}, {"gate_results": how_gates_ended({"suite": RED})})
+    said, line = standing({"suite": GREEN}, {"suite": RED})
     assert said["any"] is True and line == "news — gate suite: fail (1 failed) → pass"
 
 
@@ -52,8 +53,7 @@ def test_a_suite_that_is_green_again_is_news_too():
     (RED, None, True),
 ])
 def test_only_a_gate_that_ended_otherwise_is_news(now, was, heard):
-    before = {"gate_results": how_gates_ended({"suite": was} if was else {"lint": GREEN})}
-    said, line = standing({"suite": now}, before)
+    said, line = standing({"suite": now}, {"suite": was} if was else {"lint": GREEN})
     assert said["any"] is heard, line
     if not heard and now["result"] != "pass":
         assert "still not green: suite: " in line, "a standing red gate is still said, quietly"
@@ -62,26 +62,14 @@ def test_only_a_gate_that_ended_otherwise_is_news(now, was, heard):
 def test_many_failing_tests_are_named_three_at_a_time():
     many = {**RED, "counts": {"failed": 9},
             "failures": {"tests": [f"t.py::t{n}" for n in range(9)], "tests_total": 9}}
-    (line,) = news({"gate_results": {"suite": {"result": "pass"}}}, {"suite": many})
+    (line,) = news({"suite": {"result": "pass"}}, {"suite": many})
     assert line == "gate suite: pass → fail (9 failed): t.py::t0, t.py::t1, t.py::t2 and 6 more"
 
 
-@pytest.mark.parametrize("tests, heard", [({"passed": 7447}, True), ({"passed": 7446, "failed": 1}, False)])
-def test_the_first_night_after_an_older_version_reads_the_counts_it_kept(tests, heard):
-    said, _ = standing({"suite": RED}, {"tests": tests})
-    assert said["any"] is heard
-
-
 def test_a_first_run_has_nothing_to_compare():
-    assert news(None, {"suite": RED}) == [] == news({"gate_results": {}}, {})
-
-
-def test_the_row_that_keeps_it_does_not_break_the_chain_of_an_older_record():
-    state = {"run_number": 3, "verdict": "pass", "gates": {"suite": RED}, "last_run": {}}
-    row = history_row(state)
-    assert row["gate_results"] == {"suite": {"result": "fail", "exit_code": 1, "counts": {"failed": 1}}}
-    older = {k: v for k, v in row.items() if k != "gate_results"}
-    assert chain_link("x", row) == chain_link("x", older)
+    assert news(None, {"suite": RED}) == [] == news({}, {}) == news({}, None)
+    assert news({}, {"suite": {"result": "fail", "exit_code": 2}}) == [
+        "gate suite was not in the record and ended fail (exit 2)"], "the run before ran no gate"
 
 
 def test_a_night_says_it_end_to_end(repo, qa_root):
@@ -98,3 +86,15 @@ def test_a_night_says_it_end_to_end(repo, qa_root):
         assert finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]) == 0
     r = evaluate(str(qa_root), fail_on="fail", max_age_hours=None, min_run_number=None)
     assert r["news"]["any"] is True and news_line(r) == "news — gate suite: pass → fail (1 failed)"
+    state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
+    assert state["last_run"]["gates_before"] == {"suite": {"result": "pass"}}
+
+
+def test_the_signed_line_of_history_gains_no_key():
+    """0.96.5 signs a line with every key it does not know to leave out: with one key more it called the
+    record broken, and `verdict-gate --require-harness` exited 6 on a teammate's machine."""
+    state = {"run_number": 3, "verdict": "pass", "gates": {"suite": {**RED, "duration_s": 3.1}},
+             "last_run": {"model": "opus", "gates_before": {"suite": {"result": "pass"}}}, "run_label": "gate"}
+    assert set(history_row(state, revision=1)) - {"chain"} <= {
+        "run_number", "run_type", "verdict", "timestamp_utc", "git_sha", "sha_range", "git_branch", "tests",
+        "findings", "quarantine", "report", "gate_durations", "run_label", "model", "revision"}

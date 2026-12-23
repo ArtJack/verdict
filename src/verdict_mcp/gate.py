@@ -134,7 +134,7 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         else:
             blockers.append({"blocker": head})
     changed = was is not None and was != state.get("verdict")
-    gates = gate_outcome.news(prev, state.get("gates"))
+    gates = gate_outcome.news((state.get("last_run") or {}).get("gates_before"), state.get("gates"))
     return {"any": bool(new or resolved or changed or gates), "verdict_was": was, "new": new,
             "gates": gates, "gates_not_green": gate_outcome.failing(state.get("gates") or {}),
             "resolved": resolved, "blockers_waiting_on_a_person": waiting, "blockers": blockers,
