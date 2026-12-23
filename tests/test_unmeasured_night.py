@@ -6,7 +6,9 @@ It cannot lift a `blocked` it did not make, so the night after, with the suite g
 the run would have said is kept, and the next one starts from it.
 """
 
+import itertools
 import json
+import sys
 from datetime import date
 
 import pytest
@@ -30,13 +32,12 @@ RED, CRASHED = {"result": "fail", "exit_code": 1, "counts": {"failed": 1}}, {"re
 def nights(repo, qa_root):
     """Each call is one commit and one local night whose suite prints `says`."""
     (qa_root / "profile.md").write_text(
-        "---\ngates:\n  suite: cat suite.txt; exit $(cat code.txt)\n---\n\n# QA Profile\n", encoding="utf-8")
+        f"---\ngates:\n  suite: \"{sys.executable}\" suite.py\n---\n\n# QA Profile\n", encoding="utf-8")
+    count = itertools.count()
 
     def night(says, code=0, tester=None):
-        (repo / "suite.txt").write_text(f"{says}\n", encoding="utf-8")
-        (repo / "code.txt").write_text(f"{code}\n", encoding="utf-8")
-        (repo / "n.md").write_text((repo / "n.md").read_text(encoding="utf-8") + "n\n" if (repo / "n.md").exists()
-                                   else "n\n", encoding="utf-8")
+        (repo / "suite.py").write_text(f"print({says!r})\nraise SystemExit({code})\n", encoding="utf-8")
+        (repo / "n.md").write_text(f"{next(count)}\n", encoding="utf-8")
         git(["add", "-A"], repo)
         git(["commit", "-qm", "n"], repo)
         if tester is not None:
