@@ -94,16 +94,19 @@ def known(gate: dict) -> str:
     found = gate.get("failures") if isinstance(gate.get("failures"), dict) else {}
     before = found.get("before") if isinstance(found.get("before"), dict) else {}
     tests = before.get("tests") if isinstance(before.get("tests"), dict) else {}
-    already = [t for t, said in tests.items() if said == "failing already"]
+    already = [t for t, said in tests.items() if str(said).startswith("failing already")]
     if not already:
         return ""
+    moved = [t for t in already if tests[t] != "failing already"]
     total, at = max(int(found.get("tests_total") or 0), len(tests)), str(before.get("commit") or "?")[:7]
     if len(already) == total:
         who = "it was" if total == 1 else f"all {total} were"
     else:
         who = (f"{len(already)} of {total} ({', '.join(already[:3])}"
                + (", …" if len(already) > 3 else "") + f") {'was' if len(already) == 1 else 'were'}")
-    return f"{who} failing already at {at}, before this change"
+    return f"{who} failing already at {at}, before this change" + (
+        "" if not moved else (", but" if len(moved) == len(already) else f", {len(moved)} of them")
+        + f" with other numbers: {'it' if len(moved) == 1 else 'they'} may have got worse")
 
 
 def news(before: dict | None, gates: dict | None) -> list[str]:

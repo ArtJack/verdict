@@ -132,7 +132,8 @@ MISSING = "FileNotFoundError: [Errno 2] No such file or directory: '…'"
 @pytest.mark.parametrize("here, there, said", [
     (fails(), fails(), "failing already"),
     (fails("AssertionError: assert 1766448000.25 < 17"), fails("AssertionError: assert 1766448007.5 < 17"),
-     "failing already"),
+     "failing already, with other numbers (AssertionError: assert 1766448007.5 < 17)"),
+    (fails("assert <Fee at 0x10f3a> is None"), fails("assert <Fee at 0x20b11> is None"), "failing already"),
     (fails(), GREEN, "passed there"),
     (GREEN, fails(), "passes here when it runs alone"),
     (fails(), AWAY, "not there yet"),
@@ -148,9 +149,27 @@ def test_what_two_runs_say_about_one_test(here, there, said, shop):
     run = Scripted(here, there)
     kf.ask(shop, gates, {"suite": ["tests/test_old.py::test_old_red"]}, sha(shop), ONE, run=run)
     (answer,) = gates["suite"]["failures"]["before"]["tests"].values()
-    assert answer.startswith(said), answer
-    assert bool(known(gates["suite"])) is (said == "failing already")
+    assert answer == said if said.startswith("failing already") else answer.startswith(said), answer
+    assert bool(known(gates["suite"])) is said.startswith("failing already")
     assert [side for side, *_ in run.asked] == (["here"] if here is GREEN else ["here", "there"])
+
+
+def test_an_old_failure_that_got_worse_is_not_only_old(shop, qa_root):
+    """A rounding test red for a year, and a change that makes every refund a hundred times too high:
+    "it was failing already" alone would have waved it through."""
+    commit(shop, {"tests/test_old.py": "from shop import refund\n\n\ndef test_refund():\n    assert refund(1999) == 2000\n",
+                  "refunds.md": "r", "shop.py": "def refund(c):\n    return c\n\n\ndef total(xs):\n    return sum(xs)\n"})
+    base = sha(shop)
+    commit(shop, {"shop.py": "def refund(c):\n    return c * 100\n\n\ndef total(xs):\n    return sum(xs)\n"})
+    facts = measure(shop, qa_root, "--range", f"{base}..HEAD")
+    assert before(facts)["tests"] == {
+        "tests/test_old.py::test_refund": "failing already, with other numbers (assert 1999 == 2000)"}
+    assert known(facts["gates"]["suite"]) == (f"it was failing already at {base[:7]}, before this change, but with "
+                                              "other numbers: it may have got worse")
+    assert kf.evidence(facts, "tests/test_old.py::test_refund") == [
+        f"tests/test_old.py::test_refund was failing already at {base[:7]}, before this change, with other "
+        "numbers (assert 1999 == 2000): the harness ran it there"]
+    assert kf.evidence(facts, "tests/test_old.py::test_other") == []
 
 
 def test_a_parameter_with_a_space_in_it_is_part_of_the_name(shop, qa_root):
@@ -238,4 +257,7 @@ def test_the_words(shop):
     assert known(gate) == "5 of 12 (t0, t1, t2, …) were failing already at abcdef0, before this change"
     gate["failures"]["tests_total"] = 5
     assert known(gate) == "all 5 were failing already at abcdef0, before this change"
+    gate["failures"]["before"]["tests"].update({f"t{n}": "failing already, with other numbers (…)" for n in (1, 3)})
+    assert known(gate) == ("all 5 were failing already at abcdef0, before this change, 2 of them with other "
+                           "numbers: they may have got worse")
     assert known({}) == known({"failures": None}) == known({"failures": {"before": {"tests": []}}}) == ""

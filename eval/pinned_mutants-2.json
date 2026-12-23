@@ -2000,8 +2000,8 @@
  {
   "label": "red before 5: two clocks are two errors",
   "path": "src/verdict_mcp/known_failures.py",
-  "old": "    return re.sub(r\"0x[0-9a-fA-F]+|\\d+\", \"#\", str(error or \"\"))\n",
-  "new": "    return str(error or \"\")\n"
+  "old": "    return re.sub(r\"\\d+\", \"#\", _plainly(error))\n",
+  "new": "    return _plainly(error)\n"
  },
  {
   "label": "red before 6: a test that passes alone is blamed on the change",
@@ -2356,5 +2356,29 @@
   "path": "src/verdict_mcp/report_render.py",
   "old": "{', ran no test' if g.get('executed_nothing') else ''}",
   "new": ""
+ },
+ {
+  "label": "red before 15: an old failure that got worse is only old",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return ALREADY if _plainly(now) == _plainly(then) else f\"{ALREADY}, with other numbers ({then})\"\n",
+  "new": "    return ALREADY\n"
+ },
+ {
+  "label": "red before 16: the summary does not say the numbers moved",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "    moved = [t for t in already if tests[t] != \"failing already\"]\n",
+  "new": "    moved = []\n"
+ },
+ {
+  "label": "red before 17: an address is another number",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return re.sub(r\"0x[0-9a-fA-F]+\", \"0x…\", str(error or \"\"))\n",
+  "new": "    return str(error or \"\")\n"
+ },
+ {
+  "label": "red before 18: any answer about the time before is an old failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "            \"harness ran it there\"] if said.startswith(ALREADY) else []\n",
+  "new": "            \"harness ran it there\"] if said else []\n"
  }
 ]

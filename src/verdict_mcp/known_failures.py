@@ -10,7 +10,9 @@ name (`gates.<name>.failures.before`) and changes no verdict: a red gate is a re
 
 "Failing already" is the word that could excuse a real regression, so it is earned. A fresh checkout
 has nothing that is not committed, and a test can fail there for that alone. The two failures have to
-say the same thing, and it must not be the kind of error a missing file or service gives.
+say the same thing, and it must not be the kind of error a missing file or service gives. Where only
+the numbers differ, that is said: a clock does it, and so does a refund that was a cent short for a
+year and is a hundred times too high now.
 """
 from __future__ import annotations
 
@@ -46,9 +48,14 @@ def started_from(repo: Path, sha_range, sha, uncommitted: bool) -> str | None:
     return base if base and base != sha else str(sha) if sha and uncommitted else None
 
 
+def _plainly(error) -> str:
+    """An error without the addresses in it, which no two runs share."""
+    return re.sub(r"0x[0-9a-fA-F]+", "0x…", str(error or ""))
+
+
 def _shape(error) -> str:
-    """An error without the numbers in it: a clock, an address or a count differs between two runs."""
-    return re.sub(r"0x[0-9a-fA-F]+|\d+", "#", str(error or ""))
+    """An error without the numbers in it either."""
+    return re.sub(r"\d+", "#", _plainly(error))
 
 
 def _compare(here: dict, there: dict, known_there: bool) -> str:
@@ -66,7 +73,7 @@ def _compare(here: dict, there: dict, known_there: bool) -> str:
     if _ENVIRONMENT.match(now):
         return (f"unclear: it fails the same way there, with an error that a fresh checkout gives for "
                 f"whatever is not committed ({now})")
-    return ALREADY
+    return ALREADY if _plainly(now) == _plainly(then) else f"{ALREADY}, with other numbers ({then})"
 
 
 def ask(repo: Path, gates: dict, named: dict, base: str | None, template: str | None,
@@ -135,5 +142,5 @@ def of(facts: dict, test_id: str) -> tuple[str, str] | None:
 def evidence(facts: dict, test_id: str) -> list[str]:
     """What a finding filed from this failing test says about the time before the change."""
     said, at = of(facts, test_id) or ("", "")
-    return [f"{test_id} was failing already at {at[:7]}, before this change: the harness ran it "
-            "there"] if said == ALREADY else []
+    return [f"{test_id} was failing already at {at[:7]}, before this change{said[len(ALREADY):]}: the "
+            "harness ran it there"] if said.startswith(ALREADY) else []
