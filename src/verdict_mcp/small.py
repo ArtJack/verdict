@@ -32,7 +32,7 @@ Three shapes, all of them local:
 
 The delta is the one that took a release to get right. A cheap engine's real hazard
 is not a wrong finding — a hypothesis held at Minor is cheap to check — it is the
-*silence* of the findings it never mentions: `merge()` reads an unmentioned finding
+*silence* of the findings it never mentions: `merge()` once read an unmentioned finding
 as resolved, so a run that carried nothing forward closed a backlog it had never
 looked at. So every prior open finding leaves a delta in one of exactly three
 places: resolved by a measured fail→pass on a test somebody chose, carried by id
@@ -53,7 +53,8 @@ from pathlib import Path
 
 try:
     from .harness import finalize_main, finding_hash, is_test_file
-    from .filed import FINDINGS_DIR
+    from .run_marker import overtaken
+    from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
     from .project_key import derive_key
@@ -67,7 +68,8 @@ except ImportError:  # bare-script execution
     import clock
     import languages
     from harness import finalize_main, finding_hash, is_test_file
-    from filed import FINDINGS_DIR
+    from run_marker import overtaken
+    from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
     from profile import load as load_profile
     from project_key import derive_key
@@ -225,6 +227,23 @@ def _quarantine_questions(notes: list) -> list:
     return asked
 
 
+def sign_off(qa_root: Path, facts: dict, judgment: dict, leads: list | None, model) -> int:
+    """Write what this run measured and judged, and finalize it → finalize's exit code. Nothing is
+    written in a QA root that another run has taken since: its judgment.json may be there."""
+    if theirs := overtaken(qa_root, facts, ENGINE):
+        print(f"verdict-local: refusing to write - {theirs}. Nothing was written.", file=sys.stderr)
+        return 1
+    (qa_root / "judgment.json").write_text(json.dumps(judgment, indent=1), encoding="utf-8")
+    (qa_root / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
+    # The report's leads as data, for the run that judges them next: `verdict-run --escalate`
+    # hands them to the tester with the census survivors and this engine's own filings.
+    (qa_root / LEADS_FILE).write_text(json.dumps({"engine": ENGINE, "model": model.name,
+                                                  "leads": leads or []}, indent=1),
+                                      encoding="utf-8")
+    return finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")],
+                         gateway=model.base_url, run_id=facts.get("run_id"))
+
+
 def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         reruns: int, prove: bool = True, delta: bool = False,
         sha_range: str | None = None, reference_state=None,
@@ -335,6 +354,8 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
 
     def mint(entry: dict, into: Path, into_list: list, keep_id: bool = False) -> None:
         """File a finding, or refuse it — the validator decides, never the model."""
+        if overtaken(qa_root, facts, ENGINE):
+            return                         # not into another run's folder: said once, at the end
         # One identity, one finding. The harness recognises a finding by its cited path and
         # its title, and refuses a run that files the same identity twice — a refusal that
         # costs the whole night. Anything this run already filed under the same identity is
@@ -347,8 +368,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
             twin = next((f for f in into_list if str(f.get("id")) == str(prior["id"])), None)
         if twin is not None:
             twin["evidence"] = also_claimed(twin, entry)
-            (into / f"{twin['id']}.json").write_text(json.dumps(twin, indent=1),
-                                                     encoding="utf-8")
+            write_filed(into, twin, ENGINE)
             print(f"verdict-local: {twin['id']} again — the same identity or line, folded into it",
                   file=sys.stderr)
             return
@@ -377,7 +397,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         if problems:
             print(f"verdict-local: rejected {entry['id']}: {problems[0]}", file=sys.stderr)
             return
-        (into / f"{entry['id']}.json").write_text(json.dumps(entry, indent=1), encoding="utf-8")
+        write_filed(into, entry, ENGINE)
         into_list.append(entry)
         if not keep_id:
             counter[0] += 1
@@ -539,16 +559,16 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                 "context": "no model read the changed code this run; the severity above is "
                            "the one the finding was filed with"})
         else:
-            # Refused by the validator. Silence resolves it, so it goes back into
-            # the carried set — the conservative direction, always.
+            # Refused by the validator: back into the carried set, so the night still
+            # says what became of it.
             still_open_ids.append(fid)
 
     missing = carry_invariant(prior_open, resolved_ids, still_open_ids,
                               {str(f.get("id")) for f in filed + closed})
     if missing:
         print(f"verdict-local: refusing to finalize — {len(missing)} prior open finding(s) "
-              f"would go unmentioned ({', '.join(missing[:5])}), and the merge reads silence "
-              "as resolution. No state was written; the run marker is left in place.",
+              f"would go unmentioned ({', '.join(missing[:5])}), and a night says what became "
+              "of each one. No state was written; the run marker is left in place.",
               file=sys.stderr)
         return 1
 
@@ -687,10 +707,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "flaky_quarantine": quarantine_out,
         "release_blockers": blockers,
         "next_run_focus": focus,
-        "full_sweep": False,
     }
-    (qa_root / "judgment.json").write_text(json.dumps(judgment, indent=1), encoding="utf-8")
-
     # No gateway in it: this block becomes the state's `last_run.local`, which a team
     # commits. The address goes to finalize below, and from there to the bill only.
     facts["last_run"]["local"] = {
@@ -706,16 +723,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     }
     if owed:
         facts["needs_claude"] = owed
-    (qa_root / "facts.json").write_text(json.dumps(facts, indent=1), encoding="utf-8")
-    # The report's leads as data, for the run that judges them next: `verdict-run --escalate`
-    # hands them to the tester with the census survivors and this engine's own filings.
-    (qa_root / LEADS_FILE).write_text(json.dumps({"engine": ENGINE, "model": model.name,
-                                                  "leads": leads or []}, indent=1),
-                                      encoding="utf-8")
-
-    code = finalize_main(["--qa-root", str(qa_root),
-                          "--judgment", str(qa_root / "judgment.json")],
-                         gateway=model.base_url)
+    code = sign_off(qa_root, facts, judgment, leads, model)
     if proven or disproven:
         print(f"verdict-local: {proven} claim(s) proven by counterfactual, {disproven} "
               f"withdrawn before filing", file=sys.stderr)

@@ -226,7 +226,7 @@ def test_the_judgment_says_what_local_mode_did_not_do():
 
 def test_finding_json_is_written_only_after_the_validator_accepts_it():
     source = (REPO / "src" / "verdict_mcp" / "small.py").read_text(encoding="utf-8")
-    i, j = source.index("problems = validate_finding"), source.index("write_text(json.dumps(entry")
+    i, j = source.index("problems = validate_finding"), source.index("write_filed(into, entry")
     assert i < j, "a rejected finding must never reach the findings directory"
 
 

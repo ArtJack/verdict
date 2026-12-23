@@ -18,14 +18,16 @@ from pathlib import Path
 try:
     from . import sandbox
     from .state import is_open
-    from .harness_common import _chosen, _run
+    from .harness_common import _chosen, _run, in_checkout
+    from .replay import _rewrite_paths, guard_env
     from .facts_suite import _counts, _summary_line
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
     from state import is_open
-    from harness_common import _chosen, _run
+    from harness_common import _chosen, _run, in_checkout
+    from replay import _rewrite_paths, guard_env
     from facts_suite import _counts, _summary_line
     from gitenv import git_env
 
@@ -159,7 +161,9 @@ def _one_test_cmd(template: str, test_id: str, repo: Path) -> str:
     first = head.strip("\"'")
     if first and not os.path.isabs(first) and ("/" in first or "\\" in first) \
             and (Path(repo) / first).exists():
-        cmd = str((Path(repo) / first).resolve()) + sep + rest
+        # Not `resolve()`: a venv's python is a link, and followed, it is the bare interpreter
+        # with none of the project's packages.
+        cmd = os.path.abspath(Path(repo) / first) + sep + rest
     return cmd
 
 
@@ -192,10 +196,14 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
     # silently executes the first's bytecode. Fix verification is exactly that
     # shape: the same test id is run against two versions of a tree, and this
     # scratch has files copied into it from HEAD (VERDICT-F-50).
-    extra = {"PYTHONDONTWRITEBYTECODE": "1"}
+    extra, guard = {"PYTHONDONTWRITEBYTECODE": "1"}, None
     if pythonpath:
-        extra["PYTHONPATH"] = os.pathsep.join(
-            [*pythonpath, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        # Another commit's checkout, and its code is what has to run: a package installed editable
+        # from a folder of this checkout, or a command that names it by its full path, ran today's
+        # code there, and a test that had been red read as green before the fix.
+        guard = Path(tempfile.mkdtemp(prefix="verdict-guard-"))
+        cmd = _rewrite_paths(cmd, Path(repo), Path(cwd))
+        extra.update(guard_env(guard, Path(repo), Path(cwd), pythonpath))
     try:
         # The project's test is target code: it runs in the box (`sandbox.py`).
         proc = sandbox.run(cmd, cwd=str(cwd), shell=True, writable=[cwd], extra_env=extra,
@@ -204,6 +212,9 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
         return {"result": "error", "summary": f"timed out after {timeout:.0f}s"}
     except OSError as exc:
         return {"result": "error", "summary": str(exc)}
+    finally:
+        if guard is not None:
+            shutil.rmtree(guard, ignore_errors=True)
     output = proc.stdout + proc.stderr
     return {"result": _classify(proc, output), "summary": _summary_line(output),
             "exit_code": proc.returncode}
@@ -244,6 +255,79 @@ def worktree_note(reason, nested: bool) -> str:
     return f"could not add a worktree{where}: {reason} — verification ran at HEAD only"
 
 
+def _ask_again(ask, scratch, pythonpath: list, repo: Path) -> dict:
+    """What two more runs a side say of a test that failed at the previous commit and passed at
+    HEAD: {} when they agree, else why it shows no fix (`unsettled`), and `races` when it was the
+    test that answered both ways and not a run that broke. One run a side closed a finding for good
+    on a test that fails every other time (2026-12-22); a repro is asked as often
+    (`replay_measure.SAMPLES`)."""
+    for side, cwd, path, want in (("the previous commit", scratch, pythonpath, "fail"),
+                                  ("HEAD", repo, None, "pass")):
+        odd = [said for said in (ask(cwd, path) for _ in range(2)) if said != want]
+        if odd:
+            return {"unsettled": f"it did not answer the same way three times at {side}, so it may be "
+                                 "green by chance", **({"races": True} if {"pass", "fail"} & set(odd) else {})}
+    return {}
+
+
+def _remember_races(rec: dict, was) -> None:
+    """A test that has answered both ways on one commit is never proof again, as a repro is not
+    (`replay_measure._answered_both_ways`): three runs a side agree by chance too, one night in
+    fifty. The finding carries last night's record, and that is the memory."""
+    if not isinstance(was, dict) or was.get("test") != rec["test"]:
+        return
+    if was.get("races"):
+        rec.update(races=True, unsettled=was.get("unsettled") or "it has answered both ways before")
+    elif rec.get("head_sha") and was.get("head_sha") == rec["head_sha"] \
+            and {was.get("at_head"), rec["at_head"]} == {"pass", "fail"}:
+        rec.update(races=True, unsettled="it has failed and passed on one commit, so it may be green "
+                                         "by chance")
+
+
+def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
+    """Put a cited test as this checkout has it, and every conftest.py above it, into another tree
+    → what differed there, for the record."""
+    # The counterfactual is the NEW test against the OLD source, so the test file always comes from
+    # HEAD. Copying only when the file was absent read presence of the file as presence of the
+    # test: a regression test appended to an existing test file left the old file in place, which
+    # does not contain that test at all, so at_previous read `error` and nothing could ever verify
+    # (VERDICT-F-25). A test is not only its file, either. A regression test that lands with the
+    # fixture it needs left that fixture at HEAD, so the old commit met a test whose conftest it had
+    # never seen and errored — which is not a measurement (VERDICT-F-33).
+    brought: dict = {}
+    for rel in (test_file, *_conftest_chain(repo, test_file)):
+        src, dst = Path(repo) / rel, tree / rel
+        if not src.is_file() or (dst.exists() and dst.read_bytes() == src.read_bytes()):
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if rel == test_file:
+            brought["test_copied_from_head"] = True
+        else:
+            brought.setdefault("support_copied_from_head", []).append(rel)
+    return brought
+
+
+def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run) -> bool:
+    """Whether the test that shows the fix passes on a fresh checkout of `sha`, with none of the other
+    uncommitted work, three times over. The commit may hold an older test of that name, which asked
+    less and was green over the defect: by it a fix nobody had committed was called committed."""
+    try:
+        fresh = _scratch_checkout(repo, sha)
+    except NoWorktree:
+        fresh = None
+    if fresh is None:
+        return False
+    try:
+        tree = in_checkout(repo, fresh)
+        _bring_test(repo, tree, test_id.split("::", 1)[0])
+        paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+        return all(run(template, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
+                   for _ in range(3))
+    finally:
+        _remove_scratch(repo, fresh)
+
+
 def _drop_bytecode(root: Path) -> None:
     """Remove every `__pycache__` under `root`.
 
@@ -266,7 +350,7 @@ def _remove_scratch(repo: Path, tmp: Path) -> None:
 
 def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                     previous_sha: str | None, known_ids=None,
-                    added_ids=None) -> tuple[dict, list[str]]:
+                    added_ids=None, run=None, uncommitted: bool = False) -> tuple[dict, list[str]]:
     """Re-run each open finding's cited test at HEAD and at the previous
     commit → ({finding id: record}, notes).
 
@@ -277,6 +361,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
     — or the old source was not what ran — and the harness cannot tell which.
     """
     notes: list[str] = []
+    run = run or _run_test
     open_prior = [f for f in ((previous or {}).get("findings") or [])
                   if isinstance(f, dict) and is_open(f)]
     if not open_prior:
@@ -347,7 +432,11 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
         return results, notes
 
     scratch = None
-    if previous_sha:
+    head_sha = _run(["git", "-C", str(repo), "rev-parse", "HEAD"], env=git_env()).stdout.strip()
+    if previous_sha and str(previous_sha) == head_sha and not uncommitted:
+        # One commit is no fix, whatever a racing test says of it on two tries (2026-12-22).
+        notes.append("HEAD has not moved since the previous run — verification ran at HEAD only")
+    elif previous_sha:
         try:
             scratch = _scratch_checkout(repo, str(previous_sha))
         except NoWorktree as exc:
@@ -359,50 +448,35 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
     else:
         notes.append("no previous commit recorded — verification ran at HEAD only")
 
+    tree = in_checkout(repo, scratch) if scratch is not None else None
     try:
         for finding, tests, test_id, how in runnable:
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
                    "previous_sha": previous_sha,
+                   **({"head_sha": head_sha} if head_sha and not uncommitted else {}),
                    "at_previous": "unavailable", "at_head": None}
-            head = _run_test(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
+            head = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
             rec["at_head"] = head["result"]
             parts = [head.get("summary", "")]
-            if scratch is not None:
-                # The counterfactual is the NEW test against the OLD source, so
-                # the test file always comes from HEAD. Copying only when the
-                # file was absent read presence of the file as presence of the
-                # test: a regression test appended to an existing test file left
-                # the old file in place, which does not contain that test at all,
-                # so at_previous read `error` and nothing could ever verify
-                # (VERDICT-F-25).
-                test_file = test_id.split("::", 1)[0]
-                src, dst = Path(repo) / test_file, scratch / test_file
-                if src.is_file():
-                    differs = (not dst.exists()) or dst.read_bytes() != src.read_bytes()
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(src, dst)
-                    if differs:
-                        rec["test_copied_from_head"] = True
-                # A test is not only its file. A regression test that lands with
-                # the fixture it needs left that fixture at HEAD, so the old
-                # commit met a test whose conftest it had never seen and
-                # errored — which is not a measurement (VERDICT-F-33).
-                for conf in _conftest_chain(repo, test_file):
-                    csrc, cdst = Path(repo) / conf, scratch / conf
-                    if not cdst.exists() or cdst.read_bytes() != csrc.read_bytes():
-                        cdst.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(csrc, cdst)
-                        rec.setdefault("support_copied_from_head", []).append(conf)
+            if tree is not None:
+                rec.update(_bring_test(repo, tree, test_id.split("::", 1)[0]))
                 # The old source must be what runs. An editable install points at
                 # the main checkout regardless of cwd; PYTHONPATH outranks it.
-                pp = [str(p) for p in (scratch / "src", scratch) if p.is_dir()]
-                _drop_bytecode(scratch)
-                prev = _run_test(test_one_cmd, test_id, scratch, repo, VERIFY_TIMEOUT_S,
-                                 pythonpath=pp)
+                pp = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+                _drop_bytecode(tree)
+                prev = run(test_one_cmd, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
                 rec["at_previous"] = prev["result"]
+                if (prev["result"], head["result"]) == ("fail", "pass"):
+                    rec.update(_ask_again(
+                        lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
+                                              pythonpath=path)["result"], tree, pp, repo))
+                    # HEAD is the checkout here, uncommitted work and all. Is the fix in the commit?
+                    if uncommitted and not _green_on_the_commit(repo, head_sha, test_one_cmd, test_id, run):
+                        rec["uncommitted"] = True
                 rec["pythonpath"] = pp
                 parts.insert(0, prev.get("summary", ""))
             rec["summary"] = " → ".join(p for p in parts if p)
+            _remember_races(rec, finding.get("verification"))
             results[str(finding.get("id"))] = rec
     finally:
         if scratch is not None:
@@ -436,6 +510,9 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
         # `error` or an `unavailable` did not run it, and dates nothing.
         entry["last_verified_at"] = measured_at
     resolving = entry.get("delta") == "RESOLVED"
+    # Nobody named it this run (`finalize_carry.hold_unmentioned`): silence closes nothing, and
+    # the finding's own test still may.
+    unnamed = "carried_forward" in entry and not resolving
     # Two directions, two bars. A prose citation, one or several, no longer
     # reaches here from `verify_findings` at all — it is reported
     # `unselectable` and nothing runs (VERDICT-F-26) — so a record here rests
@@ -450,11 +527,11 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
             entry["resolution_refused"] = (
                 f"{rec['test']} still fails at HEAD — measured by verdict-facts, so the "
                 "resolution is not accepted")
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run, but its cited test still "
-                                            "fails at HEAD — held open by measurement")
+        elif unnamed:
+            entry["carried_forward"] = ("not named in this run's judgment, and its cited test "
+                                        "still fails at HEAD — held open by measurement")
         return
-    if resolving and rec.get("at_previous") == "fail" and rec.get("at_head") == "pass":
+    if (resolving or unnamed) and rec.get("at_previous") == "fail" and rec.get("at_head") == "pass":
         if not _chosen(rec):
             # The flattering direction needs a chosen test. A pytest id merely
             # quoted in a finding's prose wrote `fix_verified: true`, a
@@ -466,6 +543,19 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
                                   "confirmation must rest on a test somebody chose; declare "
                                   "`verification_test` to make it count")
             return
+        if rec.get("unsettled"):
+            return                 # said on the record, and left for a run with judgment
+        if unnamed and rec.get("uncommitted"):
+            entry["fix_suspected"] = (f"its cited test {rec['test']} fails at the previous commit and "
+                                      "passes on this checkout, and that settles nothing: what mends "
+                                      "it is not committed yet")
+            return
+        if unnamed:
+            entry.update(status="resolved", delta="RESOLVED",
+                         resolved_by="measurement (verification_test)",
+                         carried_forward=("not named in this run's judgment; its cited test fails "
+                                          "at the previous commit and passes at HEAD — resolved "
+                                          "by measurement"))
         entry["fix_verified"] = True
         if measured_at:
             # The verified-fix date — when the harness watched the guard fail

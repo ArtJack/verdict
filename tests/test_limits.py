@@ -74,8 +74,10 @@ def test_the_runner_stops_on_a_weekly_limit_instead_of_spending_its_retry(
         return real(cmd, cwd, env, timeout_s)
 
     monkeypatch.setattr(runner, "_run_streaming", counting)
-    monkeypatch.setattr(runner.time, "sleep", lambda s: (_ for _ in ()).throw(
-        AssertionError(f"slept {s}s on a limit that reopens in days")))
+    def sleep(s):                  # `subprocess` naps for a millisecond while it waits for a child
+        assert s < 1, f"slept {s}s on a limit that reopens in days"
+
+    monkeypatch.setattr(runner.time, "sleep", sleep)
 
     code = runner.main(["t", "--repo", str(repo), "--claude-cmd", str(stub), "--no-provision"])
     err = capsys.readouterr().err

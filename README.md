@@ -3,7 +3,7 @@
 [CI](https://github.com/ArtJack/verdict/actions/workflows/ci.yml) ·
 [verdict on itself](https://github.com/ArtJack/verdict/blob/main/.qa/reports/INDEX.md) ·
 [eval: 61/62 answer-key rows, 8 fixtures (2026-12-09)](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
-[pinned rules: 953, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
+[pinned rules: 1114, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
 [PyPI: verdict-qa-mcp](https://pypi.org/project/verdict-qa-mcp/) ·
 [OpenSSF Best Practices: passing](https://www.bestpractices.dev/projects/16149) ·
 [MIT license](https://github.com/ArtJack/verdict/blob/main/LICENSE)
@@ -549,7 +549,8 @@ and it waits there.
 
 The third pen checks the tester. A proven Major+ finding carries `repro` — the one command
 that shows the defect, and what it produces — and `verdict-replay myapp` runs every such
-command on a detached worktree at HEAD, where nothing the tester's probes did is present:
+command on a detached worktree of the commit the run judged, where nothing the tester's probes
+did is present:
 
 ```
 verdict-replay myapp              # every open Major+ finding with a repro; --show lists the commands first
@@ -745,8 +746,8 @@ against, it caught none of 12 regressions: 24 Django commits gated on gpt-oss-12
 Since 0.90.0 it is a **delta** as well as a first
 pass, and safe over a project that already has state: every prior open finding is resolved by a
 measured fail→pass on a test somebody chose, carried by id, or re-filed under its own id with
-the drift that moved it — never left unmentioned, because the harness reads silence as
-resolution. Its verdict is monotone: it can make a verdict worse or leave it alone, and both a
+the drift that moved it — never left unmentioned, so each night says what became of every
+one. Its verdict is monotone: it can make a verdict worse or leave it alone, and both a
 `fail` and a `blocked` stand until something with judgment looks at them. `--range`/`--base` with a
 throwaway `--qa-root` judge a branch without touching the project's own state. It reads every
 language a website is built in, one function at a time, with readers that need no parser

@@ -53,11 +53,13 @@ try:
                     norm_status, order_findings,
                     parse_timestamp, repo_for_root, resolve_root,
                     verify_chain)
+    from .tree_state import notes as tree_notes
     from . import clock
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     from project_key import derive_key
+    from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
     from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
@@ -112,8 +114,12 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         return {"id": f.get("id"), "severity": f.get("severity"), "delta": f.get("delta"),
                 "title": f.get("title")}
 
+    def came_back(f):           # new, back, or worse than the risk somebody accepted
+        return f.get("delta") in ("NEW", "REGRESSED") \
+            or (f.get("accepted_outgrown") or {}).get("at_run") == run
+
     serious = [f for f in findings if f.get("severity") in NEWS_SEVERITIES]
-    new = [brief(f) for f in serious if is_open(f) and f.get("delta") in ("NEW", "REGRESSED")]
+    new = [brief(f) for f in serious if is_open(f) and came_back(f)]
     resolved = [brief(f) for f in serious if f.get("delta") == "RESOLVED"]
     asked = {}
     for q in parked or []:
@@ -185,6 +191,9 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
         "run_type": state.get("run_type"),
         "last_run_utc": last.get("timestamp_utc"),
         "sha_range": last.get("sha_range"),
+        "git_sha": last.get("git_sha"),
+        # What the commit alone does not say about the code behind the verdict (`tree_state.py`).
+        **{key: last[key] for key in ("uncommitted", "changed_during_run") if last.get(key)},
         "report": last.get("report"),
         "release_blockers": state.get("release_blockers", []),
         "not_tested": state.get("not_tested", []),
@@ -203,7 +212,7 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
     out["fix_claims"] = fix_claims(repo_for_root(resolve_root(project)), last.get("git_sha"),
                                    folded)
     out["news"] = news_of(state, folded, rows, (qv or {}).get("parked"), out["fix_claims"])
-    _replay_overlay(out, state.get("_qa_root") or ".")
+    _replay_overlay(out, state.get("_qa_root") or ".", str(last.get("git_sha") or ""))
     _tracker_overlay(out, state.get("_qa_root") or ".")
     _backfill_overlay(out, state.get("_qa_root") or ".")
     if verdict not in ("pass", "pass with risks", "blocked", "fail"):
@@ -338,10 +347,18 @@ _REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT repro
                 "could not run": "? could not run"}
 
 
-def _replay_overlay(out, qa_root) -> None:
+def _elsewhere(replay, gated: str) -> bool:
+    """Whether this reading was taken on a commit other than the one the verdict is about."""
+    sha = (replay.get("checkout") or replay.get("head_sha")) if isinstance(replay, dict) else None
+    return bool(sha and gated and sha != gated)
+
+
+def _replay_overlay(out, qa_root, gated: str = "") -> None:
     """The latest `verdict-replay` result per open finding, from the sidecar ledger: a mark on
     the row and a tally for the reader. A record nobody replayed shows nothing — the nag for a
-    missing `repro` block is finalize's, said once, at the run."""
+    missing `repro` block is finalize's, said once, at the run. A reading of another commit
+    than the `gated` one is marked as that and counted nowhere: run from main, the replay of a
+    branch's finding said "NOT reproduced" about code the verdict never saw."""
     latest = load_replays(qa_root)
     if not latest:
         return
@@ -349,7 +366,10 @@ def _replay_overlay(out, qa_root) -> None:
     rows = []
     for f in out["findings_open"]:
         r = latest.get(str(f.get("id")))
-        if r and r.get("result") in tally:
+        if r and _elsewhere(r, gated):
+            f = dict(f, replay={"result": None, "at": r.get("at"), "checkout": r["checkout"],
+                                "elsewhere": True})
+        elif r and r.get("result") in tally:
             f = dict(f, replay={"result": r["result"], "at": r.get("at"),
                                 "checkout": r.get("checkout"), "isolated": r.get("isolated", True)})
             tally[r["result"]].append(str(f.get("id")))
@@ -381,6 +401,8 @@ def _replay_mark(replay: dict) -> str:
     """The mark on a finding's row. Read `result` alone, a stamp with no sidecar row behind it
     took the text output down with `KeyError: 'result'` (second-brain run 16, 2026-11-21, sb 261):
     the record was there, `--format json` read it, the default format could not."""
+    if replay.get("elsewhere"):
+        return f"? replayed at {str(replay.get('checkout'))[:7]}, not the gated commit"
     result = _replay_result(replay)
     mark = _REPLAY_MARK.get(result) or ("? not measured" if result in (None, "unavailable")
                                         else f"? {result}")
@@ -477,6 +499,7 @@ def _fmt_text(r, n):
         lines.append(f"run {r['run_number']} ({r.get('run_type')}) · {r.get('last_run_utc')} · {r.get('sha_range')}")
     if note := _drift_note(r):
         lines.append(note)
+    lines += tree_notes(r)
     if line := news_line(r):
         lines.append(line)
     if r.get("release_blockers"):
@@ -525,6 +548,8 @@ def _fmt_comment(r, n):
     # a note under the table arrives after the reader has already believed it.
     if note := _drift_note(r):
         head += ["> [!WARNING]", f"> Stale: {note}.", ""]
+    for note in tree_notes(r):
+        head += [f"> {note[0].upper()}{note[1:]}.", ""]
     if r.get("release_blockers"):
         head.append("**Release blockers:** " + ", ".join(r["release_blockers"]))
         head.append("")

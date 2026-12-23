@@ -273,13 +273,14 @@ def test_attempts_stop_at_the_limit(repo, tmp_path):
 
 def test_a_model_written_repro_that_stops_reproducing_never_closes_its_finding():
     from verdict_mcp.harness import _apply_replay
-    rec = {"at_head": "not reproduced", "at_previous": "reproduced", "previous_sha": "abc1234def",
-           "isolated": True}
+    rec = {"command": "x", "at_head": "not reproduced", "at_previous": "reproduced",
+           "previous_sha": "abc1234def", "shows_fix": True, "isolated": True}
     model = {"id": "F-1", "status": "open", "delta": "STILL_OPEN",
              "repro": {"command": "x", "origin": "backfill 2026-10-18 (m)"}}
     _apply_replay(model, None, {"F-1": rec}, "2026-10-18T00:00:00Z")
     assert model["status"] == "open" and "resolved_by" not in model and "fix_verified" not in model
-    assert model["fix_suspected"].startswith("its model-written repro reproduces at abc1234 and not at HEAD")
+    assert model["fix_suspected"].startswith("its repro shows the defect at abc1234 and not at HEAD, "
+                                             "and that settles nothing: a model wrote it")
     tester = {"id": "F-2", "status": "open", "delta": "STILL_OPEN", "repro": {"command": "x"}}
     _apply_replay(tester, None, {"F-2": dict(rec)}, "2026-10-18T00:00:00Z")
     assert tester["status"] == "resolved" and tester["resolved_by"] == "measurement (repro)"

@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 #: What `verdict-run` exports into a run's environment, and the harness reads back.
 GATE_ENV = {"VERDICT_RANGE": "HEAD~1..HEAD", "VERDICT_FACTS_PREMEASURED": "0" * 40,
-            "VERDICT_ASSERTION_GAPS": "on", "VERDICT_STRICT": "1"}
+            "VERDICT_LAUNCH": "a1b2c3d4e5f6", "VERDICT_ASSERTION_GAPS": "on", "VERDICT_STRICT": "1"}
 
 
 def test_the_suite_does_not_see_a_ranged_gates_environment(tmp_path):

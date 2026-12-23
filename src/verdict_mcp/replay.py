@@ -7,7 +7,8 @@ the finding's script, the expected value. This is that pass as a command.
 
 For each open finding with a structured `repro` block — `{"command": …, "cwd": "repo" |
 "qa_root", "expect": {"exit": N, "stdout_contains": …, "stderr_contains": …}}` — the
-repository is checked out again as a detached git worktree at HEAD, the command runs there
+repository is checked out again as a detached git worktree at the commit the last run judged
+(`--at REF` for another), the command runs there
 with `PYTHONPATH` pointing at the fresh tree first (an editable install's `.pth` names the
 original checkout, and would quietly test it), bytecode writing and lazy git fetches off,
 and the result is compared with `expect`. Any spelling of the original checkout's path in
@@ -30,36 +31,44 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 try:
-    from . import clock
+    from . import clock, tree_state
     from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
     from .gitenv import git_env
+    from .harness_common import folder_of, in_checkout
+    from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox as box
+    import tree_state
     from state import is_open, load_state, repo_for_root
     from gitenv import git_env
+    from harness_common import folder_of, in_checkout
+    from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
-ORIGINAL_ENV = "VERDICT_REPLAY_ORIGINAL"
+ORIGINAL_ENV, TREE_ENV = "VERDICT_REPLAY_ORIGINAL", "VERDICT_REPLAY_TREE"
 # Runs at interpreter start, after site-packages' `.pth` files and before the command: an
 # editable install of the original checkout — a `.pth` line naming it, or meson-python's
 # meta-path finder carrying its build directory — would import the original quietly. On
 # 2026-10-17 numpy-financial's replay said "reproduced" with every import from the tester's
 # own tree, PYTHONPATH notwithstanding. Entries under the interpreter's own prefix stay: the
-# checkout's `.venv` is where the dependencies live.
+# checkout's `.venv` is where the dependencies live. What pointed into the original points at the
+# same place in the fresh tree, where there is one: a package in `backend/`, installed editable, is
+# imported from there. An install names it as a folder on the path, in an attribute of its finder
+# (editables, meson-python), or in a table of the finder's module (setuptools).
 GUARD = """# written by verdict-replay: the fresh tree is what runs
 import os as _os, sys as _sys
 
-def disarm(path, meta_path, originals, prefixes):
-    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout.\"\"\"
+def disarm(path, meta_path, originals, prefixes, tree="", modules=None):
+    \"\"\"(sys.path, sys.meta_path) without what points into the original checkout: it points at the
+    same place in `tree`, or is gone when `tree` has none.\"\"\"
     def norm(p):
         return _os.path.normcase(_os.path.normpath(p))
 
@@ -83,27 +92,67 @@ def disarm(path, meta_path, originals, prefixes):
             for item in list(obj.keys()) + list(obj.values()):
                 yield from strings(item)
 
-    path = [p for p in path if not original(p)]
+    def here(value):
+        v = norm(value)
+        root = max((r for r in roots if v == r or v.startswith(r + _os.sep)), key=len)
+        p = tree + v[len(root):]
+        return p if tree and (_os.path.exists(p) or _os.path.exists(p + ".py")) else None
+
+    def lost(obj):
+        return any(original(s) and here(s) is None for s in strings(obj))
+
+    def moved(obj):
+        if isinstance(obj, str):
+            return here(obj) if original(obj) else obj
+        if isinstance(obj, dict):
+            for key in list(obj):
+                obj[key] = moved(obj[key])
+        elif isinstance(obj, list):
+            obj[:] = [moved(item) for item in obj]
+        elif isinstance(obj, (tuple, set, frozenset)):
+            return type(obj)(moved(item) for item in obj)
+        return obj
+
+    kept = []
+    for p in path:
+        if original(p):
+            p = here(p)
+            if not p or not _os.path.isdir(p) or p in kept:
+                continue
+        kept.append(p)
     finders = []
     for f in meta_path:
-        attrs = getattr(f, "__dict__", None) or {}
-        if any(original(v) for v in strings(list(attrs.values()))):
+        module = (modules or {}).get(getattr(f, "__module__", None))
+        attrs = dict(getattr(f, "__dict__", None) or {})
+        try:
+            for table in (getattr(module, "MAPPING", None), getattr(module, "NAMESPACES", None), *attrs.values()):
+                for package in list(table) if isinstance(table, dict) else ():
+                    if lost(table[package]):
+                        del table[package]           # that commit has no such package
+                    else:
+                        table[package] = moved(table[package])
+            if lost(list(attrs.values())):
+                continue
+            for name, value in attrs.items():
+                if any(original(s) for s in strings(value)):
+                    setattr(f, name, moved(value))
+        except Exception:
             continue
         finders.append(f)
-    return path, finders
+    return kept, finders
 
 _originals = [o for o in _os.environ.get(%r, "").split(_os.pathsep) if o]
 if _originals:
     _sys.path[:], _sys.meta_path[:] = disarm(
         list(_sys.path), list(_sys.meta_path), _originals,
-        [_sys.prefix, _sys.exec_prefix, _sys.base_prefix, _sys.base_exec_prefix])
+        [_sys.prefix, _sys.exec_prefix, _sys.base_prefix, _sys.base_exec_prefix],
+        _os.environ.get(%r, ""), _sys.modules)
     for _k in [k for k in _sys.path_importer_cache if isinstance(k, str)]:
         _n = _os.path.normcase(_os.path.normpath(_k))
         if any(_n == _os.path.normcase(_os.path.normpath(o)) or
                _n.startswith(_os.path.normcase(_os.path.normpath(o)) + _os.sep) for o in _originals):
             del _sys.path_importer_cache[_k]
-""" % ORIGINAL_ENV
-TRACEBACK = "Traceback (most recent call last)"
+""" % (ORIGINAL_ENV, TREE_ENV)
 IMPORT_ERRORS = ("ImportError:", "ModuleNotFoundError:")
 
 
@@ -194,6 +243,17 @@ def repro_of(finding: dict) -> dict | None:
     return None
 
 
+def same_repro(repro, other) -> bool:
+    """Whether two repro blocks, or a block and the reading of one, ask the same thing: the
+    command, where it runs, and what it has to show. Compared by the command alone, a Critical
+    filed again with a new `expect` was closed as a verified fix by the reading of the old one
+    (2026-12-22)."""
+    if not (isinstance(repro, dict) and isinstance(other, dict)):
+        return False
+    return all((repro.get(key) or usual) == (other.get(key) or usual)
+               for key, usual in (("command", ""), ("cwd", "repo"), ("expect", {"exit": 0})))
+
+
 def wants_replay(finding: dict) -> bool:
     """An open Major-or-worse finding: the ones a repro is asked of (`repro_rule`), and named
     when they carry none."""
@@ -221,19 +281,18 @@ def without_repro(findings) -> list[str]:
             if wants_replay(f) and f.get("confidence") == "proven" and repro_of(f) is None]
 
 
-def _cwd_for(raw, scratch: Path, qa_root: Path) -> tuple[Path | None, str]:
-    """`repo` (default), `qa_root`, or a relative path inside the fresh checkout."""
+def _cwd_for(raw, scratch: Path, project: Path, qa_root: Path) -> tuple[Path | None, str]:
+    """`repo` (default), `qa_root`, or a relative path inside the fresh checkout: from the project, or
+    from the top of the repository the project is a folder of."""
     name = str(raw or "repo")
-    if name == "repo":
-        return scratch, ""
     if name == "qa_root":
         return qa_root, ""
-    candidate = (scratch / name).resolve()
-    if os.path.isabs(name) or candidate != scratch.resolve() and scratch.resolve() not in candidate.parents:
-        return None, f"cwd {name!r} is outside the fresh checkout"
-    if not candidate.is_dir():
-        return None, f"cwd {name!r} is not a directory in the checkout"
-    return candidate, ""
+    for candidate in ((project / ("." if name == "repo" else name)).resolve(), (scratch / name).resolve()):
+        if os.path.isabs(name) or candidate != scratch.resolve() and scratch.resolve() not in candidate.parents:
+            return None, f"cwd {name!r} is outside the fresh checkout"
+        if candidate.is_dir():
+            return candidate, ""
+    return None, f"cwd {name!r} is not a directory in the checkout"
 
 
 def _fresh_checkout(repo: Path, ref: str = "HEAD") -> tuple[Path | None, str, str]:
@@ -277,6 +336,29 @@ def _guard_dir(base: Path) -> Path:
     return site
 
 
+def _tops(repo: Path, tree: Path) -> list[Path]:
+    """The tops of two checkouts of one repository, from where one project stands in each: what the
+    project imports may lie beside it."""
+    inside = Path(folder_of(repo)).parts
+
+    def top(p: Path) -> Path:
+        if not inside:
+            return p
+        # git counts from the real folder: a link to one has other folders above it
+        return (p if p.parts[-len(inside):] == inside else p.resolve()).parents[len(inside) - 1]
+    return [top(Path(p)) for p in (repo, tree)]
+
+
+def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
+    """The environment in which python runs `tree` and not the checkout it was taken from: the guard
+    first, then `paths`, then what the caller's PYTHONPATH holds."""
+    inherited = [os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []
+    whole, fresh = _tops(repo, tree)
+    return {"PYTHONPATH": os.pathsep.join([str(_guard_dir(base)), *map(str, paths), *inherited]),
+            ORIGINAL_ENV: os.pathsep.join(dict.fromkeys([str(whole.resolve()), str(whole)])),
+            TREE_ENV: str(fresh)}
+
+
 def _names_original(text: str, repo: Path) -> bool:
     """The output cites a path into the original checkout — an import, a traceback frame —
     other than its hidden directories (`.venv`, `.git`, `.qa`) and a venv by any usual name."""
@@ -312,18 +394,26 @@ def _either_sep(root: str) -> str:
     return r"[\\/]".join(re.escape(part) for part in re.split(r"[\\/]", root))   # a leading '/' is a part
 
 
-def _rewrite_paths(command: str, repo: Path, scratch: Path) -> str:
+def _rewrite_paths(command: str, repo: Path, tree: Path) -> str:
     """A path into the original checkout would quietly test the original — rewritten to the
     fresh tree when the fresh tree has it. What the tree lacks stays where it is: the
-    interpreter in the checkout's own `.venv` is untracked, and the fresh tree has no venv."""
+    interpreter in the checkout's own `.venv` is untracked, and the fresh tree has no venv.
+    A whole path only: `app-venv/` beside the checkout `app/` is no folder of it, and an
+    interpreter there was looked for in the fresh tree."""
+    whole, fresh = _tops(repo, tree)
+    ends = r"\s'\"`;&|<>():,"             # what ends a path in a command: `a.py::test_x`, `src:lib`, `sub;`
+
     def swap(m):
-        rest = m.group(2)
-        target = scratch / rest.lstrip("/\\") if rest else scratch
-        if target.exists():
-            return str(scratch) + rest
+        before, rest = m.group("before"), m.group("rest")
+        target = fresh / rest.lstrip("/\\") if rest else fresh
+        # What stands before it in the same word is an option (`-I/x/app`), or a longer path that
+        # ends the same way (`/srv/x/app`).
+        if (before.startswith("-") or not re.search(r"[\w.~]", before)) and target.exists():
+            return before + str(fresh) + rest
         return m.group(0)
-    for root in {str(repo.resolve()), str(repo)}:
-        command = re.sub(rf"({_either_sep(root)})((?:[\\/][^\s'\"]*)?)", swap, command)
+    for root in {str(whole.resolve()), str(whole)}:
+        command = re.sub(rf"(?P<before>[^={ends}]*?){_either_sep(root)}(?![^\\/{ends}])(?P<rest>(?:[\\/][^{ends}]*)?)",
+                         swap, command)
     return command
 
 
@@ -334,17 +424,19 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         return {"id": str(finding.get("id")), "command": "", "cwd": "", "expect": {},
                 "result": "could not run", "exit": None, "output_tail": "",
                 "checks": ["no structured repro (`repro.command`) on the finding"]}
-    command = _rewrite_paths(str(r["command"]), repo, scratch)
-    command = command.replace("{repo}", str(scratch)).replace("{qa_root}", str(qa_root))
+    project = in_checkout(repo, scratch)
+    command = _rewrite_paths(str(r["command"]), repo, project)
+    command = command.replace("{repo}", str(project)).replace("{qa_root}", str(qa_root))
     if TMP in command:
         # Beside the fresh tree, so it goes when the checkout does; one per repro.
         command = command.replace(TMP, tempfile.mkdtemp(prefix="repro-", dir=scratch.parent))
-    cwd, problem = _cwd_for(r.get("cwd"), scratch, qa_root)
+    cwd, problem = _cwd_for(r.get("cwd"), scratch, project, qa_root)
     if cwd is None:
         return {"id": str(finding.get("id")), "command": command, "cwd": str(r.get("cwd")),
                 "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0},
                 "result": "could not run", "exit": None, "checks": [problem], "output_tail": ""}
     row = {"id": str(finding.get("id")), "command": command, "cwd": str(cwd),
+           "repro": str(r["command"]),      # as the finding writes it: the same in every tree
            "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0}}
     argv, own_env = command, {}
     wrap = None
@@ -367,11 +459,8 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             return row
     extra = dict(own_env)
     own_path = extra.pop("PYTHONPATH", "")
-    extra["PYTHONPATH"] = os.pathsep.join(
-        [str(_guard_dir(scratch.parent)), str(scratch / "src"), str(scratch)]
-        + ([own_path] if own_path else [])
-        + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else []))
-    extra[ORIGINAL_ENV] = os.pathsep.join(dict.fromkeys([str(repo.resolve()), str(repo)]))
+    extra.update(guard_env(scratch.parent, repo, project,
+                           [project / "src", project, *([own_path] if own_path else [])]))
     extra["PYTHONDONTWRITEBYTECODE"] = "1"
     extra["GIT_NO_LAZY_FETCH"] = "1"
     try:
@@ -384,7 +473,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             tmp = scratch.parent / "tmp"
             tmp.mkdir(exist_ok=True)
             keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH",
-                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, *own_env)
+                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, TREE_ENV, *own_env)
             env = {k: v for k, v in {**os.environ, **extra}.items() if k in keep}
             env.update(TMPDIR=str(tmp), HOME=str(tmp))
             # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).
@@ -411,6 +500,12 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     result, checks = _verdict(row["expect"], proc.returncode, proc.stdout, proc.stderr)
+    if counts := test_counts(argv, proc.stdout, proc.stderr):
+        row["tests"] = counts
+    if result == "reproduced" and errors_alone(row["expect"], counts):
+        result = "could not run"
+        checks.append("the tests ended in errors and none failed — an exit code alone cannot tell "
+                      "a broken fixture from the defect")
     if result == "reproduced" and TRACEBACK in proc.stderr and "stderr_contains" not in row["expect"]:
         # An exit code alone cannot tell the defect from a crash on the way to it.
         result = "could not run"
@@ -421,7 +516,13 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         result = "could not run"
         checks.append(f"the fresh tree could not be imported ({failure}) — a package with "
                       "compiled extensions needs its build step in `repro.command`")
-    isolated = not _names_original(proc.stdout + proc.stderr, repo)
+    elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,
+                                                           proc.stdout, proc.stderr)):
+        # It ended before the place that tells the defect from its absence.
+        result = "could not run"
+        row["stopped_early"] = why
+        checks.append(why)
+    isolated = not _names_original(proc.stdout + proc.stderr, _tops(repo, project)[0])
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
     row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated,
@@ -429,93 +530,26 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
     return row
 
 
-MEASURE_MAX_FINDINGS = 12
-MEASURE_TIMEOUT_S = 180
-MEASURE_BUDGET_S = 600
-
-
-def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Path,
-                     measured_at: str, timeout: int = MEASURE_TIMEOUT_S,
-                     cap: int = MEASURE_MAX_FINDINGS, source: str = "facts",
-                     refs: tuple = ("HEAD", "previous"),
-                     budget: int = MEASURE_BUDGET_S) -> tuple[dict, list[str]]:
-    """Run each open finding's `repro` (Major+ first, 0.93.0) on a fresh worktree at HEAD and,
-    when the record names one, at the previous commit → ({finding id: record}, notes).
-
-    The `verification_test` shape, applied to the command a finding carries: a
-    reproduction at the previous commit and none at HEAD is a fix the harness watched;
-    a reproduction at HEAD is a defect still there, whatever a judgment says. Every row
-    also goes to `replays.jsonl`, so the gate shows the latest reading per finding.
-    """
-    notes: list[str] = []
-    todo = major_first(f for f in findings or [] if replayable(f))
-    if not todo:
-        return {}, notes
-    if len(todo) > cap:
-        notes.append(f"replay capped at {cap} of {len(todo)} open findings with a repro (Major+ first)")
-        todo = todo[:cap]
-    want_previous = "previous" in refs and bool(previous_sha)
-    records: dict = {str(f.get("id")): {"command": repro_of(f)["command"],
-                                         "previous_sha": previous_sha if want_previous else None,
-                                         "at_head": "unavailable",
-                                         "at_previous": "unavailable" if want_previous else None}
-                     for f in todo}
-    rows, started, over_budget = [], time.monotonic(), set()
-    # The previous commit first, HEAD last: the gate reads the latest row per finding.
-    for ref, key in ((previous_sha, "at_previous"), ("HEAD", "at_head")):
-        if key == "at_previous" and not want_previous:
-            continue
-        scratch, sha, problem = _fresh_checkout(repo, ref)
-        if scratch is None:
-            notes.append(f"replay at {'HEAD' if ref == 'HEAD' else ref[:7]}: {problem}")
-            continue
-        try:
-            for f in todo:
-                if time.monotonic() - started > budget:
-                    over_budget.add(str(f.get("id")))
-                    continue
-                row = replay_one(f, repo, scratch, qa_root, timeout, unattended=True)
-                row.update(at=measured_at, checkout=sha, scratch=str(scratch), source=source,
-                           ref="HEAD" if ref == "HEAD" else "previous")
-                rows.append(row)
-                rec = records[str(f.get("id"))]
-                rec[key] = row["result"]
-                rec[f"checks_{'head' if key == 'at_head' else 'previous'}"] = row["checks"]
-                if row.get("isolated") is False:
-                    rec["isolated"] = False
-        finally:
-            _remove_checkout(repo, scratch)
-    if rows:
-        with (Path(qa_root) / REPLAYS_FILE).open("a", encoding="utf-8") as handle:
-            for row in rows:      # the previous commit's row first: the gate reads the last
-                handle.write(json.dumps(row, sort_keys=True) + "\n")
-    if over_budget:
-        notes.append(f"replay stopped at its {budget}s budget: {len(over_budget)} finding(s) "
-                     f"not measured at every commit ({', '.join(sorted(over_budget)[:5])})")
-    heads = [r["at_head"] for r in records.values()]
-    notes.append(f"replay: {len(records)} open finding(s) measured at HEAD"
-                 + (f" and {previous_sha[:7]}" if want_previous else "")
-                 + f" — {heads.count('reproduced')} reproduced, "
-                 f"{heads.count('not reproduced')} not reproduced, "
-                 f"{heads.count('could not run')} could not run")
-    return records, notes
-
-
-def load_replays(qa_root) -> dict:
-    """The latest replay per finding id, from `replays.jsonl`; {} when there is none."""
-    latest: dict = {}
+def replay_rows(qa_root) -> list:
+    """Every row of `replays.jsonl` that names a finding, oldest first; [] when there is none."""
+    rows = []
     try:
         lines = (Path(qa_root) / REPLAYS_FILE).read_text(encoding="utf-8").splitlines()
     except OSError:
-        return latest
+        return rows
     for line in lines:
         try:
             row = json.loads(line)
         except ValueError:
             continue
         if isinstance(row, dict) and row.get("id"):
-            latest[str(row["id"])] = row
-    return latest
+            rows.append(row)
+    return rows
+
+
+def load_replays(qa_root) -> dict:
+    """The latest replay per finding id, from `replays.jsonl`; {} when there is none."""
+    return {str(row["id"]): row for row in replay_rows(qa_root)}
 
 
 def main(argv=None) -> int:
@@ -531,6 +565,8 @@ def main(argv=None) -> int:
     ap.add_argument("--show", action="store_true",
                     help="print each finding's repro command and expectation; run nothing")
     ap.add_argument("--keep", action="store_true", help="keep the fresh worktree afterwards")
+    ap.add_argument("--at", default=None, metavar="REF",
+                    help="replay on another commit (default: the one the last run judged)")
     ap.add_argument("--timeout", type=int, default=600, help="seconds per command (default 600)")
     args = ap.parse_args(argv)
 
@@ -564,9 +600,25 @@ def main(argv=None) -> int:
             print(f"{f.get('id')}  cwd={r.get('cwd') or 'repo'}  expect={json.dumps(r.get('expect') or {'exit': 0})}\n"
                   f"    {r['command']}")
         return 0
-    scratch, head, problem = _fresh_checkout(repo)
+    # The commit the record judged, not whatever the checkout has out: in solo mode every
+    # worktree shares one record, and a finding about a branch read "not reproduced" from main.
+    last = state.get("last_run") or {}
+    gated = str(last.get("git_sha") or "") or "HEAD"
+    # Work that was not committed when it was judged is in no commit, or in a later one: HEAD, with
+    # what is uncommitted in the checkout now.
+    loose, work = bool(last.get("uncommitted")) and not args.at, None
+    scratch, head, problem = _fresh_checkout(repo, args.at or ("HEAD" if loose else gated))
+    if loose and scratch is not None:
+        print(f"verdict-replay: the last run judged work that commit {gated[:7]} does not hold "
+              f"({tree_state.said(last['uncommitted'])}), so this replays the checkout as it is now",
+              file=sys.stderr)
+        work = tree_state.read(repo, head, qa_root)
+        if problem := tree_state.lay(repo, work, scratch):
+            _remove_checkout(repo, scratch)
+            scratch = None
     if scratch is None:
-        print(f"verdict-replay: {problem}", file=sys.stderr)
+        print(f"verdict-replay: {problem}" + ("" if args.at else ", and the last run judged it. "
+              "Fetch it, or name another commit with --at"), file=sys.stderr)
         return 2
     print(f"verdict-replay: fresh checkout of {repo} at {head[:7]} → {scratch}", file=sys.stderr)
     rows = []
@@ -575,7 +627,8 @@ def main(argv=None) -> int:
             print(f"verdict-replay: running {f.get('id')}: {repro_of(f)['command']}", file=sys.stderr)
             row = replay_one(f, repo, scratch, qa_root, args.timeout)
             row.update(at=clock.stamp(), run_number=state.get("run_number"), checkout=head,
-                       scratch=str(scratch))
+                       scratch=str(scratch), **({"uncommitted": tree_state.digest(work)}
+                                                if tree_state.dirty(work) else {}))
             rows.append(row)
             mark = {"reproduced": "✓", "not reproduced": "✗", "could not run": "?"}[row["result"]]
             print(f"verdict-replay: {mark} {row['id']} {row['result']}"

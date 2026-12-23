@@ -506,8 +506,8 @@
  {
   "label": "H8 F-50: verification subprocesses write bytecode again",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "    extra = {\"PYTHONDONTWRITEBYTECODE\": \"1\"}\n    if pythonpath:",
-  "new": "    extra = {}\n    if pythonpath:"
+  "old": "    extra, guard = {\"PYTHONDONTWRITEBYTECODE\": \"1\"}, None\n",
+  "new": "    extra, guard = {}, None\n"
  },
  {
   "label": "P1 the guard loses its lazy annotations (the 3.9 import death)",
@@ -542,7 +542,7 @@
  {
   "label": "F-57: the bytecode sweep's only call site is deleted",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                _drop_bytecode(scratch)\n",
+  "old": "                _drop_bytecode(tree)\n",
   "new": ""
  },
  {
@@ -705,13 +705,13 @@
  {
   "label": "0.78.0 R2 the fold is never applied to a re-reported finding",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "        _fold_accepted(entry, accepted)\n        _apply_verification(entry, prior, facts.get(\"verification\") or {}, measured_at)\n",
-  "new": "        _apply_verification(entry, prior, facts.get(\"verification\") or {}, measured_at)\n"
+  "old": "        _fold_accepted(entry, accepted)\n        _date_outgrown(entry, prior, facts.get(\"run_number\"))\n",
+  "new": "        _date_outgrown(entry, prior, facts.get(\"run_number\"))\n"
  },
  {
   "label": "0.78.0 R3 an accepted finding nobody re-reports is resolved by silence",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "        maintainers = st == \"accepted\" or (\n            st == \"open\" and in_force((accepted or {}).get(str(prior.get(\"id\") or \"\"))))\n",
+  "old": "        maintainers = st == \"accepted\" or (\n            st == \"open\" and covers((accepted or {}).get(str(prior.get(\"id\") or \"\")), prior))\n",
   "new": "        maintainers = False\n"
  },
  {
@@ -783,8 +783,8 @@
  {
   "label": "0.78.0 R15 fold_accepted never accepts between runs",
   "path": "src/verdict_mcp/state.py",
-  "old": "        if status == \"open\" and in_force(entry):\n            g[\"status\"] = \"accepted\"\n",
-  "new": "        if False and status == \"open\" and in_force(entry):\n            g[\"status\"] = \"accepted\"\n"
+  "old": "        if status == \"open\" and covers(entry, f):\n            g[\"status\"] = \"accepted\"\n",
+  "new": "        if False and status == \"open\" and covers(entry, f):\n            g[\"status\"] = \"accepted\"\n"
  },
  {
   "label": "0.79.0 S1 F-71: an abbreviated long option never takes a value",
@@ -813,8 +813,8 @@
  {
   "label": "0.79.0 S5 F-72: the ledger confirms on a prose-quoted test",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    shows_fix = (attempted and v.get(\"at_previous\") == \"fail\" and v.get(\"at_head\") == \"pass\"\n                 and _chosen(v))\n",
-  "new": "    shows_fix = (attempted and v.get(\"at_previous\") == \"fail\" and v.get(\"at_head\") == \"pass\"\n                 and True)\n"
+  "old": "                 and _chosen(v) and not v.get(\"unsettled\"))\n",
+  "new": "                 and not v.get(\"unsettled\"))\n"
  },
  {
   "label": "0.79.0 S6 a tester-authored accepted block survives the fold",
@@ -1145,7 +1145,7 @@
  {
   "label": "0.83.0 L1 finalize: cited lines are never anchored",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "            _anchor(entry, prior, repo, facts.get(\"run_number\"))\n",
+  "old": "            _anchor(entry, prior, repo, facts.get(\"run_number\"), at)\n",
   "new": "            pass\n"
  },
  {
@@ -1271,8 +1271,8 @@
  {
   "label": "0.84.0 M11 facts: last run's finding files are deleted instead of moved aside",
   "path": "src/verdict_mcp/filed.py",
-  "old": "    prev = Path(qa_root) / PREV_DIR\n    shutil.rmtree(prev, ignore_errors=True)\n    d.rename(prev)\n",
-  "new": "    prev = Path(qa_root) / PREV_DIR\n    shutil.rmtree(prev, ignore_errors=True)\n    shutil.rmtree(d)\n"
+  "old": "        path.rename(target)\n    d.rmdir()\n",
+  "new": "        path.unlink()\n    d.rmdir()\n"
  },
  {
   "label": "0.84.0 M12 validate: a verification_test that is not a collected id passes",
@@ -1288,9 +1288,9 @@
  },
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",
-  "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "    for prior in unmentioned:\n        carried = {k: v for k, v in prior.items() if k != \"re_reported\"}\n",
-  "new": "    for prior in unmentioned:\n        carried = dict(prior)\n"
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "ONE_RUN_ONLY = (\"re_reported\", \"resolution_refused\", ",
+  "new": "ONE_RUN_ONLY = (\"resolution_refused\", "
  },
  {
   "label": "0.86.0 N1 facts: the reading map is never measured",
@@ -1474,9 +1474,9 @@
  },
  {
   "label": "0.89.0 Q7 harness: the run marker no longer names the session that staked it",
-  "path": "src/verdict_mcp/harness.py",
-  "old": "        **_session_identity()}, indent=2) + \"\\n\",",
-  "new": "        }, indent=2) + \"\\n\","
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        **({\"engine\": engine} if engine else _me()),\n",
+  "new": "        **({\"engine\": engine} if engine else {}),\n"
  },
  {
   "label": "0.89.0 Q8 harness: a bill that cannot be written takes the run down with it",
@@ -1787,8 +1787,8 @@
  {
   "label": "0.90.1 P42 runner: the harness child's source root leaks into the project's test command through PYTHONPATH",
   "path": "src/verdict_mcp/runner_sweep.py",
-  "old": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\")\n",
-  "new": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\",\n                          env=dict(os.environ, PYTHONPATH=src))\n"
+  "old": "                          env={**os.environ, LAUNCH_ENV: launch} if launch else None)\n",
+  "new": "                          env=dict(os.environ, PYTHONPATH=src))\n"
  },
  {
   "label": "0.90.1 P43 filed: a finding file named with the project's prefix-less id (Sales' F-163) is refused at finalize",
@@ -1853,8 +1853,8 @@
  {
   "label": "0.91.0 H5 merge: hygiene findings are resolved by the tester's silence",
   "path": "src/verdict_mcp/finalize_merge.py",
-  "old": "        if is_hygiene(prior):\n            continue  # owned by the harness: re-measured below, never resolved by silence\n",
-  "new": ""
+  "old": "        if h in seen or str(prior.get(\"id\")) in seen_ids or is_hygiene(prior):\n",
+  "new": "        if h in seen or str(prior.get(\"id\")) in seen_ids:\n"
  },
  {
   "label": "0.91.0 H6 merge: a still_open copy of a hygiene finding is filed twice",
@@ -2285,8 +2285,8 @@
  {
   "label": "0.90.10 news 2: a new finding is not news, only one that came back",
   "path": "src/verdict_mcp/gate.py",
-  "old": "f.get(\"delta\") in (\"NEW\", \"REGRESSED\")]",
-  "new": "f.get(\"delta\") in (\"REGRESSED\",)]"
+  "old": "        return f.get(\"delta\") in (\"NEW\", \"REGRESSED\") \\\n",
+  "new": "        return f.get(\"delta\") in (\"REGRESSED\",) \\\n"
  },
  {
   "label": "0.90.10 news 3: the verdict is never compared with the run before it",
@@ -2447,7 +2447,7 @@
  {
   "label": "0.90.12 replay 2: the command runs in the tester's own checkout, not the fresh one",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, scratch)\n",
+  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, project)\n",
   "new": "    command = str(r[\"command\"])\n"
  },
  {
@@ -2465,13 +2465,13 @@
  {
   "label": "0.90.12 replay 5: the fresh tree is not on the import path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        [str(_guard_dir(scratch.parent)), str(scratch / \"src\"), str(scratch)]\n",
-  "new": "        [str(_guard_dir(scratch.parent))]\n"
+  "old": "                           [project / \"src\", project, *([own_path] if own_path else [])]))\n",
+  "new": "                           [*([own_path] if own_path else [])]))\n"
  },
  {
   "label": "0.90.12 replay 6: the gate shows no replay",
   "path": "src/verdict_mcp/gate.py",
-  "old": "    _replay_overlay(out, state.get(\"_qa_root\") or \".\")\n",
+  "old": "    _replay_overlay(out, state.get(\"_qa_root\") or \".\", str(last.get(\"git_sha\") or \"\"))\n",
   "new": ""
  },
  {
@@ -2483,8 +2483,8 @@
  {
   "label": "0.90.12 replay 8: a path the fresh tree lacks is rewritten anyway",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        if target.exists():\n",
-  "new": "        if True:\n"
+  "old": "        if (before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before)) and target.exists():\n",
+  "new": "        if before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before):\n"
  },
  {
   "label": "0.90.12 replay 9: a crash is a reproduction whenever the exit code matches",
@@ -2501,8 +2501,8 @@
  {
   "label": "0.90.12 replay 11: the guard that disarms an editable install is not on the path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        [str(_guard_dir(scratch.parent)), str(scratch / \"src\"), str(scratch)]\n",
-  "new": "        [str(scratch / \"src\"), str(scratch)]\n"
+  "old": "    return {\"PYTHONPATH\": os.pathsep.join([str(_guard_dir(base)), *map(str, paths), *inherited]),\n",
+  "new": "    return {\"PYTHONPATH\": os.pathsep.join([*map(str, paths), *inherited]),\n"
  },
  {
   "label": "0.90.12 replay 12: a fresh tree that cannot be imported counts as a refutation",
@@ -2543,8 +2543,8 @@
  {
   "label": "0.91.0 replay-in-run 2: a repro that stopped reproducing no longer resolves a carried finding",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "        if not resolving:\n            entry[\"status\"] = \"resolved\"\n",
-  "new": "        if False:\n            entry[\"status\"] = \"resolved\"\n"
+  "old": "        entry.update(status=\"resolved\", delta=\"RESOLVED\", resolved_by=\"measurement (repro)\")\n",
+  "new": "        pass\n"
  },
  {
   "label": "0.91.0 replay-in-run 3: a new proven finding whose repro fails is accepted",
@@ -2555,7 +2555,7 @@
  {
   "label": "0.91.0 replay-in-run 4: the repro measurement is not a basis for a confirmed outcome",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    shows_fix_by_repro = (r.get(\"at_previous\") == \"reproduced\" and r.get(\"at_head\") == \"not reproduced\"\n                          and r.get(\"isolated\") is not False)\n",
+  "old": "    shows_fix_by_repro = replay_shows_fix(finding)\n",
   "new": "    shows_fix_by_repro = False\n"
  },
  {
@@ -2566,9 +2566,9 @@
  },
  {
   "label": "0.91.0 replay-in-run 6: the harness runs a tester's pipeline unattended",
-  "path": "src/verdict_mcp/replay.py",
-  "old": "                row = replay_one(f, repo, scratch, qa_root, timeout, unattended=True)\n",
-  "new": "                row = replay_one(f, repo, scratch, qa_root, timeout)\n"
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "                row = self.run(f, self.repo, scratch, self.qa_root, self.timeout, unattended=True)\n",
+  "new": "                row = self.run(f, self.repo, scratch, self.qa_root, self.timeout)\n"
  },
  {
   "label": "0.91.0 replay-in-run 7: a shell operator outside quotes passes the unattended shape",
@@ -2723,7 +2723,7 @@
  {
   "label": "0.91.1 premeasure 2: an adopted measurement keeps verdict-run's marker, not the tester's session",
   "path": "src/verdict_mcp/harness.py",
-  "old": "            if adopt:\n                _restake_marker(qa_root)\n",
+  "old": "            restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it\n",
   "new": ""
  },
  {
@@ -2825,8 +2825,8 @@
  {
   "label": "backfill 6: a model-written repro that stopped reproducing resolves its finding",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "        if model_written(entry.get(\"repro\") or (prior or {}).get(\"repro\")):\n",
-  "new": "        if False:\n"
+  "old": "    if model_written(entry.get(\"repro\") or (prior or {}).get(\"repro\")):\n",
+  "new": "    if False:\n"
  },
  {
   "label": "runner 1: a run that wrote its state is retried over a session-limit notice",

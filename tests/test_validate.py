@@ -317,12 +317,11 @@ def test_a_clean_judgment_passes():
     assert validate_judgment(judgment()) == []
 
 
-def test_full_sweep_must_be_a_real_boolean():
-    """`full_sweep` licenses silence to resolve findings wholesale, so a truthy
-    string granting it by accident is exactly the failure mode to refuse."""
-    assert any("full_sweep" in b for b in validate_judgment(judgment(full_sweep="yes")))
-    assert validate_judgment(judgment(full_sweep=True)) == []
-    assert validate_judgment(judgment(full_sweep=False)) == []
+def test_a_full_sweep_from_an_older_prompt_is_read_as_nothing():
+    """It used to let silence close a whole backlog. Nothing reads it now (`merge` holds every
+    unnamed finding open), so an older prompt's key neither refuses the run nor licenses it."""
+    for value in (True, False, "yes"):
+        assert validate_judgment(judgment(full_sweep=value)) == []
 
 
 def test_a_finding_that_will_be_new_is_told_so_before_the_merge():

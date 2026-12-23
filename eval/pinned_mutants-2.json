@@ -2,8 +2,8 @@
  {
   "label": "never wrong 1 (F-93): a ranged gate's VERDICT_RANGE reaches the suite",
   "path": "tests/conftest.py",
-  "old": "                 \"VERDICT_RANGE\", \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n",
-  "new": "                 \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_ASSERTION_GAPS\",\n"
+  "old": "                 \"VERDICT_RANGE\", \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_LAUNCH\",\n",
+  "new": "                 \"VERDICT_FACTS_PREMEASURED\", \"VERDICT_LAUNCH\",\n"
  },
  {
   "label": "never wrong 2 (F-93): a resolver with no network reads as a red gate",
@@ -236,8 +236,8 @@
  {
   "label": "box user names 1: a model-written repro loses USER and LOGNAME, so getpass.getuser() fails in the box",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, *own_env)\n",
-  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, *own_env)\n"
+  "old": "                    \"PYTHONDONTWRITEBYTECODE\", \"USER\", \"LOGNAME\", ORIGINAL_ENV, TREE_ENV, *own_env)\n",
+  "new": "                    \"PYTHONDONTWRITEBYTECODE\", ORIGINAL_ENV, TREE_ENV, *own_env)\n"
  },
  {
   "label": "box user names 2: a gate loses USER and LOGNAME, so getpass.getuser() fails in the box",
@@ -1156,5 +1156,971 @@
   "path": "src/verdict_mcp/gates_run.py",
   "old": "                                   if unparsed else\n",
   "new": "                                   if False else\n"
+ },
+ {
+  "label": "record 1: a damaged state.json reads as no previous state",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    damaged = damaged_record(qa_root)\n",
+  "new": "    damaged = None\n"
+ },
+ {
+  "label": "record 2: a damaged ledger or question list is replaced without a word",
+  "path": "src/verdict_mcp/state.py",
+  "old": "REWRITTEN_WHOLE = ((\"state.json\", \"every open finding\"), (\"outcomes.json\", \"the track record\"),\n                   (\"questions.json\", \"every question waiting for a person\"))\n",
+  "new": "REWRITTEN_WHOLE = ((\"state.json\", \"every open finding\"),)\n"
+ },
+ {
+  "label": "record 3: a record file that holds no JSON object is taken for a missing one",
+  "path": "src/verdict_mcp/state.py",
+  "old": "                else \"it is not a JSON object\"\n",
+  "new": "                else None\n"
+ },
+ {
+  "label": "silence 1: a finding nobody names is resolved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            \"status\": \"open\", \"delta\": \"STILL_OPEN\", \"carried_forward\": NOT_REREAD}\n",
+  "new": "            \"status\": \"resolved\", \"delta\": \"RESOLVED\", \"carried_forward\": NOT_REREAD}\n"
+ },
+ {
+  "label": "silence 2: a hand-written finding with no hash leaves the record",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        if f.get(\"hash\") or f.get(\"id\"):\n",
+  "new": "        if f.get(\"hash\"):\n"
+ },
+ {
+  "label": "silence 3: finalize says nothing of the findings a judgment left out",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if unnamed := unmentioned_line(state, judgment):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "silence 4: a chosen test that turned no longer settles a finding nobody named",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if (resolving or unnamed) and rec.get(\"at_previous\") == \"fail\" and rec.get(\"at_head\") == \"pass\":\n",
+  "new": "    if resolving and rec.get(\"at_previous\") == \"fail\" and rec.get(\"at_head\") == \"pass\":\n"
+ },
+ {
+  "label": "silence 5: the report does not count what nobody re-read",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "            + (f\" · {unread} not re-read this run\" if unread else \"\")\n",
+  "new": ""
+ },
+ {
+  "label": "earned 1: a repro that stops for another reason reads as a defect that is gone",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    elif result == \"not reproduced\" and (why := unfinished(",
+  "new": "    elif False and (why := unfinished("
+ },
+ {
+  "label": "earned 2: a skipped test reads as a passing one",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        if returncode == 0 and counts.get(\"passed\") \\\n",
+  "new": "        if returncode == 0 \\\n"
+ },
+ {
+  "label": "earned 3: a broken fixture reads as a failing test",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if result == \"reproduced\" and errors_alone(row[\"expect\"], counts):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "earned 4: one run a side closes a finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "SAMPLES = 3\n",
+  "new": "SAMPLES = 1\n"
+ },
+ {
+  "label": "earned 5: a defect that shows one run in three reads as gone",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    row = dict(next((r for r in rows if r[\"result\"] == SHOWN), rows[0]))\n",
+  "new": "    row = dict(rows[0])\n"
+ },
+ {
+  "label": "earned 6: a race the ledger already caught may still close its finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    ledger = replay_rows(qa_root) if turned else []\n",
+  "new": "    ledger = []\n"
+ },
+ {
+  "label": "earned 7: HEAD is compared with itself",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "and (previous_sha != head_sha or bool(trees.tree))\n",
+  "new": "and True\n"
+ },
+ {
+  "label": "earned 8: a test bent to the defect counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    if changed:\n        return f\"the test it runs changed too ({', '.join(changed[:3])})\"\n",
+  "new": ""
+ },
+ {
+  "label": "earned 9: fewer tests ran, and nobody says so",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    return (fewer_tests(before[0].get(\"tests\") or {}, after[0].get(\"tests\") or {})\n            or _changed_tests(",
+  "new": "    return (_changed_tests("
+ },
+ {
+  "label": "earned 10: the old repro closes a finding filed again with another",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if not same_repro(entry.get(\"repro\"), rec):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "earned 11: a quiet repro outvotes a cited test that still fails",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if isinstance(v, dict) and v.get(\"at_head\") == \"fail\" and not v.get(\"not_weighed\"):\n        return f\"its cited",
+  "new": "    if False:\n        return f\"its cited"
+ },
+ {
+  "label": "earned 12: two readings are graded measured without the rules",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return (rec.get(\"shows_fix\") is True and rec.get(\"isolated\") is not False\n",
+  "new": "    return (rec.get(\"at_previous\") == \"reproduced\" and rec.get(\"isolated\") is not False\n"
+ },
+ {
+  "label": "earned 13: a repro that stops before its check proves a new claim",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        missed = rec.get(\"at_head\") == \"not reproduced\" or rec.get(\"stopped_early\")\n",
+  "new": "        missed = rec.get(\"at_head\") == \"not reproduced\"\n"
+ },
+ {
+  "label": "earned 14: a carried repro past the cap refuses the run",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                and not same_repro(f[\"repro\"], held.get(str(f.get(\"id\")))):\n",
+  "new": "                and True:\n"
+ },
+ {
+  "label": "earned 15: a replay copied out of state.json is read as this run's",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        entry = {k: v for k, v in f.items() if k not in MEASURED_ON_A_FINDING}\n",
+  "new": "        entry = dict(f)\n"
+ },
+ {
+  "label": "earned 16: verdict-replay checks out HEAD, not the commit that was judged",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    gated = str(last.get(\"git_sha\") or \"\") or \"HEAD\"\n",
+  "new": "    gated = \"HEAD\"\n"
+ },
+ {
+  "label": "earned 17: the gate counts a reading of another commit",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    return bool(sha and gated and sha != gated)\n",
+  "new": "    return False\n"
+ },
+ {
+  "label": "earned 18: the report does not say why a quiet repro settled nothing",
+  "path": "src/verdict_mcp/report_sections.py",
+  "old": "        if f.get(key) and is_open(f):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "two runs 1: finalize never asks whose measurement it holds",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if theirs := another_run(qa_root, facts, engine=\"verdict-local\" if gateway is not None else None,\n                             run_id=run_id):\n",
+  "new": "    if theirs := None:\n"
+ },
+ {
+  "label": "two runs 2: a run that is still measuring is not seen",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if (marker.get(\"run_id\") and facts.get(\"run_id\") and marker[\"run_id\"] != facts[\"run_id\"]) \\\n            or ",
+  "new": "    if "
+ },
+ {
+  "label": "two runs 3: another session's measurement is signed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if me and me != theirs:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "two runs 4: another worktree's measurement is signed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if not me and (elsewhere := _elsewhere(marker.get(\"started_in\"))):\n",
+  "new": "    if elsewhere := None:\n"
+ },
+ {
+  "label": "two runs 5: the local checker's measurement is signed by a tester",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    elif marker.get(\"engine\") != engine:\n",
+  "new": "    elif False:\n"
+ },
+ {
+  "label": "two runs 6: a second session on one commit takes the first one's findings",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        and (engine is not None or _identity(marker) == _identity(_me()))\n",
+  "new": "        and True\n"
+ },
+ {
+  "label": "two runs 7: an unfinished run's finding files are replaced by the next night's",
+  "path": "src/verdict_mcp/filed.py",
+  "old": "    if unfinished:\n        to = _own_folder(prev, unfinished)\n",
+  "new": "    if False:\n        to = _own_folder(prev, unfinished)\n"
+ },
+ {
+  "label": "two runs 8: any other repository's checkout refuses the run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    return here if shared[0] and shared[0] == shared[1] else None\n",
+  "new": "    return here\n"
+ },
+ {
+  "label": "measured commit 1: lines are anchored at a HEAD that moved",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "    at = tree_state.reader(facts) if facts.get(\"tree\") else None\n",
+  "new": "    at = None\n"
+ },
+ {
+  "label": "measured commit 2: a new claim is replayed at a HEAD that moved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                                      head=str((facts.get(\"last_run\") or {}).get(\"git_sha\") or \"HEAD\"))\n",
+  "new": "                                      head=\"HEAD\")\n"
+ },
+ {
+  "label": "measured commit 3: the money rule blames a HEAD that moved",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "                                 at=measured_commit(facts))\n    for note in profile_notes",
+  "new": "                                 at=\"HEAD\")\n    for note in profile_notes"
+ },
+ {
+  "label": "identity 1: a defect that comes back after a quiet run is new",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            prior = prev_by_hash.get(h) or (returning(ledger, h, fid) if previous else None)\n",
+  "new": "            prior = prev_by_hash.get(h)\n"
+ },
+ {
+  "label": "identity 2: a finding withdrawn as never real comes back as a regression",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": "             and r.get(\"outcome\") != \"refuted\" and r.get(\"status\") in (None, \"resolved\")]\n",
+  "new": "             and r.get(\"status\") in (None, \"resolved\")]\n"
+ },
+ {
+  "label": "identity 3: a first run over an old ledger reports regressions",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "(returning(ledger, h, fid) if previous else None)",
+  "new": "(returning(ledger, h, fid))"
+ },
+ {
+  "label": "identity 4: a returning defect does not say which finding it was",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                entry[\"earlier_id\"] = prior[\"id\"]\n",
+  "new": "                pass\n"
+ },
+ {
+  "label": "identity 5: an acceptance covers whatever its finding becomes",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    return was == sev_rank(None) or sev_rank(finding.get(\"severity\")) >= was\n",
+  "new": "    return True\n"
+ },
+ {
+  "label": "identity 6: a new finding takes the place of an open one with its title",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    verb_problems = taken_places(judgment.get(\"findings\"), previous) \\\n        + _re_report(judgment, previous, facts)\n",
+  "new": "    verb_problems = _re_report(judgment, previous, facts)\n"
+ },
+ {
+  "label": "identity 7: a risk that got worse than what was accepted is not news",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "            or (f.get(\"accepted_outgrown\") or {}).get(\"at_run\") == run\n",
+  "new": "            or False\n"
+ },
+ {
+  "label": "identity 8: a larger risk cannot be accepted over a smaller one",
+  "path": "src/verdict_mcp/accept.py",
+  "old": "    if covers(prior, finding):\n",
+  "new": "    if prior and not prior.get(\"revoked\"):\n"
+ },
+ {
+  "label": "same 1: a finding filed again in another one's words takes its place",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        prior = prev_by_id.get(fid)\n        if prior is None:\n",
+  "new": "        prior = prev_by_hash.get(h) or prev_by_id.get(fid)\n        if prior is None:\n"
+ },
+ {
+  "label": "same 2: a new expectation is judged by the old reading",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(\"command\", \"\"), (\"cwd\", \"repo\"), (\"expect\", {\"exit\": 0})))\n",
+  "new": "(\"command\", \"\"), (\"cwd\", \"repo\")))\n"
+ },
+ {
+  "label": "same 3: a repro run elsewhere is the same repro",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(\"command\", \"\"), (\"cwd\", \"repo\"), (\"expect\", {\"exit\": 0})))\n",
+  "new": "(\"command\", \"\"), (\"expect\", {\"exit\": 0})))\n"
+ },
+ {
+  "label": "same 4: a fixture bent in conftest.py counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "\"diff\", \"--name-only\", before, after, \"--\", *chain)\n",
+  "new": "\"diff\", \"--name-only\", before, after, \"--\", *chain[:0], \":(exclude)*\")\n"
+ },
+ {
+  "label": "same 5: a data file bent beside the test counts as a fix",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    held = [] if not folders else _git_lines(",
+  "new": "    held = [] if True else _git_lines("
+ },
+ {
+  "label": "same 6: a fix that comes with a test module of its own never closes",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "                               *(p for p in held if not _TEST_MODULE.match(Path(p).name))]))\n",
+  "new": "                               *held]))\n"
+ },
+ {
+  "label": "same 7: a test file run as a script may be bent",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        named = [n for n in named if is_test_file(n)]    # `python tests/test_a.py` runs tests too\n",
+  "new": "        named = []\n"
+ },
+ {
+  "label": "same 8: the assertion a probe was written around is another error",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        return \"\" if _own_check_failed(argv, expect, said, err) else ",
+  "new": "        return \"\" if False else "
+ },
+ {
+  "label": "same 9: any AssertionError on the way says the defect is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    if not frames or frames[-1] != frames[0]:          # raised in the code the probe called\n        return False\n",
+  "new": ""
+ },
+ {
+  "label": "same 10: a probe's precondition is taken for its check",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "for node in ast.walk(ast.parse(source))) == 1\n",
+  "new": "for node in ast.walk(ast.parse(source))) >= 1\n"
+ },
+ {
+  "label": "same 11: a probe that prints the defect and fails an assertion says it is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " or set(expect or {}) - {\"exit\"} \\\n",
+  "new": " \\\n"
+ },
+ {
+  "label": "hint 1: a fix nobody confirmed is said for one night",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            entry[hint] = said\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "hint 2: a defect that is back still looks fixed",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    still_there = at_head == \"reproduced\" or (",
+  "new": "    still_there = ("
+ },
+ {
+  "label": "hint 3: a repro written again is still said to have stopped",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        said = entry.pop(hint, None) or ((prior or {}).get(hint) if _asks_the_same(entry, prior) else None)\n",
+  "new": "        said = entry.pop(hint, None) or (prior or {}).get(hint)\n"
+ },
+ {
+  "label": "two measures 1: an open finding is marked resolved by measurement",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "            for settled in (\"fix_verified\", \"fixed_at\", \"resolved_by\"):\n",
+  "new": "            for settled in (\"fix_verified\",):\n"
+ },
+ {
+  "label": "two measures 2: a refused resolution is said again every night",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "ONE_RUN_ONLY = (\"re_reported\", \"resolution_refused\", ",
+  "new": "ONE_RUN_ONLY = (\"re_reported\", "
+ },
+ {
+  "label": "guard 1: a racing test closes a finding nobody named",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if rec.get(\"unsettled\"):\n            return                 # said",
+  "new": "        if False:\n            return                 # said"
+ },
+ {
+  "label": "guard 2: a racing test confirms a finding its tester resolved",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "                 and _chosen(v) and not v.get(\"unsettled\"))\n",
+  "new": "                 and _chosen(v))\n"
+ },
+ {
+  "label": "guard 3: a commit is measured against itself",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if previous_sha and str(previous_sha) == head_sha and not uncommitted:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "guard 4: HEAD is asked once",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                                  (\"HEAD\", repo, None, \"pass\")):\n",
+  "new": "                                  (\"HEAD\", repo, None, \"pass\"))[:1]:\n"
+ },
+ {
+  "label": "identity 9: a ledger row of an open finding reads as resolved",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": " and r.get(\"status\") in (None, \"resolved\")]\n",
+  "new": "]\n"
+ },
+ {
+  "label": "identity 10: a finding nobody names stops growing older",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "\"hash\": h, \"age_days\": _age(prior, today)}\n",
+  "new": "\"hash\": h}\n"
+ },
+ {
+  "label": "identity 11: an accepted finding stops growing older",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "            carried[\"age_days\"] = _age(prior, today)\n",
+  "new": ""
+ },
+ {
+  "label": "blocker 1: a run that never looked opens the gate",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes = hold_blockers(state, previous, _overruled(state, judgment), rows)\n",
+  "new": "    notes = []\n"
+ },
+ {
+  "label": "blocker 2: a blocker somebody re-read and dropped comes back",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or \"carried_forward\" not in f:\n",
+  "new": ":\n"
+ },
+ {
+  "label": "blocker 3: the blocker is kept and the verdict opens",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    now = \"fail\" if stood(previous, rows) == \"fail\" and was in",
+  "new": "    now = \"fail\" if False and was in"
+ },
+ {
+  "label": "blocker 4: a blocker that is gone still blocks",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if f is None or not is_open(f) or ",
+  "new": "        if f is None or "
+ },
+ {
+  "label": "blocker 5: a blocker is about any finding it mentions",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    for n in range(1, len(words) + 1):\n",
+  "new": "    for n in range(len(words), len(words) + 1):\n"
+ },
+ {
+  "label": "blocker 6: the judgment's own word on a blocker is overruled",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if any(names_finding(b, f[\"id\"]) for b in own):\n            continue                       # the judgment speaks of it itself\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 1: a night over an outgrown acceptance is refused",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes += cap_outgrown(state, _overruled(state, judgment))\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 2: a finding the harness reopened is not marked unread",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                carried[\"carried_forward\"] = NOT_REREAD\n",
+  "new": ""
+ },
+ {
+  "label": "outgrown 3: an outgrown acceptance nobody named is no news",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                _date_outgrown(carried, prior, facts.get(\"run_number\"))\n",
+  "new": ""
+ },
+ {
+  "label": "whose 1: a night that took its marker away is signed for",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        marker = facts.get(\"staked\")        # taken away since: the measurement says whose it was\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "whose 2: a run outside any session is taken for this one's",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if me and me != theirs:\n",
+  "new": "    if me and theirs and me != theirs:\n"
+ },
+ {
+  "label": "whose 3: a second tester of one session is signed for",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        if not (why := _not_shown(marker)):\n",
+  "new": "        if True:\n"
+ },
+ {
+  "label": "whose 4: a second attempt is another run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    return record.get(\"launch\") or record.get(\"session_id\")\n",
+  "new": "    return record.get(\"session_id\") or record.get(\"launch\")\n"
+ },
+ {
+  "label": "whose 5: verdict-run does not name its run",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    launch = uuid.uuid4().hex[:12]              # one run, its sweep and every session it takes\n",
+  "new": "    launch = \"a run\"\n"
+ },
+ {
+  "label": "whose 6: the free checker signs a measurement it did not take",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "            or (run_id and facts.get(\"run_id\") != run_id):\n",
+  "new": "            :\n"
+ },
+ {
+  "label": "whose 7: the free checker's own dead attempt is a lost night",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        and (engine is not None or _identity(marker)",
+  "new": "        and (_identity(marker)"
+ },
+ {
+  "label": "whose 8: taking a measurement over tells only the marker",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    facts[\"staked\"] = marker\n    (Path(qa_root)",
+  "new": "    (Path(qa_root)"
+ },
+ {
+  "label": "whose 9: a run that is measuring now loses its marker",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        return                               # another run is measuring here now: its marker stays\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "tree 1: a proof about uncommitted code is replayed without it",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        self.tree = tree if tree_state.dirty(tree) else None\n",
+  "new": "        self.tree = None\n"
+ },
+ {
+  "label": "tree 2: a fix nobody has committed closes a finding by itself",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    if rec.get(\"uncommitted\") and entry.get(\"delta\") != \"RESOLVED\":\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "tree 3: a cited test over an uncommitted fix closes a finding by itself",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if unnamed and rec.get(\"uncommitted\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "tree 4: an uncommitted fix cannot be verified while HEAD stands still",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if previous_sha and str(previous_sha) == head_sha and not uncommitted:\n",
+  "new": "    if previous_sha and str(previous_sha) == head_sha:\n"
+ },
+ {
+  "label": "tree 5: a night over uncommitted work makes its repro a race",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        seen.setdefault((row.get(\"checkout\"), row.get(\"uncommitted\")), set())",
+  "new": "        seen.setdefault((row.get(\"checkout\"), None), set())"
+ },
+ {
+  "label": "tree 6: a file edited while the tester reads is not noticed",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if edited := tree_state.compare(facts, qa_root):\n",
+  "new": "    if edited := []:\n"
+ },
+ {
+  "label": "tree 7: committing the measured work counts as an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    now = read(repo, last.get(\"git_sha\"), qa_root)\n",
+  "new": "    now = read(repo, \"HEAD\", qa_root)\n"
+ },
+ {
+  "label": "tree 8: facts of edited code are reused",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        since = [] if adopt or not fresh else tree_state.edited(",
+  "new": "        since = [] if True else tree_state.edited("
+ },
+ {
+  "label": "tree 9: a file nobody committed is named in the record",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    named = [p for p in paths if p in known]\n",
+  "new": "    named = list(paths)\n"
+ },
+ {
+  "label": "tree 10: every new file is work under test",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    return bool((tree or {}).get(\"changed\")) or any(language_of(p) for p in (tree or {}).get(\"new\", {}))\n",
+  "new": "    return bool(_files(tree))\n"
+ },
+ {
+  "label": "tree 11: the run's own files are the project's",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "        return sorted(p for p in names if not p.startswith(tuple(own)))\n",
+  "new": "        return sorted(names)\n"
+ },
+ {
+  "label": "tree 12: a file laid through a link lands outside the checkout",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            return f\"{name} would land outside the fresh checkout\"\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "tree 13: a deleted file is still in the fresh checkout",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            if target.is_symlink() or target.is_file():\n                target.unlink()\n",
+  "new": "            if False:\n                target.unlink()\n"
+ },
+ {
+  "label": "tree 14: another version of a file is laid as the measured one",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "                if blob is None or _of(blob, len(blob)) != was:\n",
+  "new": "                if blob is None:\n"
+ },
+ {
+  "label": "tree 15: the cut of a long list reads as an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " or (cut and not (path in before and path in after))):\n",
+  "new": "):\n"
+ },
+ {
+  "label": "tree 16: a file in a folder is read at the root of its repository",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "f\"{at}:./{path}\"",
+  "new": "f\"{at}:{path}\""
+ },
+ {
+  "label": "tree 17: the tester is handed a list of fingerprints",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    return json.dumps({k: v for k, v in facts.items() if k != \"tree\"}, indent=2)\n",
+  "new": "    return json.dumps(facts, indent=2)\n"
+ },
+ {
+  "label": "tree 18: the test that turned green was changed in the same uncommitted work",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    changed += [p for p in named if p in (tree or {}).get(\"changed\", ()) and p not in changed]\n",
+  "new": ""
+ },
+ {
+  "label": "tree 19: reading a checkout refreshes its index",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "                       \"--ignore-submodules=all\", \"--relative\", \"-z\", str(sha), \"--\", index=index)\n",
+  "new": "                       \"--ignore-submodules=all\", \"--relative\", \"-z\", str(sha), \"--\")\n"
+ },
+ {
+  "label": "tree 20: an edit in the second of the last commit is missed",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "            shutil.copy2(real, index)\n",
+  "new": "            shutil.copyfile(real, index)\n"
+ },
+ {
+  "label": "tree 21: a person's replay of uncommitted work looks where it never was",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    loose, work = bool(last.get(\"uncommitted\")) and not args.at, None\n",
+  "new": "    loose, work = False, None\n"
+ },
+ {
+  "label": "tree 22: work committed under Windows line ends is another version",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "\"cat-file\", \"--filters\", f\"HEAD:./{name}\")\n",
+  "new": "\"show\", f\"HEAD:./{name}\")\n"
+ },
+ {
+  "label": "whose 10: what a dead local run measured is never a tester's",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"engine\", \"over\")",
+  "new": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"over\")"
+ },
+ {
+  "label": "whose 11: a measurement taken over is still signed by the local model",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        for key in (\"engine\", \"local\", \"model\"):\n",
+  "new": "        for key in (\"engine\",):\n"
+ },
+ {
+  "label": "whose 12: of many testers only the last one's folder is remembered",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    for run in [*(last.get(\"over\") or []), {**_entry(last)",
+  "new": "    for run in [{**_entry(last)"
+ },
+ {
+  "label": "whose 13: a night overtaken by a tester writes over its judgment",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    if theirs := overtaken(qa_root, facts, ENGINE):\n",
+  "new": "    if theirs := None:\n"
+ },
+ {
+  "label": "whose 14: a night overtaken by a tester files into its folder",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        if overtaken(qa_root, facts, ENGINE):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "whose 15: a refused sweep is another run than the one it was for",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "env={**os.environ, LAUNCH_ENV: launch} if launch else None)\n",
+  "new": "env=None)\n"
+ },
+ {
+  "label": "whose 16: a finalize from a folder that is gone crashes",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        return _git([\"rev-parse\", \"--show-toplevel\"], folder or Path.cwd())\n    except OSError:\n",
+  "new": "        return _git([\"rev-parse\", \"--show-toplevel\"], folder or Path.cwd())\n    except ValueError:\n"
+ },
+ {
+  "label": "blocker 7: a blocked run in between lifts a fail",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if verdict != \"blocked\":\n            break\n",
+  "new": "        break\n"
+ },
+ {
+  "label": "blocker 8: a run on two models loses what blocked the last one",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        return [*notes, f\"verdict blocked: {reason} — no verdict is signed by a model nobody chose\"]\n",
+  "new": "        state[\"release_blockers\"] = list((judgment or {}).get(\"release_blockers\") or [])\n        return [*notes, f\"verdict blocked: {reason} — no verdict is signed by a model nobody chose\"]\n"
+ },
+ {
+  "label": "blocker 9: taking an acceptance back costs every night",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or f.get(\"accepted_revoked\"))\n",
+  "new": ")\n"
+ },
+ {
+  "label": "guard 5: a race seen on an earlier night is forgotten",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if was.get(\"races\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "guard 6: two answers on one commit are no race",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    elif rec.get(\"head_sha\") and was.get(\"head_sha\") == rec[\"head_sha\"] \\\n",
+  "new": "    elif False \\\n"
+ },
+ {
+  "label": "guard 7: a run that broke once is a race for good",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "**({\"races\": True} if {\"pass\", \"fail\"} & set(odd) else {})}\n",
+  "new": "\"races\": True}\n"
+ },
+ {
+  "label": "guard 8: the free checker closes what its own record calls open",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "    if rec.get(\"unsettled\") or rec.get(\"uncommitted\"):\n        return None",
+  "new": "    if False:\n        return None"
+ },
+ {
+  "label": "guard 9: a venv's python is followed out of its venv",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        cmd = os.path.abspath(Path(repo) / first) + sep + rest\n",
+  "new": "        cmd = str((Path(repo) / first).resolve()) + sep + rest\n"
+ },
+ {
+  "label": "tree 23: a migration nobody committed is no work",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " and not _INSTALLED & set(p.split(\"/\")[:-1])})\n",
+  "new": " and not is_generated(p)})\n"
+ },
+ {
+  "label": "tree 24: a folder's work is laid at the repository's root",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "dest = Path(dest) / os.fsdecode(_git(repo, \"rev-parse\", \"--show-prefix\") or b\"\").strip()\n",
+  "new": "dest = Path(dest)\n"
+ },
+ {
+  "label": "tree 25: half a tree is laid without a word",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    if more := ((tree or {}).get(\"left_out\") or {}).get(\"changed\"):\n",
+  "new": "    if more := 0:\n"
+ },
+ {
+  "label": "tree 26: the cut falls on the project's own new files",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    new.sort(key=lambda p: (\"/\" in p and p.split(\"/\", 1)[0] not in known, language_of(p) is None, p))\n",
+  "new": "    new.sort()\n"
+ },
+ {
+  "label": "tree 27: a database the suite rewrites is uncommitted work",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " if was.get(p) != now and (not language_of(p) or is_generated(p))}\n",
+  "new": " if False}\n"
+ },
+ {
+  "label": "tree 28: source edited while the gates ran is the suite's",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": " if was.get(p) != now and (not language_of(p) or is_generated(p))}\n",
+  "new": " if was.get(p) != now}\n"
+ },
+ {
+  "label": "tree 29: a later run of the suite is an edit",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    for path in sorted((before.keys() | after.keys()) - written):\n",
+  "new": "    for path in sorted(before.keys() | after.keys()):\n"
+ },
+ {
+  "label": "tree 30: any uncommitted file keeps a committed fix open",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    mended = {fid for fid, rows in (trees.look(",
+  "new": "    mended = {fid for fid, rows in ({} and trees.look("
+ },
+ {
+  "label": "tree 31: any uncommitted file keeps a test's committed fix open",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                    if uncommitted and not _green_on_the_commit(",
+  "new": "                    if uncommitted and True or not _green_on_the_commit("
+ },
+ {
+  "label": "tree 32: a person's replay of uncommitted work passes for one of the commit",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                                                if tree_state.dirty(work) else {}))\n",
+  "new": "                                                if False else {}))\n"
+ },
+ {
+  "label": "identity 12: a record with no fingerprints lets a new finding take a place",
+  "path": "src/verdict_mcp/finalize_ids.py",
+  "old": "    held = {finding_hash(f): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"id\")\n",
+  "new": "    held = {str(f.get(\"hash\")): f for f in (previous or {}).get(\"findings\") or []\n            if isinstance(f, dict) and f.get(\"hash\") and f.get(\"id\")\n"
+ },
+ {
+  "label": "fresh code 1: a cited test at the earlier commit imports today's package",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        extra.update(guard_env(guard, Path(repo), Path(cwd), pythonpath))\n",
+  "new": "        extra[\"PYTHONPATH\"] = os.pathsep.join([*pythonpath, os.environ.get(\"PYTHONPATH\", \"\")])\n"
+ },
+ {
+  "label": "fresh code 2: a command that names the checkout runs there",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        cmd = _rewrite_paths(cmd, Path(repo), Path(cwd))\n",
+  "new": ""
+ },
+ {
+  "label": "fresh code 3: a package in a folder is on no path in the fresh tree",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        p = tree + v[len(root):]\n        return p if tree and (",
+  "new": "        p = tree + v[len(root):]\n        return p if False and ("
+ },
+ {
+  "label": "tree 33: a measurement is finalized twice under one run number",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        same_head = (existing.get(\"last_run\") or {}).get(\"git_sha\") == head and not used\n",
+  "new": "        same_head = (existing.get(\"last_run\") or {}).get(\"git_sha\") == head\n"
+ },
+ {
+  "label": "fresh code 4: a project in a folder is looked for at the top of its repository",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    return Path(checkout) / folder_of(repo)\n",
+  "new": "    return Path(checkout)\n"
+ },
+ {
+  "label": "whose 17: a tester who looks at its facts again forgets who else is there",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    marker.update(_earlier(held or facts.get(\"staked\"), facts, marker))\n",
+  "new": ""
+ },
+ {
+  "label": "whose 18: a tester who finished takes the one at work out of the list",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    last = held if isinstance(held, dict) and held else (facts or {}).get(\"staked\") or {}\n",
+  "new": "    last = held or {}\n"
+ },
+ {
+  "label": "whose 19: another session's dead run is another tester of this one",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "if isinstance(run, dict) and me and run.get(\"who\") == me]\n",
+  "new": "if isinstance(run, dict) and me]\n"
+ },
+ {
+  "label": "whose 20: two testers typed in one folder pass for each other",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "            _same(here, marker.get(\"started_in\")) and not any(_same(run.get(\"in\"), here) for run in working)):\n",
+  "new": "            _same(here, marker.get(\"started_in\"))):\n"
+ },
+ {
+  "label": "whose 21: a run that began a day ago is still at work",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": " or (age_hours(run) or 0) > AT_WORK_HOURS \\\n",
+  "new": " \\\n"
+ },
+ {
+  "label": "whose 22: a night whose measurement was taken over writes on",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if held.get(\"run_id\") == mine and held.get(\"engine\") == engine:\n",
+  "new": "    if held.get(\"run_id\") == mine:\n"
+ },
+ {
+  "label": "whose 23: a tester signs what a dead local run had filed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        if moved := set_aside(qa_root, engine, was):\n",
+  "new": "        if moved := None:\n"
+ },
+ {
+  "label": "whose 24: the record says which engine wrote a finding's file",
+  "path": "src/verdict_mcp/filed.py",
+  "old": "        data.pop(FILED_BY, None)\n",
+  "new": ""
+ },
+ {
+  "label": "whose 25: what a dead paid run measured stays its own",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"engine\", \"over\")",
+  "new": "_WHOSE = (\"session_id\", \"entrypoint\", \"engine\", \"over\")"
+ },
+ {
+  "label": "fresh code 5: what setuptools installed editable is today's",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in attrs.values():\n"
+ },
+ {
+  "label": "fresh code 6: a finder that names a file the fresh tree lacks is kept",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            if lost(list(attrs.values())):\n                continue\n",
+  "new": ""
+ },
+ {
+  "label": "fresh code 7: a finder's own table keeps today's files",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n"
+ },
+ {
+  "label": "fresh code 8: a package beside the project is today's",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    inside = Path(folder_of(repo)).parts\n",
+  "new": "    inside = ()\n"
+ },
+ {
+  "label": "fresh code 9: a venv beside the checkout is looked for in the fresh tree",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(?![^\\\\/{ends}])",
+  "new": ""
+ },
+ {
+  "label": "fresh code 10: a longer path that ends like the checkout is rewritten",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        if (before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before)) and target.exists():\n",
+  "new": "        if target.exists():\n"
+ },
+ {
+  "label": "fresh code 11: a repro of a project in a folder runs at the top of its repository",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    project = in_checkout(repo, scratch)\n",
+  "new": "    project = scratch\n"
+ },
+ {
+  "label": "tree 34: an older test of that name says the fix is committed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        _bring_test(repo, tree, test_id.split(\"::\", 1)[0])\n        paths",
+  "new": "        paths"
+ },
+ {
+  "label": "tree 35: one lucky run says the fix is committed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                   for _ in range(3))\n",
+  "new": "                   for _ in range(1))\n"
+ },
+ {
+  "label": "whose 26: a tester who has finished signs the next one's run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "{**_entry(last), **({} if held else {\"finished\": True})}]:\n",
+  "new": "*([_entry(last)] if held else [])]:\n"
+ },
+ {
+  "label": "whose 27: a session that checks two checkouts in turn is refused",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    working = [run for run in others if not run.get(\"finished\")]\n",
+  "new": "    working = others\n"
+ },
+ {
+  "label": "fresh code 12: a finder's own paths keep today's folder",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    setattr(f, name, moved(value))\n",
+  "new": "                    pass\n"
+ },
+ {
+  "label": "fresh code 13: a link to a project's folder makes a stranger's folder the repository",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(p if p.parts[-len(inside):] == inside else p.resolve())",
+  "new": "p"
  }
 ]

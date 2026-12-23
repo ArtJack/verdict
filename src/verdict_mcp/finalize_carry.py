@@ -12,15 +12,18 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:
-    from .replay import major_first, measure_findings, model_written
-    from .state import accepted_block, in_force, is_open, norm_status
-    from . import clock
+    from .replay import major_first, model_written, same_repro
+    from .replay_measure import measure_findings
+    from .state import accepted_block, covers, is_open, norm_status, outgrown
+    from . import clock, tree_state
     from .harness_common import _chosen
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
-    from replay import major_first, measure_findings, model_written
-    from state import accepted_block, in_force, is_open, norm_status
+    import tree_state
+    from replay import major_first, model_written, same_repro
+    from replay_measure import measure_findings
+    from state import accepted_block, covers, is_open, norm_status, outgrown
     from harness_common import _chosen
 
 
@@ -30,12 +33,15 @@ DECIDED = ("confirmed", "refuted")
 SEVERITIES_ASKED = ("Blocker", "Critical", "Major")
 
 
-def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]:
+def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
+                           previous: dict | None = None) -> list[str]:
     """Run the repro of every open finding this run filed - new, regressed, or carrying a repro
     the previous record lacked - on a fresh worktree at HEAD, Major+ first, stamp the reading,
     and name the Major+ ones filed `proven` that did not reproduce. A Minor's repro runs too
     (0.93.0) and its reading is stamped, but only a Major+ claim refuses the run: a capped run
-    refused over a Minor near its cap would write no state at all."""
+    refused over a Minor near its cap would write no state at all. A repro the record already
+    held, that verdict-facts did not reach under its cap, is stamped and refuses nothing: it is
+    not this run's claim, and a night with no judge could not mend it."""
     repo_dir = facts.get("repo")
     repo = Path(repo_dir) if repo_dir and Path(repo_dir).is_dir() else None
     if repo is None:
@@ -43,7 +49,7 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]
     measured = facts.get("replay") if isinstance(facts.get("replay"), dict) else {}
     def unmeasured(f):
         rec = measured.get(str(f.get("id")))
-        return not rec or rec.get("command") != f["repro"].get("command")   # re-filed with a new repro
+        return not rec or not same_repro(f["repro"], rec)       # re-filed with a new repro
     fresh = major_first(f for f in state.get("findings") or []
                         if isinstance(f.get("repro"), dict) and unmeasured(f) and is_open(f)
                         and str(f["repro"].get("command") or "").strip())
@@ -51,17 +57,23 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]
         return []
     records, notes = measure_findings(repo, fresh, None, qa_root,
                                       str(facts.get("measured_at") or ""), refs=("HEAD",),
-                                      source="finalize")
+                                      source="finalize", tree=facts.get("tree"),
+                                      head=str((facts.get("last_run") or {}).get("git_sha") or "HEAD"))
     for note in notes:
         print(f"verdict-finalize: {note}", file=sys.stderr)
+    held = {str(f.get("id")): f.get("repro")
+            for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
     problems, minor = [], []
     for f in fresh:
         rec = records.get(str(f.get("id")))
         if not rec:
             continue
         f["replay"] = rec
-        if rec.get("at_head") == "not reproduced" and f.get("confidence") == "proven" \
-                and rec.get("isolated") is not False:
+        # Stopped before its check, or ran and did not show the defect: either way this command
+        # does not prove the finding, and its author is still here to mend it.
+        missed = rec.get("at_head") == "not reproduced" or rec.get("stopped_early")
+        if missed and f.get("confidence") == "proven" and rec.get("isolated") is not False \
+                and not same_repro(f["repro"], held.get(str(f.get("id")))):
             (problems if f.get("severity") in SEVERITIES_ASKED else minor).append(
                 f"{f.get('id')}: {'; '.join(rec.get('checks_head') or [])}")
     if minor:
@@ -71,20 +83,76 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path) -> list[str]
     return problems
 
 
+def measured_commit(facts: dict) -> str:
+    """The commit that holds the code this run measured. Not `HEAD`: somebody may have committed
+    while the tester worked, and the record names the commit that was measured. But work that was
+    not committed yet is not in that one either, and if it has been committed since, it is at HEAD."""
+    return "HEAD" if tree_state.dirty(facts.get("tree")) \
+        else str((facts.get("last_run") or {}).get("git_sha") or "HEAD")
+
+
+def replay_shows_fix(finding: dict) -> bool:
+    """Whether the harness watched this finding's own repro stop showing the defect
+    (`replay_measure`). Not for a repro a model wrote (`verdict-backfill`): one checked by hand on
+    2026-10-18 tested something near its finding, so an unrelated change may be why it went
+    quiet (0.92.0). And not for a repro the finding no longer carries."""
+    rec = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
+    repro = finding.get("repro")
+    return (rec.get("shows_fix") is True and rec.get("isolated") is not False
+            and same_repro(repro, rec) and not model_written(repro))
+
+
+def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
+    """Why a repro that showed the defect at the previous commit and not at HEAD settles nothing."""
+    if rec.get("uncommitted") and entry.get("delta") != "RESOLVED":
+        return "what mends it is not committed yet"
+    if model_written(entry.get("repro") or (prior or {}).get("repro")):
+        return "a model wrote it, and it may test something near the finding"
+    if rec.get("unsettled"):
+        return str(rec["unsettled"])
+    if not same_repro(entry.get("repro"), rec):
+        return "the finding was filed again with another repro, or with none"
+    v = entry.get("verification")
+    if isinstance(v, dict) and v.get("at_head") == "fail" and not v.get("not_weighed"):
+        return f"its cited test still fails at HEAD ({v.get('test')})"
+    return "" if rec.get("shows_fix") else "the two readings do not show a fix"
+
+
+def _asks_the_same(entry: dict, prior: dict | None) -> bool:
+    """Whether a finding still carries the repro and the cited test it had."""
+    return bool(prior) and entry.get("verification_test") == prior.get("verification_test") and (
+        same_repro(entry.get("repro"), prior.get("repro")) or not (entry.get("repro") or prior.get("repro")))
+
+
+def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
+    """Carry what an earlier night saw and could not settle, until a reading says otherwise. A fix
+    nobody confirmed was a hint for one night: the next one compared two commits that both hold
+    the fix, saw no change, and said nothing more (2026-12-22)."""
+    at_head, cited = (rec or {}).get("at_head"), entry.get("verification") or {}
+    still_there = at_head == "reproduced" or (cited.get("at_head") == "fail" and _chosen(cited))
+    for hint, over in (("fix_suspected", still_there),
+                       ("repro_stopped", at_head in ("reproduced", "not reproduced"))):
+        # The entry's own was said a moment ago, by its cited test (`_apply_verification`).
+        said = entry.pop(hint, None) or ((prior or {}).get(hint) if _asks_the_same(entry, prior) else None)
+        if said and not over and is_open(entry):
+            entry[hint] = said
+
+
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                   measured_at: str | None = None) -> None:
     """Stamp the repro measurement on a finding, and let it decide what prose cannot.
 
-    `at_head: reproduced` refuses a resolution — claimed or by silence — the way a
-    cited test that still fails does. `at_previous: reproduced` with `at_head: not
-    reproduced` is a fix the harness watched: a claimed resolution becomes
-    `fix_verified`, and a finding nobody re-reported is resolved by measurement, which
-    is what a record that carried thirteen fixed findings open was missing (trace
-    2026-10-15). Anything inconclusive — could not run, not isolated, no previous
-    reading — is silence, and silence changes nothing.
+    `at_head: reproduced` refuses a claimed resolution the way a cited test that
+    still fails does. A repro that showed the defect at the previous commit and, by
+    every rule of `replay_measure`, no longer does is a fix the harness watched: a
+    claimed resolution becomes `fix_verified`, and a finding held open is resolved by
+    measurement, which is what a record that carried thirteen fixed findings open was
+    missing (trace 2026-10-15). A change that falls short of the rules is said on the
+    finding (`fix_suspected`, `repro_stopped`) and settles nothing.
     """
     key = str(entry.get("id") or (prior or {}).get("id") or "")
     rec = replays.get(key) if replays else None
+    _keep_hints(entry, prior, rec)
     if not rec:
         return
     entry["replay"] = rec
@@ -99,41 +167,44 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
         if resolving:
             entry["status"] = "open"
             entry["delta"] = "STILL_OPEN"
-            entry.pop("fix_verified", None)
+            # Its cited test may have turned green and closed it a moment ago: that word goes too.
+            for settled in ("fix_verified", "fixed_at", "resolved_by"):
+                entry.pop(settled, None)
             entry["resolution_refused"] = ("its repro still reproduces on a fresh worktree at "
                                            "HEAD — measured by verdict-facts, so the resolution "
                                            "is not accepted")
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run, but its repro still "
-                                            "reproduces at HEAD — held open by measurement")
+        if "carried_forward" in entry:
+            entry["carried_forward"] = ("not named in this run's judgment, and its repro still "
+                                        "reproduces at HEAD — held open by measurement")
         return
-    if rec.get("at_head") == "not reproduced" and rec.get("at_previous") == "reproduced":
-        sha7 = str(rec.get("previous_sha") or "")[:7]
-        line = (f"replay (measured): the repro reproduces at {sha7} and not at HEAD, on fresh "
-                "worktrees of each")
-        if model_written(entry.get("repro") or (prior or {}).get("repro")):
-            # A model wrote this repro (verdict-backfill), and one checked by hand on 2026-10-18
-            # tested something near its finding rather than the finding itself. When it stops
-            # reproducing, an unrelated change may be why: the finding stays open and is named
-            # for a run with judgment, and nothing is verified on its word (0.92.0).
-            if not resolving:
-                entry["fix_suspected"] = (f"its model-written repro reproduces at {sha7} and not at "
-                                          "HEAD — read it, then resolve or keep it")
-            return
+    if rec.get("at_previous") != "reproduced":
+        return
+    sha7 = str(rec.get("previous_sha") or "")[:7]
+    if rec.get("at_head") != "not reproduced":
+        if rec.get("stopped_early") and not resolving:
+            entry["repro_stopped"] = (f"its repro shows the defect at {sha7} and stops before its "
+                                      f"check at HEAD: {rec['stopped_early']}. Write it again for "
+                                      "today's code, or resolve the finding")
+        return
+    if why := _why_not_settled(entry, rec, prior):
         if not resolving:
-            entry["status"] = "resolved"
-            entry["delta"] = "RESOLVED"
-        if not resolving or entry.get("carried_forward"):
-            # The harness settled it: a finding held open, or resolved by nobody's claim.
-            entry["resolved_by"] = "measurement (repro)"
-            if "carried_forward" in entry:
-                entry["carried_forward"] = ("not reported this run; its repro reproduces at the "
-                                            "previous commit and not at HEAD — resolved by "
-                                            "measurement")
-        entry["fix_verified"] = True
-        if measured_at:
-            entry["fixed_at"] = measured_at[:10]
-        entry["evidence"] = [*(str(e) for e in (entry.get("evidence") or [])), line]
+            entry["fix_suspected"] = (f"its repro shows the defect at {sha7} and not at HEAD, and "
+                                      f"that settles nothing: {why} — read it, then resolve or keep it")
+        return
+    line = (f"replay (measured): the repro reproduces at {sha7} and not at HEAD, on fresh "
+            "worktrees of each")
+    entry.pop("fix_suspected", None)
+    if not resolving:
+        # The harness settled it: a finding held open, or one nobody named.
+        entry.update(status="resolved", delta="RESOLVED", resolved_by="measurement (repro)")
+        if "carried_forward" in entry:
+            entry["carried_forward"] = ("not named in this run's judgment; its repro "
+                                        "reproduces at the previous commit and not at HEAD — "
+                                        "resolved by measurement")
+    entry["fix_verified"] = True
+    if measured_at:
+        entry["fixed_at"] = measured_at[:10]
+    entry["evidence"] = [*(str(e) for e in (entry.get("evidence") or [])), line]
 
 
 def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
@@ -197,7 +268,7 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     # …on a test somebody chose. A fail→pass on a test merely quoted in prose
     # is recorded and settles nothing (VERDICT-F-72).
     shows_fix = (attempted and v.get("at_previous") == "fail" and v.get("at_head") == "pass"
-                 and _chosen(v))
+                 and _chosen(v) and not v.get("unsettled"))
     # …but not one the harness itself declined to weigh. `_apply_verification`
     # stamps `not_weighed` on a test chosen by prose order from several
     # candidates and refuses to reopen the finding with it; reading the same
@@ -206,8 +277,7 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     contradicts = (attempted and v.get("at_head") == "fail"
                    and not v.get("not_weighed"))
     r = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
-    shows_fix_by_repro = (r.get("at_previous") == "reproduced" and r.get("at_head") == "not reproduced"
-                          and r.get("isolated") is not False)
+    shows_fix_by_repro = replay_shows_fix(finding)
     contradicts = contradicts or (r.get("at_head") == "reproduced" and r.get("isolated") is not False)
     claimed = finding.get("fix_verified") is True
     if delta == "RESOLVED" and shows_fix:
@@ -234,24 +304,37 @@ def _stamp_outcome(finding: dict, prior: dict | None = None) -> dict:
     return {"outcome": "unknown", "outcome_reason": "still open; nothing has settled it"}
 
 
-# Silence-as-resolution has a blast radius. A judgment that stops mentioning a
-# finding usually means it is gone, and that is how a backlog drains without
-# ceremony. But a *scoped* run — a merge gate over three files, a charter aimed
-# at one subsystem — legitimately says nothing about the rest of the backlog,
-# and reading that silence as "fixed" closes findings nobody looked at. Verdict
-# shipped exactly that: a merge-gate run on sales resolved 62 open findings, 14
-# of them Critical, because the judgment only spoke to the diff.
-#
-# So silence still resolves, but not at a scale better explained by a narrow run
-# than by that many fixes. Above the line the findings are held open and carry
-# the reason; a run that really did sweep everything declares `full_sweep` and
-# gets the old behaviour back. Holding open is the recoverable error — a stale
-# open finding costs a re-read, a wrongly-closed Critical costs the gate. Below
-# the floor, proportion is noise: two of three is not evidence of anything.
-CARRY_RESOLVE_FLOOR = 5
+# Silence closes nothing. A finding leaves the record by a measurement, or because a run named it:
+# in `resolved`, or in a file with `status: resolved` or `withdrawn`. Until 2026-12-22 a judgment
+# that stopped mentioning a finding resolved it, unless five or more went unmentioned and they
+# were more than half of the backlog. Both limits were crossed by ordinary runs: a merge gate
+# closed 62 open Sales findings, 14 of them Critical (2026-09), and a charter about typing closed
+# 20, 4 of them Critical, because it re-reported most of the rest (Sales run 56, 2026-10-29). No
+# count of ids tells a run that looked from one that did not; only the run can say.
+NOT_REREAD = ("not named in this run's judgment, so not re-read: still open. A run that finds it "
+              "gone names it in `resolved`")
 
 
-CARRY_RESOLVE_SHARE = 0.5
+# What a run says of a finding for itself. `_keep_hints` carries the two hints on, by its own rule.
+ONE_RUN_ONLY = ("re_reported", "resolution_refused", "fix_suspected", "repro_stopped")
+
+
+def hold_unmentioned(prior: dict) -> dict:
+    """An open finding this run's judgment never named, carried open and marked as not re-read."""
+    return {**{k: v for k, v in prior.items() if k not in ONE_RUN_ONLY},
+            "status": "open", "delta": "STILL_OPEN", "carried_forward": NOT_REREAD}
+
+
+def unmentioned_line(state: dict, judgment: dict) -> str:
+    """What finalize tells the tester about the open findings its judgment did not name, or ""."""
+    ids = [str(f.get("id")) for f in state.get("findings") or []
+           if is_open(f) and f.get("carried_forward") == NOT_REREAD]
+    if not ids:
+        return ""
+    shown = ", ".join(ids[:12]) + (f" and {len(ids) - 12} more" if len(ids) > 12 else "")
+    return (f"{len(ids)} open finding(s) are not in this judgment, and stay open, marked not "
+            f"re-read: {shown}. Name one in `resolved` if you found it gone"
+            + (" (`full_sweep` closes nothing any more)" if judgment.get("full_sweep") else ""))
 
 
 def run_date(facts: dict | None) -> date:
@@ -284,14 +367,18 @@ def _fold_accepted(entry: dict, ledger: dict | None) -> None:
     The tester writes `open`; the ledger says whether the maintainer has
     accepted that finding's risk. In force: the finding reads `accepted`,
     delta `ACCEPTED`, and carries who, when, the citation and the reason.
-    Gone or revoked while the state still says `accepted`: the finding is open
-    again, `STILL_OPEN`, with the revocation on it. Resolved and withdrawn
+    Gone or revoked while the state still says `accepted`, or given for a lesser
+    severity than the finding has now (`state.covers`): the finding is open again,
+    `STILL_OPEN`, with the revocation or the outgrown acceptance on it. Resolved and withdrawn
     findings are never touched — a defect that is gone has nothing left to
     accept, and a resolution can still be fix-verified as usual.
     """
     row = (ledger or {}).get(str(entry.get("id") or ""))
     status = norm_status(entry.get("status"))
-    if status == "open" and in_force(row):
+    entry.pop("accepted_outgrown", None)
+    if status in ("open", "accepted") and (was := outgrown(row, entry)):
+        entry["accepted_outgrown"] = was
+    if status == "open" and covers(row, entry):
         entry["status"] = "accepted"
         entry["delta"] = "ACCEPTED"
         entry["accepted"] = accepted_block(row)
@@ -303,7 +390,7 @@ def _fold_accepted(entry: dict, ledger: dict | None) -> None:
         # sit in the trust artifact verbatim (run 13, reported not filed).
         entry.pop("accepted", None)
     elif status == "accepted":
-        if in_force(row):
+        if covers(row, entry):
             entry["delta"] = "ACCEPTED"
             entry["accepted"] = accepted_block(row)
         else:

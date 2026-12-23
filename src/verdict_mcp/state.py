@@ -160,10 +160,14 @@ def misplaced_root(qa_root, repo=None):
 def root_refusal(qa_root, who: str, repo=None):
     """The message a writer prints before refusing a QA root, or None: a root among
     the code (`misplaced_root`), or one that holds a link (`planted_links`).
-    Asked before anything is created or written, by every writer of a root."""
+    Asked before anything is created or written, by every writer of a root. A record file
+    that is there and cannot be read is refused too (`damaged_record`)."""
     misplaced = misplaced_root(qa_root, repo)
     if misplaced:
         return f"{who}: refusing the QA root — {misplaced}"
+    damaged = damaged_record(qa_root)
+    if damaged:
+        return f"{who}: refusing to run over a damaged record — {damaged}"
     links = planted_links(qa_root)
     if not links:
         return None
@@ -172,6 +176,36 @@ def root_refusal(qa_root, who: str, repo=None):
             + ("\n  …" if len(links) > 8 else "")
             + "\nA QA root's own files, its reports/ and its findings/ are plain files, and a "
               "run never creates a link there. Remove it and run again.")
+
+
+# The record files `verdict-finalize` rewrites whole, and what each one holds.
+REWRITTEN_WHOLE = (("state.json", "every open finding"), ("outcomes.json", "the track record"),
+                   ("questions.json", "every question waiting for a person"))
+
+
+def damaged_record(qa_root) -> str | None:
+    """The first record file that is there and cannot be read, as a message, or None.
+
+    Every reader takes a file that does not parse for a missing one, and finalize then writes
+    a new one over it. A merge conflict in a committed `state.json` made the next run a first
+    baseline: run 1, no findings, `state.json.prev` overwritten with the damaged text, and the
+    gate exited 0 over the open Criticals the file still held (2026-12-22)."""
+    for name, held in REWRITTEN_WHOLE:
+        path = Path(qa_root) / name
+        if not path.exists():
+            continue
+        try:
+            why = None if isinstance(json.loads(path.read_text(encoding="utf-8")), dict) \
+                else "it is not a JSON object"
+        except (OSError, ValueError) as exc:
+            why = str(exc)
+        if why:
+            return (f"{path} cannot be read ({why}). Taken for a missing file, it would be "
+                    f"replaced, and {held} would leave the record. Repair it (a merge conflict "
+                    "left in it?)"
+                    + (" or restore state.json.prev" if name == "state.json" else "")
+                    + ", then run again.")
+    return None
 
 
 def home() -> Path:
@@ -394,6 +428,9 @@ def outcome_row(finding: dict, decided_on: str | None = None) -> dict:
         "hash": finding.get("hash"),
         "id": finding.get("id"),
         "severity": finding.get("severity"),
+        # A row outlives the finding, so it says how the finding stood when it was written: a row
+        # alone does not mean "was resolved" (a record restored from state.json.prev).
+        "status": norm_status(finding.get("status")) or None,
         "confidence": finding.get("confidence"),
         "proof_method": (root.get("proof") or {}).get("method"),
         "outcome": finding.get("outcome") or "unknown",
@@ -465,6 +502,25 @@ def in_force(entry) -> bool:
     return isinstance(entry, dict) and not entry.get("revoked")
 
 
+def covers(entry, finding: dict) -> bool:
+    """Whether an acceptance still decides about this finding: in force, and the finding is no
+    worse than what was accepted. The ledger is keyed by id alone, so a Minor accepted as
+    cosmetic and filed again under its id as "charges ten times the rate" stayed accepted: out of
+    the open list, out of the verdict, exit 0 (2026-12-22). An entry that names no severity
+    covers whatever its finding is."""
+    if not in_force(entry):
+        return False
+    was = sev_rank(entry.get("severity"))
+    return was == sev_rank(None) or sev_rank(finding.get("severity")) >= was
+
+
+def outgrown(entry, finding: dict) -> dict | None:
+    """The acceptance a finding has outgrown, for the record: who took on what, and when."""
+    if not in_force(entry) or covers(entry, finding):
+        return None
+    return {"severity": entry.get("severity"), **accepted_block(entry)}
+
+
 def accepted_block(entry: dict) -> dict:
     """What travels onto the finding: who, when, where it is written down, why."""
     return {k: entry[k] for k in ("by", "on", "citation", "reason") if entry.get(k) is not None}
@@ -487,11 +543,11 @@ def fold_accepted(findings: list, ledger: dict) -> list:
         entry = (ledger or {}).get(str(f.get("id") or ""))
         status = norm_status(f.get("status"))
         g = dict(f)
-        if status == "open" and in_force(entry):
+        if status == "open" and covers(entry, f):
             g["status"] = "accepted"
             g["accepted"] = accepted_block(entry)
             g.pop("accepted_revoked", None)
-        elif status == "accepted" and not in_force(entry):
+        elif status == "accepted" and not covers(entry, f):
             g["status"] = "open"
             g.pop("accepted", None)
             if entry and isinstance(entry.get("revoked"), dict):
@@ -961,6 +1017,23 @@ _SHA_SHAPE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 _CLAIM = re.compile(r"(?<![A-Za-z0-9])(?:([A-Z][A-Z0-9]*)-)?F-(\d+)(?![0-9])")
 _OWN_ID = re.compile(r"(?:([A-Z][A-Z0-9]*)-)?F-(\d+)$")
 _SEVERITY_ORDER = {"Blocker": 0, "Critical": 1, "Major": 2, "Minor": 3, "Trivial": 4}
+
+
+def names_finding(text, fid) -> bool:
+    """Whether a line somebody wrote names this finding: its whole id, or its number with no
+    prefix (`F-096 (Critical/P1) — …`), never a part of another's. `R-F-1` is inside `R-F-12`,
+    and read that way a contract dispute over the first took the second, a proven Major, off the
+    release blockers and turned the `fail` into `pass with risks` (2026-12-22)."""
+    own = _OWN_NO.search(str(fid or ""))
+    if own is None:
+        return bool(fid) and str(fid) in str(text)
+    prefix, number = str(fid)[:own.start()].rstrip("-"), int(own.group(1))
+    return any(int(n) == number and (not p or p.rstrip("-") == prefix)
+               for p, n in _ANY_ID.findall(str(text)))
+
+
+_OWN_NO = re.compile(r"F-(\d+)$")
+_ANY_ID = re.compile(r"(?<![A-Za-z0-9_.-])((?:[A-Za-z0-9_.]+-)*?)F-(\d+)(?!\d)")
 
 
 def fix_claims(repo, sha, findings, qa_dir: str = ".qa", timeout: float = 10.0) -> list:

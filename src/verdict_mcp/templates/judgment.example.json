@@ -6,7 +6,6 @@
     "result": "pass",
     "method": "ls -a | grep -i '^\\.env' -> none; git status --porcelain -> clean; grep -rn 'https\\?://' src/ tests/ -> localhost only. No credential file, no service config, no database. Every experiment ran in a scratch copy under the session scratchpad; the checkout was never written to."
   },
-  "full_sweep": true,
   "release_blockers": ["PRICER-F-3"],
   "findings": [],
   "still_open": [],

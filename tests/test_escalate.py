@@ -161,9 +161,10 @@ def wired(repo, tmp_path, monkeypatch):
     made = []
     real_mkdtemp = escalate.tempfile.mkdtemp
 
-    def mkdtemp(prefix=None):
-        path = real_mkdtemp(prefix=prefix, dir=str(tmp_path))
-        made.append(path)
+    def mkdtemp(suffix=None, prefix=None, dir=None):
+        path = real_mkdtemp(suffix, prefix, str(tmp_path))
+        if prefix == "verdict-escalation-":
+            made.append(path)
         return path
 
     monkeypatch.setattr(runner_local, "premeasure", premeasure)

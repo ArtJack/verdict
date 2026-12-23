@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_blockers import cap_outgrown, hold_blockers
     from .finalize_if_green import hold_if_green
     from .finalize_unstarted import after, block_unstarted
     from .hygiene import is_hygiene
@@ -18,6 +19,7 @@ try:
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_blockers import cap_outgrown, hold_blockers
     from finalize_if_green import hold_if_green
     from finalize_unstarted import after, block_unstarted
     from hygiene import is_hygiene
@@ -29,10 +31,11 @@ except ImportError:  # executed as a bare script
 _MINOR_OR_WORSE = ("Blocker", "Critical", "Major", "Minor")
 
 
-def change_lines(repo, sha_range):
-    """`(path, line) -> bool`: whether `git blame` at HEAD attributes the line to a commit
-    in `sha_range` — the change under review, told from the tree. None when the range is
-    unknown or names no commit, because then nothing can be told apart."""
+def change_lines(repo, sha_range, at: str = "HEAD"):
+    """`(path, line) -> bool`: whether `git blame` at `at`, the commit that was measured,
+    attributes the line to a commit in `sha_range` — the change under review, told from the
+    tree. None when the range is unknown or names no commit, because then nothing can be told
+    apart."""
     if not repo or not sha_range:
         return None
     listed = _git(["rev-list", str(sha_range)], repo)
@@ -44,7 +47,7 @@ def change_lines(repo, sha_range):
     def in_change(path, line) -> bool:
         key = str(path)
         if key not in owners:
-            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", "HEAD", "--", key], repo)
+            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", at, "--", key], repo)
             lines = {}
             for row in (out or "").splitlines():
                 parts = row.split(" ")
@@ -70,7 +73,8 @@ def _overruled(state: dict, judgment: dict | None) -> dict:
 
 def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                 in_change=None, judgment: dict | None = None,
-                contract_rule: bool = True) -> list[str]:
+                contract_rule: bool = True, previous: dict | None = None,
+                rows: list | None = None) -> list[str]:
     """The verdict rules a judgment cannot talk its way past → what each did, for the run.
 
     1. **One model.** A tester whose own transcript answers on more than one model did not
@@ -103,19 +107,27 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        `pass` or `pass with risks` over a gate the environment kept from running is
        `blocked`. Last, so a `fail` the money rule raised stands.
 
+    5. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
+       blocker, when its finding is open and this run never named it, is carried with the
+       `fail` it stood behind, also when a `blocked` run came between. And a `pass` over a
+       Critical whose acceptance no longer holds is `pass with risks`. Read before the others,
+       so they see it.
+
     Between rules 2 and 4 the money rule also reads the verdict a red-gates `fail` recorded for
     green gates (`finalize_if_green.py`, VERDICT-F-94). A rule that sets the verdict over one
     that set it first keeps that one's record under `after` (VERDICT-F-91).
     """
+    # Before the rule that returns: a run nobody signs still carries what blocked the last one.
+    notes = hold_blockers(state, previous, _overruled(state, judgment), rows)
     models = {str(m): int(n) for m, n in ((bill or {}).get("models") or {}).items() if m}
     if len(models) > 1:
         reason = ("the tester answered on more than one model ("
                   + ", ".join(f"{m} ×{n}" for m, n in sorted(models.items())) + ")")
         state["verdict_rule"] = {"rule": "one model", **_overruled(state, judgment),
-                                 "reason": reason}
+                                 "reason": reason, **after(state)}
         state["verdict"] = "blocked"
-        return [f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
-    notes: list[str] = []
+        return [*notes, f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
+    notes += cap_outgrown(state, _overruled(state, judgment))
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
     notes.extend(_money_rule(state, risk_class, in_change, judgment))

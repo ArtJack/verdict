@@ -21,11 +21,11 @@ except ImportError:  # executed as a bare script
 #
 # This is the safety-critical half of a local delta, and the reason 0.88.0's
 # local mode was only ever safe over a fresh project. It wrote `still_open: []`,
-# and `merge()`'s silence rule reads an unmentioned finding as resolved unless
-# five or more AND over half the backlog went quiet at once. A key with four
-# open findings therefore lost all four to a run that never looked at them, and
-# a key with sixty lost the ten whose code had drifted. Silence is not a verdict
-# and this engine is never allowed to speak it: every prior open finding leaves
+# and `merge()` then read an unmentioned finding as resolved unless five or more
+# AND over half the backlog went quiet at once. A key with four open findings
+# therefore lost all four to a run that never looked at them, and a key with
+# sixty lost the ten whose code had drifted. `merge()` holds such a finding open
+# now, but a night still owes a word on each: every prior open finding leaves
 # here in exactly one of three places, and the invariant below is asserted
 # before anything is finalized.
 
@@ -63,6 +63,8 @@ def measured_resolution(facts: dict, fid: str) -> dict | None:
         return None
     if rec.get("selected_by") not in ("explicit", "added_this_run"):
         return None
+    if rec.get("unsettled") or rec.get("uncommitted"):
+        return None                # `verdict-facts` says on the record itself that it settles nothing
     return rec
 
 
@@ -74,7 +76,7 @@ def partition_prior(previous: dict | None, facts: dict) -> tuple:
     C. the cited code changed or vanished — re-filed under its own id with the
        drift as a fresh evidence line, because `still_open` over changed code is
        refused by the harness (rightly: the evidence no longer says what the
-       finding says) and silence would resolve it.
+       finding says).
 
     → (resolved ids, still-open ids, [(prior finding, drift, moved refs)])
     """

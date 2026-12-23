@@ -10,12 +10,13 @@ import json
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
 
 from conftest import git, judgment
-from verdict_mcp import replay
+from verdict_mcp import replay, replay_measure
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
 from verdict_mcp.harness import facts_main, finalize_main
 from verdict_mcp.validate import validate_finding
@@ -62,9 +63,14 @@ def _filed(fid, repro=None, **over):
             if k not in ("first_seen", "age_days", "delta")}
 
 
+def _sha(repo, ref="HEAD"):
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", ref], capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
 def _state(repo, findings, **over):
     state = {"schema_version": 3, "project": "PRICER", "run_number": 7, "verdict": "fail",
-             "last_run": {"timestamp_utc": "2026-10-17T08:00:00Z", "git_sha": "x",
+             "last_run": {"timestamp_utc": "2026-10-17T08:00:00Z", "git_sha": _sha(repo),
                           "sha_range": "a..b"},
              "release_blockers": [], "not_tested": [], "findings": findings}
     state.update(over)
@@ -122,7 +128,8 @@ def test_a_missed_expectation_is_not_reproduced_and_exit_1(tmp_path, capsys):
 
 def test_a_wrong_exit_code_is_not_reproduced_and_no_expect_means_exit_0(tmp_path):
     repo = _repo(tmp_path)
-    _state(repo, [_finding("PRICER-F-3", {"command": ASSERT_CMD, "expect": {"exit": 0}}),
+    says_no = f"{PY} -c \"import sys; print('not shown'); sys.exit(1)\""
+    _state(repo, [_finding("PRICER-F-3", {"command": says_no, "expect": {"exit": 0}}),
                   _finding("PRICER-F-4", {"command": f"{PY} -c \"import pricer\""})])
     assert replay.main([str(repo)]) == 1
     by_id = {r["id"]: r for r in _rows(repo)}
@@ -322,6 +329,57 @@ def test_an_editable_install_of_the_original_checkout_is_disarmed_at_startup(tmp
     assert [getattr(f, "_build_path", None) for f in finders] == ["/elsewhere/build", None]
 
 
+def test_an_editable_finder_is_pointed_at_the_fresh_tree(tmp_path):
+    """Each build backend writes its own finder. setuptools keeps a flat package's folders in tables of
+    the finder's module, where nothing looked: an earlier commit's test imported today's package."""
+    here, there = tmp_path / "checkout", tmp_path / "fresh"
+    for name in ("backend/app/__init__.py", "backend/tool.py", "ns/part/x.py"):
+        for tree in (here, there) if name != "ns/part/x.py" else (here,):
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text("", encoding="utf-8")
+    (here / "new").mkdir()
+    ns = {}
+    exec(compile(replay.GUARD, "sitecustomize.py", "exec"), ns)
+
+    class Setuptools:
+        __module__ = "__editable___app_finder"
+
+        @classmethod
+        def find_spec(cls, *_):
+            return None
+
+    class Editables:                                      # hatchling's: the table is on the class
+        _redirections = {"app": str(here / "backend/app/__init__.py")}
+        roots = (str(here / "backend"), "/elsewhere")
+
+    class Editables2(Editables):
+        _redirections = {"new": str(here / "new/__init__.py"), "app": str(here / "backend/app/__init__.py")}
+
+    class Meson:                                          # what it was built from is not in a fresh tree
+        _tree = {"app": str(here / "backend/app/__init__.py")}
+        _build_path = str(here / "build/cp313")
+
+    module = types.SimpleNamespace(
+        MAPPING={"app": str(here / "backend/app"), "tool": str(here / "backend/tool"), "new": str(here / "new"),
+                 "theirs": "/elsewhere/theirs"},
+        NAMESPACES={"ns": [str(here / "ns")], "backend": [str(here / "backend")]})
+    path, finders = ns["disarm"](
+        [str(there / "backend"), str(here / "backend"), str(here / "new"), ""], [Setuptools, Editables, Editables2, Meson],
+        [str(here)], ["/usr"], str(there), {"__editable___app_finder": module})
+    assert [os.path.normcase(p) for p in path] == [os.path.normcase(str(there / "backend")), ""], \
+        "once, and what the fresh tree lacks is gone"
+    assert finders == [Setuptools, Editables, Editables2]
+
+    def same(a, b):
+        return os.path.normcase(a) == os.path.normcase(str(b))
+    assert set(module.MAPPING) == {"app", "tool", "theirs"} and module.MAPPING["theirs"] == "/elsewhere/theirs"
+    assert same(module.MAPPING["app"], there / "backend/app") and same(module.MAPPING["tool"], there / "backend/tool")
+    assert set(module.NAMESPACES) == {"backend"} and same(module.NAMESPACES["backend"][0], there / "backend")
+    assert same(Editables._redirections["app"], there / "backend/app/__init__.py")
+    assert set(Editables2._redirections) == {"app"}, "the commit before has no such package"
+    assert same(Editables.roots[0], there / "backend") and Editables.roots[1] == "/elsewhere"
+
+
 def test_output_naming_the_original_checkout_marks_the_replay_not_isolated(tmp_path, capsys):
     repo = _repo(tmp_path)
     # a path the fresh tree lacks (a build directory, as meson-python prints) is not rewritten,
@@ -352,12 +410,14 @@ def test_a_claimed_reproduction_that_crashed_needs_a_stderr_expectation(tmp_path
                   _finding("PRICER-F-4", {"command": crash,
                                            "expect": {"exit": 1, "stderr_contains": "RuntimeError: boom"}}),
                   _finding("PRICER-F-5", {"command": crash, "expect": {"exit": 0}})])
-    assert replay.main([str(repo)]) == 1
+    assert replay.main([str(repo)]) == 2
     by_id = {r["id"]: r for r in _rows(repo)}
     assert by_id["PRICER-F-3"]["result"] == "could not run"
     assert "an exit code alone cannot tell a crash from the defect" in by_id["PRICER-F-3"]["checks"][-1]
     assert by_id["PRICER-F-4"]["result"] == "reproduced"
-    assert by_id["PRICER-F-5"]["result"] == "not reproduced", "only a claimed reproduction is downgraded"
+    # 2026-12-22: and a crash does not say that the defect is gone either
+    assert by_id["PRICER-F-5"]["result"] == "could not run"
+    assert by_id["PRICER-F-5"]["stopped_early"] == "it stopped on another error (RuntimeError: boom)"
 
 
 def test_a_fresh_tree_that_cannot_be_imported_is_could_not_run_not_a_refutation(tmp_path):
@@ -411,14 +471,14 @@ def test_the_gate_marks_each_open_finding_with_its_latest_replay(tmp_path, capsy
     # a later row for the same finding supersedes the earlier one
     with (repo / ".qa" / "replays.jsonl").open("a", encoding="utf-8") as h:
         h.write(json.dumps({"id": "PRICER-F-4", "result": "reproduced", "at": "2026-10-18T00:00:00Z",
-                            "checkout": "abc"}) + "\n")
+                            "checkout": _sha(repo)}) + "\n")
     r = evaluate(str(repo), fail_on="fail", max_age_hours=None, min_run_number=None)
     assert r["replays"] == {"reproduced": ["PRICER-F-3", "PRICER-F-4"], "not_reproduced": [],
                             "could_not_run": ["PRICER-F-5"], "not_isolated": [],
                             "unreplayed_proven": ["PRICER-F-6"]}
     by_id = {f["id"]: f for f in r["findings_open"]}
     assert by_id["PRICER-F-4"]["replay"] == {"result": "reproduced", "at": "2026-10-18T00:00:00Z",
-                                             "checkout": "abc", "isolated": True}
+                                             "checkout": _sha(repo), "isolated": True}
     assert "replay" not in by_id["PRICER-F-6"] and "replay" not in by_id["PRICER-F-7"]
     text = _fmt_text(r, 10)
     assert ("replay: 2 reproduced on a fresh checkout · 1 could not run (PRICER-F-5) · "
@@ -631,7 +691,7 @@ def test_a_minors_repro_runs_at_finalize_and_a_failed_proof_is_stamped_not_refus
 def test_the_replay_cap_cuts_minors_first(repo, qa_root):
     minor = {"id": "W-F-2", "severity": "Minor", "status": "open", "repro": REPRO_X_IS_1}
     major = {"id": "W-F-1", "severity": "Major", "status": "open", "repro": REPRO_X_IS_1}
-    records, notes = replay.measure_findings(repo, [minor, major], None, qa_root, "t", refs=("HEAD",), cap=1)
+    records, notes = replay_measure.measure_findings(repo, [minor, major], None, qa_root, "t", refs=("HEAD",), cap=1)
     assert list(records) == ["W-F-1"]
     assert any("replay capped at 1 of 2 open findings with a repro (Major+ first)" in n for n in notes)
 
@@ -860,7 +920,7 @@ def test_facts_does_not_run_a_pipeline_and_says_why(repo, qa_root, capsys):
 def test_a_measurement_past_its_budget_stops_and_says_so(repo, qa_root, capsys):
     _two_commits(repo)
     findings = [dict(_finding(f"W-F-{n}", REPRO_X_IS_1), id=f"W-F-{n}") for n in (1, 2)]
-    records, notes = replay.measure_findings(repo, findings, None, qa_root, "2026-10-17T00:00:00Z",
+    records, notes = replay_measure.measure_findings(repo, findings, None, qa_root, "2026-10-17T00:00:00Z",
                                              refs=("HEAD",), budget=-1)
     assert all(r["at_head"] == "unavailable" for r in records.values())
     assert any("replay stopped at its -1s budget: 2 finding(s)" in n for n in notes)

@@ -94,10 +94,10 @@ def test_a_refused_finalize_asks_nothing_and_leaves_no_report(repo, qa_root, cap
     assert answer(qa_root) == 0                     # ... and the maintainer answers it
     run_facts(repo, qa_root)
     second = "Is a cent rounded before or after the discount is applied to the line total?"
-    # One identity filed twice — same title, same cited file: two ids pass the judgment
+    # One new identity filed twice — same title, same cited file: two ids pass the judgment
     # check, one hash fails the state's.
-    twin = dict(finding("W-F-2"), title=finding()["title"])
-    refused = judgment(findings=[finding(), twin],
+    twins = [dict(finding(fid), title="the discount is applied twice") for fid in ("W-F-2", "W-F-3")]
+    refused = judgment(findings=[finding(), *twins],
                        questions=[{"question": second, "finding": "W-F-2"}])
     ledger = qa_root / q.QUESTIONS_FILE
     before = ledger.read_bytes()

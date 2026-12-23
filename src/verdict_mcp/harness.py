@@ -51,14 +51,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import questions
+    from . import questions, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
     from .filed import FINDINGS_DIR, archive_findings, load_filed
     from .readfirst import read_first
     from .focus import risk_focus
-    from .replay import adopt_backfill, load_backfill, measure_findings, without_repro
+    from .replay import adopt_backfill, load_backfill, without_repro
+    from .replay_measure import measure_findings
+    from .run_marker import MARKER, age_hours, another_run, own_retry, restake, sign, stake
     from .escalate import not_tested_line as escalation_not_tested
     from .facts_branches import with_suggestion
     from .profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -77,13 +79,16 @@ except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import questions
+    import tree_state
     from anchors import carry_line, evidence_drift
     from census import code_census
     from hygiene import hygiene_census, is_hygiene
     from filed import FINDINGS_DIR, archive_findings, load_filed
     from readfirst import read_first
     from focus import risk_focus
-    from replay import adopt_backfill, load_backfill, measure_findings, without_repro
+    from replay import adopt_backfill, load_backfill, without_repro
+    from replay_measure import measure_findings
+    from run_marker import MARKER, age_hours, another_run, own_retry, restake, sign, stake
     from escalate import not_tested_line as escalation_not_tested
     from facts_branches import with_suggestion
     from profile import (ProfileError, gates_from, hygiene_filing_from, contract_rule_from,
@@ -100,7 +105,7 @@ except ImportError:  # bare-script execution
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from harness.
 try:
-    from .harness_common import _git, _read_json, _resolve_root, _session_identity
+    from .harness_common import _git, _read_json, _resolve_root
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing, total_counts)
@@ -111,16 +116,16 @@ try:
     from .facts_reading import (_test_id_from_context as _test_id_from_context, is_test_file,
                                 reading_map_from as reading_map_from)
     from .facts_coverage import (PREMEASURED_ENV, PREMEASURED_MAX_AGE_MIN, _changed_lines,
-                                 _coverage_with_gaps, _put, _restake_marker,
+                                 _coverage_with_gaps, _put,
                                  GAPS_MIN_S as GAPS_MIN_S, _diff_from_files as _diff_from_files,
                                  _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from .hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                 tier2_items as tier2_items)
-    from .finalize_ids import finding_hash as finding_hash, next_finding_id
+    from .finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                 _stamp_outcome as _stamp_outcome,
+                                 _stamp_outcome as _stamp_outcome, measured_commit,
                                  read_first_accounting as read_first_accounting, run_date,
-                                 survivor_accounting)
+                                 survivor_accounting, unmentioned_line)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                  index_row as index_row)
     from .finalize_merge import merge
@@ -130,7 +135,7 @@ try:
     from .report_sections import _render_calibration as _render_calibration
     from .report_render import render_report
 except ImportError:  # executed as a bare script
-    from harness_common import _git, _read_json, _resolve_root, _session_identity
+    from harness_common import _git, _read_json, _resolve_root
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing, total_counts)
@@ -141,16 +146,16 @@ except ImportError:  # executed as a bare script
     from facts_reading import (_test_id_from_context as _test_id_from_context, is_test_file,
                                reading_map_from as reading_map_from)
     from facts_coverage import (PREMEASURED_ENV, PREMEASURED_MAX_AGE_MIN, _changed_lines,
-                                _coverage_with_gaps, _put, _restake_marker,
+                                _coverage_with_gaps, _put,
                                 GAPS_MIN_S as GAPS_MIN_S, _diff_from_files as _diff_from_files,
                                 _render_cmd as _render_cmd, _run_coverage as _run_coverage)
     from hygiene_facts import (hygiene_evidence as hygiene_evidence, split_hygiene,
                                tier2_items as tier2_items)
-    from finalize_ids import finding_hash as finding_hash, next_finding_id
+    from finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                _stamp_outcome as _stamp_outcome,
+                                _stamp_outcome as _stamp_outcome, measured_commit,
                                 read_first_accounting as read_first_accounting, run_date,
-                                survivor_accounting)
+                                survivor_accounting, unmentioned_line)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                 index_row as index_row)
     from finalize_merge import merge
@@ -161,10 +166,6 @@ except ImportError:  # executed as a bare script
     from report_render import render_report
 
 RE_BASELINE_AFTER_DAYS = 7
-# A run marker at the same commit, this recent, is a retry rather than a night
-# that was lost. Generous: a mistyped gate command and a re-run can straddle a
-# long investigation.
-RETRY_WINDOW_HOURS = 6
 RE_BASELINE_FILES = 100
 RE_BASELINE_LINES = 10_000
 
@@ -258,18 +259,11 @@ def _ago(age_h: float) -> str:
     return f"{age_h:.1f} hours ago" if age_h >= 1.05 else "1 hour ago"
 
 
-def _parse_marker_time(value):
-    try:
-        return datetime.strptime(str(value), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except (ValueError, TypeError):
-        return None
-
-
 def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
             test_ids_cmd: str | None = None, abandoned=_UNSET,
             test_one_cmd: str | None = None, coverage_suite_cmd: str | None = None,
             sha_range: str | None = None, hygiene_filing: str = "on",
-            assertion_gaps: dict | None = None) -> dict:
+            assertion_gaps: dict | None = None, engine: str | None = None) -> dict:
     """Measure everything about this run that is not a judgment.
 
     `hygiene_filing` is the profile's `hygiene:` setting, which each caller reads
@@ -305,7 +299,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # describes *this* run. Reading it here unconditionally made every healthy
     # run announce that the previous one had been abandoned, and a warning that
     # fires every time is one nobody reads.
-    marker_path = qa_root / "run-in-progress.json"
+    marker_path = qa_root / MARKER
     if abandoned is _UNSET:
         abandoned = None
         if marker_path.is_file():
@@ -374,7 +368,11 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         elif (files_changed or 0) > RE_BASELINE_FILES or (lines_changed or 0) > RE_BASELINE_LINES:
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
+    # What runs is the checkout, which may hold work its commit does not (`tree_state.py`). Read
+    # before the gates as well: what they write themselves is nobody's work.
+    tree = tree_state.read(repo, sha, qa_root)
     gate_results, report_ids = run_gates(repo, gates)
+    tree = tree_state.less_written(tree, tree_state.read(repo, sha, qa_root))
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
@@ -446,11 +444,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         # exists to make a real gap visible and a reader who sees it fire on
         # every retry stops reading it. A marker at a *different* commit, or an
         # old one, is the real thing: coverage of that commit never happened.
-        started = _parse_marker_time(abandoned.get("started_utc"))
-        age_h = (now - started).total_seconds() / 3600 if started else None
-        retry = (abandoned.get("git_sha") == sha and sha is not None
-                 and age_h is not None and age_h <= RETRY_WINDOW_HOURS)
-        if retry:
+        age_h = age_hours(abandoned, now)
+        if own_retry(abandoned, sha, now, engine):
             facts["previous_attempt_this_run"] = {
                 **abandoned,
                 "age_hours": round(age_h, 2),
@@ -566,7 +561,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
 
     verification, vnotes = verify_findings(repo, previous, test_one_cmd, prev_sha,
                                           known_ids=facts.get("_test_ids"),
-                                          added_ids=facts.get("_added_test_ids"))
+                                          added_ids=facts.get("_added_test_ids"),
+                                          uncommitted=tree_state.dirty(tree))
     if verification:
         facts["verification"] = verification
     if vnotes:
@@ -577,7 +573,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # the two is a fix the harness watched; one that persists holds the finding open against
     # any resolution. Silence changes nothing; measurement does.
     replays, rnotes = measure_findings(repo, [f for f in prev_findings if is_open(f)], prev_sha,
-                                       qa_root, str(facts.get("measured_at") or ""))
+                                       qa_root, str(facts.get("measured_at") or ""),
+                                       head=sha or "HEAD", tree=tree)
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
@@ -596,10 +593,18 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     asked = questions.facts_view(qa_root, now.date())
     if asked:
         facts["questions"] = asked
+    # Read last: the coverage suite and the cited tests ran in the checkout after the gates.
+    tree_state.sign(facts, tree_state.less_written(tree, tree_state.read(repo, sha, qa_root)))
     return facts
 
 
 # ── finalize ──────────────────────────────────────────────────────────────
+
+
+def _shown(facts: dict) -> str:
+    """The facts as the tester reads them. The fingerprints of the uncommitted files stay in
+    facts.json: they are finalize's to compare, and nothing to read."""
+    return json.dumps({k: v for k, v in facts.items() if k != "tree"}, indent=2)
 
 
 def facts_main(argv=None) -> int:
@@ -726,19 +731,29 @@ def facts_main(argv=None) -> int:
                     tzinfo=timezone.utc)).total_seconds() / 60
         except (ValueError, TypeError):
             age = 1e9
-        same_head = (existing.get("last_run") or {}).get("git_sha") == head
+        # Facts a run has already been written from are that run's: finalized again, they would be
+        # the same run number twice.
+        used = existing.get("run_number") and existing["run_number"] <= (
+            (_read_json(qa_root / "state.json") or {}).get("run_number") or 0)
+        same_head = (existing.get("last_run") or {}).get("git_sha") == head and not used
         same_range = (existing.get("last_run") or {}).get("sha_range") == (args.sha_range or None) \
             or not args.sha_range
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range
-        if same_head and (adopt or (args.reuse_if_fresh and age <= args.reuse_max_age_min)):
+        fresh = same_head and args.reuse_if_fresh and age <= args.reuse_max_age_min
+        # The commit alone does not say it is the same code: an uncommitted edit keeps it.
+        since = [] if adopt or not fresh else tree_state.edited(existing.get("tree"),
+                                                                tree_state.read(repo, head, qa_root))
+        if since:
+            print(f"verdict-facts: the code changed since those facts were measured ({', '.join(since[:5])}); "
+                  "measuring again", file=sys.stderr)
+        elif same_head and (adopt or fresh):
+            restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it
             existing["reused"] = {"measured_at": existing.get("measured_at"),
                                   "age_minutes": round(age, 1),
                                   "why": ("measured by verdict-run before the tester started"
                                           if adopt else "same HEAD, within the freshness window")
                                          + "; gates were not re-run"}
-            if adopt:
-                _restake_marker(qa_root)
-            print(json.dumps(existing, indent=2))
+            print(_shown(existing))
             print(f"verdict-facts: reusing facts measured {round(age, 1)} min ago at this HEAD. "
                   f"Judgment template → {judgment_template()}; one finding = one file, "
                   f"{qa_root / FINDINGS_DIR}/<ID>.json; next id {existing.get('next_finding_id')}",
@@ -748,26 +763,13 @@ def facts_main(argv=None) -> int:
     # Order matters: read whatever the last run left behind, *then* stake this
     # run's claim. The marker is written before the gates so a run killed
     # mid-suite still leaves a trace.
-    abandoned = _read_json(qa_root / "run-in-progress.json")
+    abandoned = _read_json(qa_root / MARKER)
     head = _git(["rev-parse", "HEAD"], repo)
-    (qa_root / "run-in-progress.json").write_text(json.dumps({
-        "started_utc": clock.stamp(),
-        "repo": str(repo),
-        # The commit is what separates "my own retry" from "last night died".
-        "git_sha": head,
-        # Which session staked this claim, when the CLI says. It is what lets the
-        # stop hook tell "the run this agent started and never finalized" from a
-        # marker somebody else's night left behind, and what lets finalize find this
-        # run's own transcript. Absent outside Claude Code; nothing depends on it.
-        **_session_identity()}, indent=2) + "\n",
-        encoding="utf-8")
     # Last run's finding files move aside before this run writes its own —
     # unless the marker says this is the same run trying again, in which case
     # the files are this attempt's and stay. Moved, never deleted.
-    started = _parse_marker_time((abandoned or {}).get("started_utc")) if abandoned else None
-    retry = bool(abandoned) and abandoned.get("git_sha") == head and started is not None \
-        and (clock.now() - started).total_seconds() / 3600 <= RETRY_WINDOW_HOURS
-    archived = archive_findings(qa_root, keep=retry)
+    archived = archive_findings(qa_root, keep=own_retry(abandoned, head), unfinished=abandoned)
+    marker = stake(qa_root, repo, head, archived)
     gaps_on, gaps_budget = assertion_gaps_from(config, profile_notes)
     # The box the project's own code runs in (`sandbox.py`), as the profile sets it. With no
     # profile, or under `--no-profile`, it is the default, on.
@@ -777,6 +779,7 @@ def facts_main(argv=None) -> int:
                     sha_range=args.sha_range, hygiene_filing=filing,
                     assertion_gaps=({"test_one_cmd": args.test_one_cmd, "budget_s": gaps_budget,
                                      "globs": risk_paths_from(config, [])} if gaps_on else None))
+    sign(facts, marker)
     if archived:
         facts["findings_archived"] = archived
     facts["sandbox"] = sandbox.current().as_fact()
@@ -829,7 +832,10 @@ def facts_main(argv=None) -> int:
     if args.out and args.out.expanduser().resolve() != (qa_root / "facts.json").resolve():
         args.out.expanduser().parent.mkdir(parents=True, exist_ok=True)
         args.out.expanduser().write_text(text + "\n", encoding="utf-8")
-    print(text)
+    print(_shown(facts))
+    if held := facts["last_run"].get("uncommitted"):
+        print(f"verdict-facts: measured the checkout as it is, with work that commit {head[:7]} does "
+              f"not hold: {tree_state.said(held)}", file=sys.stderr)
     print(f"verdict-facts: judgment template → {judgment_template()} — copy it, replace every "
           f"value, keep every key. One finding = one file, {qa_root / FINDINGS_DIR}/<ID>.json, "
           f"the shape of {finding_template()}; next id {facts.get('next_finding_id')}",
@@ -840,9 +846,10 @@ def facts_main(argv=None) -> int:
     return 0
 
 
-def finalize_main(argv=None, *, gateway: str | None = None) -> int:
+def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None = None) -> int:
     """`gateway` is the base URL a local run called, handed in by `verdict-local` so
-    that it reaches the bill and nothing else; the command line has no such flag."""
+    that it reaches the bill and nothing else, and `run_id` the measurement it took; the
+    command line has no such flags."""
     ap = argparse.ArgumentParser(
         prog="verdict-finalize",
         description="Merge measured facts with the agent's judgment into state.json.")
@@ -882,6 +889,13 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
     among = misplaced_root(qa_root, facts.get("repo")) if isinstance(facts, dict) else None
     if among:
         print(f"verdict-finalize: refusing the QA root — {among}", file=sys.stderr)
+        return 1
+
+    # Whose measurement this is, before anything is composed over it.
+    if theirs := another_run(qa_root, facts, engine="verdict-local" if gateway is not None else None,
+                             run_id=run_id):
+        print(f"verdict-finalize: refusing to write - {theirs}. Nothing was written.",
+              file=sys.stderr)
         return 1
 
     previous = _read_json(qa_root / "state.json")
@@ -935,9 +949,10 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
             "question": ("Two findings claim one site, and the record already held it before this "
                          f"run: {conflict}"),
             "finding": fid})
-    verb_problems = _re_report(judgment, previous, facts)
+    verb_problems = taken_places(judgment.get("findings"), previous) \
+        + _re_report(judgment, previous, facts)
     if verb_problems:
-        print(f"verdict-finalize: {len(verb_problems)} problem(s) with the ids you carried — "
+        print(f"verdict-finalize: {len(verb_problems)} problem(s) with the ids you used — "
               "fix the judgment, not the check:\n  " + "\n  ".join(verb_problems),
               file=sys.stderr)
         return 1
@@ -958,9 +973,16 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
         gateway = gateway or stray
     gateway_host = _gateway_host(gateway)
 
+    if edited := tree_state.compare(facts, qa_root):
+        print(f"verdict-finalize: the code changed while this run was in progress: {', '.join(edited[:5])}"
+              f"{f' and {len(edited) - 5} more' if len(edited) > 5 else ''}. The gates ran before that, "
+              "and what you read may be either version: run verdict-facts again if it matters to the "
+              "verdict", file=sys.stderr)
     state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
                   accepted=load_accepted(qa_root), qa_root=qa_root)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
+    if unnamed := unmentioned_line(state, judgment):
+        print(f"verdict-finalize: {unnamed}", file=sys.stderr)
     # An escalation run says, in the harness's voice, what its tester was handed and that it read
     # nothing else (0.92.0): a short run must not read like a full one in the record.
     escalation = (state.get("last_run") or {}).get("escalation")
@@ -977,17 +999,20 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
     if risk_class:
         repo_dir = facts.get("repo")
         in_change = change_lines(Path(repo_dir) if repo_dir else None,
-                                 (facts.get("last_run") or {}).get("sha_range"))
+                                 (facts.get("last_run") or {}).get("sha_range"),
+                                 at=measured_commit(facts))
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
-                                                                             profile_notes)):
-        if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute")):
+                                                                             profile_notes),
+                                            previous=previous, rows=load_runs(qa_root)[0]):
+        if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute",
+                            "release blocker")):
             print(f"verdict-finalize: {note}", file=sys.stderr)
     # A finding filed this run with a `repro` is run on a fresh worktree at HEAD before
     # anything is written (0.91.0): `proven` with a reproduction that fails on a tree the
     # tester never touched is not proven, and the run is refused with the check that failed.
     # Findings the previous record already carried were measured by verdict-facts.
-    repro_problems = _replay_fresh_findings(state, facts, qa_root)
+    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous)
     if repro_problems:
         print(f"verdict-finalize: {len(repro_problems)} finding(s) claim `proven` on a repro that "
               "did not reproduce on a fresh worktree at HEAD - fix the repro, or file the "
@@ -1103,7 +1128,7 @@ def finalize_main(argv=None, *, gateway: str | None = None) -> int:
               f"({len(problems)} problem(s)):\n  " + "\n  ".join(problems), file=sys.stderr)
         return 1
     questions.save(qa_root, qledger)
-    marker = qa_root / "run-in-progress.json"
+    marker = qa_root / MARKER
     marker.unlink(missing_ok=True)
     _record_bill(qa_root, state, bill, gateway_host)
     disagreements = check_artifacts(qa_root, state)

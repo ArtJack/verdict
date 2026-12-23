@@ -301,7 +301,7 @@ def test_archive_is_silent_on_an_empty_or_absent_directory(qa_root):
 
 def test_a_finding_carried_by_silence_drops_last_runs_verb(repo, qa_root, capsys):
     """`re_reported` describes one run's verb. A copy finalize carries on a later
-    run — resolved by silence here — must not still say "re-reported by id"."""
+    run, because nobody named it there, must not still say "re-reported by id"."""
     three_lines(repo)
     run_facts(repo, qa_root)
     write_finding(qa_root, finding("W-F-1"))
@@ -312,8 +312,8 @@ def test_a_finding_carried_by_silence_drops_last_runs_verb(repo, qa_root, capsys
     assert rc == 0, capsys.readouterr().err
     assert state["findings"][0]["re_reported"] == "still_open"
     run_facts(repo, qa_root)
-    rc, state = run_finalize(qa_root, judgment(findings=[]))       # unmentioned: silence resolves
+    rc, state = run_finalize(qa_root, judgment(findings=[]))       # nobody names it
     assert rc == 0, capsys.readouterr().err
     f = state["findings"][0]
-    assert f["delta"] == "RESOLVED" and f.get("carried_forward")
+    assert f["delta"] == "STILL_OPEN" and "not re-read" in f["carried_forward"]
     assert "re_reported" not in f

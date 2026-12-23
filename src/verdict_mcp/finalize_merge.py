@@ -11,31 +11,33 @@ from datetime import date
 from pathlib import Path
 
 try:
+    from . import tree_state
     from .anchors import anchors_for
     from .hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                           reconcile as reconcile_hygiene)
-    from .state import calibration, in_force, is_open, merge_outcomes, norm_status
+    from .state import calibration, covers, is_open, merge_outcomes, norm_status
     from .facts_verify import _apply_verification
     from .hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from .finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                               next_finding_id)
-    from .finalize_carry import (CARRY_RESOLVE_FLOOR, CARRY_RESOLVE_SHARE, READ_FIRST_ACCOUNTED,
-                                 _apply_replay, _fold_accepted, _stamp_outcome,
-                                 read_first_accounting, run_date)
+                               next_finding_id, returning)
+    from .finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
+                                 run_date)
     from .finalize_write import _ignored_hygiene_ids
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import tree_state
     from anchors import anchors_for
     from hygiene import (is_hygiene, leads_followed, ledger as hygiene_ledger,
                          reconcile as reconcile_hygiene)
-    from state import calibration, in_force, is_open, merge_outcomes, norm_status
+    from state import calibration, covers, is_open, merge_outcomes, norm_status
     from facts_verify import _apply_verification
     from hygiene_facts import hygiene_evidence, hygiene_previous, tier2_items
     from finalize_ids import (_anchor, _earlier_hygiene, _introduce, _suggest_tests, finding_hash,
-                              next_finding_id)
-    from finalize_carry import (CARRY_RESOLVE_FLOOR, CARRY_RESOLVE_SHARE, READ_FIRST_ACCOUNTED,
-                                _apply_replay, _fold_accepted, _stamp_outcome,
-                                read_first_accounting, run_date)
+                              next_finding_id, returning)
+    from finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
+                                _stamp_outcome, hold_unmentioned, read_first_accounting,
+                                run_date)
     from finalize_write import _ignored_hygiene_ids
 
 
@@ -43,6 +45,27 @@ except ImportError:  # executed as a bare script
 # A run's own label, test basis and attacks list describe that run alone: carried, a
 # sweep's report would show the last model run's requirements and attacks as its own.
 RUN_SCOPED_KEYS = ("run_label", "basis", "attacks")
+
+
+# What finalize itself writes on a finding. A judgment's copy of one is dropped, never read.
+MEASURED_ON_A_FINDING = ("replay", "fix_suspected", "repro_stopped", "resolved_by", "earlier_id",
+                         "accepted_outgrown", "resolution_refused")
+
+
+def _age(finding: dict, today: date) -> int:
+    """Days since a finding was first seen. Counted on every run for every finding it keeps: one
+    nobody named kept the age it had, "0 days" on its fortieth (2026-12-22)."""
+    try:
+        return (today - date.fromisoformat(str(finding.get("first_seen")))).days
+    except ValueError:
+        return 0
+
+
+def _date_outgrown(entry: dict, prior: dict | None, run_number) -> None:
+    """The run an outgrown acceptance put its finding back into the open list: news once."""
+    if "accepted_outgrown" in entry:
+        entry["accepted_outgrown"]["at_run"] = (
+            ((prior or {}).get("accepted_outgrown") or {}).get("at_run") or run_number)
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
@@ -63,47 +86,50 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     # state, never silently.
     repo_path = facts.get("repo")
     repo = Path(repo_path) if repo_path and Path(repo_path).is_dir() else None
+    # Each cited file as the tester read it, whatever has happened to the checkout since.
+    at = tree_state.reader(facts) if facts.get("tree") else None
     measured_at = str(facts.get("measured_at")
                       or (facts.get("last_run") or {}).get("timestamp_utc") or "") or None
     prev_by_hash, prev_by_id = {}, {}
     for f in ((previous or {}).get("findings") or []):
-        if f.get("hash"):
-            prev_by_hash[str(f["hash"])] = f
+        if f.get("hash") or f.get("id"):
+            # A state written by hand may carry no hash: computed here, or the finding would
+            # leave the record without a word.
+            prev_by_hash[finding_hash(f)] = f
         if f.get("id"):
             prev_by_id[str(f["id"])] = f
 
     findings = []
-    seen = set()
+    seen, seen_ids = set(), set()
     for f in judgment.get("findings", []) or []:
         if is_hygiene(f):
             continue  # a `still_open` copy of the harness's own finding — reconciled below
-        entry = dict(f)
-        h = finding_hash(entry)
-        prior = prev_by_hash.get(h)
+        # What the harness measured on an earlier run is not the author's to hand back: a finding
+        # copied out of state.json brought last month's replay with it.
+        entry = {k: v for k, v in f.items() if k not in MEASURED_ON_A_FINDING}
+        h, fid = finding_hash(entry), str(entry.get("id") or "")
+        # An id the record holds is that finding, whatever its words are now. The hash is a
+        # *content fingerprint* — cited path plus normalized title — and it drifts the moment
+        # the tester rewords its own finding, which it does constantly as evidence
+        # accumulates. The id does not drift: §6 mints it once and forbids reuse, so a
+        # re-reported id is a deliberate identity claim. Every hash in four live projects was
+        # hand-authored before the harness existed and matches nothing computable.
+        #
+        # Asked by the fingerprint first, a finding filed again in another open one's words was
+        # taken for that one, and a Critical nobody had looked at left the record (2026-12-22).
+        # The fingerprint recognises what no id does: the same defect under a new one.
+        prior = prev_by_id.get(fid)
         if prior is None:
-            # Fall back to the id. The hash is a *content fingerprint* — cited
-            # path plus normalized title — and it drifts the moment the tester
-            # rewords its own finding, which it does constantly as evidence
-            # accumulates. The id does not drift: §6 mints it once and forbids
-            # reuse, so a re-reported id is a deliberate identity claim.
-            #
-            # Without this, a reworded re-report is filed as NEW *and* carried
-            # forward as resolved — two entries, one id, and a state the
-            # validator rightly refuses to write. Every hash in four live
-            # projects was hand-authored before the harness existed and matches
-            # nothing computable, so without the fallback no project could ever
-            # take its first harness-driven run.
-            prior = prev_by_id.get(str(entry.get("id") or ""))
-            if prior is not None and prior.get("hash"):
-                h = str(prior["hash"])  # identity is continuous; the fingerprint moved
+            prior = prev_by_hash.get(h) or (returning(ledger, h, fid) if previous else None)
+            if prior and prior.get("id") and str(prior["id"]) != fid:
+                entry["earlier_id"] = prior["id"]
+        if prior is not None and prior.get("hash"):
+            h = str(prior["hash"])  # identity is continuous; the fingerprint moved
         entry["hash"] = h
         seen.add(h)
-        first_seen = (prior or {}).get("first_seen") or today.isoformat()
-        entry["first_seen"] = first_seen
-        try:
-            entry["age_days"] = (today - date.fromisoformat(str(first_seen))).days
-        except ValueError:
-            entry["age_days"] = 0
+        seen_ids.add(fid)
+        entry["first_seen"] = (prior or {}).get("first_seen") or today.isoformat()
+        entry["age_days"] = _age(entry, today)
         status = norm_status(entry.get("status", "open")) or "open"
         entry["status"] = status
         if entry.get("delta") == "WITHDRAWN" or status == "withdrawn":
@@ -135,6 +161,8 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             entry["regressed_at_run"] = facts.get("run_number")
         elif prior and prior.get("regressed_at_run") is not None:
             entry["regressed_at_run"] = prior["regressed_at_run"]
+        if prior and prior.get("earlier_id") and "earlier_id" not in entry:
+            entry["earlier_id"] = prior["earlier_id"]
 
         # The claim is frozen at filing. Calibration scores a prediction, and a
         # confidence revised after the outcome is known is hindsight wearing a
@@ -142,33 +170,23 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         if prior and prior.get("confidence"):
             entry["confidence"] = prior["confidence"]
         _fold_accepted(entry, accepted)
+        _date_outgrown(entry, prior, facts.get("run_number"))
         _apply_verification(entry, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
         _introduce(entry, prior, repo)
         if repo is not None:
-            _anchor(entry, prior, repo, facts.get("run_number"))
+            _anchor(entry, prior, repo, facts.get("run_number"), at)
         _suggest_tests(entry, facts)
         entry.update(_stamp_outcome(entry, prior))
         findings.append(entry)
 
-    # A finding the previous run had and this run did not mention is resolved —
-    # silence is not the same as an assertion, so it is carried, not dropped.
-    unmentioned, prior_open = [], 0
+    # A finding the previous run had and this run did not name stays in the record, open.
+    # Silence is not a reading (`finalize_carry.NOT_REREAD`), so nothing here counts how much
+    # of the backlog came back; only a measurement, below, can still settle one.
     for h, prior in prev_by_hash.items():
-        if is_hygiene(prior):
-            continue  # owned by the harness: re-measured below, never resolved by silence
+        if h in seen or str(prior.get("id")) in seen_ids or is_hygiene(prior):
+            continue  # named above; or the harness's own, re-measured below
         st = norm_status(prior.get("status"))
-        # The maintainer's decision outlives the tester's attention: a finding
-        # that is accepted — in the previous state, or in the ledger since —
-        # is not part of the open backlog whose silence the guardrail below
-        # weighs, and it is never resolved by silence. It stays accepted, or
-        # comes back open if the ledger says the acceptance was revoked.
-        maintainers = st == "accepted" or (
-            st == "open" and in_force((accepted or {}).get(str(prior.get("id") or ""))))
-        if st == "open" and not maintainers:
-            prior_open += 1
-        if h in seen:
-            continue
         if st == "withdrawn":
             # A withdrawal is the tester's own error record. Resolutions age out
             # of state into the reports and the ledger; this one stays visible,
@@ -176,38 +194,24 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             # the page next run is hiding the number that weighs all the others.
             findings.append({k: v for k, v in prior.items() if k != "re_reported"})
             continue
+        # The maintainer's decision outlives the tester's attention: a finding that is
+        # accepted — in the previous state, or in the ledger since — stays accepted, or
+        # comes back open if the ledger says the acceptance was revoked.
+        maintainers = st == "accepted" or (
+            st == "open" and covers((accepted or {}).get(str(prior.get("id") or "")), prior))
         if maintainers:
-            carried = {k: v for k, v in prior.items() if k != "re_reported"}
+            carried = {k: v for k, v in prior.items() if k not in ("re_reported", "carried_forward")}
+            carried["age_days"] = _age(prior, today)
             _fold_accepted(carried, accepted)
+            if is_open(carried):       # revoked, or worse than what was accepted: open, unread
+                _date_outgrown(carried, prior, facts.get("run_number"))
+                carried["carried_forward"] = NOT_REREAD
             carried.update(_stamp_outcome(carried, prior))
             findings.append(carried)
             continue
         if st == "resolved":
             continue
-        unmentioned.append(prior)
-
-    # One decision for the whole set: whether this run's silence is credible as
-    # resolution at all. Judged on the incoming open backlog, not on what came
-    # back, because the question is how much of it this run actually looked at.
-    held = (not judgment.get("full_sweep")
-            and len(unmentioned) >= CARRY_RESOLVE_FLOOR
-            and len(unmentioned) > CARRY_RESOLVE_SHARE * prior_open)
-    for prior in unmentioned:
-        carried = {k: v for k, v in prior.items() if k != "re_reported"}
-        if held:
-            carried.update(
-                status="open", delta="STILL_OPEN",
-                carried_forward=(
-                    f"not reported this run, and not resolved: {len(unmentioned)} of "
-                    f"{prior_open} open findings went unmentioned, which reads as a "
-                    "scoped run rather than that many fixes — held open. Re-report "
-                    "it, resolve it explicitly, or declare full_sweep."))
-        else:
-            carried.update(status="resolved", delta="RESOLVED",
-                           carried_forward="not reported this run; no longer observed")
-        # Silence is not verification — but measurement is. A finding nobody
-        # re-reported proves nothing by itself; its cited test, re-run at both
-        # commits, can still settle it either way.
+        carried = {**hold_unmentioned(prior), "hash": h, "age_days": _age(prior, today)}
         _apply_verification(carried, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(carried, prior, facts.get("replay") or {}, measured_at)
         _suggest_tests(carried, facts)
@@ -306,7 +310,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     # The verified-intact items are strings and stay strings; their anchors
     # sit beside them, aligned by index.
     if repo is not None:
-        state["verified_intact_anchors"] = [anchors_for(repo, [str(t)])
+        state["verified_intact_anchors"] = [anchors_for(repo, [str(t)], at)
                                             for t in (judgment.get("verified_intact") or [])]
         refs = [a for f in findings for a in (f.get("anchors") or [])]
         refs += [a for group in state["verified_intact_anchors"] for a in group]
