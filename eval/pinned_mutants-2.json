@@ -2386,5 +2386,11 @@
   "path": "src/verdict_mcp/harness_common.py",
   "old": "    if found[0] != found[1] and _git([\"merge-base\", \"--is-ancestor\", found[1], found[0]], repo) is not None:\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "fresh code 4: a project in a folder is looked for at the top of its repository",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    return scratch / _run([\"git\", \"-C\", str(repo), \"rev-parse\", \"--show-prefix\"], env=git_env()).stdout.strip()\n",
+  "new": "    return scratch\n"
  }
 ]
