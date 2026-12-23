@@ -265,11 +265,13 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
         trees.notes.append(f"replay stopped at its {budget}s budget: {len(trees.over)} finding(s) "
                            f"not measured at every commit ({', '.join(sorted(trees.over)[:5])})")
     heads = [r["at_head"] for r in records.values()]
-    trees.notes.append(f"replay: {len(records)} open finding(s) measured at HEAD"
+    idle = heads.count("unavailable")
+    trees.notes.append(f"replay: {len(records) - idle} open finding(s) measured at HEAD"
                        + (" with its uncommitted work" if trees.tree else "")
                        + (f" ({cut} new files more than a run carries)" if trees.tree and (
                            cut := (trees.tree.get("left_out") or {}).get("new")) else "")
                        + (f" and {previous_sha[:7]}" if two else "")
                        + f" — {heads.count(SHOWN)} reproduced, {heads.count(GONE)} not reproduced, "
-                       f"{heads.count('could not run')} could not run")
+                       f"{heads.count('could not run')} could not run"
+                       + (f"; {idle} NOT measured" if idle else ""))
     return records, trees.notes

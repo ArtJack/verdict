@@ -199,9 +199,14 @@ cap had already made a judged `pass` into `pass with risks`, `judgment_said` kee
 judgment's own word, which the report quotes (0.96.3). When the contract dispute rule had
 lowered a judged `fail` first, the money rule keeps that rule's record under `after`, and the
 report names both: until 2026-12-12 it said the hygiene scan had capped the verdict, which it
-had not (VERDICT-F-91). Without a range there is no
-rule, because a defect the change made cannot be told from one the tester found. Any other
-value is reported in the profile notes and applies nothing.
+had not (VERDICT-F-91). A cited line is looked up where it is now: by the number it was filed
+with while the same text stands there, else at the nearest line that has it, and a line that is
+gone is said to be, not guessed (2026-12-22; on one real record 47 of 71 cited lines had moved, so
+the rule could blame a change for a defect a year older than it). Work that nobody has committed,
+measured with the run, is the change's as well, and a file that held some is blamed as it stands in
+the checkout. With neither a range nor such work there is no rule, because a defect the change made
+cannot be told from one the tester found. Any other value is reported in the profile notes and
+applies nothing.
 
 Measured on an external key of real, already-fixed defects in public money and security code,
 each gated at the commit that introduced it (`eval/external.py`). Without the rule the tester
@@ -466,7 +471,9 @@ and compares what happened with `repro.expect`. Any spelling of the original che
 the command is rewritten to the fresh tree: an editable install's `.pth` names the original
 checkout and would quietly test it. `--show` prints the commands without running one (they run
 in a shell with your rights); `--keep` leaves the worktree for a look; `--timeout` is per command
-(600 s).
+(600 s). Inside the sandbox a paid run gives its tester, git may not write the repository's own
+directory, so no worktree can be added there; the tree is then a clone that borrows the
+repository's objects and writes only itself (2026-12-22).
 
 One JSON line per replayed finding, appended, outside the signed row — a replay is evidence
 about a finding, not a run, and does not touch `state.json`:
@@ -825,6 +832,28 @@ transcript without guessing from the working directory. Absent outside Claude Co
 `run_id`, and the whole marker as `staked`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
 
+## Red before the change
+
+A red gate names its failing tests in `gates.<name>.failures.tests` (at most ten). When the run has a
+change to look at, `verdict-facts` asks each of them whether it is that change's failure: it runs the
+test alone on this checkout and on a fresh checkout of the commit the change started from, which is
+where the branch left the other end of the range, or the commit itself under work nobody has
+committed. The answers are in `failures.before`: `{commit, tests: {<test>: <answer>}}`.
+
+| Answer | What happened |
+|---|---|
+| `failing already` | it fails there with the same error, and not one that a missing file or service gives |
+| `failing already, with other values (…)` | the same, but a number or a quoted word in the error differs: a clock, or a defect that got worse |
+| `passed there` | it is this change's, or something around it |
+| `not there yet` | that commit has no such test |
+| `passes here when it runs alone` | it needs the rest of the suite to fail: order, or a flake |
+| `unclear: …` | it fails there too, with another error, or with one a fresh checkout gives for whatever is not committed |
+| `not asked: …` | no tree, or the 120 seconds for all of them ran out |
+
+It needs `test_one_cmd` in the profile, and says so in `failures.before.not_asked` when there is none.
+`verdict-facts`, the report, the gate's news line and the local tier's findings say which failures
+are old. It changes no verdict: a red gate is a red gate, and `verdict-local` still answers `fail`.
+
 ## The code behind a verdict
 
 What a run measures is the checkout, and the record names a commit (2026-12-22). `verdict-facts`
@@ -880,6 +909,14 @@ earning the strongest verdict (VERDICT-F-17 — the first version of this rule l
 alone). `pass with risks` stays available — the rule refuses the unqualified verdict, not
 the run. A state with `gates: {}` and no `no_gates` predates the fact travelling and is
 left alone.
+
+An unqualified `pass` also has nothing measured or written against it (2026-12-22). `validate`
+refuses it over a gate that went red, over a run whose every counting suite ran no test, and
+beside a `release_blockers` entry, and names each. A local night or a sweep has no author to mend
+its judgment, so its `pass` is lowered to `pass with risks`, with the reasons in `verdict_rule`.
+Two gate readings changed with it: a command that ends 0 while its own runner counted failures is
+`result: fail` with `exit_hidden` saying why (`pytest -q | tail -5` ends with tail's exit code),
+and a runner that found no test at all (`# tests 0`, `0 examples`) is `executed_nothing`.
 
 ## Diff coverage — which changed lines any test executed
 
@@ -1182,7 +1219,7 @@ Claude session. The state says so rather than leaving a reader to infer it:
 |---|---|---|
 | `last_run.engine` | `state.json` | `verdict-local` when the harness drove the run and a small model answered its questions. Absent for an agent run, so an older state is unchanged |
 | `last_run.model` | `state.json` | `local:<name>` — `verdict-local` exports `VERDICT_MODEL` before `collect()`, so the model that signed the verdict is measured here exactly as it is for an agent run |
-| `last_run.local` | `state.json` | that engine's own counters: `model`, `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds`. When red gates alone made the run's `fail`, `verdict_if_green` is the verdict it would have had with green gates, and the next local run starts from it if its own gates pass. Under `risk_class: money` or `security`, finalize first runs the money rule on it: if a proven defect the change made would fail it, `verdict_if_green` goes, `held_if_green` records `{was, rule, raised_by}`, and the defect joins the release blockers, so a red night cannot carry a money defect past the rule (VERDICT-F-94). A record written before `verdict_if_green` existed carries no marker, and its history (`runs.jsonl`) is read instead: when a local run that counted failing tests turned the record red after a `pass`, `pass with risks` or `blocked`, only local runs and sweeps followed, and no release blocker or open Blocker stands, the next local run starts from that verdict (never above `pass with risks`; the money rule reads the runs it steps over first), says so in its notes, and records `lifted: {from_run, after_run, to}`. A night on an unchanged head does not repeat such a `fail` over gates that all pass, and a sweep does not carry it, unless the money rule would hold it (`standing_lift.py`, SB-F1). Not the gateway: `last_run.model` names the judge, and the gateway's host goes to the bill alone (below). Through 0.90.10 a `host` key sat here, which in team mode committed the gateway's network address with the code; `verdict-finalize` now takes it out of a `facts.json` that still carries one |
+| `last_run.local` | `state.json` | that engine's own counters: `model`, `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds`. When red gates alone made the run's `fail`, `verdict_if_green` is the verdict it would have had with green gates, and the next local run starts from it if its own gates pass. When no suite ran a test and the run is `blocked`, `verdict_if_measured` is the same (2026-12-22): one night of skipped tests used to keep every later one `blocked`. Under `risk_class: money` or `security`, finalize first runs the money rule on either: if a proven defect the change made would fail it, `verdict_if_green` goes (`verdict_if_measured` becomes `fail`), `held_if_green` records `{was, rule, raised_by}`, and the defect joins the release blockers, so a red night cannot carry a money defect past the rule (VERDICT-F-94). A record written before `verdict_if_green` existed carries no marker, and its history (`runs.jsonl`) is read instead: when a local run that counted failing tests turned the record red after a `pass`, `pass with risks` or `blocked`, only local runs and sweeps followed, and no release blocker or open Blocker stands, the next local run starts from that verdict (never above `pass with risks`; the money rule reads the runs it steps over first), says so in its notes, and records `lifted: {from_run, after_run, to}`. A night on an unchanged head does not repeat such a `fail` over gates that all pass, and a sweep does not carry it, unless the money rule would hold it (`standing_lift.py`, SB-F1). Not the gateway: `last_run.model` names the judge, and the gateway's host goes to the bill alone (below). Through 0.90.10 a `host` key sat here, which in team mode committed the gateway's network address with the code; `verdict-finalize` now takes it out of a `facts.json` that still carries one |
 | `facts.needs_claude` | `facts.json` | the measured reasons a real model run is still owed — `unexercised_changed_lines: N`, `touches_open_finding: [ids]`, `unprovable_high_severity: [ids]`, `drift_unsettled: [ids]`, `non_python_diff` (the name predates reading other languages: the range holds no source the engine reads in any language, only configuration, data, styles, documentation, tests or generated files), `questions_parked: N`, `diff_over_limit`. Each entry is something the harness counted, and each one also becomes a `next_run_focus` line, which does reach the state |
 | `facts.set_aside` | `facts.json` | the claims a fact of this run already answers, set aside before they are filed (`local_refuted.py`): `path`, `line`, `function`, `title`, `severity`, `rule` and `why`. `rule` is `compiled` (a compile error in code that a gate compiled and passed this run) or `declared-non-null` (a null dereference of a C# member that the project declares non-null with nullable reference types on). `why` names the gate, or cites the declaration as `path:line`. A set-aside claim is neither filed nor a lead; the report lists them under **Set aside** |
 | `facts.related` | `facts.json` | one row per question `verdict-local` asked about a function beside the range's change (0.96.4, `local_related_ask.py`): `kind` (`sibling`: it checks a rule a changed check names; `caller`: it calls a function the range gave a new way out), `path` and `function` (the one asked about), `beside` (`path:function` of the changed one), `why` (the shared identifiers, or the new outcome, such as `return None`), `answer` (the question's own verdict: `same`, `first_misses`, `second_misses` or `different_rules` for a sibling, `handles` or `mishandles` for a caller, `None` when the model gave none) and `claim` (whether a defect was claimed: a `mishandles` or `…_misses` the claim's question then found real). Absent before 0.96.4; `[]` when the range raised no such question |

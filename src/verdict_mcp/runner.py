@@ -51,7 +51,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -100,7 +99,7 @@ try:
                                    PROVISION_RECORD as PROVISION_RECORD, _sha as _sha,
                                    repo_claude_config as repo_claude_config)
     from .runner_local import (PREMEASURED_ENV as PREMEASURED_ENV, clear_marker,
-                               local_endpoint, measure_first, run_local,
+                               local_endpoint, measure_first, refused_up_front, run_local,
                                premeasure as premeasure)
     from .runner_escalate import asked_preflight, escalate_preflight, start_escalation
     from .runner_recheck import settle
@@ -124,7 +123,8 @@ except ImportError:  # executed as a bare script
                                   PROVISION_RECORD as PROVISION_RECORD, _sha as _sha,
                                   repo_claude_config as repo_claude_config)
     from runner_local import (PREMEASURED_ENV as PREMEASURED_ENV, clear_marker, local_endpoint,
-                              measure_first, run_local, premeasure as premeasure)
+                              measure_first, refused_up_front, run_local,
+                              premeasure as premeasure)
     from runner_escalate import asked_preflight, escalate_preflight, start_escalation
     from runner_recheck import settle
     from runner_bill import session_flags, settle_bill
@@ -351,13 +351,11 @@ def main(argv=None) -> int:
                   "Refusing before anything runs: a local night with no endpoint must not "
                   "fall through to a Claude run nobody asked for.", file=sys.stderr)
             return 2
-    if spends_claude and shutil.which(args.claude_cmd) is None \
-            and not Path(args.claude_cmd).exists():
-        print(f"verdict-run: {args.claude_cmd!r} not found on PATH", file=sys.stderr)
-        return 2
 
     repo, project = _resolve(args)
     qa_root = _qa_root_for(project, repo)
+    if refused_up_front(args, qa_root, repo, spends_claude):
+        return 2
     before = _read_run_number(qa_root)
     launch = uuid.uuid4().hex[:12]              # one run, its sweep and every session it takes
     # The judge this night may call. A local night printed `model opus` (the default of a flag

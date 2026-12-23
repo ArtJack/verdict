@@ -56,8 +56,8 @@
  {
   "label": "never wrong 10 (VRD-F8): a checker's errors measure a test for the local tier",
   "path": "src/verdict_mcp/local_verdict.py",
-  "old": "    return bool(gates) and any(runner_counts(g) for g in gates.values())\n",
-  "new": "    return bool(gates) and any(isinstance(g, dict) and g.get(\"counts\") for g in gates.values())\n"
+  "old": "    return bool(gates) and any(runner_counts(g) and not g.get(\"executed_nothing\")\n",
+  "new": "    return bool(gates) and any(g.get(\"counts\") and not g.get(\"executed_nothing\")\n"
  },
  {
   "label": "never wrong 11 (VRD-F8): a checker's errors are test counts for the sweep",
@@ -80,7 +80,7 @@
  {
   "label": "never wrong 14 (F-94): a green verdict the money rule fails stays in the record",
   "path": "src/verdict_mcp/finalize_if_green.py",
-  "old": "    kept = {k: v for k, v in local.items() if k != \"verdict_if_green\"}\n",
+  "old": "    kept = {k: v for k, v in local.items() if k != key}\n",
   "new": "    kept = dict(local)\n"
  },
  {
@@ -218,7 +218,7 @@
  {
   "label": "box worktree note 1: a worktree git would not add reads as a commit missing from the repository",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        raise NoWorktree(reason[:240])\n",
+  "old": "        raise NoWorktree(problem)\n",
   "new": "        return None\n"
  },
  {
@@ -560,14 +560,14 @@
  {
   "label": "0.96.4 unittest failures 1: unittest's last line is read as a failing test again",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(\\S+)\", re.M)\n",
-  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (\\S+)\", re.M)\n"
+  "old": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) (?!\\()(",
+  "new": "_PYTEST_ID = re.compile(r\"^(?:FAILED|ERROR) ("
  },
  {
   "label": "0.96.4 unittest failures 2: the tests unittest's report names are dropped",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + unit_ids))\n",
-  "new": "    ids = list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
+  "old": "    return list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text) + _unittest(text)[0]))\n",
+  "new": "    return list(dict.fromkeys(_PYTEST_ID.findall(text) + _GO_ID.findall(text)))\n"
  },
  {
   "label": "0.96.4 unittest failures 3: a 3.11+ id gets its method name twice",
@@ -584,7 +584,7 @@
  {
   "label": "0.96.4 unittest failures 5: the errors unittest's report ends in are dropped",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "                     for e in _PYTEST_E.findall(text) + unit_errors)\n",
+  "old": "                     for e in _PYTEST_E.findall(text) + _unittest(text)[1])\n",
   "new": "                     for e in _PYTEST_E.findall(text))\n"
  },
  {
@@ -1376,8 +1376,8 @@
  {
   "label": "measured commit 3: the money rule blames a HEAD that moved",
   "path": "src/verdict_mcp/harness.py",
-  "old": "                                 at=measured_commit(facts))\n    for note in profile_notes",
-  "new": "                                 at=\"HEAD\")\n    for note in profile_notes"
+  "old": "                                 at=measured_commit(facts), work=tree_state.work(facts))\n",
+  "new": "                                 at=\"HEAD\", work=tree_state.work(facts))\n"
  },
  {
   "label": "identity 1: a defect that comes back after a quiet run is new",
@@ -1800,6 +1800,282 @@
   "new": "    loose, work = False, None\n"
  },
  {
+  "label": "fresh tree 1: no proof runs where git may not add a worktree",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "    if ok:\n        return \"\"\n    shutil.rmtree(dest, ignore_errors=True)\n    # `reset --hard`",
+  "new": "    if ok:\n        return \"\"\n    return refused\n    # `reset --hard`"
+ },
+ {
+  "label": "fresh tree 2: a proof is handed half a tree",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "                 [\"-C\", dest, \"reset\", \"-q\", \"--hard\"]):\n",
+  "new": "                 [\"-C\", dest, \"checkout\", \"-q\", \"--detach\", sha]):\n"
+ },
+ {
+  "label": "fresh tree 3: a replay that had no tree says it measured",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    idle = heads.count(\"unavailable\")\n",
+  "new": "    idle = 0\n"
+ },
+ {
+  "label": "gate news 1: a suite that turns red under a standing fail is no news",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    gates = gate_outcome.news((state.get(\"last_run\") or {}).get(\"gates_before\"), state.get(\"gates\"))\n",
+  "new": "    gates = []\n"
+ },
+ {
+  "label": "gate news 2: the news does not say which tests failed",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "                               + (f\" and {more} more\" if more > 0 else \"\") if tests else \"\")\n",
+  "new": "                               + (f\" and {more} more\" if more > 0 else \"\") if False else \"\")\n"
+ },
+ {
+  "label": "gate news 3: a run forgets how the last one's gates ended",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "                     **({\"gates_before\": how_gates_ended(previous.get(\"gates\"))} if previous else {})},\n",
+  "new": "                     },\n"
+ },
+ {
+  "label": "gate news 5: a standing red gate is not said",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "    if news.get(\"gates_not_green\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 1: a pass stands over a red suite",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "           if g.get(\"result\") == \"fail\"]\n    counted",
+  "new": "           if False]\n    counted"
+ },
+ {
+  "label": "green pass 2: a pass stands beside a release blocker",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "    if blockers:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 3: a pass stands over a suite that ran no test",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "    if counted and all(",
+  "new": "    if False and all("
+ },
+ {
+  "label": "green pass 4: a pipe that hides the exit code makes a red suite green",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "        hidden = hidden_failure(proc.returncode, counts, dialect)\n",
+  "new": "        hidden = None\n"
+ },
+ {
+  "label": "green pass 5: a runner that found no test passes for a green suite",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "if (idle := ran_nothing(counts, dialect, output))\n",
+  "new": "if (idle := None)\n"
+ },
+ {
+  "label": "green pass 6: cargo's first, empty binary reads as an empty suite",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if any(int(m.group(1)) for p in fields.values() for m in p.finditer(text) if m.groups()):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "green pass 7: a night nobody judges is refused instead of lowered",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    notes.extend(cap_unjudged(state, _overruled(state, judgment)))\n",
+  "new": ""
+ },
+ {
+  "label": "green pass 8: a local night passes over a suite that skipped everything",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return bool(gates) and any(runner_counts(g) and not g.get(\"executed_nothing\")\n",
+  "new": "    return bool(gates) and any(runner_counts(g)\n"
+ },
+ {
+  "label": "green pass 9: a checker's ratchet reads as a hidden failure",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith(\"report/\")):\n",
+  "new": "    if returncode != 0:\n"
+ },
+ {
+  "label": "money lines 1: the rule blames the line number a finding was filed with",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "            line = in_change.now(a) if hasattr(in_change, \"now\") else a[\"line\"]\n",
+  "new": "            line = a[\"line\"]\n"
+ },
+ {
+  "label": "money lines 2: a cited line that is gone is guessed",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=None)\n",
+  "new": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=n)\n"
+ },
+ {
+  "label": "money lines 3: a cited line that is gone is not said",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if not proven:\n        return unplaced\n",
+  "new": "    if not proven:\n        return []\n"
+ },
+ {
+  "label": "whole ids 1: a dispute over F-1 takes F-12 off the blockers",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "                if not any(names_finding(b, fid) for fid in ids)]\n",
+  "new": "                if not any(fid in str(b) for fid in ids)]\n"
+ },
+ {
+  "label": "whole ids 2: a blocker for F-12 hides that F-1 blocks",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        if not any(names_finding(b, fid) for b in blockers):\n",
+  "new": "        if not any(fid in str(b) for b in blockers):\n"
+ },
+ {
+  "label": "whole ids 3: a resolved F-1 takes F-12 off a local night's blockers",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "            if not any(names_finding(str(b).split(\" \", 1)[0], fid) for fid in resolved_ids)]\n",
+  "new": "            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
+ },
+ {
+  "label": "range 1: facts are measured over a range git cannot read",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if args.sha_range and (problem := range_problem(args.sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 2: the local checker passes a commit that does not exist",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    if sha_range and (problem := range_problem(sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 3: a paid run starts over a range or a record nothing can read",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "    if refused_up_front(args, qa_root, repo, spends_claude):\n        return 2\n",
+  "new": ""
+ },
+ {
+  "label": "range 4: a gate over code that is not checked out",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if found[1] != head and _git([\"merge-base\", \"--is-ancestor\", found[1], head], repo) is None:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 5: a change nobody was asked about is a clean pass",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    unread = non_python or bool(ranged and changed and not examined)   # a change nobody asked about\n",
+  "new": "    unread = non_python\n"
+ },
+ {
+  "label": "money lines 4: a defect in uncommitted money code does not block",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        commits |= {_NOBODYS, *(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n",
+  "new": "        commits |= {*(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n"
+ },
+ {
+  "label": "money lines 5: the commit that got the measured work is not the change",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        commits |= {_NOBODYS, *(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n",
+  "new": "        commits |= {_NOBODYS}\n"
+ },
+ {
+  "label": "red before 1: nobody asks whether a test was red before",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    known_failures.ask(repo, gate_results, named, known_failures.started_from(\n",
+  "new": "    known_failures.ask(repo, {}, named, known_failures.started_from(\n"
+ },
+ {
+  "label": "red before 2: any failure there is the same failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if _shape(now) != _shape(then):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 3: a fresh checkout's missing file excuses a failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if _ENVIRONMENT.match(now):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 4: a test the commit does not have was failing there",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if not known_there or (there.get(\"exit_code\") in _NOTHING_TO_RUN and not then):\n        return ABSENT\n",
+  "new": ""
+ },
+ {
+  "label": "red before 5: two clocks are two errors",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return re.sub(r\"\\d+\", \"#\", _plainly(error))\n",
+  "new": "    return _plainly(error)\n"
+ },
+ {
+  "label": "red before 6: a test that passes alone is blamed on the change",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if here[\"result\"] == \"pass\":\n        return ALONE\n    if here.get(\"exit_code\")",
+  "new": "    if here.get(\"exit_code\")"
+ },
+ {
+  "label": "red before 7: a red night runs on without an end",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "                if left <= 0 else _one(",
+  "new": "                if False else _one("
+ },
+ {
+  "label": "red before 8: a change starts at main's newest commit",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    base = _git([\"merge-base\", re.split(r\"\\.{2,3}\", str(sha_range))[0], str(sha)], repo) \\\n",
+  "new": "    base = _git([\"rev-parse\", re.split(r\"\\.{2,3}\", str(sha_range))[0]], repo) \\\n"
+ },
+ {
+  "label": "red before 9: uncommitted work has no before",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "else str(sha) if sha and uncommitted else None\n",
+  "new": "else None\n"
+ },
+ {
+  "label": "red before 10: one old failure among three reads as all of them",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "    if len(already) == total:\n",
+  "new": "    if already:\n"
+ },
+ {
+  "label": "red before 11: a plain assertion says nothing",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "line = named[0] if named else first.group(1) if (first := _FIRST_E.search(text)) else \"\"\n",
+  "new": "line = named[0] if named else \"\"\n"
+ },
+ {
+  "label": "red before 12: the free checker files an old failure as new",
+  "path": "src/verdict_mcp/small.py",
+  "old": "            entry[\"evidence\"] += known_failures.evidence(facts, failure[\"id\"])\n",
+  "new": "            entry[\"evidence\"] += []\n"
+ },
+ {
+  "label": "protection 1: the tester can edit the code it judges",
+  "path": "agents/verdict.md",
+  "old": "  - Bash\n  - Write\n---\n",
+  "new": "  - Bash\n  - Write\n  - Edit\n---\n"
+ },
+ {
+  "label": "protection 2: an edit goes past the write guard",
+  "path": "hooks/hooks.json",
+  "old": "        \"matcher\": \"Write|Edit|MultiEdit|NotebookEdit\",\n",
+  "new": "        \"matcher\": \"Write|MultiEdit|NotebookEdit\",\n"
+ },
+ {
+  "label": "protection 3: the MCP tools do not say they only read",
+  "path": "src/verdict_mcp/server.py",
+  "old": "_RO = ToolAnnotations(readOnlyHint=True)\n",
+  "new": "_RO = ToolAnnotations()\n"
+ },
+ {
+  "label": "red before 13: a name the runner cut reads as a new test",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    if here.get(\"exit_code\") in _NOTHING_TO_RUN and not here.get(\"error\"):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "red before 14: a parameter with a space cuts a test's name",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "([^\\s\\[]+\\[(?:[^\\[\\]\\n]|\\[[^\\[\\]\\n]*\\])*\\](?= - |\\s*$)|\\S+)\", re.M)\n",
+  "new": "(\\S+)\", re.M)\n"
+ },
+ {
   "label": "tree 22: work committed under Windows line ends is another version",
   "path": "src/verdict_mcp/tree_state.py",
   "old": "\"cat-file\", \"--filters\", f\"HEAD:./{name}\")\n",
@@ -1986,10 +2262,142 @@
   "new": "        same_head = (existing.get(\"last_run\") or {}).get(\"git_sha\") == head\n"
  },
  {
+  "label": "gate news 4: a signed line gains a key an older reader takes for forgery",
+  "path": "src/verdict_mcp/state.py",
+  "old": "        row[\"gate_durations\"] = durations\n",
+  "new": "        row[\"gate_durations\"] = durations\n        row[\"gate_results\"] = {n: g.get(\"result\") for n, g in state[\"gates\"].items()}\n"
+ },
+ {
+  "label": "money lines 6: uncommitted work is no change without a range",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if not commits and not work:\n",
+  "new": "    if not commits:\n"
+ },
+ {
+  "label": "money lines 7: a new line that reads like an old one is the old one",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "            data = file_bytes(self.repo, path, None if path in self.loose else self.at)\n",
+  "new": "            data = file_bytes(self.repo, path, self.at)\n"
+ },
+ {
+  "label": "money lines 8: blame is asked of a commit that has no such line",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "*([] if key in self.loose else [self.at]),\n",
+  "new": "self.at,\n"
+ },
+ {
+  "label": "money lines 9: a file nobody committed is nobody's",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        unknown = _NOBODYS if key in self.loose and not self.owners[key] else None\n",
+  "new": "        unknown = None\n"
+ },
+ {
+  "label": "money lines 10: a path spelled with ./ is another file",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    return posixpath.normpath(str(path).replace(\"\\\\\", \"/\"))\n",
+  "new": "    return str(path)\n"
+ },
+ {
+  "label": "idle night 1: one night of skipped tests blocks every later one",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "idle night 2: a run over nothing does not keep what it would have said",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        return {\"verdict_if_measured\": clear}\n",
+  "new": "        return {}\n"
+ },
+ {
+  "label": "idle night 3: a fail under a block is lost",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
+  "new": "        if if_measured in LIFTABLE:\n"
+ },
+ {
+  "label": "idle night 4: a proven money defect goes with the block",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "UNDER = {\"fail\": \"verdict_if_green\", \"blocked\": \"verdict_if_measured\"}\n",
+  "new": "UNDER = {\"fail\": \"verdict_if_green\"}\n"
+ },
+ {
+  "label": "idle night 5: the fail under a block is not kept",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "        kept[key] = \"fail\"              # the block goes when a suite runs, and this is under it\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "idle night 6: a suite that ran nothing ended like one that ran",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        return IDLE if gate.get(\"executed_nothing\") else \"pass\"\n",
+  "new": "        return \"pass\"\n"
+ },
+ {
+  "label": "idle night 7: a sweep carries the block past a suite that runs again",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "                and (was := describe(before)) != \"pass\":\n",
+  "new": "                and (was := describe(before)) not in (\"pass\", IDLE):\n"
+ },
+ {
+  "label": "idle night 8: what a run keeps of its gates forgets that one ran nothing",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "**({\"executed_nothing\": True} if describe(gate) == IDLE else {})}\n",
+  "new": "}\n"
+ },
+ {
+  "label": "idle night 9: the report of a blocked night says its tests ran",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "    if counted and all(g.get(\"executed_nothing\") for g in counted):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "idle night 10: the gate table of a blocked night says pass",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "{', ran no test' if g.get('executed_nothing') else ''}",
+  "new": ""
+ },
+ {
+  "label": "red before 15: an old failure that got worse is only old",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return ALREADY if same else f\"{ALREADY}, with other values ({then})\"\n",
+  "new": "    return ALREADY\n"
+ },
+ {
+  "label": "red before 16: the summary does not say the numbers moved",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "    moved = [t for t in already if tests[t] != \"failing already\"]\n",
+  "new": "    moved = []\n"
+ },
+ {
+  "label": "red before 17: an address is another number",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    return re.sub(r\"0x[0-9a-fA-F]+\", \"0x…\", str(error or \"\"))\n",
+  "new": "    return str(error or \"\")\n"
+ },
+ {
+  "label": "red before 18: any answer about the time before is an old failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "            \"harness ran it there\"] if said.startswith(ALREADY) else []\n",
+  "new": "            \"harness ran it there\"] if said else []\n"
+ },
+ {
+  "label": "range 6: a range typed the wrong way round is a clean pass",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if found[0] != found[1] and _git([\"merge-base\", \"--is-ancestor\", found[1], found[0]], repo) is not None:\n",
+  "new": "    if False:\n"
+ },
+ {
   "label": "fresh code 4: a project in a folder is looked for at the top of its repository",
   "path": "src/verdict_mcp/harness_common.py",
   "old": "    return Path(checkout) / folder_of(repo)\n",
   "new": "    return Path(checkout)\n"
+ },
+ {
+  "label": "red before 19: a project in a folder has no test before the change",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    started, tree = now(), in_checkout(repo, scratch) if scratch else None\n",
+  "new": "    started, tree = now(), scratch\n"
  },
  {
   "label": "whose 17: a tester who looks at its facts again forgets who else is there",
@@ -2098,6 +2506,30 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "                   for _ in range(3))\n",
   "new": "                   for _ in range(1))\n"
+ },
+ {
+  "label": "red before 20: another word in the same error is the same failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    same = here.get(\"error_id\", _plainly(now)) == there.get(\"error_id\", _plainly(then))\n",
+  "new": "    same = _plainly(now) == _plainly(then)\n"
+ },
+ {
+  "label": "red before 21: the words past what the record keeps are not compared",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    said = _ADDRESS.sub(\"0x…\", _clean(line, where, most=None))\n",
+  "new": "    said = _ADDRESS.sub(\"0x…\", _clean(line, where))\n"
+ },
+ {
+  "label": "idle night 11: a tester's fail is lifted when a night that measured nothing stood behind red gates",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if stood(before, ordered[:-len(streak) - 1]) == \"fail\":\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "idle night 12: a block for want of a counted test is carried over counted ones",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if state.get(\"verdict\") == \"blocked\" and \"verdict_if_measured\" in local and counts_measured({\"gates\": gates}):\n",
+  "new": "    if False:\n"
  },
  {
   "label": "whose 26: a tester who has finished signs the next one's run",

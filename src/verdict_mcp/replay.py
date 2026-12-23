@@ -37,6 +37,7 @@ try:
     from . import clock, tree_state
     from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
+    from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
     from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
@@ -47,6 +48,7 @@ except ImportError:  # executed as a bare script
     import sandbox as box
     import tree_state
     from state import is_open, load_state, repo_for_root
+    from fresh_tree import check_out, drop
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
     from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
@@ -306,11 +308,10 @@ def _fresh_checkout(repo: Path, ref: str = "HEAD") -> tuple[Path | None, str, st
         shutil.rmtree(base, ignore_errors=True)
         return None, "", (f"not a git repository: {repo}" if ref == "HEAD"
                           else f"commit {ref[:12]} is not in this repository")
-    proc = subprocess.run(["git", "-C", str(repo), "worktree", "add", "--detach", str(scratch),
-                           head.stdout.strip()], capture_output=True, text=True, env=git_env())
-    if proc.returncode != 0:
+    problem = check_out(repo, head.stdout.strip(), scratch)
+    if problem:
         shutil.rmtree(base, ignore_errors=True)
-        return None, head.stdout.strip(), f"git worktree add failed: {proc.stderr.strip()[:200]}"
+        return None, head.stdout.strip(), problem
     return scratch, head.stdout.strip(), ""
 
 
@@ -319,13 +320,13 @@ def _remove_checkout(repo: Path, scratch: Path | None) -> None:
     a locked file on Windows leaves the directory, and git then carries a stale entry."""
     if scratch is None:
         return
-    proc = subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", str(scratch)],
-                          capture_output=True, text=True, env=git_env())
-    if scratch.parent.name.startswith("verdict-replay-"):   # only the directory this module made
+    mine = scratch.parent.name.startswith("verdict-replay-")   # only the directory this module made
+    problem = drop(repo, scratch) if mine else "it is not a checkout this command made"
+    if mine:
         shutil.rmtree(scratch.parent, ignore_errors=True)
-    if proc.returncode != 0 or scratch.exists():
+    if problem or scratch.exists():
         print(f"verdict-replay: the fresh worktree at {scratch} was not fully removed"
-              f"{': ' + proc.stderr.strip().splitlines()[-1][:120] if proc.stderr.strip() else ''} — "
+              f"{': ' + problem[:120] if problem else ''} — "
               f"remove the directory and run `git -C {repo} worktree prune`", file=sys.stderr)
 
 

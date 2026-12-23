@@ -141,8 +141,8 @@ def main() -> int:
 
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "verdict_mcp"))
-        from state import (code_drift, fold_accepted, is_open, load_accepted, norm_status,
-                           order_findings, resolve_root)
+        from state import (code_drift, fold_accepted, is_open, load_accepted, names_finding,
+                           norm_status, order_findings, resolve_root)
         from state import home as state_home
         from project_key import derive_key
         from gate_outcome import failing
@@ -232,7 +232,7 @@ def main() -> int:
                 lines.append(f"  - {text[:150]}")
                 for f in state.get("findings", []) or []:
                     fid = str(f.get("id") or "")
-                    if fid and fid in text:
+                    if names_finding(text, fid):
                         named.add(fid)
             if len(blockers) > 3:
                 lines.append(f"  - …and {len(blockers) - 3} more")

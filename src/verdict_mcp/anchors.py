@@ -89,7 +89,7 @@ def _file(repo: Path, path: str) -> Path | None:
     return p if p.is_file() else None
 
 
-def _bytes(repo: Path, path: str, at) -> bytes | None:
+def file_bytes(repo: Path, path: str, at) -> bytes | None:
     """What a referenced file holds: on disk, or at the commit `at`. `at` may say which per path
     (`tree_state.reader`)."""
     at = at(path) if callable(at) else at
@@ -105,7 +105,7 @@ def _bytes(repo: Path, path: str, at) -> bytes | None:
 
 def anchor(repo: Path, path: str, line: int, at=None) -> dict:
     ref = f"{path}:{line}"
-    data = _bytes(repo, path, at)
+    data = file_bytes(repo, path, at)
     if data is None:
         return {"ref": ref, "status": "unresolvable",
                 "reason": "no such file in the repository"}

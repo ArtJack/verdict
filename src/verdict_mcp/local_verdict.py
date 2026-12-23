@@ -41,13 +41,15 @@ def gate_failed(facts: dict) -> bool:
 
 
 def counts_measured(facts: dict) -> bool:
-    """Did any gate this run produce test counts? Nothing else establishes that a
-    test executed at all, and a verdict over that is `blocked`, not `pass`. A type checker's
-    error count is not one (`facts_suite.runner_counts`)."""
+    """Did any gate this run produce test counts, of tests that ran? Nothing else establishes
+    that a test executed at all, and a verdict over that is `blocked`, not `pass`. A type
+    checker's error count is not one (`facts_suite.runner_counts`), and neither is a suite
+    that skipped every test or found none."""
     if facts.get("no_gates"):
         return False
     gates = facts.get("gates") or {}
-    return bool(gates) and any(runner_counts(g) for g in gates.values())
+    return bool(gates) and any(runner_counts(g) and not g.get("executed_nothing")
+                               for g in gates.values())
 
 
 def unexercised_diff(facts: dict) -> int:
@@ -102,14 +104,26 @@ def local_verdict(previous_verdict, filed: list, carried: list, measured: bool,
 LIFTABLE = ("pass", "pass with risks", "blocked")
 
 
+def beneath(facts: dict, clear: str) -> dict:
+    """What `last_run.local` keeps of `clear`, the verdict this run would have had over green gates
+    and a suite that ran, when its own gates kept it from saying so: the next local run starts from
+    it (`standing_verdict`). A `fail` that is a `fail` without the red gates is judgment's, and
+    stays."""
+    if not counts_measured(facts):
+        return {"verdict_if_measured": clear}
+    return {"verdict_if_green": clear} if gate_failed(facts) and clear in LIFTABLE else {}
+
+
 def standing_verdict(previous: dict | None) -> str | None:
     """The verdict a local run starts from: `None` for a baseline, else the previous run's,
-    with two exceptions. A `fail` that red gates alone made, recorded by that run as
+    with three exceptions. A `fail` that red gates alone made, recorded by that run as
     `last_run.local.verdict_if_green`, stands at what it would have been with green gates.
     This run's own gates then decide: red, and the verdict is `fail` again; green, and the
     fail is lifted. A `blocked` the harness made because a gate never started
     (`verdict_rule.rule`, `finalize_unstarted.RULE`) stands at the verdict it blocked, and
-    this run's gates decide the same way.
+    this run's gates decide the same way. So does one a local run gave because no suite ran a
+    test, at `last_run.local.verdict_if_measured`: one night of skipped tests kept every later one
+    `blocked`, and a `fail` a tester had given was gone from under it (2026-12-22).
 
     `local_verdict` keeps a `fail` because something with judgment found a defect and nothing
     here may say it is gone. A red gate is a measurement, and a measurement can be taken
@@ -123,6 +137,10 @@ def standing_verdict(previous: dict | None) -> str | None:
         if_green = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_green")
         if if_green in LIFTABLE:
             return if_green
+    if standing == "blocked":
+        if_measured = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_measured")
+        if if_measured in (*LIFTABLE, "fail"):
+            return if_measured
     rule = previous.get("verdict_rule") if isinstance(previous.get("verdict_rule"), dict) else {}
     if standing == "blocked" and rule.get("rule") == UNSTARTED \
             and rule.get("was") in ("pass", "pass with risks"):

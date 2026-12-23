@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import questions, tree_state
+    from . import gate_outcome, known_failures, questions, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
@@ -78,6 +78,8 @@ try:
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import gate_outcome
+    import known_failures
     import questions
     import tree_state
     from anchors import carry_line, evidence_drift
@@ -105,7 +107,7 @@ except ImportError:  # bare-script execution
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from harness.
 try:
-    from .harness_common import _git, _read_json, _resolve_root
+    from .harness_common import _git, _read_json, _resolve_root, range_problem
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing, total_counts)
@@ -135,7 +137,7 @@ try:
     from .report_sections import _render_calibration as _render_calibration
     from .report_render import render_report
 except ImportError:  # executed as a bare script
-    from harness_common import _git, _read_json, _resolve_root
+    from harness_common import _git, _read_json, _resolve_root, range_problem
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing, total_counts)
@@ -370,9 +372,12 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
 
     # What runs is the checkout, which may hold work its commit does not (`tree_state.py`). Read
     # before the gates as well: what they write themselves is nobody's work.
-    tree = tree_state.read(repo, sha, qa_root)
-    gate_results, report_ids = run_gates(repo, gates)
+    tree, named = tree_state.read(repo, sha, qa_root), {}
+    gate_results, report_ids = run_gates(repo, gates, named)
     tree = tree_state.less_written(tree, tree_state.read(repo, sha, qa_root))
+    # A test that was red before the change is not this change's failure (`known_failures.py`).
+    known_failures.ask(repo, gate_results, named, known_failures.started_from(
+        repo, sha_range, sha, tree_state.dirty(tree)), test_one_cmd)
 
     # Compare each gate's duration against its own history. Prior durations
     # come from runs.jsonl rows written by finalize (gate_durations, additive
@@ -658,6 +663,9 @@ def facts_main(argv=None) -> int:
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
+    if args.sha_range and (problem := range_problem(args.sha_range, repo)):
+        print(f"verdict-facts: {problem}. Nothing was measured.", file=sys.stderr)
+        return 2
     qa_root.mkdir(parents=True, exist_ok=True)
     if args.out is not None:
         # `--out` is the caller's path, and the caller may be the tester:
@@ -833,6 +841,9 @@ def facts_main(argv=None) -> int:
         args.out.expanduser().parent.mkdir(parents=True, exist_ok=True)
         args.out.expanduser().write_text(text + "\n", encoding="utf-8")
     print(_shown(facts))
+    for name, gate in facts["gates"].items():
+        if was_red := gate_outcome.known(gate):
+            print(f"verdict-facts: gate {name}: {gate_outcome.describe(gate)}; {was_red}", file=sys.stderr)
     if held := facts["last_run"].get("uncommitted"):
         print(f"verdict-facts: measured the checkout as it is, with work that commit {head[:7]} does "
               f"not hold: {tree_state.said(held)}", file=sys.stderr)
@@ -1000,7 +1011,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
         repo_dir = facts.get("repo")
         in_change = change_lines(Path(repo_dir) if repo_dir else None,
                                  (facts.get("last_run") or {}).get("sha_range"),
-                                 at=measured_commit(facts))
+                                 at=measured_commit(facts), work=tree_state.work(facts))
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes),

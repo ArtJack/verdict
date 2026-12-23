@@ -54,10 +54,11 @@ try:
                     parse_timestamp, repo_for_root, resolve_root,
                     verify_chain)
     from .tree_state import notes as tree_notes
-    from . import clock
+    from . import clock, gate_outcome
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import gate_outcome
     from project_key import derive_key
     from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
@@ -103,9 +104,9 @@ def _finding_no(text):
 
 def news_of(state, findings, rows, parked, claims=None) -> dict:
     """What the last run changed: the verdict against the run before it, findings at Major or
-    worse that are new, came back, or were resolved — and the release blockers split into the
-    ones a parked question has handed to a person and the rest. `any` is the one bit a
-    scheduler pages on."""
+    worse that are new, came back, or were resolved, the gates that ended otherwise than in the
+    run before — and the release blockers split into the ones a parked question has handed to a
+    person and the rest. `any` is the one bit a scheduler pages on."""
     run = state.get("run_number") or 0
     prev = next((r for r in reversed(rows) if (r.get("run_number") or 0) < run), None)
     was = prev.get("verdict") if prev else None
@@ -133,7 +134,9 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         else:
             blockers.append({"blocker": head})
     changed = was is not None and was != state.get("verdict")
-    return {"any": bool(new or resolved or changed), "verdict_was": was, "new": new,
+    gates = gate_outcome.news((state.get("last_run") or {}).get("gates_before"), state.get("gates"))
+    return {"any": bool(new or resolved or changed or gates), "verdict_was": was, "new": new,
+            "gates": gates, "gates_not_green": gate_outcome.failing(state.get("gates") or {}),
             "resolved": resolved, "blockers_waiting_on_a_person": waiting, "blockers": blockers,
             "fix_claimed": list(claims or [])}
 
@@ -147,6 +150,7 @@ def news_line(r) -> str:
         parts = []
         if news.get("verdict_was") is not None and news["verdict_was"] != r.get("verdict"):
             parts.append(f"verdict {news['verdict_was']!r} → {r.get('verdict')!r}")
+        parts += news.get("gates") or []
         if news["new"]:
             parts.append(f"{len(news['new'])} new at Major or worse: " + ", ".join(
                 f"{f['id']} ({f['severity']}, {f['delta']})" for f in news["new"][:4])
@@ -156,6 +160,8 @@ def news_line(r) -> str:
                 str(f["id"]) for f in news["resolved"][:4]) + (" …" if len(news["resolved"]) > 4 else ""))
         return "news — " + "; ".join(parts)
     held = []
+    if news.get("gates_not_green"):
+        held.append("still not green: " + "; ".join(news["gates_not_green"][:3]))
     if news["blockers_waiting_on_a_person"]:
         held.append("waiting on a person: " + ", ".join(
             f"{b['blocker']} ({', '.join(map(str, b['questions']))})"

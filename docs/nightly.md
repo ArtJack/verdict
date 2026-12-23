@@ -179,13 +179,18 @@ deserves a person. `verdict-run` and `verdict-gate` say it in one line (0.90.10)
 ```text
 verdict-run: no news — the verdict stands at 'fail' · waiting on a person: F-144 (Critical/P1) (SALES-Q-14) · blockers: F-096 (Critical/P1)
 verdict-run: news — 1 new at Major or worse: SALES-F-170 (Critical, NEW)
+verdict-run: news — gate suite: pass → fail (1 failed): tests/test_labels.py::test_the_label
 verdict-run: no news — HEAD unchanged, the gates ran again and ended as run 75 recorded (suite fail (1 failed) · types pass)
 verdict-run: news — HEAD unchanged since run 17, and gate suite: pass → fail (1 failed)
 ```
 
-News is a verdict that moved against the run before it, or a finding at Major or worse that
-is new, came back, or was resolved. A release blocker whose finding a parked question has
-handed to a person is listed apart from the rest, because no code change will clear it.
+News is a verdict that moved against the run before it, a gate that did not end as it did then
+(red, green again, or never started), or a finding at Major or worse that is new, came back, was
+resolved, or outgrew the risk somebody accepted. Until 2026-12-22 the gates were left out: a
+suite that turned red under a standing `fail` was "no news", and nobody was told. How each gate
+ended on the run before is in the state, as `last_run.gates_before`. A release blocker whose
+finding a parked question has handed to a person is listed apart from the rest, because no code
+change will clear it.
 `verdict-gate --format json` carries the same as `news` (`any` is the one bit to page on).
 Page on `^verdict-run: news — `, and stay quiet on the rest.
 
@@ -340,7 +345,9 @@ that make it usable over a project with a backlog:
 - **The verdict is monotone.** A previous `fail` stays `fail`, and a previous `blocked` stays
   `blocked` — the second because `blocked` means an earlier run could not test at all, and this
   engine cannot tell whether what blocked it has cleared. A carried `blocked` says so in
-  `not_tested`. This tier can make a verdict worse or leave it alone, never better.
+  `not_tested`. This tier can make a verdict worse or leave it alone, never better. What a gate
+  alone made is no judgment, and goes with it: a `fail` over red gates, and a `blocked` over a
+  suite that ran no test, lift to the verdict beneath them once the same gates pass and run tests.
 - **A quarantine is released by measurement, not by its expiry date** — five identical runs of
   the one test, and the FLAKY finding stays open with the measurement added to it.
 - **On a project with a record, an unproven reading is a lead, not a finding.** What the small
@@ -379,6 +386,10 @@ verdict-local --repo . --base main --qa-root /tmp/pr.qa \
 `--qa-root` is **required** with `--range`/`--base`: in a linked worktree `derive_key` returns
 the *main* worktree's key, so without it a judgment about an unmerged branch would overwrite
 the project's own record. Copy the key's `profile.md` into that directory and nothing else.
+A range is read before anything runs: a commit that is not in this clone (a shallow one holds
+only the last few), or a range whose end is not in the code checked out here, stops
+`verdict-local`, `verdict-facts` and `verdict-run` with exit 2 and nothing written. A commit that
+does not exist used to end in `pass` (2026-12-22).
 `--reference-state` reads the real state read-only, to say which of its open findings the diff
 touches. The run prints a short summary ending in `Claude tokens: 0`, and `facts.needs_claude`
 names what a real model run is still owed: changed lines nothing executed, open findings the

@@ -34,6 +34,35 @@ def _git(args, repo):
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
+def range_problem(sha_range, repo) -> str | None:
+    """Why a gate over `BASE..HEAD` would judge something other than what was asked, or None.
+
+    Asked before anything is measured, because a range nobody can read looks exactly like a
+    range with nothing in it: `verdict-local` answered `pass` for a commit that does not exist,
+    `verdict-facts` dropped a base missing from a shallow clone and ran a first baseline, and
+    `--range main..feature` with main checked out ran main's green suite under the feature's
+    name (2026-12-22)."""
+    text = str(sha_range)
+    base, dots, end = text.partition("..")
+    if not dots:
+        return f"the range {text!r} is not BASE..HEAD"
+    ends = [name or "HEAD" for name in (base, end.lstrip("."))]
+    found = [_git(["rev-parse", "--verify", "--quiet", f"{name}^{{commit}}"], repo) for name in ends]
+    missing = [name for name, sha in zip(ends, found) if not sha]
+    if missing:
+        return (f"the range {text} cannot be read: no commit {', '.join(missing)} here. A shallow "
+                "clone holds only the last ones; fetch the rest (`git fetch --unshallow`)")
+    head = _git(["rev-parse", "HEAD"], repo) or ""
+    if found[1] != head and _git(["merge-base", "--is-ancestor", found[1], head], repo) is None:
+        return (f"the range {text} ends at {found[1][:7]}, which is not in the code checked out here "
+                f"(HEAD is {head[:7]}), so the suite would run on other code. Check that commit out, "
+                "or run from its worktree")
+    if found[0] != found[1] and _git(["merge-base", "--is-ancestor", found[1], found[0]], repo) is not None:
+        return (f"the range {text} names no commit: {ends[0]} already holds {ends[1]}. The commit the "
+                f"change started from comes first, so the other way round it is {ends[1]}..{ends[0]}")
+    return None
+
+
 def folder_of(repo: Path) -> str:
     """The folder of its repository a project is, "" for one that is all of it."""
     try:

@@ -15,6 +15,7 @@ from pathlib import Path
 try:
     from .facts_suite import runner_counts
     from .gate import evaluate, news_line
+    from .gate_outcome import IDLE, describe
     from .run_marker import LAUNCH_ENV
     from .state import norm_status
     from .standing_lift import lift_due
@@ -25,6 +26,7 @@ except ImportError:  # executed as a bare script
     import clock
     from facts_suite import runner_counts
     from gate import evaluate, news_line
+    from gate_outcome import IDLE, describe
     from run_marker import LAUNCH_ENV
     from state import norm_status
     from standing_lift import lift_due
@@ -114,13 +116,13 @@ def sweep_blockers(facts: dict, previous: dict, changed, today) -> list[str]:
         why.append("no gate ran")
     recorded = previous.get("gates") if isinstance(previous.get("gates"), dict) else {}
     for name, g in gates.items():
-        # A verdict a red gate shaped is not carried past the night it turns green: the sweep
-        # would repeat a `fail` whose cause it had just measured gone.
+        # A verdict a red gate shaped, or a suite that ran no test, is not carried past the night
+        # it turns green: the sweep would repeat a `fail` whose cause it had just measured gone.
         before = recorded.get(name)
-        if g.get("result") == "pass" and isinstance(before, dict) \
-                and before.get("result") not in (None, "pass"):
-            why.append(f"gate {name} did not pass in run {previous.get('run_number')} and "
-                       "passes now")
+        if describe(g) == "pass" and isinstance(before, dict) and before.get("result") \
+                and (was := describe(before)) != "pass":
+            why.append(f"gate {name} {was if was == IDLE else 'did not pass'} in run "
+                       f"{previous.get('run_number')} and passes now")
         if g.get("result") == "unavailable":
             why.append(f"gate {name} could not start (exit {g.get('exit_code')})")
         elif g.get("result") != "pass":

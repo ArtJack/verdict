@@ -250,6 +250,14 @@ def lay(repo, tree: dict | None, dest) -> str:
     return ""
 
 
+def work(facts: dict) -> dict | None:
+    """The uncommitted work `facts` measured, for the rule that asks what the change wrote: the
+    commit it stood on, and its files. None when there was none."""
+    tree = facts.get("tree")
+    return {"since": str((facts.get("last_run") or {}).get("git_sha") or "HEAD"),
+            "files": sorted(_files(tree))} if dirty(tree) else None
+
+
 def digest(tree: dict | None) -> str:
     """One name for the uncommitted files a checkout held, or "": the same work, the same tree."""
     files = _files(tree)

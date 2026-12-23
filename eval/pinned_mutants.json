@@ -2075,8 +2075,8 @@
  {
   "label": "scoped gate 1: a proven defect off the change blocks too",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "               and in_change(a[\"path\"], a[\"line\"]) for a in f.get(\"anchors\") or []):\n            proven.append(f)\n",
-  "new": "               for a in f.get(\"anchors\") or []):\n            proven.append(f)\n"
+  "old": "        if any(in_change(path, line) for path, line in cited):\n            proven.append(f)\n",
+  "new": "        if any(True for path, line in cited):\n            proven.append(f)\n"
  },
  {
   "label": "scoped gate 2: a Trivial blocks too",
@@ -2111,8 +2111,8 @@
  {
   "label": "scoped gate 7: blame read backwards",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "            return owners[key].get(int(line)) in commits\n",
-  "new": "            return owners[key].get(int(line)) not in commits\n"
+  "old": "            return self.owners[key].get(int(line), unknown) in self.commits\n",
+  "new": "            return self.owners[key].get(int(line), unknown) not in self.commits\n"
  },
  {
   "label": "scoped gate 8: a misspelt risk class takes as money",
@@ -2279,7 +2279,7 @@
  {
   "label": "0.90.10 news 1: a standing night reads as news",
   "path": "src/verdict_mcp/gate.py",
-  "old": "    return {\"any\": bool(new or resolved or changed), \"verdict_was\": was, \"new\": new,",
+  "old": "    return {\"any\": bool(new or resolved or changed or gates), \"verdict_was\": was, \"new\": new,",
   "new": "    return {\"any\": True, \"verdict_was\": was, \"new\": new,"
  },
  {
@@ -2399,7 +2399,7 @@
  {
   "label": "0.90.11 contract 3: a disputed finding stays a release blocker",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    blockers = [b for b in (state.get(\"release_blockers\") or [])\n                if not any(fid in str(b) for fid in ids)]\n",
+  "old": "    blockers = [b for b in (state.get(\"release_blockers\") or [])\n                if not any(names_finding(b, fid) for fid in ids)]\n",
   "new": "    blockers = list(state.get(\"release_blockers\") or [])\n"
  },
  {
@@ -4139,14 +4139,14 @@
  {
   "label": "0.96.2 recheck 1: a gate that turned red on an unchanged head reads as unchanged",
   "path": "src/verdict_mcp/gate_outcome.py",
-  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
-  "new": "        if now.get(\"result\") != \"pass\" and _bad(before) != _bad(now):\n"
+  "old": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n"
  },
  {
   "label": "0.96.2 recheck 2: a red gate that fails differently reads as unchanged",
   "path": "src/verdict_mcp/gate_outcome.py",
-  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
-  "new": "        if before.get(\"result\") != now.get(\"result\"):\n"
+  "old": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE):\n"
  },
  {
   "label": "0.96.2 recheck 3: a gate that changed on an unchanged head still repeats the standing verdict",
@@ -4175,8 +4175,8 @@
  {
   "label": "0.96.2 recheck 7: a verdict a red gate shaped is carried past the night the gate turns green",
   "path": "src/verdict_mcp/runner_sweep.py",
-  "old": "        if g.get(\"result\") == \"pass\" and isinstance(before, dict) \\\n                and before.get(\"result\") not in (None, \"pass\"):\n",
-  "new": "        if False:\n"
+  "old": "                and (was := describe(before)) != \"pass\":\n",
+  "new": "                and (was := describe(before)) != \"pass\" and was == IDLE:\n"
  },
  {
   "label": "0.96.2 banner 1: a gate that did not pass is not named in the session banner",
@@ -4343,8 +4343,8 @@
  {
   "label": "0.96.3 failures 4: an address reaches the record",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:MAX_CHARS]\n",
-  "new": "    return _scrub(text)[:MAX_CHARS]\n"
+  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:most]\n",
+  "new": "    return _scrub(text)[:most]\n"
  },
  {
   "label": "0.96.3 failures 5: the report lists no failures",
@@ -4372,9 +4372,9 @@
  },
  {
   "label": "0.96.3 verdict 2: the verdict with green gates is not recorded",
-  "path": "src/verdict_mcp/small.py",
-  "old": "        **({\"verdict_if_green\": if_green} if if_green in LIFTABLE else {}),\n",
-  "new": "        **({}),\n"
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return {\"verdict_if_green\": clear} if gate_failed(facts) and clear in LIFTABLE else {}\n",
+  "new": "    return {}\n"
  },
  {
   "label": "0.96.3 verdict 3: a judged fail is lifted too",
@@ -4565,8 +4565,8 @@
  {
   "label": "0.96.3 judgment said 4: the risk_class rule records the capped verdict as the judgment's",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    if not proven:\n        return []\n    overruled = _overruled(state, judgment)\n",
-  "new": "    if not proven:\n        return []\n    overruled = {\"was\": state.get(\"verdict\")}\n"
+  "old": "    if not proven:\n        return unplaced\n    overruled = _overruled(state, judgment)\n",
+  "new": "    if not proven:\n        return unplaced\n    overruled = {\"was\": state.get(\"verdict\")}\n"
  },
  {
   "label": "0.96.3 judgment said 5: the report quotes the capped verdict as the judgment's",

@@ -39,6 +39,7 @@ try:
     from .anchors import refs_in
     from .facts_suite import runner_counts
     from .filed import FINDINGS_DIR, finding_file
+    from .green_pass import refused_pass
     from .judgment_lists import attacks_shape, basis_shape
     from .report_summary import summary_problems
     from .repro_shape import shape_note
@@ -48,6 +49,7 @@ except ImportError:  # bare-script execution
     from anchors import refs_in
     from facts_suite import runner_counts
     from filed import FINDINGS_DIR, finding_file
+    from green_pass import refused_pass
     from judgment_lists import attacks_shape, basis_shape
     from report_summary import summary_problems
     from repro_shape import shape_note
@@ -593,7 +595,7 @@ def _unmeasured_suite(state) -> list:
     if not isinstance(gates, dict) or not gates:
         return []
     if any(runner_counts(g) for g in gates.values()):     # a checker's errors are not tests
-        return []
+        return []                        # (a suite that counted and ran none: `green_pass.py`)
     unreadable = sorted(name for name, g in gates.items()
                         if isinstance(g, dict) and g.get("counts_unparsed"))
     return ["verdict is `pass`, but no gate in this run produced test counts "
@@ -808,6 +810,7 @@ def validate(state, root: Path, previous=None, now=None, at_rest=False):
     bad.extend(_list_shape(state))
     bad.extend(_unmeasured_suite(state))
     bad.extend(_unexercised_diff(state))
+    bad.extend(refused_pass(state))
 
     quarantine = state.get("flaky_quarantine")
     if quarantine is not None and not isinstance(quarantine, list):

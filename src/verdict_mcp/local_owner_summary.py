@@ -19,10 +19,12 @@ import sys
 from pathlib import Path
 
 try:
+    from .facts_suite import runner_counts
     from .gate_failures import most_common_error
     from .report_summary import SUMMARY_MAX_CHARS, summary_problems, tool_words
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from facts_suite import runner_counts
     from gate_failures import most_common_error
     from report_summary import SUMMARY_MAX_CHARS, summary_problems, tool_words
 
@@ -76,7 +78,7 @@ def _said(counts) -> str:
 
 def _checks(facts: dict) -> str:
     """The project's own checks: red first, each with its own counts and the error it printed
-    most, then the run's counts, or that none were counted. A red gate's sentence never
+    most, then the run's counts, or that no test ran or was counted. A red gate's sentence never
     borrows another gate's numbers, and errors are never left out of it: on 2026-12-09 it
     said "(suite): 40 passed, 1 failed" over the web gate's 40 passes and 22 errors unsaid."""
     gates = facts.get("gates") if isinstance(facts.get("gates"), dict) else {}
@@ -91,6 +93,9 @@ def _checks(facts: dict) -> str:
             error = error[:ERROR_CHARS - 1].rstrip() + "…"
         return (f"The project's own checks failed ({named})"
                 + (f", most often with {error}" if error else "") + ". Fix that first.")
+    counted = [g for g in gates.values() if isinstance(g, dict) and runner_counts(g)]
+    if counted and all(g.get("executed_nothing") for g in counted):
+        return f"None of the project's tests ran ({said or 'none were found'}), so this run judged nothing."
     if said:
         return f"The project's tests ran: {said}."
     return "No test counts came back from the project's checks, so this run judged nothing."

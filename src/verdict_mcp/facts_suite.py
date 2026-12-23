@@ -284,6 +284,42 @@ def executed_nothing(counts: dict) -> str | None:
     return None
 
 
+def ran_nothing(counts: dict, dialect: str | None, output: str) -> str | None:
+    """`executed_nothing`, or a runner that found no test at all and said so with exit 0: a glob
+    that matches no file, a filter nobody updated. `node --test` ends `# tests 0` and `rspec`
+    `0 examples, 0 failures`, and both read as a green suite until 2026-12-22.
+
+    Every number of every summary has to be zero: cargo and dotnet print one summary for each
+    binary or project, and the first is often the empty one."""
+    if said := executed_nothing(counts):
+        return said
+    if not counts or dialect == CHECKER or any(counts.get(k) for k in (*_PARTS, "collected")):
+        return None
+    fields = next((f for _, name, f in _DIALECTS if name == dialect), {})
+    text = _ANSI.sub("", output or "")
+    if any(int(m.group(1)) for p in fields.values() for m in p.finditer(text) if m.groups()):
+        return None
+    return "the runner found no test: its exit code carries no signal about the code"
+
+
+# Runners whose summary closes the run, so a failure in it is the run's last word. Not surefire,
+# whose first line is one class of many, and not gotestsum, which counts a test that failed once
+# and passed when it was tried again.
+_CLOSING = ("node", "unittest", "phpunit", "rspec", "cargo", "dotnet", "vitest", "jest", "pytest",
+            "go test -v")
+
+
+def hidden_failure(returncode, counts: dict, dialect: str | None) -> str | None:
+    """Why a command that ended 0 is a failure all the same: its own runner counted tests that
+    did not pass. `pytest -q | tail -5` ends with tail's exit code, and `… || true` with none, so
+    a red suite was recorded as `suite: pass` beside `failed: 1` (2026-12-22)."""
+    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith("report/")):
+        return None
+    bad = [f"{counts[k]} {k}" for k in ("failed", "errors") if counts.get(k)]
+    return (f"the command ended 0 and its runner counted {', '.join(bad)}: a pipe, `|| true` or a "
+            "wrapper hid the runner's exit code") if bad else None
+
+
 _PARTS = ("passed", "failed", "skipped", "errors", "xfailed")
 
 
