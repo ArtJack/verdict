@@ -29,9 +29,9 @@ that measured it (`staked`), so this holds after that run has taken its marker a
 two runs apart is the marker's `run_id`, then who staked it: a `verdict-run` (`$VERDICT_LAUNCH`,
 one run however many sessions it starts), a Claude Code session, or outside both the worktree the
 commands were typed in. Testers that one session started share its id, so the marker lists the
-ones that measured another checkout before it and have not finished (`over`, a day at most), and
-while there are any, `verdict-finalize` has to be typed in the checkout that was measured, or in the
-folder it was measured from when no other of them was typed there. The refusal names the folder the
+ones that measured another checkout in the day before it (`over`). While one of them has not
+finished, `verdict-finalize` has to be typed in the checkout that was measured, or in the folder it
+was measured from when no other of them was typed there. The refusal names the folder the
 first run's finding files went to. A measurement that is yours after all, taken in a terminal for
 instance, is taken over with `verdict-facts --reuse-if-fresh`; what `verdict-local` had filed over it
 moves to `findings.prev/`, because no tester has read it. Not solved: two testers at work at the same

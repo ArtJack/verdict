@@ -24,6 +24,10 @@ GREEN = f"\"{sys.executable}\" -c \"print('3 passed in 0.10s')\""
 ANOTHER = "another tester of this session has measured in this QA root, and nothing says which of you this is"
 
 
+def typed_in(checkout):
+    return f"type this command in {checkout.as_posix()}"          # git's spelling, on Windows too
+
+
 @pytest.fixture()
 def interrupted(pair, qa_root, monkeypatch, capsys):
     """Tester A measured its worktree and filed a Critical, and somebody measured another one."""
@@ -69,7 +73,7 @@ def test_a_job_started_nowhere_near_a_checkout_is_another_run(interrupted, qa_ro
 def test_two_testers_of_one_session_are_two_runs(pair, interrupted, qa_root, monkeypatch, capsys):
     ran = interrupted("A")
     said = refused(qa_root, capsys)
-    assert ANOTHER in said and f"type this command in {pair[1]}" in said
+    assert ANOTHER in said and typed_in(pair[1]) in said.replace("\\", "/")
     monkeypatch.chdir(pair[1])                            # the second one finishes as it would alone
     assert finalize(qa_root) == 0, capsys.readouterr().err
     assert record(qa_root)["last_run"]["git_sha"] == ran["last_run"]["git_sha"] == sha(pair[1])
@@ -128,9 +132,26 @@ def test_a_tester_who_finished_leaves_the_one_at_work_remembered(pair, repo, tes
 def test_two_testers_typed_in_one_folder_are_told_apart_in_the_checkouts(pair, repo, testers, qa_root):
     (a, b), (do, end) = pair, testers
     do(repo, a), do(repo, b)
-    assert f"type this command in {b}" in end(repo), "it may be either"
+    assert typed_in(b) in end(repo).replace("\\", "/"), "it may be either"
     assert ANOTHER in end(a)
     assert end(b) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
+
+
+def test_a_tester_who_has_finished_does_not_sign_the_next_ones_run(pair, repo, testers, qa_root):
+    """It finalizes again, to mend its judgment, and another one has measured since."""
+    (a, b), (do, end) = pair, testers
+    do(a, a)
+    assert end(a) == "signed"
+    do(repo, b)
+    assert ANOTHER in end(a)
+    assert end(repo) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(b)
+
+
+def test_one_tester_checks_two_checkouts_in_turn_from_one_folder(pair, repo, testers, qa_root):
+    (a, b), (do, end) = pair, testers
+    for checkout in (a, b, a):
+        do(repo, checkout)
+        assert end(repo) == "signed" and record(qa_root)["last_run"]["git_sha"] == sha(checkout)
 
 
 def test_a_tester_who_has_gone_somewhere_else_has_to_show_it(pair, testers, tmp_path):

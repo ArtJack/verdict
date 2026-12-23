@@ -2096,8 +2096,8 @@
  {
   "label": "whose 12: of many testers only the last one's folder is remembered",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        runs = [*(held.get(\"over\") or []), _entry(held)]\n",
-  "new": "        runs = [_entry(held)]\n"
+  "old": "    for run in [*(last.get(\"over\") or []), {**_entry(last)",
+  "new": "    for run in [{**_entry(last)"
  },
  {
   "label": "whose 13: a night overtaken by a tester writes over its judgment",
@@ -2402,14 +2402,14 @@
  {
   "label": "whose 17: a tester who looks at its facts again forgets who else is there",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "    marker.update(_unfinished(held, facts, marker))\n    if engine := was.get(\"engine\"):\n",
-  "new": "    if engine := was.get(\"engine\"):\n"
+  "old": "    marker.update(_earlier(held or facts.get(\"staked\"), facts, marker))\n",
+  "new": ""
  },
  {
   "label": "whose 18: a tester who finished takes the one at work out of the list",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        runs = ((facts or {}).get(\"staked\") or {}).get(\"over\") or []\n",
-  "new": "        runs = []\n"
+  "old": "    last = held if isinstance(held, dict) and held else (facts or {}).get(\"staked\") or {}\n",
+  "new": "    last = held or {}\n"
  },
  {
   "label": "whose 19: another session's dead run is another tester of this one",
@@ -2420,14 +2420,14 @@
  {
   "label": "whose 20: two testers typed in one folder pass for each other",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "            _same(here, marker.get(\"started_in\")) and not any(_same(run.get(\"in\"), here) for run in others)):\n",
+  "old": "            _same(here, marker.get(\"started_in\")) and not any(_same(run.get(\"in\"), here) for run in working)):\n",
   "new": "            _same(here, marker.get(\"started_in\"))):\n"
  },
  {
   "label": "whose 21: a run that began a day ago is still at work",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "                or (age_hours(run) or 0) > AT_WORK_HOURS:\n",
-  "new": "                or False:\n"
+  "old": " or (age_hours(run) or 0) > AT_WORK_HOURS \\\n",
+  "new": " \\\n"
  },
  {
   "label": "whose 22: a night whose measurement was taken over writes on",
@@ -2456,8 +2456,8 @@
  {
   "label": "fresh code 5: what setuptools installed editable is today's",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n",
-  "new": "        for table in ():\n"
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in attrs.values():\n"
  },
  {
   "label": "fresh code 6: a finder that names a file the fresh tree lacks is kept",
@@ -2468,8 +2468,8 @@
  {
   "label": "fresh code 7: a finder's own table keeps today's files",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                    setattr(f, name, moved(value))\n",
-  "new": "                    pass\n"
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n"
  },
  {
   "label": "fresh code 8: a package beside the project is today's",
@@ -2530,5 +2530,23 @@
   "path": "src/verdict_mcp/standing_lift.py",
   "old": "    if state.get(\"verdict\") == \"blocked\" and \"verdict_if_measured\" in local and counts_measured({\"gates\": gates}):\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "whose 26: a tester who has finished signs the next one's run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "{**_entry(last), **({} if held else {\"finished\": True})}]:\n",
+  "new": "*([_entry(last)] if held else [])]:\n"
+ },
+ {
+  "label": "whose 27: a session that checks two checkouts in turn is refused",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    working = [run for run in others if not run.get(\"finished\")]\n",
+  "new": "    working = others\n"
+ },
+ {
+  "label": "fresh code 12: a finder's own paths keep today's folder",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    setattr(f, name, moved(value))\n",
+  "new": "                    pass\n"
  }
 ]

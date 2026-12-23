@@ -125,14 +125,14 @@ def disarm(path, meta_path, originals, prefixes, tree="", modules=None):
     finders = []
     for f in meta_path:
         module = (modules or {}).get(getattr(f, "__module__", None))
-        for table in (getattr(module, "MAPPING", None), getattr(module, "NAMESPACES", None)):
-            for package in list(table) if isinstance(table, dict) else ():
-                if lost(table[package]):
-                    del table[package]
-                else:
-                    table[package] = moved(table[package])
         attrs = dict(getattr(f, "__dict__", None) or {})
         try:
+            for table in (getattr(module, "MAPPING", None), getattr(module, "NAMESPACES", None), *attrs.values()):
+                for package in list(table) if isinstance(table, dict) else ():
+                    if lost(table[package]):
+                        del table[package]           # that commit has no such package
+                    else:
+                        table[package] = moved(table[package])
             if lost(list(attrs.values())):
                 continue
             for name, value in attrs.items():

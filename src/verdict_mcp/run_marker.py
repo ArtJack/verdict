@@ -94,27 +94,23 @@ def _entry(marker: dict) -> dict:
             "checkout": marker.get("checkout") or marker.get("repo"), "started_utc": marker.get("started_utc")}
 
 
-def _unfinished(held, facts: dict | None, marker: dict) -> dict:
-    """`{"over": [...]}` for `marker`: the runs that measured in this QA root before it, may still be
-    at work, and measured another checkout. `held` is the marker it replaces; with none there the
-    last run has finished, and the measurement still says who had not when it started.
+def _earlier(held, facts: dict | None, marker: dict) -> dict:
+    """`{"over": [...]}` for `marker`: the runs that measured another checkout in this QA root in the
+    day before it. `held` is the marker it replaces; with none there the last run has finished, and
+    the measurement still says whose it was and who was at work when it started.
 
     Testers that one session started share its id, so where each one was is all that tells them
     apart. The marker remembered a single folder first and then a list of folders, and a tester
     signed another one's commit whenever the list was lost: the other looked at its facts again,
     finished before a third one started, or was typed in the same folder (2026-12-22)."""
-    if isinstance(held, dict) and held:
-        runs = [*(held.get("over") or []), _entry(held)]
-    else:
-        runs = ((facts or {}).get("staked") or {}).get("over") or []
-    own, kept = _entry(marker), []
-    for run in runs:
-        if not isinstance(run, dict) or not run.get("who") or run in kept \
-                or (run["who"], run.get("checkout")) == (own["who"], own["checkout"]) \
-                or (age_hours(run) or 0) > AT_WORK_HOURS:
-            continue                         # one's own, tried again, or nobody's any more
-        kept.append(run)
-    return {"over": kept} if kept else {}
+    last = held if isinstance(held, dict) and held else (facts or {}).get("staked") or {}
+    own, kept = _entry(marker), {}
+    for run in [*(last.get("over") or []), {**_entry(last), **({} if held else {"finished": True})}]:
+        if not isinstance(run, dict) or not run.get("who") or (age_hours(run) or 0) > AT_WORK_HOURS \
+                or (run["who"], run.get("checkout")) == (own["who"], own["checkout"]):
+            continue                         # nobody's any more, or one's own, tried again
+        kept[run["who"], run.get("in"), run.get("checkout")] = run
+    return {"over": list(kept.values())} if kept else {}
 
 
 def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
@@ -133,7 +129,7 @@ def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
         **({"engine": engine} if engine else _me()),
         "started_in": _worktree(), "checkout": _worktree(repo) or str(repo),
         **({"moved_aside": archived["to"]} if archived and archived.get("to") else {})}
-    marker.update(_unfinished(held, facts, marker))
+    marker.update(_earlier(held, facts, marker))
     write(qa_root, marker)
     return marker
 
@@ -160,7 +156,7 @@ def restake(qa_root: Path, facts: dict, claim: bool) -> None:
     was = {**(facts.get("staked") or {}), **held}
     marker = {**{k: v for k, v in was.items() if k not in _WHOSE}, **me, "started_in": _worktree(),
               "run_id": facts.get("run_id") or held.get("run_id")}
-    marker.update(_unfinished(held, facts, marker))
+    marker.update(_earlier(held or facts.get("staked"), facts, marker))
     if engine := was.get("engine"):
         # The local tier measured this and will not finish it. A tester's own finalize was refused
         # for the engine's name, and the way out it was given moved the tester's findings away. What
@@ -205,14 +201,18 @@ def _why_not_mine(marker: dict) -> str | None:
 
 def _not_shown(marker: dict) -> str | None:
     """Why it does not show that this is the run `marker` signs for, when other testers of the same
-    session are at work in this QA root, or None. It shows in the checkout that was measured, and in
-    the folder it was measured from while no other of them was typed there."""
+    session have measured in this QA root, or None. It shows in the checkout that was measured, and
+    in the folder it was measured from while nobody else still at work was typed there. One who has
+    finished, and finalizes again, is known by its own place only."""
     me, here = _identity(_me()), _worktree()
     others = [run for run in marker.get("over") or [] if isinstance(run, dict) and me and run.get("who") == me]
-    if not others or _same(here, _entry(marker)["checkout"]) or (
-            _same(here, marker.get("started_in")) and not any(_same(run.get("in"), here) for run in others)):
+    working = [run for run in others if not run.get("finished")]
+    if _same(here, _entry(marker)["checkout"]) or (
+            _same(here, marker.get("started_in")) and not any(_same(run.get("in"), here) for run in working)):
         return None
-    return "another tester of this session has measured in this QA root, and nothing says which of you this is"
+    if working or any(_same(place, here) for run in others for place in (run.get("in"), run.get("checkout"))):
+        return "another tester of this session has measured in this QA root, and nothing says which of you this is"
+    return None
 
 
 def overtaken(qa_root: Path, facts: dict, engine: str) -> str | None:
