@@ -34,6 +34,20 @@ def _git(args, repo):
     return proc.stdout.strip() if proc.returncode == 0 else None
 
 
+def folder_of(repo: Path) -> str:
+    """The folder of its repository a project is, "" for one that is all of it."""
+    try:
+        return _git(["rev-parse", "--show-prefix"], repo) or ""
+    except OSError:                      # no such folder, or no git
+        return ""
+
+
+def in_checkout(repo: Path, checkout: Path) -> Path:
+    """Where the project stands in another checkout of its repository, which may hold more than it:
+    asked at the checkout's top, no test of a project in a folder was ever found."""
+    return Path(checkout) / folder_of(repo)
+
+
 def _chosen(rec) -> bool:
     """Was the test somebody's choice, or a mention?
 

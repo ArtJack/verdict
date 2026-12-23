@@ -18,7 +18,7 @@ from pathlib import Path
 try:
     from . import sandbox
     from .state import is_open
-    from .harness_common import _chosen, _run
+    from .harness_common import _chosen, _run, in_checkout
     from .replay import _rewrite_paths, guard_env
     from .facts_suite import _counts, _summary_line
     from .gitenv import git_env
@@ -26,7 +26,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
     from state import is_open
-    from harness_common import _chosen, _run
+    from harness_common import _chosen, _run, in_checkout
     from replay import _rewrite_paths, guard_env
     from facts_suite import _counts, _summary_line
     from gitenv import git_env
@@ -248,12 +248,6 @@ def _scratch_checkout(repo: Path, sha: str):
     return tmp
 
 
-def in_checkout(repo: Path, scratch: Path) -> Path:
-    """Where the project stands in a checkout of its repository, which may hold more than it: asked at
-    the checkout's top, no test of a project in a folder was ever found."""
-    return scratch / _run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], env=git_env()).stdout.strip()
-
-
 def worktree_note(reason, nested: bool) -> str:
     """The note for a commit that is here and still got no worktree: what git said, and
     where, so it never reads as a missing commit."""
@@ -290,8 +284,34 @@ def _remember_races(rec: dict, was) -> None:
                                          "by chance")
 
 
+def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
+    """Put a cited test as this checkout has it, and every conftest.py above it, into another tree
+    → what differed there, for the record."""
+    # The counterfactual is the NEW test against the OLD source, so the test file always comes from
+    # HEAD. Copying only when the file was absent read presence of the file as presence of the
+    # test: a regression test appended to an existing test file left the old file in place, which
+    # does not contain that test at all, so at_previous read `error` and nothing could ever verify
+    # (VERDICT-F-25). A test is not only its file, either. A regression test that lands with the
+    # fixture it needs left that fixture at HEAD, so the old commit met a test whose conftest it had
+    # never seen and errored — which is not a measurement (VERDICT-F-33).
+    brought: dict = {}
+    for rel in (test_file, *_conftest_chain(repo, test_file)):
+        src, dst = Path(repo) / rel, tree / rel
+        if not src.is_file() or (dst.exists() and dst.read_bytes() == src.read_bytes()):
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if rel == test_file:
+            brought["test_copied_from_head"] = True
+        else:
+            brought.setdefault("support_copied_from_head", []).append(rel)
+    return brought
+
+
 def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run) -> bool:
-    """Whether a test passes on a fresh checkout of `sha`, with none of the uncommitted work."""
+    """Whether the test that shows the fix passes on a fresh checkout of `sha`, with none of the other
+    uncommitted work, three times over. The commit may hold an older test of that name, which asked
+    less and was green over the defect: by it a fix nobody had committed was called committed."""
     try:
         fresh = _scratch_checkout(repo, sha)
     except NoWorktree:
@@ -300,8 +320,10 @@ def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run)
         return False
     try:
         tree = in_checkout(repo, fresh)
+        _bring_test(repo, tree, test_id.split("::", 1)[0])
         paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
-        return run(template, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
+        return all(run(template, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
+                   for _ in range(3))
     finally:
         _remove_scratch(repo, fresh)
 
@@ -437,31 +459,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
             rec["at_head"] = head["result"]
             parts = [head.get("summary", "")]
             if tree is not None:
-                # The counterfactual is the NEW test against the OLD source, so
-                # the test file always comes from HEAD. Copying only when the
-                # file was absent read presence of the file as presence of the
-                # test: a regression test appended to an existing test file left
-                # the old file in place, which does not contain that test at all,
-                # so at_previous read `error` and nothing could ever verify
-                # (VERDICT-F-25).
-                test_file = test_id.split("::", 1)[0]
-                src, dst = Path(repo) / test_file, tree / test_file
-                if src.is_file():
-                    differs = (not dst.exists()) or dst.read_bytes() != src.read_bytes()
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(src, dst)
-                    if differs:
-                        rec["test_copied_from_head"] = True
-                # A test is not only its file. A regression test that lands with
-                # the fixture it needs left that fixture at HEAD, so the old
-                # commit met a test whose conftest it had never seen and
-                # errored — which is not a measurement (VERDICT-F-33).
-                for conf in _conftest_chain(repo, test_file):
-                    csrc, cdst = Path(repo) / conf, tree / conf
-                    if not cdst.exists() or cdst.read_bytes() != csrc.read_bytes():
-                        cdst.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(csrc, cdst)
-                        rec.setdefault("support_copied_from_head", []).append(conf)
+                rec.update(_bring_test(repo, tree, test_id.split("::", 1)[0]))
                 # The old source must be what runs. An editable install points at
                 # the main checkout regardless of cwd; PYTHONPATH outranks it.
                 pp = [str(p) for p in (tree / "src", tree) if p.is_dir()]

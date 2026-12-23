@@ -1352,8 +1352,8 @@
  {
   "label": "two runs 7: an unfinished run's finding files are replaced by the next night's",
   "path": "src/verdict_mcp/filed.py",
-  "old": "    if unfinished:\n        when = re.sub(",
-  "new": "    if False:\n        when = re.sub("
+  "old": "    if unfinished:\n        to = _own_folder(prev, unfinished)\n",
+  "new": "    if False:\n        to = _own_folder(prev, unfinished)\n"
  },
  {
   "label": "two runs 8: any other repository's checkout refuses the run",
@@ -1634,8 +1634,8 @@
  {
   "label": "whose 3: a second tester of one session is signed for",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "    if me and here and here in (marker.get(\"over\") or []) and here != marker.get(\"started_in\"):\n",
-  "new": "    if False:\n"
+  "old": "        if not (why := _not_shown(marker)):\n",
+  "new": "        if True:\n"
  },
  {
   "label": "whose 4: a second attempt is another run",
@@ -1808,8 +1808,8 @@
  {
   "label": "whose 10: what a dead local run measured is never a tester's",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "    if marker.pop(\"engine\", None):\n",
-  "new": "    if False:\n"
+  "old": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"engine\", \"over\")",
+  "new": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"over\")"
  },
  {
   "label": "whose 11: a measurement taken over is still signed by the local model",
@@ -1820,8 +1820,8 @@
  {
   "label": "whose 12: of many testers only the last one's folder is remembered",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        **({\"over\": sorted({*(over.get(\"over\") or []), over[\"started_in\"]})}\n",
-  "new": "        **({\"over\": [over[\"started_in\"]]}\n"
+  "old": "        runs = [*(held.get(\"over\") or []), _entry(held)]\n",
+  "new": "        runs = [_entry(held)]\n"
  },
  {
   "label": "whose 13: a night overtaken by a tester writes over its judgment",
@@ -1844,8 +1844,8 @@
  {
   "label": "whose 16: a finalize from a folder that is gone crashes",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "    except OSError:\n        return None\n\n\ndef stake(",
-  "new": "    except ValueError:\n        return None\n\n\ndef stake("
+  "old": "        return _git([\"rev-parse\", \"--show-toplevel\"], folder or Path.cwd())\n    except OSError:\n",
+  "new": "        return _git([\"rev-parse\", \"--show-toplevel\"], folder or Path.cwd())\n    except ValueError:\n"
  },
  {
   "label": "blocker 7: a blocked run in between lifts a fail",
@@ -1976,8 +1976,8 @@
  {
   "label": "fresh code 3: a package in a folder is on no path in the fresh tree",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            p = tree + v[len(root):] if tree else \"\"\n",
-  "new": "            p = \"\"\n"
+  "old": "        p = tree + v[len(root):]\n        return p if tree and (",
+  "new": "        p = tree + v[len(root):]\n        return p if False and ("
  },
  {
   "label": "tree 33: a measurement is finalized twice under one run number",
@@ -1987,8 +1987,116 @@
  },
  {
   "label": "fresh code 4: a project in a folder is looked for at the top of its repository",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    return Path(checkout) / folder_of(repo)\n",
+  "new": "    return Path(checkout)\n"
+ },
+ {
+  "label": "whose 17: a tester who looks at its facts again forgets who else is there",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    marker.update(_unfinished(held, facts, marker))\n    if engine := was.get(\"engine\"):\n",
+  "new": "    if engine := was.get(\"engine\"):\n"
+ },
+ {
+  "label": "whose 18: a tester who finished takes the one at work out of the list",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        runs = ((facts or {}).get(\"staked\") or {}).get(\"over\") or []\n",
+  "new": "        runs = []\n"
+ },
+ {
+  "label": "whose 19: another session's dead run is another tester of this one",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "if isinstance(run, dict) and me and run.get(\"who\") == me]\n",
+  "new": "if isinstance(run, dict) and me]\n"
+ },
+ {
+  "label": "whose 20: two testers typed in one folder pass for each other",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "            _same(here, marker.get(\"started_in\")) and not any(_same(run.get(\"in\"), here) for run in others)):\n",
+  "new": "            _same(here, marker.get(\"started_in\"))):\n"
+ },
+ {
+  "label": "whose 21: a run that began a day ago is still at work",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "                or (age_hours(run) or 0) > AT_WORK_HOURS:\n",
+  "new": "                or False:\n"
+ },
+ {
+  "label": "whose 22: a night whose measurement was taken over writes on",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    if held.get(\"run_id\") == mine and held.get(\"engine\") == engine:\n",
+  "new": "    if held.get(\"run_id\") == mine:\n"
+ },
+ {
+  "label": "whose 23: a tester signs what a dead local run had filed",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "        if moved := set_aside(qa_root, engine, was):\n",
+  "new": "        if moved := None:\n"
+ },
+ {
+  "label": "whose 24: the record says which engine wrote a finding's file",
+  "path": "src/verdict_mcp/filed.py",
+  "old": "        data.pop(FILED_BY, None)\n",
+  "new": ""
+ },
+ {
+  "label": "whose 25: what a dead paid run measured stays its own",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "_WHOSE = (\"session_id\", \"entrypoint\", \"launch\", \"engine\", \"over\")",
+  "new": "_WHOSE = (\"session_id\", \"entrypoint\", \"engine\", \"over\")"
+ },
+ {
+  "label": "fresh code 5: what setuptools installed editable is today's",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n",
+  "new": "        for table in ():\n"
+ },
+ {
+  "label": "fresh code 6: a finder that names a file the fresh tree lacks is kept",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            if lost(list(attrs.values())):\n                continue\n",
+  "new": ""
+ },
+ {
+  "label": "fresh code 7: a finder's own table keeps today's files",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    setattr(f, name, moved(value))\n",
+  "new": "                    pass\n"
+ },
+ {
+  "label": "fresh code 8: a package beside the project is today's",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    deep = len(Path(folder_of(repo)).parts)\n",
+  "new": "    deep = 0\n"
+ },
+ {
+  "label": "fresh code 9: a venv beside the checkout is looked for in the fresh tree",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "(?![^\\\\/{ends}])",
+  "new": ""
+ },
+ {
+  "label": "fresh code 10: a longer path that ends like the checkout is rewritten",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        if (before.startswith(\"-\") or not re.search(r\"[\\w.~]\", before)) and target.exists():\n",
+  "new": "        if target.exists():\n"
+ },
+ {
+  "label": "fresh code 11: a repro of a project in a folder runs at the top of its repository",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    project = in_checkout(repo, scratch)\n",
+  "new": "    project = scratch\n"
+ },
+ {
+  "label": "tree 34: an older test of that name says the fix is committed",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "    return scratch / _run([\"git\", \"-C\", str(repo), \"rev-parse\", \"--show-prefix\"], env=git_env()).stdout.strip()\n",
-  "new": "    return scratch\n"
+  "old": "        _bring_test(repo, tree, test_id.split(\"::\", 1)[0])\n        paths",
+  "new": "        paths"
+ },
+ {
+  "label": "tree 35: one lucky run says the fix is committed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                   for _ in range(3))\n",
+  "new": "                   for _ in range(1))\n"
  }
 ]

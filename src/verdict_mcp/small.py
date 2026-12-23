@@ -54,7 +54,7 @@ from pathlib import Path
 try:
     from .harness import finalize_main, finding_hash, is_test_file
     from .run_marker import overtaken
-    from .filed import FINDINGS_DIR
+    from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
     from .project_key import derive_key
@@ -69,7 +69,7 @@ except ImportError:  # bare-script execution
     import languages
     from harness import finalize_main, finding_hash, is_test_file
     from run_marker import overtaken
-    from filed import FINDINGS_DIR
+    from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
     from profile import load as load_profile
     from project_key import derive_key
@@ -368,8 +368,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
             twin = next((f for f in into_list if str(f.get("id")) == str(prior["id"])), None)
         if twin is not None:
             twin["evidence"] = also_claimed(twin, entry)
-            (into / f"{twin['id']}.json").write_text(json.dumps(twin, indent=1),
-                                                     encoding="utf-8")
+            write_filed(into, twin, ENGINE)
             print(f"verdict-local: {twin['id']} again — the same identity or line, folded into it",
                   file=sys.stderr)
             return
@@ -398,7 +397,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         if problems:
             print(f"verdict-local: rejected {entry['id']}: {problems[0]}", file=sys.stderr)
             return
-        (into / f"{entry['id']}.json").write_text(json.dumps(entry, indent=1), encoding="utf-8")
+        write_filed(into, entry, ENGINE)
         into_list.append(entry)
         if not keep_id:
             counter[0] += 1

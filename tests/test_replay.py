@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -326,6 +327,52 @@ def test_an_editable_install_of_the_original_checkout_is_disarmed_at_startup(tmp
         [orig], [venv])
     assert path == [f"{venv}/lib/python3/site-packages", "/usr/lib/python3", f"{orig}-other"]
     assert [getattr(f, "_build_path", None) for f in finders] == ["/elsewhere/build", None]
+
+
+def test_an_editable_finder_is_pointed_at_the_fresh_tree(tmp_path):
+    """Each build backend writes its own finder. setuptools keeps a flat package's folders in tables of
+    the finder's module, where nothing looked: an earlier commit's test imported today's package."""
+    here, there = tmp_path / "checkout", tmp_path / "fresh"
+    for name in ("backend/app/__init__.py", "backend/tool.py", "ns/part/x.py"):
+        for tree in (here, there) if name != "ns/part/x.py" else (here,):
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text("", encoding="utf-8")
+    (here / "new").mkdir()
+    ns = {}
+    exec(compile(replay.GUARD, "sitecustomize.py", "exec"), ns)
+
+    class Setuptools:
+        __module__ = "__editable___app_finder"
+
+        @classmethod
+        def find_spec(cls, *_):
+            return None
+
+    class Editables:                                      # hatchling's: the table is on the class
+        _redirections = {"app": str(here / "backend/app/__init__.py")}
+        roots = (str(here / "backend"), "/elsewhere")
+
+    class Editables2(Editables):
+        _redirections = {"new": str(here / "new/__init__.py"), "app": str(here / "backend/app/__init__.py")}
+
+    module = types.SimpleNamespace(
+        MAPPING={"app": str(here / "backend/app"), "tool": str(here / "backend/tool"), "new": str(here / "new"),
+                 "theirs": "/elsewhere/theirs"},
+        NAMESPACES={"ns": [str(here / "ns")], "backend": [str(here / "backend")]})
+    path, finders = ns["disarm"](
+        [str(there / "backend"), str(here / "backend"), str(here / "new"), ""], [Setuptools, Editables, Editables2],
+        [str(here)], ["/usr"], str(there), {"__editable___app_finder": module})
+    assert [os.path.normcase(p) for p in path] == [os.path.normcase(str(there / "backend")), ""], \
+        "once, and what the fresh tree lacks is gone"
+    assert finders == [Setuptools, Editables], "one that names a file the fresh tree lacks finds nothing"
+
+    def same(a, b):
+        return os.path.normcase(a) == os.path.normcase(str(b))
+    assert set(module.MAPPING) == {"app", "tool", "theirs"} and module.MAPPING["theirs"] == "/elsewhere/theirs"
+    assert same(module.MAPPING["app"], there / "backend/app") and same(module.MAPPING["tool"], there / "backend/tool")
+    assert set(module.NAMESPACES) == {"backend"} and same(module.NAMESPACES["backend"][0], there / "backend")
+    assert same(Editables._redirections["app"], there / "backend/app/__init__.py")
+    assert same(Editables.roots[0], there / "backend") and Editables.roots[1] == "/elsewhere"
 
 
 def test_output_naming_the_original_checkout_marks_the_replay_not_isolated(tmp_path, capsys):

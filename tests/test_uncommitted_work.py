@@ -13,6 +13,7 @@ from conftest import git, judgment
 from test_replay_earned import BUG, BY_CODE, BY_TEST, FIX, PY, TEST, commit, finding, run, sha
 from verdict_mcp import replay
 from verdict_mcp.anchors import line_sha
+from verdict_mcp.facts_verify import verify_findings
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
 from verdict_mcp.harness import facts_main, finalize_main
 
@@ -161,6 +162,30 @@ def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, sho
     (f,) = state["findings"]
     assert f["status"] == "resolved" and "fix_suspected" not in f, f
     assert state["last_run"]["uncommitted"]["changed"] == ["README.md"]
+
+
+def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_root):
+    """The fix and the test that asks for it are both uncommitted. The commit holds the defect and a
+    test of the same name that asks less, and by that one the finding was closed as confirmed."""
+    commit(shop, {"shop.py": BUG, "tests/test_total.py": TEST.replace("[2, 3]) == 5", "[]) is not None")})
+    assert run(shop, qa_root, *ONE, findings=[finding(None, verification_test=GUARD)])[0] == 0
+    write(shop, {"shop.py": FIX, "tests/test_total.py": TEST})
+    _, state = run(shop, qa_root, *ONE)
+    (f,) = state["findings"]
+    assert f["status"] == "open" and "what mends it is not committed yet" in f["fix_suspected"], f
+    commit(shop, {})                                        # and once it is committed, it closes
+    _, state = run(shop, qa_root, *ONE)
+    assert state["findings"][0]["resolved_by"] == "measurement (verification_test)"
+
+
+def test_one_lucky_run_does_not_say_a_fix_is_committed(shop):
+    before = sha(shop, "HEAD~1")
+    # HEAD, the commit before it, two more a side, and then the bare commit: green, green, red
+    answers = iter(["pass", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail"])
+    seen, _ = verify_findings(shop, {"findings": [{"id": "W-F-1", "status": "open", "verification_test": GUARD}]},
+                              "x {id}", before, uncommitted=True,
+                              run=lambda *_, pythonpath=None: {"result": next(answers), "summary": ""})
+    assert seen["W-F-1"]["uncommitted"] is True and not list(answers)
 
 
 def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
