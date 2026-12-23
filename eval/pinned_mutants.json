@@ -4343,8 +4343,8 @@
  {
   "label": "0.96.3 failures 4: an address reaches the record",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:MAX_CHARS]\n",
-  "new": "    return _scrub(text)[:MAX_CHARS]\n"
+  "old": "    return _scrub(_IPV4.sub(\"<address>\", text))[:most]\n",
+  "new": "    return _scrub(text)[:most]\n"
  },
  {
   "label": "0.96.3 failures 5: the report lists no failures",

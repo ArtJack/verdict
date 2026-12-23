@@ -21,6 +21,7 @@ from verdict_mcp.gate_outcome import changes, describe, how_gates_ended
 from verdict_mcp.harness import facts_main, finalize_main
 from verdict_mcp.local_verdict import beneath, standing_verdict
 from verdict_mcp.runner_sweep import sweep_blockers
+from verdict_mcp.standing_lift import lift_due
 
 RAN, SKIPPED = "3 passed in 0.1s", "5 skipped in 0.1s"
 SUITE = {"result": "pass", "counts": {"passed": 3}}
@@ -68,6 +69,18 @@ def test_a_night_that_ran_nothing_keeps_a_fail_the_gates_alone_had_made(nights):
     assert nights(RAN, tester={}) == "pass with risks"
     assert nights("1 failed in 0.1s", code=1) == "fail"
     assert nights(SKIPPED) == "blocked" and nights(RAN) == "pass with risks"
+
+
+@pytest.mark.parametrize("red_nights", [1, 2])
+def test_a_testers_fail_outlives_nothing_red_and_green(red_nights, nights):
+    """The run history says `blocked`, then red gates: read there, the red gates alone had made the
+    `fail`, and it was lifted to the `blocked` before it."""
+    assert nights(RAN, tester={}) == "pass with risks"
+    assert nights(RAN, tester={"verdict": "fail"}) == "fail"
+    assert nights(SKIPPED) == "blocked"
+    for _ in range(red_nights):
+        assert nights("1 failed in 0.1s", code=1) == "fail"
+    assert nights(RAN) == "fail" == nights(RAN)
 
 
 def test_what_a_tester_blocked_stays_blocked(nights):
@@ -124,3 +137,16 @@ def test_a_suite_that_ran_nothing_did_not_end_as_one_that_ran():
              "test_ids": {"status": "measured", "added_count": 0, "removed_count": 0}}
     assert sweep_blockers(facts, {"run_number": 17, "gates": {"suite": IDLE}}, [], date(2026, 12, 8)) == [
         "gate suite ran no test in run 17 and passes now"]
+
+
+def test_a_night_nobody_could_count_is_not_repeated_over_tests_that_were_counted(tmp_path):
+    """`ALL GOOD` one night and `3 passed` the next are both a `pass` with nothing to compare. The sweep
+    carried the `blocked` and lost what was beneath it, so it stayed for good."""
+    def due(verdict="blocked", local=None, **gates):
+        state = {"run_number": 17, "verdict": verdict, "gates": {"suite": {"result": "pass", "counts_unparsed": True}},
+                 "last_run": {"local": {"verdict_if_measured": "pass"} if local is None else local}}
+        return lift_due(state, tmp_path, None, gates or {"suite": SUITE})
+    assert due() == "run 17 was `blocked` because no test was counted, and tests were counted now"
+    assert due(suite=IDLE) is None is due(suite={"result": "pass", "counts_unparsed": True}), "nor are they now"
+    assert due(suite=SUITE, lint=CRASHED) is None and due(local={}) is None, "a tester's block is no measurement"
+    assert due(verdict="pass with risks") is None

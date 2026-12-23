@@ -106,7 +106,7 @@ def known(gate: dict) -> str:
                + (", …" if len(already) > 3 else "") + f") {'was' if len(already) == 1 else 'were'}")
     return f"{who} failing already at {at}, before this change" + (
         "" if not moved else (", but" if len(moved) == len(already) else f", {len(moved)} of them")
-        + f" with other numbers: {'it' if len(moved) == 1 else 'they'} may have got worse")
+        + f" with other values: {'it' if len(moved) == 1 else 'they'} may have got worse")
 
 
 def news(before: dict | None, gates: dict | None) -> list[str]:

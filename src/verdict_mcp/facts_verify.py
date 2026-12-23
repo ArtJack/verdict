@@ -220,9 +220,9 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
         if guard is not None:
             shutil.rmtree(guard, ignore_errors=True)
     output = proc.stdout + proc.stderr
-    said = why_it_failed(output, cwd)
+    said, exactly = why_it_failed(output, cwd)
     return {"result": _classify(proc, output), "summary": _summary_line(output),
-            "exit_code": proc.returncode, **({"error": said} if said else {})}
+            "exit_code": proc.returncode, **({"error": said, "error_id": exactly} if said else {})}
 
 
 class NoWorktree(RuntimeError):

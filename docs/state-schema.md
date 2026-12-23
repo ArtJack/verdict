@@ -843,7 +843,7 @@ committed. The answers are in `failures.before`: `{commit, tests: {<test>: <answ
 | Answer | What happened |
 |---|---|
 | `failing already` | it fails there with the same error, and not one that a missing file or service gives |
-| `failing already, with other numbers (…)` | the same, but a number in the error differs: a clock, or a defect that got worse |
+| `failing already, with other values (…)` | the same, but a number or a quoted word in the error differs: a clock, or a defect that got worse |
 | `passed there` | it is this change's, or something around it |
 | `not there yet` | that commit has no such test |
 | `passes here when it runs alone` | it needs the rest of the suite to fail: order, or a flake |

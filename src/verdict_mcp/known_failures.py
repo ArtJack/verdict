@@ -11,8 +11,8 @@ name (`gates.<name>.failures.before`) and changes no verdict: a red gate is a re
 "Failing already" is the word that could excuse a real regression, so it is earned. A fresh checkout
 has nothing that is not committed, and a test can fail there for that alone. The two failures have to
 say the same thing, and it must not be the kind of error a missing file or service gives. Where only
-the numbers differ, that is said: a clock does it, and so does a refund that was a cent short for a
-year and is a hundred times too high now.
+a number or a quoted word differs, that is said: a clock does it, and so does a refund that was a cent
+short for a year and is a hundred times too high now.
 """
 from __future__ import annotations
 
@@ -73,7 +73,8 @@ def _compare(here: dict, there: dict, known_there: bool) -> str:
     if _ENVIRONMENT.match(now):
         return (f"unclear: it fails the same way there, with an error that a fresh checkout gives for "
                 f"whatever is not committed ({now})")
-    return ALREADY if _plainly(now) == _plainly(then) else f"{ALREADY}, with other numbers ({then})"
+    same = here.get("error_id", _plainly(now)) == there.get("error_id", _plainly(then))
+    return ALREADY if same else f"{ALREADY}, with other values ({then})"
 
 
 def ask(repo: Path, gates: dict, named: dict, base: str | None, template: str | None,

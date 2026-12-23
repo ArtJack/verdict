@@ -2036,8 +2036,8 @@
  {
   "label": "red before 11: a plain assertion says nothing",
   "path": "src/verdict_mcp/gate_failures.py",
-  "old": "    first = _FIRST_E.search(text)\n",
-  "new": "    first = None\n"
+  "old": "line = named[0] if named else first.group(1) if (first := _FIRST_E.search(text)) else \"\"\n",
+  "new": "line = named[0] if named else \"\"\n"
  },
  {
   "label": "red before 12: the free checker files an old failure as new",
@@ -2360,7 +2360,7 @@
  {
   "label": "red before 15: an old failure that got worse is only old",
   "path": "src/verdict_mcp/known_failures.py",
-  "old": "    return ALREADY if _plainly(now) == _plainly(then) else f\"{ALREADY}, with other numbers ({then})\"\n",
+  "old": "    return ALREADY if same else f\"{ALREADY}, with other values ({then})\"\n",
   "new": "    return ALREADY\n"
  },
  {
@@ -2506,5 +2506,29 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "                   for _ in range(3))\n",
   "new": "                   for _ in range(1))\n"
+ },
+ {
+  "label": "red before 20: another word in the same error is the same failure",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    same = here.get(\"error_id\", _plainly(now)) == there.get(\"error_id\", _plainly(then))\n",
+  "new": "    same = _plainly(now) == _plainly(then)\n"
+ },
+ {
+  "label": "red before 21: the words past what the record keeps are not compared",
+  "path": "src/verdict_mcp/gate_failures.py",
+  "old": "    said = _ADDRESS.sub(\"0x…\", _clean(line, where, most=None))\n",
+  "new": "    said = _ADDRESS.sub(\"0x…\", _clean(line, where))\n"
+ },
+ {
+  "label": "idle night 11: a tester's fail is lifted when a night that measured nothing stood behind red gates",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if stood(before, ordered[:-len(streak) - 1]) == \"fail\":\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "idle night 12: a block for want of a counted test is carried over counted ones",
+  "path": "src/verdict_mcp/standing_lift.py",
+  "old": "    if state.get(\"verdict\") == \"blocked\" and \"verdict_if_measured\" in local and counts_measured({\"gates\": gates}):\n",
+  "new": "    if False:\n"
  }
 ]

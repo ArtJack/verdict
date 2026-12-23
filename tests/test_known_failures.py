@@ -132,7 +132,10 @@ MISSING = "FileNotFoundError: [Errno 2] No such file or directory: '…'"
 @pytest.mark.parametrize("here, there, said", [
     (fails(), fails(), "failing already"),
     (fails("AssertionError: assert 1766448000.25 < 17"), fails("AssertionError: assert 1766448007.5 < 17"),
-     "failing already, with other numbers (AssertionError: assert 1766448007.5 < 17)"),
+     "failing already, with other values (AssertionError: assert 1766448007.5 < 17)"),
+    (fails("KeyError: '…'", error_id="the rate"), fails("KeyError: '…'", error_id="the currency"),
+     "failing already, with other values (KeyError: '…')"),
+    (fails("KeyError: '…'", error_id="the rate"), fails("KeyError: '…'", error_id="the rate"), "failing already"),
     (fails("assert <Fee at 0x10f3a> is None"), fails("assert <Fee at 0x20b11> is None"), "failing already"),
     (fails(), GREEN, "passed there"),
     (GREEN, fails(), "passes here when it runs alone"),
@@ -163,13 +166,25 @@ def test_an_old_failure_that_got_worse_is_not_only_old(shop, qa_root):
     commit(shop, {"shop.py": "def refund(c):\n    return c * 100\n\n\ndef total(xs):\n    return sum(xs)\n"})
     facts = measure(shop, qa_root, "--range", f"{base}..HEAD")
     assert before(facts)["tests"] == {
-        "tests/test_old.py::test_refund": "failing already, with other numbers (assert 1999 == 2000)"}
+        "tests/test_old.py::test_refund": "failing already, with other values (assert 1999 == 2000)"}
     assert known(facts["gates"]["suite"]) == (f"it was failing already at {base[:7]}, before this change, but with "
-                                              "other numbers: it may have got worse")
+                                              "other values: it may have got worse")
     assert kf.evidence(facts, "tests/test_old.py::test_refund") == [
         f"tests/test_old.py::test_refund was failing already at {base[:7]}, before this change, with other "
-        "numbers (assert 1999 == 2000): the harness ran it there"]
+        "values (assert 1999 == 2000): the harness ran it there"]
     assert kf.evidence(facts, "tests/test_old.py::test_other") == []
+
+
+def test_a_failure_over_another_word_is_not_only_old(shop, qa_root):
+    """The price failed on a missing currency for a year, and the change loses the rate. The record
+    folds quoted text, so both read `KeyError: '…'`."""
+    price = "def price(r):\n    return r['rate'] * 100, r['currency']\n"
+    commit(shop, {"tests/test_old.py": "from shop import price\n\n\ndef test_price():\n    assert price({'rate': 1}) == 5\n",
+                  "shop.py": price, "tests/test_total.py": "def test_total():\n    pass\n"})
+    base = sha(shop)
+    commit(shop, {"shop.py": price.replace("r['rate']", "r['amount']")})
+    asked = before(measure(shop, qa_root, "--range", f"{base}..HEAD"))["tests"]
+    assert asked == {"tests/test_old.py::test_price": "failing already, with other values (KeyError: '…')"}
 
 
 def test_a_parameter_with_a_space_in_it_is_part_of_the_name(shop, qa_root):
@@ -246,11 +261,20 @@ def test_the_names_are_run_as_the_runner_printed_them():
 
 
 def test_what_one_test_failed_with():
-    assert why_it_failed("    def t():\n>       assert f() == 5\nE       assert 3 == 5\nE        +  where 3 = f()\n") \
+    def said(output, repo=None):
+        return why_it_failed(output, repo)[0]
+    assert said("    def t():\n>       assert f() == 5\nE       assert 3 == 5\nE        +  where 3 = f()\n") \
         == "assert 3 == 5", "a plain assert names no exception"
-    assert why_it_failed("E       AssertionError: total is 'x'\nE       assert 1\n") == "AssertionError: total is '…'"
-    assert why_it_failed("--- FAIL: TestFee (0.00s)\n    fee_test.go:12: got 3, want 4\nFAIL\n") == "got 3, want 4"
-    assert why_it_failed("1 passed in 0.1s") == "" == why_it_failed("")
+    assert said("E       AssertionError: total is 'x'\nE       assert 1\n") == "AssertionError: total is '…'"
+    assert said("--- FAIL: TestFee (0.00s)\n    fee_test.go:12: got 3, want 4\nFAIL\n") == "got 3, want 4"
+    assert why_it_failed("1 passed in 0.1s") == ("", "") == why_it_failed("")
+    # the fingerprint tells two words apart that the record folds, and no path or address
+    (_, x), (_, y) = why_it_failed("E   KeyError: 'x'\n"), why_it_failed("E   KeyError: 'y'\n")
+    assert x != y == why_it_failed("E   KeyError: 'y'\n")[1]
+    long = "E   ValueError: " + "z" * 300
+    assert why_it_failed(long + "1\n")[1] != why_it_failed(long + "2\n")[1], "past what the record keeps"
+    assert why_it_failed("E   ValueError: <F at 0x1f> in /a/b/x.py\n", "/a/b")[1] \
+        == why_it_failed("E   ValueError: <F at 0x2e> in /c/x.py\n", "/c")[1]
 
 
 def test_one_test_under_two_spellings():
@@ -266,7 +290,7 @@ def test_the_words(shop):
     assert known(gate) == "5 of 12 (t0, t1, t2, …) were failing already at abcdef0, before this change"
     gate["failures"]["tests_total"] = 5
     assert known(gate) == "all 5 were failing already at abcdef0, before this change"
-    gate["failures"]["before"]["tests"].update({f"t{n}": "failing already, with other numbers (…)" for n in (1, 3)})
+    gate["failures"]["before"]["tests"].update({f"t{n}": "failing already, with other values (…)" for n in (1, 3)})
     assert known(gate) == ("all 5 were failing already at abcdef0, before this change, 2 of them with other "
-                           "numbers: they may have got worse")
+                           "values: they may have got worse")
     assert known({}) == known({"failures": None}) == known({"failures": {"before": {"tests": []}}}) == ""

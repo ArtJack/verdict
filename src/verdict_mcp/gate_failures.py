@@ -14,6 +14,7 @@ directory, no address, nothing credential-shaped.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import sys
@@ -56,17 +57,18 @@ _UNITTEST_E = re.compile(rf"^({_EXCEPTION})\s*$", re.M)
 _TRACEBACK = "Traceback (most recent call last):"
 # Folded before counting: 22 errors that differ only in the file they could not open are one.
 _QUOTED = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"")
+_ADDRESS = re.compile(r"0x[0-9a-fA-F]+")
 _IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 
 
-def _clean(text: str, repo: str | None) -> str:
+def _clean(text: str, repo: str | None, most: int | None = MAX_CHARS) -> str:
     """A string as the record may hold it."""
     if repo:
         text = text.replace(repo.rstrip("/") + "/", "").replace(repo, ".")
     home = os.path.expanduser("~")
     if home and home != "/":
         text = text.replace(home, "~")
-    return _scrub(_IPV4.sub("<address>", text))[:MAX_CHARS]
+    return _scrub(_IPV4.sub("<address>", text))[:most]
 
 
 def failing_ids(output: str) -> list[str]:
@@ -90,15 +92,19 @@ def failures(output: str, repo: str | Path | None = None) -> dict | None:
             "errors": [{"error": e, "count": n} for e, n in errors.most_common(MAX_ERRORS)]}
 
 
-def why_it_failed(output: str, repo: str | Path | None = None) -> str:
-    """What one test that ran alone failed with, or "". A plain `assert a == b` names no exception
-    in pytest's report, only what did not hold, so its first `E` line is read when no error is."""
-    text = _ANSI.sub("", output or "")
-    named = (failures(text, repo) or {}).get("errors")
-    if named:
-        return named[0]["error"]
-    first = _FIRST_E.search(text)
-    return _clean(_QUOTED.sub("'…'", first.group(1).strip()), str(repo) if repo else None) if first else ""
+def why_it_failed(output: str, repo: str | Path | None = None) -> tuple[str, str]:
+    """What one test that ran alone failed with, as the record may hold it, and a fingerprint of the
+    line as it was said, the checkout's path and addresses aside; ("", "") when nothing says. The
+    record folds quoted text, and `KeyError: 'rate'` is not `KeyError: 'currency'`. A plain
+    `assert a == b` names no exception in pytest's report, only what did not hold, so its first `E`
+    line is read when no error is."""
+    text, where = _ANSI.sub("", output or ""), str(repo) if repo else None
+    named = _PYTEST_E.findall(text) + _unittest(text)[1]
+    line = named[0] if named else first.group(1) if (first := _FIRST_E.search(text)) else ""
+    if not (line := line.strip()):
+        return "", ""
+    said = _ADDRESS.sub("0x…", _clean(line, where, most=None))
+    return _clean(_QUOTED.sub("'…'", line), where), hashlib.sha256(said.encode("utf-8", "replace")).hexdigest()[:12]
 
 
 def _unittest(text: str) -> tuple[list[str], list[str]]:
