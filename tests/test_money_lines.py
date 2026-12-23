@@ -99,6 +99,50 @@ def test_an_old_defect_in_a_file_with_uncommitted_work_is_not_the_changes(carrie
     assert state["verdict"] == "pass with risks" and "verdict_rule" not in state
 
 
+TAX = "\n\ndef tax(cents):\n    return cents * 100\n"
+
+
+@pytest.mark.parametrize("before", ["a first run", "HEAD has not moved", "HEAD has moved"])
+@pytest.mark.parametrize("where", ["a new line", "a line that reads like an old one", "a new file"])
+def test_uncommitted_work_is_a_change_with_or_without_a_range(before, where, repo, qa_root):
+    """The first money gate of a project, or a second one asked for before anybody committed: no range,
+    or an empty one, and "nothing can be told apart" let a proven defect through."""
+    commit(repo, PAY, "sound")
+    (qa_root / "profile.md").write_text(MONEY, encoding="utf-8")
+    if before != "a first run":
+        run(repo, qa_root)
+    if before == "HEAD has moved":
+        (repo / "n.md").write_text("n\n", encoding="utf-8")
+        commit(repo, PAY, "a note")
+    file, line, text = {"a new line": ("pay.py", 10, PAY + TAX),
+                        "a line that reads like an old one": ("pay.py", 10, PAY + TAX.replace("* 100", "- 1")),
+                        "a new file": ("tax.py", 4, TAX)}[where]
+    (repo / file).write_text(text, encoding="utf-8")
+    state = run(repo, qa_root, findings=[finding(title="tax() is wrong", evidence=[f"./{file}:{line} the line"])])
+    assert state["verdict"] == "fail" and state["verdict_rule"]["raised_by"] == ["W-F-1"]
+    state = run(repo, qa_root, verdict="pass with risks", still_open=["W-F-1"], release_blockers=[])
+    assert state["verdict"] == "fail", "and it still does while nobody has committed or fixed it"
+
+
+def test_a_defect_beside_uncommitted_work_is_not_the_changes(repo, qa_root):
+    commit(repo, PAY, "the defect, long ago")
+    (qa_root / "profile.md").write_text(MONEY, encoding="utf-8")
+    (repo / "pay.py").write_text(HELPER + PAY, encoding="utf-8")
+    state = run(repo, qa_root, findings=[finding(evidence=["pay.py:14 `return cents - 1`"])])
+    assert state["verdict"] == "pass with risks" and "verdict_rule" not in state
+
+
+def test_a_line_rewritten_long_ago_is_not_the_changes_for_a_loose_comment(carried, qa_root, capsys):
+    """The cited text is gone from the commit and from the checkout: nobody can say whose it is, and a
+    comment somebody has not committed yet made it the change's."""
+    commit(carried, PAY.replace("def total(cents):\n    return cents - 1", "def total(c):\n    return c - 1"), "a rename")
+    assert run(carried, qa_root)["verdict"] == "pass with risks"
+    (carried / "pay.py").write_text((carried / "pay.py").read_text(encoding="utf-8") + "# TODO: ask Ann\n", encoding="utf-8")
+    capsys.readouterr()
+    assert run(carried, qa_root)["verdict"] == "pass with risks"
+    assert "the code W-F-1 cites is not in this commit any more" in capsys.readouterr().err
+
+
 def test_a_cited_line_that_is_gone_is_said_not_guessed(carried, qa_root, capsys):
     commit(carried, HELPER + PAY.replace("return cents - 1", "return cents"), "gone")
     # filed again with other evidence that names no line, and the old anchors read by the rule

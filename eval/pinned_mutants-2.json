@@ -1904,8 +1904,8 @@
  {
   "label": "money lines 2: a cited line that is gone is guessed",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "                   default=UNCOMMITTED if path in self.loose else None)\n",
-  "new": "                   default=UNCOMMITTED if path in self.loose else n)\n"
+  "old": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=None)\n",
+  "new": "        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),\n                   default=n)\n"
  },
  {
   "label": "money lines 3: a cited line that is gone is not said",
@@ -1964,14 +1964,14 @@
  {
   "label": "money lines 4: a defect in uncommitted money code does not block",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "                   default=UNCOMMITTED if path in self.loose else None)\n",
-  "new": "                   default=None)\n"
+  "old": "        commits |= {_NOBODYS, *(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n",
+  "new": "        commits |= {*(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n"
  },
  {
   "label": "money lines 5: the commit that got the measured work is not the change",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "        commits |= set((_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split())\n",
-  "new": "        pass\n"
+  "old": "        commits |= {_NOBODYS, *(_git([\"rev-list\", f\"{work['since']}..HEAD\"], repo) or \"\").split()}\n",
+  "new": "        commits |= {_NOBODYS}\n"
  },
  {
   "label": "red before 1: nobody asks whether a test was red before",
@@ -2266,5 +2266,35 @@
   "path": "src/verdict_mcp/state.py",
   "old": "        row[\"gate_durations\"] = durations\n",
   "new": "        row[\"gate_durations\"] = durations\n        row[\"gate_results\"] = {n: g.get(\"result\") for n, g in state[\"gates\"].items()}\n"
+ },
+ {
+  "label": "money lines 6: uncommitted work is no change without a range",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    if not commits and not work:\n",
+  "new": "    if not commits:\n"
+ },
+ {
+  "label": "money lines 7: a new line that reads like an old one is the old one",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "            data = file_bytes(self.repo, path, None if path in self.loose else self.at)\n",
+  "new": "            data = file_bytes(self.repo, path, self.at)\n"
+ },
+ {
+  "label": "money lines 8: blame is asked of a commit that has no such line",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "*([] if key in self.loose else [self.at]),\n",
+  "new": "self.at,\n"
+ },
+ {
+  "label": "money lines 9: a file nobody committed is nobody's",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "        unknown = _NOBODYS if key in self.loose and not self.owners[key] else None\n",
+  "new": "        unknown = None\n"
+ },
+ {
+  "label": "money lines 10: a path spelled with ./ is another file",
+  "path": "src/verdict_mcp/finalize_policy.py",
+  "old": "    return posixpath.normpath(str(path).replace(\"\\\\\", \"/\"))\n",
+  "new": "    return str(path)\n"
  }
 ]

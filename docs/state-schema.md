@@ -197,9 +197,11 @@ report names both: until 2026-12-12 it said the hygiene scan had capped the verd
 had not (VERDICT-F-91). A cited line is looked up where it is now: by the number it was filed
 with while the same text stands there, else at the nearest line that has it, and a line that is
 gone is said to be, not guessed (2026-12-22; on one real record 47 of 71 cited lines had moved, so
-the rule could blame a change for a defect a year older than it). Without a range there is no
-rule, because a defect the change made cannot be told from one the tester found. Any other
-value is reported in the profile notes and applies nothing.
+the rule could blame a change for a defect a year older than it). Work that nobody has committed,
+measured with the run, is the change's as well, and a file that held some is blamed as it stands in
+the checkout. With neither a range nor such work there is no rule, because a defect the change made
+cannot be told from one the tester found. Any other value is reported in the profile notes and
+applies nothing.
 
 Measured on an external key of real, already-fixed defects in public money and security code,
 each gated at the commit that introduced it (`eval/external.py`). Without the rule the tester

@@ -6,6 +6,7 @@ is byte-identical to what it was there, and harness.py imports back what its cal
 """
 from __future__ import annotations
 
+import posixpath
 import sys
 from pathlib import Path
 
@@ -38,26 +39,34 @@ _MINOR_OR_WORSE = ("Blocker", "Critical", "Major", "Minor")
 def change_lines(repo, sha_range, at: str = "HEAD", work: dict | None = None):
     """`(path, line) -> bool`: whether `git blame` at `at`, the commit that was measured,
     attributes the line to a commit in `sha_range` — the change under review, told from the
-    tree. None when the range is unknown or names no commit, because then nothing can be told
-    apart. `work` is the uncommitted work that was measured with it (`tree_state.work`): it is the
-    change's too, and so is a commit that has got it since."""
-    if not repo or not sha_range:
+    tree. `work` is the uncommitted work that was measured with it (`tree_state.work`): it is the
+    change's too, and so is a commit that has got it since. None when there is neither a commit in
+    the range nor such work, because then nothing can be told apart."""
+    if not repo:
         return None
-    listed = _git(["rev-list", str(sha_range)], repo)
-    commits = set((listed or "").split())
-    if not commits:
+    commits = set((_git(["rev-list", str(sha_range)], repo) or "").split()) if sha_range else set()
+    if not commits and not work:
         return None
     if work:
-        commits |= set((_git(["rev-list", f"{work['since']}..HEAD"], repo) or "").split())
+        commits |= {_NOBODYS, *(_git(["rev-list", f"{work['since']}..HEAD"], repo) or "").split()}
     return _ChangeLines(Path(repo), at, commits, set(work["files"] if work else ()))
 
 
-UNCOMMITTED = "uncommitted"
+_NOBODYS = "0" * 40             # the commit `git blame` gives a line nobody has committed
+
+
+def _name(path) -> str:
+    """A path as git spells it: evidence may say `./src/pay.py`."""
+    return posixpath.normpath(str(path).replace("\\", "/"))
 
 
 class _ChangeLines:
-    """Which lines of the measured commit the change under review wrote, and where a line a
-    finding cited earlier is there now."""
+    """Which lines the change under review wrote, and where a line a finding cited earlier is now.
+
+    A file that held uncommitted work is read as it stands in the checkout, every other one at the
+    commit that was measured. Asked of the commit, a new line that reads like an old one,
+    `    return n`, was the old one; and an old finding whose line was rewritten long ago counted
+    as the change's, for a comment somebody had not committed (2026-12-22)."""
 
     def __init__(self, repo: Path, at: str, commits: set, loose: set):
         self.repo, self.at, self.commits, self.loose = repo, at, commits, loose
@@ -65,29 +74,29 @@ class _ChangeLines:
         self.texts: dict = {}
 
     def __call__(self, path, line) -> bool:
-        if line == UNCOMMITTED:
-            return True
-        key = str(path)
+        key = _name(path)
         if key not in self.owners:
-            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", self.at, "--", key], self.repo)
+            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", *([] if key in self.loose else [self.at]),
+                        "--", key], self.repo)
             lines = {}
             for row in (out or "").splitlines():
                 parts = row.split(" ")
                 if len(parts) >= 3 and len(parts[0]) == 40 and parts[2].isdigit():
                     lines[int(parts[2])] = parts[0]
             self.owners[key] = lines
+        # No commit knows a new file, so blame says nothing of it: all of it is the change's.
+        unknown = _NOBODYS if key in self.loose and not self.owners[key] else None
         try:
-            return self.owners[key].get(int(line)) in self.commits
+            return self.owners[key].get(int(line), unknown) in self.commits
         except (TypeError, ValueError):
             return False
 
     def now(self, anchor: dict):
-        """The line an anchor stands on in the measured commit: the number it was filed with
-        while the same text is still there, else the nearest line that has it; UNCOMMITTED in a
-        file that held uncommitted work, else None."""
-        path, want = str(anchor["path"]), anchor.get("line_sha")
+        """The line an anchor stands on now: the number it was filed with while the same text is
+        still there, else the nearest line that has it, else None."""
+        path, want = _name(anchor["path"]), anchor.get("line_sha")
         if path not in self.texts:
-            data = file_bytes(self.repo, path, self.at)
+            data = file_bytes(self.repo, path, None if path in self.loose else self.at)
             self.texts[path] = [line_sha(t) for t in (data or b"").splitlines()]
         try:
             n = int(anchor["line"])
@@ -97,7 +106,7 @@ class _ChangeLines:
         if not want or (1 <= n <= len(have) and have[n - 1] == want):
             return n
         return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),
-                   default=UNCOMMITTED if path in self.loose else None)
+                   default=None)
 
 
 def _cited_lines(finding: dict, in_change) -> list[tuple]:
@@ -143,8 +152,8 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        on the 2026-10 money key: the tester located the right defect, proved it and returned
        `pass with risks` five times in nineteen, and three times in six on fresh positives.
        Unscoped, the rule also blocked three of eight clean changes for defects that were
-       already there; scoped to the change it is what Phase 2b measures. No range, no rule:
-       a defect the change made cannot be told from one it found.
+       already there; scoped to the change it is what Phase 2b measures. No range and no
+       uncommitted work, no rule: a defect the change made cannot be told from one it found.
         3. **A fix that fails the project's own green tests is a contract dispute, not a
        blocker.** A finding whose counterfactual broke tests that pass at HEAD
        (`fix_breaks_tests` > 0) is marked `contract_dispute`, capped at Major, taken out of
@@ -164,7 +173,7 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        suite that ran no test or a release blocker, a local night's `pass` or a sweep's is
        `pass with risks`. A tester's is refused by the validator instead: it can mend its own.
 
-    5. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
+    6. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
        blocker, when its finding is open and this run never named it, is carried with the
        `fail` it stood behind, also when a `blocked` run came between. And a `pass` over a
        Critical whose acceptance no longer holds is `pass with risks`. Read before the others,

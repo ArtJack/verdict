@@ -2111,8 +2111,8 @@
  {
   "label": "scoped gate 7: blame read backwards",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "            return self.owners[key].get(int(line)) in self.commits\n",
-  "new": "            return self.owners[key].get(int(line)) not in self.commits\n"
+  "old": "            return self.owners[key].get(int(line), unknown) in self.commits\n",
+  "new": "            return self.owners[key].get(int(line), unknown) not in self.commits\n"
  },
  {
   "label": "scoped gate 8: a misspelt risk class takes as money",
