@@ -506,8 +506,8 @@
  {
   "label": "H8 F-50: verification subprocesses write bytecode again",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "    extra = {\"PYTHONDONTWRITEBYTECODE\": \"1\"}\n    if pythonpath:",
-  "new": "    extra = {}\n    if pythonpath:"
+  "old": "    extra, guard = {\"PYTHONDONTWRITEBYTECODE\": \"1\"}, None\n",
+  "new": "    extra, guard = {}, None\n"
  },
  {
   "label": "P1 the guard loses its lazy annotations (the 3.9 import death)",
@@ -1787,8 +1787,8 @@
  {
   "label": "0.90.1 P42 runner: the harness child's source root leaks into the project's test command through PYTHONPATH",
   "path": "src/verdict_mcp/runner_sweep.py",
-  "old": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\")\n",
-  "new": "    return subprocess.run([sys.executable, \"-c\", _BOOT, src, sub, *args],\n                          capture_output=True, text=True, encoding=\"utf-8\", errors=\"replace\",\n                          env=dict(os.environ, PYTHONPATH=src))\n"
+  "old": "                          env={**os.environ, LAUNCH_ENV: launch} if launch else None)\n",
+  "new": "                          env=dict(os.environ, PYTHONPATH=src))\n"
  },
  {
   "label": "0.90.1 P43 filed: a finding file named with the project's prefix-less id (Sales' F-163) is refused at finalize",
@@ -2465,8 +2465,8 @@
  {
   "label": "0.90.12 replay 5: the fresh tree is not on the import path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        [str(_guard_dir(scratch.parent)), str(scratch / \"src\"), str(scratch)]\n",
-  "new": "        [str(_guard_dir(scratch.parent))]\n"
+  "old": "                           [scratch / \"src\", scratch, *([own_path] if own_path else [])]))\n",
+  "new": "                           [*([own_path] if own_path else [])]))\n"
  },
  {
   "label": "0.90.12 replay 6: the gate shows no replay",
@@ -2501,8 +2501,8 @@
  {
   "label": "0.90.12 replay 11: the guard that disarms an editable install is not on the path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        [str(_guard_dir(scratch.parent)), str(scratch / \"src\"), str(scratch)]\n",
-  "new": "        [str(scratch / \"src\"), str(scratch)]\n"
+  "old": "    return {\"PYTHONPATH\": os.pathsep.join([str(_guard_dir(base)), *map(str, paths), *inherited]),\n",
+  "new": "    return {\"PYTHONPATH\": os.pathsep.join([*map(str, paths), *inherited]),\n"
  },
  {
   "label": "0.90.12 replay 12: a fresh tree that cannot be imported counts as a refutation",

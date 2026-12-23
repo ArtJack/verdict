@@ -370,10 +370,11 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         elif (files_changed or 0) > RE_BASELINE_FILES or (lines_changed or 0) > RE_BASELINE_LINES:
             run_type, why = "re-baseline", f"diff spans {files_changed} files / {lines_changed} lines"
 
-    named: dict = {}
+    # What runs is the checkout, which may hold work its commit does not (`tree_state.py`). Read
+    # before the gates as well: what they write themselves is nobody's work.
+    tree, named = tree_state.read(repo, sha, qa_root), {}
     gate_results, report_ids = run_gates(repo, gates, named)
-    # What ran is the checkout, which may hold work its commit does not (`tree_state.py`).
-    tree = tree_state.read(repo, sha, qa_root)
+    tree = tree_state.less_written(tree, tree_state.read(repo, sha, qa_root))
     # A test that was red before the change is not this change's failure (`known_failures.py`).
     known_failures.ask(repo, gate_results, named, known_failures.started_from(
         repo, sha_range, sha, tree_state.dirty(tree)), test_one_cmd)
@@ -597,8 +598,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     asked = questions.facts_view(qa_root, now.date())
     if asked:
         facts["questions"] = asked
-    # Read last: the suites above may have written in the checkout, and that is not an edit.
-    tree_state.sign(facts, tree_state.read(repo, sha, qa_root))
+    # Read last: the coverage suite and the cited tests ran in the checkout after the gates.
+    tree_state.sign(facts, tree_state.less_written(tree, tree_state.read(repo, sha, qa_root)))
     return facts
 
 
@@ -738,7 +739,11 @@ def facts_main(argv=None) -> int:
                     tzinfo=timezone.utc)).total_seconds() / 60
         except (ValueError, TypeError):
             age = 1e9
-        same_head = (existing.get("last_run") or {}).get("git_sha") == head
+        # Facts a run has already been written from are that run's: finalized again, they would be
+        # the same run number twice.
+        used = existing.get("run_number") and existing["run_number"] <= (
+            (_read_json(qa_root / "state.json") or {}).get("run_number") or 0)
+        same_head = (existing.get("last_run") or {}).get("git_sha") == head and not used
         same_range = (existing.get("last_run") or {}).get("sha_range") == (args.sha_range or None) \
             or not args.sha_range
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range
@@ -1010,7 +1015,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes),
-                                            previous=previous):
+                                            previous=previous, rows=load_runs(qa_root)[0]):
         if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute",
                             "release blocker")):
             print(f"verdict-finalize: {note}", file=sys.stderr)

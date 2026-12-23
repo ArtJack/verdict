@@ -130,3 +130,10 @@ def of(facts: dict, test_id: str) -> tuple[str, str] | None:
             if _plain(name) == _plain(test_id):
                 return said, str(before.get("commit") or "")
     return None
+
+
+def evidence(facts: dict, test_id: str) -> list[str]:
+    """What a finding filed from this failing test says about the time before the change."""
+    said, at = of(facts, test_id) or ("", "")
+    return [f"{test_id} was failing already at {at[:7]}, before this change: the harness ran it "
+            "there"] if said == ALREADY else []

@@ -88,8 +88,8 @@ def taken_places(findings, previous: dict | None) -> list[str]:
     holds under another id. The harness knows a finding by those two, so the new one took the
     old one's place: a Critical left the record without a word when a second division by zero
     was filed in the same file (2026-12-22)."""
-    held = {str(f.get("hash")): f for f in (previous or {}).get("findings") or []
-            if isinstance(f, dict) and f.get("hash") and f.get("id")
+    held = {finding_hash(f): f for f in (previous or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("id")
             and norm_status(f.get("status")) != "resolved"}
     ids = {str(f.get("id")) for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
     bad = []

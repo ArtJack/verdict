@@ -166,6 +166,16 @@ def test_a_finding_reworded_like_another_open_one_does_not_take_its_place(night,
     assert {row["id"] for row in ledger.values()} == {"W-F-1", "W-F-2"}
 
 
+def test_a_record_with_no_fingerprints_keeps_its_findings_too(night, qa_root):
+    """A state somebody wrote by hand carries none, and a new finding took an open one's place."""
+    night(finding(severity="Critical"))
+    state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
+    del state["findings"][0]["hash"]
+    (qa_root / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    code, _ = night(finding("W-F-2"))
+    assert code == 1, "sent back: it has the title and the file of W-F-1"
+
+
 def test_a_new_finding_in_a_reworded_ones_words_stops_no_later_night(night):
     """A finding keeps the fingerprint of its first title. Another one filed later under its present
     title shared no fingerprint with it that night, and every night after, when both were carried

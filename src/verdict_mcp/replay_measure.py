@@ -65,14 +65,14 @@ class _Trees:
         self.notes: list[str] = []
         self.over: set[str] = set()
 
-    def look(self, ref: str, side: str, wanted: list, times: int = 1) -> dict:
+    def look(self, ref: str, side: str, wanted: list, times: int = 1, bare: bool = False) -> dict:
         """Run each wanted finding's repro `times` over on a fresh checkout of `ref`
-        → {finding id: its rows}."""
+        → {finding id: its rows}. `bare`: of the commit alone, with no uncommitted work."""
         rows: dict = {}
         if not wanted:
             return rows
         scratch, sha, problem = _fresh_checkout(self.repo, ref)
-        tree = self.tree if side == "HEAD" else None
+        tree = self.tree if side == "HEAD" and not bare else None
         if scratch is not None and (problem := tree_state.lay(self.repo, tree, scratch)):
             _remove_checkout(self.repo, scratch)
             scratch = None
@@ -228,6 +228,9 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
         for fid, more in trees.look(ref, side, turned, SAMPLES - 1).items():
             rows[fid].extend(more)
 
+    # Uncommitted work beside a fix is not the fix: what mends it may well be in the commit.
+    mended = {fid for fid, rows in (trees.look(head, "HEAD", turned, bare=True) if trees.tree else {}).items()
+              if rows[0]["result"] == GONE}
     ledger = replay_rows(qa_root) if turned else []
     records: dict = {}
     written = []
@@ -247,7 +250,7 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
                     rec["isolated"] = False
         if now and now.get("stopped_early"):
             rec["stopped_early"] = now["stopped_early"]
-        if trees.tree:
+        if trees.tree and fid not in mended:
             rec["uncommitted"] = True
         if (rec["at_previous"], rec["at_head"]) == (SHOWN, GONE):
             why = _unsettled(f, repo, before[fid], after[fid], ledger, trees.tree)
@@ -265,6 +268,8 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
     idle = heads.count("unavailable")
     trees.notes.append(f"replay: {len(records) - idle} open finding(s) measured at HEAD"
                        + (" with its uncommitted work" if trees.tree else "")
+                       + (f" ({cut} new files more than a run carries)" if trees.tree and (
+                           cut := (trees.tree.get("left_out") or {}).get("new")) else "")
                        + (f" and {previous_sha[:7]}" if two else "")
                        + f" — {heads.count(SHOWN)} reproduced, {heads.count(GONE)} not reproduced, "
                        f"{heads.count('could not run')} could not run"

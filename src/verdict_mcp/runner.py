@@ -357,6 +357,7 @@ def main(argv=None) -> int:
     if refused_up_front(args, qa_root, repo, spends_claude):
         return 2
     before = _read_run_number(qa_root)
+    launch = uuid.uuid4().hex[:12]              # one run, its sweep and every session it takes
     # The judge this night may call. A local night printed `model opus` (the default of a flag
     # it never uses) above every line that says no Claude token was spent.
     judge = (f"model {args.model}" if args.on_drift == "model"
@@ -402,7 +403,7 @@ def main(argv=None) -> int:
             f"the local model was unreachable this run ({detail}), so nothing beyond the "
             "sweep's own measurements was judged — not even the bounded reading a local "
             "delta would have done"]
-        code = sweep(repo, qa_root, project, args.fail_on, args.require_harness, before, notes)
+        code = sweep(repo, qa_root, project, args.fail_on, args.require_harness, before, notes, launch)
         if code is not None:
             return code
 
@@ -510,7 +511,7 @@ def main(argv=None) -> int:
     told = bool(args.prompt_file or args.prompt)    # the operator's words, in either mode
     box = tester_sandbox(repo, qa_root, env, box_mode)
 
-    env[LAUNCH_ENV] = uuid.uuid4().hex[:12]     # one run, however many sessions it takes
+    env[LAUNCH_ENV] = launch
     packet = ""
     # Every session this invocation launches, by the id it was given: the bill is read from
     # their transcripts once they are over, because verdict-finalize, inside the tester's

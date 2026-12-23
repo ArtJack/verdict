@@ -19,6 +19,7 @@ try:
     from . import sandbox
     from .state import is_open
     from .harness_common import _chosen, _run
+    from .replay import _rewrite_paths, guard_env
     from .facts_suite import _counts, _summary_line
     from .fresh_tree import check_out, drop
     from .gate_failures import why_it_failed
@@ -28,6 +29,7 @@ except ImportError:  # executed as a bare script
     import sandbox
     from state import is_open
     from harness_common import _chosen, _run
+    from replay import _rewrite_paths, guard_env
     from facts_suite import _counts, _summary_line
     from fresh_tree import check_out, drop
     from gate_failures import why_it_failed
@@ -163,7 +165,9 @@ def _one_test_cmd(template: str, test_id: str, repo: Path) -> str:
     first = head.strip("\"'")
     if first and not os.path.isabs(first) and ("/" in first or "\\" in first) \
             and (Path(repo) / first).exists():
-        cmd = str((Path(repo) / first).resolve()) + sep + rest
+        # Not `resolve()`: a venv's python is a link, and followed, it is the bare interpreter
+        # with none of the project's packages.
+        cmd = os.path.abspath(Path(repo) / first) + sep + rest
     return cmd
 
 
@@ -196,10 +200,14 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
     # silently executes the first's bytecode. Fix verification is exactly that
     # shape: the same test id is run against two versions of a tree, and this
     # scratch has files copied into it from HEAD (VERDICT-F-50).
-    extra = {"PYTHONDONTWRITEBYTECODE": "1"}
+    extra, guard = {"PYTHONDONTWRITEBYTECODE": "1"}, None
     if pythonpath:
-        extra["PYTHONPATH"] = os.pathsep.join(
-            [*pythonpath, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+        # Another commit's checkout, and its code is what has to run: a package installed editable
+        # from a folder of this checkout, or a command that names it by its full path, ran today's
+        # code there, and a test that had been red read as green before the fix.
+        guard = Path(tempfile.mkdtemp(prefix="verdict-guard-"))
+        cmd = _rewrite_paths(cmd, Path(repo), Path(cwd))
+        extra.update(guard_env(guard, Path(repo), Path(cwd), pythonpath))
     try:
         # The project's test is target code: it runs in the box (`sandbox.py`).
         proc = sandbox.run(cmd, cwd=str(cwd), shell=True, writable=[cwd], extra_env=extra,
@@ -208,6 +216,9 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
         return {"result": "error", "summary": f"timed out after {timeout:.0f}s"}
     except OSError as exc:
         return {"result": "error", "summary": str(exc)}
+    finally:
+        if guard is not None:
+            shutil.rmtree(guard, ignore_errors=True)
     output = proc.stdout + proc.stderr
     said = why_it_failed(output, cwd)
     return {"result": _classify(proc, output), "summary": _summary_line(output),
@@ -243,15 +254,48 @@ def worktree_note(reason, nested: bool) -> str:
     return f"could not check out the previous commit{where}: {reason} — verification ran at HEAD only"
 
 
-def _answers_both_ways(ask, scratch, pythonpath: list, repo: Path) -> str:
-    """Why a test that failed at the previous commit and passed at HEAD shows no fix, or "". Asked
-    twice more on each side, as a repro is (`replay_measure.SAMPLES`): one run a side closed a
-    finding for good on a test that fails every other time (2026-12-22)."""
+def _ask_again(ask, scratch, pythonpath: list, repo: Path) -> dict:
+    """What two more runs a side say of a test that failed at the previous commit and passed at
+    HEAD: {} when they agree, else why it shows no fix (`unsettled`), and `races` when it was the
+    test that answered both ways and not a run that broke. One run a side closed a finding for good
+    on a test that fails every other time (2026-12-22); a repro is asked as often
+    (`replay_measure.SAMPLES`)."""
     for side, cwd, path, want in (("the previous commit", scratch, pythonpath, "fail"),
                                   ("HEAD", repo, None, "pass")):
-        if any(ask(cwd, path) != want for _ in range(2)):
-            return f"it did not answer the same way three times at {side}, so it may be green by chance"
-    return ""
+        odd = [said for said in (ask(cwd, path) for _ in range(2)) if said != want]
+        if odd:
+            return {"unsettled": f"it did not answer the same way three times at {side}, so it may be "
+                                 "green by chance", **({"races": True} if {"pass", "fail"} & set(odd) else {})}
+    return {}
+
+
+def _remember_races(rec: dict, was) -> None:
+    """A test that has answered both ways on one commit is never proof again, as a repro is not
+    (`replay_measure._answered_both_ways`): three runs a side agree by chance too, one night in
+    fifty. The finding carries last night's record, and that is the memory."""
+    if not isinstance(was, dict) or was.get("test") != rec["test"]:
+        return
+    if was.get("races"):
+        rec.update(races=True, unsettled=was.get("unsettled") or "it has answered both ways before")
+    elif rec.get("head_sha") and was.get("head_sha") == rec["head_sha"] \
+            and {was.get("at_head"), rec["at_head"]} == {"pass", "fail"}:
+        rec.update(races=True, unsettled="it has failed and passed on one commit, so it may be green "
+                                         "by chance")
+
+
+def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run) -> bool:
+    """Whether a test passes on a fresh checkout of `sha`, with none of the uncommitted work."""
+    try:
+        fresh = _scratch_checkout(repo, sha)
+    except NoWorktree:
+        fresh = None
+    if fresh is None:
+        return False
+    try:
+        paths = [str(p) for p in (fresh / "src", fresh) if p.is_dir()]
+        return run(template, test_id, fresh, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
+    finally:
+        _remove_scratch(repo, fresh)
 
 
 def _drop_bytecode(root: Path) -> None:
@@ -377,6 +421,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
         for finding, tests, test_id, how in runnable:
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
                    "previous_sha": previous_sha,
+                   **({"head_sha": head_sha} if head_sha and not uncommitted else {}),
                    "at_previous": "unavailable", "at_head": None}
             head = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
             rec["at_head"] = head["result"]
@@ -413,15 +458,17 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 _drop_bytecode(scratch)
                 prev = run(test_one_cmd, test_id, scratch, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
                 rec["at_previous"] = prev["result"]
-                if (prev["result"], head["result"]) == ("fail", "pass") and (why := _answers_both_ways(
+                if (prev["result"], head["result"]) == ("fail", "pass"):
+                    rec.update(_ask_again(
                         lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
-                                              pythonpath=path)["result"], scratch, pp, repo)):
-                    rec["unsettled"] = why
-                if uncommitted:            # HEAD is the checkout here, uncommitted work and all
-                    rec["uncommitted"] = True
+                                              pythonpath=path)["result"], scratch, pp, repo))
+                    # HEAD is the checkout here, uncommitted work and all. Is the fix in the commit?
+                    if uncommitted and not _green_on_the_commit(repo, head_sha, test_one_cmd, test_id, run):
+                        rec["uncommitted"] = True
                 rec["pythonpath"] = pp
                 parts.insert(0, prev.get("summary", ""))
             rec["summary"] = " → ".join(p for p in parts if p)
+            _remember_races(rec, finding.get("verification"))
             results[str(finding.get("id"))] = rec
     finally:
         if scratch is not None:

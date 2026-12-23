@@ -72,8 +72,11 @@ def own_retry(marker: dict | None, sha, now=None, engine: str | None = None) -> 
 
 
 def _worktree() -> str | None:
-    """The checkout this process stands in, or None outside one."""
-    return _git(["rev-parse", "--show-toplevel"], Path.cwd())
+    """The checkout this process stands in, or None outside one, or in a folder that is gone."""
+    try:
+        return _git(["rev-parse", "--show-toplevel"], Path.cwd())
+    except OSError:
+        return None
 
 
 def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
@@ -91,9 +94,10 @@ def stake(qa_root: Path, repo: Path, sha, archived: dict | None = None,
         # command was typed in is the next best thing.
         **({"engine": engine} if engine else _me()),
         "started_in": _worktree(),
-        # Two testers one session started share its id. Where the one whose marker this
-        # replaces stands is what tells them apart.
-        **({"over": over["started_in"]} if isinstance(over, dict) and over.get("started_in") else {}),
+        # Two testers one session started share its id. Where the runs this one replaces were
+        # measured from is what tells them apart, however many there were.
+        **({"over": sorted({*(over.get("over") or []), over["started_in"]})}
+           if isinstance(over, dict) and over.get("started_in") else {}),
         **({"moved_aside": archived["to"]} if archived and archived.get("to") else {})}
     write(qa_root, marker)
     return marker
@@ -122,6 +126,14 @@ def restake(qa_root: Path, facts: dict, claim: bool) -> None:
     marker = {**(facts.get("staked") or {}), **held, **me, "started_in": _worktree(),
               "run_id": facts.get("run_id") or held.get("run_id")}
     marker.pop("over", None)
+    if marker.pop("engine", None):
+        # The local tier measured this and will not finish it. A tester's own finalize was refused
+        # for the engine's name, and the way out it was given moved the tester's findings away.
+        last = facts.get("last_run") if isinstance(facts.get("last_run"), dict) else {}
+        for key in ("engine", "local", "model"):
+            last.pop(key, None)
+        if os.environ.get("VERDICT_MODEL"):
+            last["model"] = os.environ["VERDICT_MODEL"]
     if claim or held:
         write(qa_root, marker)
     facts["staked"] = marker
@@ -145,11 +157,22 @@ def _why_not_mine(marker: dict) -> str | None:
                if theirs else "a run outside this Claude Code session")
         return f"{who} measured this QA root after this one did"
     here = _worktree()
-    if me and here and here == marker.get("over") and here != marker.get("started_in"):
+    if me and here and here in (marker.get("over") or []) and here != marker.get("started_in"):
         return f"another tester of this session measured this QA root from {marker.get('started_in')}"
     if not me and (elsewhere := _elsewhere(marker.get("started_in"))):
         return f"this QA root was last measured from {marker['started_in']}, and this is {elsewhere}"
     return None
+
+
+def overtaken(qa_root: Path, facts: dict, engine: str) -> str | None:
+    """Whether another run has taken this QA root since `engine` measured `facts` in it, and why.
+    An engine asks before it writes: its finding files and its judgment.json would land in the
+    other run's, and a tester who had written `fail` signed the night's `pass with risks`
+    (2026-12-22)."""
+    root, mine = Path(qa_root), facts.get("run_id")
+    if (_read_json(root / MARKER) or {}).get("run_id") == mine:
+        return None
+    return another_run(root, _read_json(root / "facts.json") or {}, engine=engine, run_id=mine)
 
 
 def another_run(qa_root: Path, facts: dict, engine: str | None = None,

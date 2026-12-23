@@ -7,6 +7,7 @@ byte-identical to what it was there, and runner.py imports back what its callers
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ from pathlib import Path
 try:
     from .facts_suite import runner_counts
     from .gate import evaluate, news_line
+    from .run_marker import LAUNCH_ENV
     from .state import norm_status
     from .standing_lift import lift_due
     from . import clock
@@ -23,6 +25,7 @@ except ImportError:  # executed as a bare script
     import clock
     from facts_suite import runner_counts
     from gate import evaluate, news_line
+    from run_marker import LAUNCH_ENV
     from state import norm_status
     from standing_lift import lift_due
     from gitenv import git_env
@@ -47,7 +50,7 @@ _BOOT = ("import sys; sys.path.insert(0, sys.argv.pop(1)); "
          "from verdict_mcp.harness import main; sys.exit(main())")
 
 
-def _harness(sub: str, *args: str) -> subprocess.CompletedProcess:
+def _harness(sub: str, *args: str, launch: str | None = None) -> subprocess.CompletedProcess:
     # The child runs the code this runner is, installed or not. Measured on the Sales nightly:
     # `python3 src/verdict_mcp/runner.py`, started by an interpreter that never installed the
     # package, could not `-m verdict_mcp.harness`, and every sweep from 2026-09-17 ended
@@ -58,10 +61,12 @@ def _harness(sub: str, *args: str) -> subprocess.CompletedProcess:
     # project's test command imported Verdict's packages ahead of its own. Measured the same
     # day on the pinned nightly's lab-down drill: Sales' pytest exited 2 with 925 of ~3,450
     # tests collected, the gate read as failed and the sweep was refused. The path goes into
-    # the child's sys.path and nowhere else; the environment is inherited untouched.
+    # the child's sys.path and nowhere else; the environment is inherited untouched, but for the
+    # name of the `verdict-run` this measurement belongs to.
     src = str(Path(__file__).resolve().parent.parent)
     return subprocess.run([sys.executable, "-c", _BOOT, src, sub, *args],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env={**os.environ, LAUNCH_ENV: launch} if launch else None)
 
 
 def _changed_files(repo, sha_range: str):
@@ -218,7 +223,8 @@ def swept_verdict(qa_root, previous: dict) -> str:
                if capped else ""))
 
 
-def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None) -> int | None:
+def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None,
+          launch=None) -> int | None:
     """Try the model-free sweep → the gate's exit code, or None to run the model."""
     try:
         previous = json.loads((Path(qa_root) / "state.json").read_text(encoding="utf-8"))
@@ -226,7 +232,7 @@ def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None) 
         print("verdict-run: no sweep — no previous state to carry; running the model",
               file=sys.stderr)
         return None
-    facts_proc = _harness("facts", "--repo", str(repo), "--qa-root", str(qa_root))
+    facts_proc = _harness("facts", "--repo", str(repo), "--qa-root", str(qa_root), launch=launch)
     if facts_proc.returncode != 0:
         print("verdict-run: no sweep — verdict-facts failed: "
               + (facts_proc.stderr or "").strip().splitlines()[-1:][0] if facts_proc.stderr
@@ -252,7 +258,7 @@ def sweep(repo, qa_root, project, fail_on, require_harness, before, notes=None) 
     judgment = sweep_judgment(facts, previous, changed or [], commits, notes)
     jpath = Path(qa_root) / "judgment.json"
     jpath.write_text(json.dumps(judgment, indent=2) + "\n", encoding="utf-8")
-    fin = _harness("finalize", "--qa-root", str(qa_root), "--judgment", str(jpath), "--sweep")
+    fin = _harness("finalize", "--qa-root", str(qa_root), "--judgment", str(jpath), "--sweep", launch=launch)
     if fin.returncode != 0:
         print("verdict-run: no sweep — finalize refused the sweep; running the model:\n"
               + (fin.stderr or "").strip()[-600:], file=sys.stderr)
