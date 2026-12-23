@@ -184,6 +184,15 @@ def test_a_parameter_with_a_space_in_it_is_part_of_the_name(shop, qa_root):
         "tests/test_old.py::test_rate[a[0] - b]": "failing already"}
 
 
+def test_a_project_in_a_folder_of_its_repository_is_asked_in_that_folder(repo, qa_root):
+    """Looked for at the top of the checkout, a test that has been red for months was "not there yet"."""
+    project = repo / "services" / "billing"
+    base = commit(repo, {"services/billing/test_old.py": OLD_RED, "services/billing/conftest.py": ""})
+    commit(repo, {"services/billing/n.md": "n"})
+    assert before(measure(project, qa_root, "--range", f"{base}..HEAD"))["tests"] == {
+        "test_old.py::test_old_red": "failing already"}
+
+
 def test_a_name_no_runner_finds_is_not_called_a_new_test(shop):
     gates = {"suite": {"result": "fail", "failures": {"tests": ["TestFee"], "tests_total": 1}}}
     run = Scripted(AWAY, AWAY)

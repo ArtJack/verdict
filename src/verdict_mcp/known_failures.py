@@ -22,11 +22,13 @@ import time
 from pathlib import Path
 
 try:
-    from .facts_verify import NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout
+    from .facts_verify import (NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout,
+                               in_checkout)
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from facts_verify import NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout
+    from facts_verify import (NoWorktree, _drop_bytecode, _remove_scratch, _run_test, _scratch_checkout,
+                              in_checkout)
     from harness_common import _git
 
 MAX_SECONDS = 120               # for every test together: a red night is still a night
@@ -98,29 +100,29 @@ def ask(repo: Path, gates: dict, named: dict, base: str | None, template: str | 
         why = "" if scratch else f"commit {base[:7]} is not in this repository"
     except NoWorktree as exc:
         scratch, why = None, str(exc)
-    started = now()
+    started, tree = now(), in_checkout(repo, scratch) if scratch else None
     try:
         for found, raw, shown in asked:
             left = seconds - (now() - started)
             found["before"]["tests"][shown] = (
-                f"not asked: {why}" if scratch is None else "not asked: the time for this ran out"
-                if left <= 0 else _one(repo, scratch, raw, template, run, min(TEST_TIMEOUT_S, left)))
+                f"not asked: {why}" if tree is None else "not asked: the time for this ran out"
+                if left <= 0 else _one(repo, tree, raw, template, run, min(TEST_TIMEOUT_S, left)))
     finally:
         if scratch is not None:
             _remove_scratch(repo, scratch)
 
 
-def _one(repo: Path, scratch: Path, test: str, template: str, run, timeout: float) -> str:
+def _one(repo: Path, tree: Path, test: str, template: str, run, timeout: float) -> str:
     here = run(template, test, repo, repo, timeout)
     if here["result"] == "pass":
         return ALONE
     if here.get("exit_code") in _NOTHING_TO_RUN and not here.get("error"):
         return "not asked: the runner finds no test by the name it printed"
-    paths = [str(p) for p in (scratch / "src", scratch) if p.is_dir()]
-    _drop_bytecode(scratch)
-    there = run(template, test, scratch, repo, timeout, pythonpath=paths)
+    paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+    _drop_bytecode(tree)
+    there = run(template, test, tree, repo, timeout, pythonpath=paths)
     file = test.split("::", 1)[0]
-    return _compare(here, there, "::" not in test or (scratch / file).exists() or not (repo / file).exists())
+    return _compare(here, there, "::" not in test or (tree / file).exists() or not (repo / file).exists())
 
 
 def _plain(test_id: str) -> str:

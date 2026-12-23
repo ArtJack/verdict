@@ -2392,5 +2392,11 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "    return scratch / _run([\"git\", \"-C\", str(repo), \"rev-parse\", \"--show-prefix\"], env=git_env()).stdout.strip()\n",
   "new": "    return scratch\n"
+ },
+ {
+  "label": "red before 19: a project in a folder has no test before the change",
+  "path": "src/verdict_mcp/known_failures.py",
+  "old": "    started, tree = now(), in_checkout(repo, scratch) if scratch else None\n",
+  "new": "    started, tree = now(), scratch\n"
  }
 ]
