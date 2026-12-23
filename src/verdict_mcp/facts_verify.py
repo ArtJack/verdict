@@ -248,6 +248,12 @@ def _scratch_checkout(repo: Path, sha: str):
     return tmp
 
 
+def in_checkout(repo: Path, scratch: Path) -> Path:
+    """Where the project stands in a checkout of its repository, which may hold more than it: asked at
+    the checkout's top, no test of a project in a folder was ever found."""
+    return scratch / _run(["git", "-C", str(repo), "rev-parse", "--show-prefix"], env=git_env()).stdout.strip()
+
+
 def worktree_note(reason, nested: bool) -> str:
     """The note for a commit that is here and still got no worktree: what git said, and
     where, so it never reads as a missing commit."""
@@ -293,8 +299,9 @@ def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run)
     if fresh is None:
         return False
     try:
-        paths = [str(p) for p in (fresh / "src", fresh) if p.is_dir()]
-        return run(template, test_id, fresh, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
+        tree = in_checkout(repo, fresh)
+        paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+        return run(template, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
     finally:
         _remove_scratch(repo, fresh)
 
@@ -419,6 +426,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
     else:
         notes.append("no previous commit recorded — verification ran at HEAD only")
 
+    tree = in_checkout(repo, scratch) if scratch is not None else None
     try:
         for finding, tests, test_id, how in runnable:
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
@@ -428,7 +436,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
             head = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
             rec["at_head"] = head["result"]
             parts = [head.get("summary", "")]
-            if scratch is not None:
+            if tree is not None:
                 # The counterfactual is the NEW test against the OLD source, so
                 # the test file always comes from HEAD. Copying only when the
                 # file was absent read presence of the file as presence of the
@@ -437,7 +445,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 # so at_previous read `error` and nothing could ever verify
                 # (VERDICT-F-25).
                 test_file = test_id.split("::", 1)[0]
-                src, dst = Path(repo) / test_file, scratch / test_file
+                src, dst = Path(repo) / test_file, tree / test_file
                 if src.is_file():
                     differs = (not dst.exists()) or dst.read_bytes() != src.read_bytes()
                     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -449,21 +457,21 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 # commit met a test whose conftest it had never seen and
                 # errored — which is not a measurement (VERDICT-F-33).
                 for conf in _conftest_chain(repo, test_file):
-                    csrc, cdst = Path(repo) / conf, scratch / conf
+                    csrc, cdst = Path(repo) / conf, tree / conf
                     if not cdst.exists() or cdst.read_bytes() != csrc.read_bytes():
                         cdst.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(csrc, cdst)
                         rec.setdefault("support_copied_from_head", []).append(conf)
                 # The old source must be what runs. An editable install points at
                 # the main checkout regardless of cwd; PYTHONPATH outranks it.
-                pp = [str(p) for p in (scratch / "src", scratch) if p.is_dir()]
-                _drop_bytecode(scratch)
-                prev = run(test_one_cmd, test_id, scratch, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
+                pp = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+                _drop_bytecode(tree)
+                prev = run(test_one_cmd, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
                 rec["at_previous"] = prev["result"]
                 if (prev["result"], head["result"]) == ("fail", "pass"):
                     rec.update(_ask_again(
                         lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
-                                              pythonpath=path)["result"], scratch, pp, repo))
+                                              pythonpath=path)["result"], tree, pp, repo))
                     # HEAD is the checkout here, uncommitted work and all. Is the fix in the commit?
                     if uncommitted and not _green_on_the_commit(repo, head_sha, test_one_cmd, test_id, run):
                         rec["uncommitted"] = True

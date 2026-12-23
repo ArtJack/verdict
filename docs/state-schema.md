@@ -522,7 +522,9 @@ close a finding:
 Otherwise the finding stays as the tester left it. `fix_suspected` on it says which rule fell
 short, and `repro_stopped` that the repro no longer runs to its end on today's code. Both stay on
 the finding until a reading says otherwise or its repro is replaced. A cited `verification_test` is
-held to the same: three answers a side, two commits, a fix that is committed.
+held to the same: three answers a side, two commits, a fix that is committed. `verification.unsettled`
+says why its fail→pass shows no fix, and `races` that the test itself has answered both ways on one
+commit: the next run's record of the same test keeps that, and it is never proof again.
 `isolated` is false when the output cites a path into the original checkout other than its
 hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
@@ -831,7 +833,16 @@ From that:
   true proof about code nobody has committed holds. When that version is nowhere any more, the
   reading is `unavailable` and says why.
 - A cited line is anchored as the tester read it: from the commit when its file was edited since.
-- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved.
+- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when a
+  run has already been written from the measurement.
+- Uncommitted work beside a fix is not the fix. What mends a finding is asked of the bare commit too,
+  and a fix that is in it counts whatever else the checkout holds.
+- What the gates write themselves is nobody's work: a file that is no program source and changed while
+  they ran (a database, a snapshot) is left out and named under `tree.written`. Source that changed
+  meanwhile is somebody at work.
+- At most 10,000 changed files and 2,000 new ones are kept, folders git knows first. `and_more` in the
+  record says new ones were left out. Past the first number a repro cannot be given the measured code,
+  and its reading is `unavailable` and says so.
 
 The report, `verdict-gate` and its PR comment say both. Files the commit has are named, at most ten;
 new ones are counted, because a team commits its record and a file nobody committed can be called

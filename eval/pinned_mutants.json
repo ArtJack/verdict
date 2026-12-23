@@ -542,7 +542,7 @@
  {
   "label": "F-57: the bytecode sweep's only call site is deleted",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                _drop_bytecode(scratch)\n",
+  "old": "                _drop_bytecode(tree)\n",
   "new": ""
  },
  {

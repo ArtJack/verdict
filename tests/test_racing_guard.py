@@ -158,6 +158,23 @@ def test_a_repro_imports_the_package_of_its_own_tree(monorepo, qa_root):
     assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("reproduced", "not reproduced"), notes
 
 
+def test_a_project_in_a_folder_of_its_repository_is_run_in_that_folder(repo):
+    """The earlier commit's test was looked for at the top of the checkout, where there is none: no fix
+    of such a project was ever verified."""
+    project = repo / "services" / "billing"
+    test = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) == 5\n"
+    commit(repo, {"services/billing/shop.py": BUG, "services/billing/test_total.py": test})
+    before = sha(repo)
+    commit(repo, {"services/billing/shop.py": FIX})
+    f = {"id": "W-F-1", "status": "open", "verification_test": "test_total.py::test_total"}
+    ask = f'"{sys.executable}" -m pytest -q -p no:cacheprovider {{id}}'
+    records, _ = verify_findings(project, {"findings": [f]}, ask, before)
+    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass")
+    (project / "loose.py").write_text("x = 1\n", encoding="utf-8")
+    records, _ = verify_findings(project, {"findings": [f]}, ask, before, uncommitted=True)
+    assert "uncommitted" not in records["W-F-1"], "the commit is green in that folder too"
+
+
 def test_a_venvs_python_is_run_by_its_own_name(repo):
     """`.venv/bin/python -m pytest {id}` is how the docs spell it, and that python is a link. Followed,
     it is the bare interpreter with none of the project's packages, and every cited test read `error`."""
