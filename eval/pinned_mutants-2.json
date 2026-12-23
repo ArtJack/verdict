@@ -1574,20 +1574,20 @@
  {
   "label": "blocker 2: a blocker somebody re-read and dropped comes back",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": " or \"carried_forward\" not in f:\n",
-  "new": ":\n"
+  "old": "        elif is_open(f) and \"carried_forward\" in f and not spoken:\n",
+  "new": "        elif is_open(f) and not spoken:\n"
  },
  {
   "label": "blocker 3: the blocker is kept and the verdict opens",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "    now = \"fail\" if stood(previous, rows) == \"fail\" and was in",
+  "old": "    now = \"fail\" if stand == \"fail\" and was in",
   "new": "    now = \"fail\" if False and was in"
  },
  {
   "label": "blocker 4: a blocker that is gone still blocks",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "        if f is None or not is_open(f) or ",
-  "new": "        if f is None or "
+  "old": "        elif is_open(f) and \"carried_forward\" in f and",
+  "new": "        elif \"carried_forward\" in f and"
  },
  {
   "label": "blocker 5: a blocker is about any finding it mentions",
@@ -1598,8 +1598,8 @@
  {
   "label": "blocker 6: the judgment's own word on a blocker is overruled",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "        if any(names_finding(b, f[\"id\"]) for b in own):\n            continue                       # the judgment speaks of it itself\n",
-  "new": ""
+  "old": " in f and not spoken:\n",
+  "new": " in f:\n"
  },
  {
   "label": "outgrown 1: a night over an outgrown acceptance is refused",
@@ -2554,5 +2554,29 @@
   "path": "src/verdict_mcp/replay.py",
   "old": "(p if p.parts[-len(inside):] == inside else p.resolve())",
   "new": "p"
+ },
+ {
+  "label": "blocker 10: a refused resolution takes its blocker away",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if is_open(f) and \"resolution_refused\" in f:",
+  "new": "        if False:"
+ },
+ {
+  "label": "blocker 11: a refused resolution still says what blocks",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "\"resolution_refused\" in f:",
+  "new": "\"resolution_refused\" in f and not spoken:"
+ },
+ {
+  "label": "blocker 12: a blocker that names no finding leaves without a word",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if not why:\n        return lost\n",
+  "new": "    if not why:\n        return []\n"
+ },
+ {
+  "label": "blocker 13: a tester is told to call gone what was just measured there",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    unread = _UNREAD in why.values()\n",
+  "new": "    unread = True\n"
  }
 ]

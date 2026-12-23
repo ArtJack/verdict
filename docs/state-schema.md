@@ -1423,6 +1423,10 @@ blocker is carried and the `fail` it stood behind stands (`verdict_rule.rule: a 
 re-read`), also when a `blocked` run came between; over a verdict that was no `fail` it caps a `pass` at
 `pass with risks`. A run that names
 the finding, in `still_open`, in `resolved` or in a file of its own, has the last word on what blocks.
+Not when it said `resolved` and a measurement refused that (`resolution_refused`): the finding is there,
+and so are its blocker and the `fail` (`a release blocker called gone that is still there`). A blocker
+that names no finding of the record is not held, because no later run could settle it; finalize prints
+the line it dropped.
 
 Until 2026-12-22 silence resolved a finding, unless at least five went unmentioned and they
 were more than half of the open backlog. No count tells a run that looked from one that never

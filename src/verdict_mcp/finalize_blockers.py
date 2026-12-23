@@ -8,7 +8,10 @@ review of 2026-12-22). Silence closes no finding (`finalize_carry.NOT_REREAD`), 
 `fail` that rests on one either.
 
 A tester who did look says so by naming the finding: in `resolved`, or in `still_open` or a file of
-its own, and then the judgment's word on what blocks is the last one.
+its own, and then the judgment's word on what blocks is the last one. Unless it called the finding
+`resolved` and a measurement says it is still there: the resolution was refused, and the blocker it
+had taken off the list stayed off, so a Critical whose repro reproduced at HEAD opened the gate
+(VERDICT-F-97).
 """
 from __future__ import annotations
 
@@ -24,6 +27,9 @@ except ImportError:  # executed as a bare script
     from state import is_open, names_finding
 
 RULE = "a release blocker nobody re-read"
+REFUSED = "a release blocker called gone that is still there"
+_UNREAD = "was not re-read on this one"
+_STILL_THERE = "was called resolved on this one, over a measurement that says it is still there"
 
 
 def _subject(line, findings: list) -> dict | None:
@@ -49,37 +55,54 @@ def stood(previous: dict | None, rows: list | None) -> str | None:
     return verdict
 
 
-def hold_blockers(state: dict, previous: dict | None, overruled: dict,
-                  rows: list | None = None) -> list[str]:
-    """Carry the previous run's release blockers whose finding is open and was not named this run,
-    and hold the verdict they stood behind: `fail` stays `fail`, and nothing over one is a clean
-    `pass`. `overruled` is `_overruled(state, judgment)`, taken by the caller, and `rows` the run
-    history before this run."""
-    findings = [f for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")]
-    own = [str(b) for b in state.get("release_blockers") or []]
-    held, ids = [], []
+def _standing(previous: dict | None, findings: list, own: list) -> tuple[list, dict, list]:
+    """The last run's blockers against this run's findings → the lines to keep, why each finding
+    behind one still blocks, by its id, and the lines about no finding of the record."""
+    lines, why, nameless = [], {}, []
     for line in (previous or {}).get("release_blockers") or []:
         f = _subject(line, findings)
-        if f is None or not is_open(f) or "carried_forward" not in f:
-            continue                       # gone, decided, or named this run
-        if any(names_finding(b, f["id"]) for b in own):
-            continue                       # the judgment speaks of it itself
-        held.append(line)
-        ids.append(str(f["id"]))
-    if not held:
-        return []
-    state["release_blockers"] = list(state.get("release_blockers") or []) + held
-    was, named = state.get("verdict"), ", ".join(dict.fromkeys(ids))
-    now = "fail" if stood(previous, rows) == "fail" and was in ("pass", "pass with risks") \
+        if f is None:
+            nameless += [str(line)] if str(line) not in own else []
+            continue
+        spoken = any(names_finding(b, f["id"]) for b in own)      # the judgment speaks of it itself
+        if is_open(f) and "resolution_refused" in f:      # but not when it was wrong that it is gone
+            why[str(f["id"])] = _STILL_THERE
+        elif is_open(f) and "carried_forward" in f and not spoken:
+            why[str(f["id"])] = _UNREAD
+        else:
+            continue                                      # gone, decided, or named this run
+        lines += [] if spoken else [line]
+    return lines, why, nameless
+
+
+def hold_blockers(state: dict, previous: dict | None, overruled: dict,
+                  rows: list | None = None) -> list[str]:
+    """Carry the previous run's release blockers whose finding is open and was not named this run, or
+    was named `resolved` and is measured to be there, and hold the verdict they stood behind: `fail`
+    stays `fail`, and nothing over one is a clean `pass`. `overruled` is `_overruled(state,
+    judgment)`, taken by the caller, and `rows` the run history before this run."""
+    findings = [f for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")]
+    lines, why, nameless = _standing(previous, findings, [str(b) for b in state.get("release_blockers") or []])
+    stand, was = stood(previous, rows), state.get("verdict")
+    # No later run could settle a line about nothing the record holds, so it is not held, only said.
+    lost = [f"release blocker(s) of the last run dropped, because they name no finding of the record: "
+            f"{'; '.join(nameless)[:300]}. List one again if it still blocks"] if nameless and stand == "fail" else []
+    if not why:
+        return lost
+    state["release_blockers"] = [*(state.get("release_blockers") or []), *lines]
+    reason = "; ".join(f"{', '.join(i for i in why if why[i] == word)} blocked the release on the last run, "
+                       f"is open, and {word}" for word in dict.fromkeys(why.values()))
+    now = "fail" if stand == "fail" and was in ("pass", "pass with risks") \
         else "pass with risks" if was == "pass" else was
     if now == was:
-        return [f"release blocker(s) kept, not re-read this run: {named}"]
+        return [f"release blocker(s) kept: {reason}", *lost]
+    unread = _UNREAD in why.values()
     state["verdict"] = now
-    state["verdict_rule"] = {"rule": RULE, **overruled, "raised_by": list(dict.fromkeys(ids)),
-                             "reason": f"{named} blocked the release on the last run, is open, and "
-                                       "was not re-read on this one", **after(state)}
-    return [f"verdict held at {now!r}, not {was!r}: {named} blocked the release on the last run and "
-            "was not re-read. Name it in `resolved`, or in `still_open` when it no longer blocks"]
+    state["verdict_rule"] = {"rule": RULE if unread else REFUSED, **overruled, "raised_by": list(why),
+                             "reason": reason, **after(state)}
+    return [f"verdict held at {now!r}, not {was!r}: {reason}. Name it in "
+            f"{'`resolved` when it is gone, or in ' if unread else ''}`still_open` when it no longer blocks",
+            *lost]
 
 
 def cap_outgrown(state: dict, overruled: dict) -> list[str]:

@@ -109,10 +109,63 @@ def test_what_the_rule_holds_and_what_it_leaves():
     assert state["verdict"] == "pass with risks" and state["verdict_rule"]["was"] == "pass"
     state, notes = held(stood, verdict="blocked")
     assert state["verdict"] == "blocked" and state["release_blockers"] == [LINE] and "verdict_rule" not in state
-    assert notes == ["release blocker(s) kept, not re-read this run: W-F-1"]
-    # a blocker about nothing the record holds is the last run's own word
-    assert held({"verdict": "fail", "release_blockers": ["the keys are public"]})[1] == []
+    assert notes == ["release blocker(s) kept: W-F-1 blocked the release on the last run, is open, and "
+                     "was not re-read on this one"]
     assert held(None)[1] == [] == held({"verdict": "fail"})[1]
+
+
+def test_a_blocker_about_nothing_the_record_holds_is_dropped_aloud():
+    """No later run could settle it, so it is not held: whoever judged is told, and can list it again."""
+    last = {"verdict": "fail", "release_blockers": ["the keys are public"]}
+    state, notes = held(last)
+    assert (state["verdict"], state["release_blockers"]) == ("pass with risks", [])
+    (note,) = notes
+    assert note.startswith("release blocker(s) of the last run dropped") and "the keys are public" in note
+    assert held(last, own=["the keys are public"])[1] == [], "listed again"
+    assert held({**last, "verdict": "pass with risks"})[1] == [], "it held no `fail`"
+    state, notes = held({**last, "release_blockers": [LINE, "the keys are public"]})
+    assert state["verdict"] == "fail" and state["release_blockers"] == [LINE] and len(notes) == 2
+
+
+SHOWS = {"command": f"{sys.executable} -c \"import sys; sys.exit('charged twice')\"",
+         "expect": {"exit": 1, "stderr_contains": "charged twice"}}
+
+
+def test_a_resolution_the_harness_refused_opens_no_gate(night, qa_root, capsys):
+    """Named `resolved` while its repro still reproduces: the finding stayed open, its blocker left the
+    list and the gate went from exit 1 to exit 0 without a word (VERDICT-F-97)."""
+    night(finding(severity="Critical", title="charges twice", repro=SHOWS), verdict="fail", release_blockers=[LINE])
+    assert gate(qa_root)["exit_code"] == 1
+    capsys.readouterr()
+    code, by_id = night(resolved=["W-F-1"], verdict="pass with risks")
+    said, state = capsys.readouterr().err, state_of(qa_root)
+    assert code == 0 and by_id["W-F-1"]["status"] == "open"
+    assert "still reproduces" in by_id["W-F-1"]["resolution_refused"]
+    assert state["verdict"] == "fail" and state["release_blockers"] == [LINE] and gate(qa_root)["exit_code"] == 1
+    rule = state["verdict_rule"]
+    assert rule["rule"] == "a release blocker called gone that is still there" and rule["raised_by"] == ["W-F-1"]
+    assert "verdict held at 'fail', not 'pass with risks': W-F-1 blocked the release" in said
+    assert "was called resolved on this one, over a measurement that says it is still there" in said
+    # The mark is that run's alone: a tester who then says it is there and no longer blocks is heard.
+    night(still_open=["W-F-1"], verdict="pass with risks")
+    assert state_of(qa_root)["verdict"] == "pass with risks" and state_of(qa_root)["release_blockers"] == []
+
+
+def test_a_refused_resolution_has_no_word_on_what_blocks():
+    last = {"verdict": "fail", "release_blockers": [LINE]}
+    refused = {"resolution_refused": "its repro still reproduces"}
+    state = {"verdict": "pass with risks", "release_blockers": ["W-F-1 waits for the owner"],
+             "findings": [{"id": "W-F-1", "status": "open", **refused}]}
+    (note,) = hold_blockers(state, last, {"was": "pass with risks"})
+    assert state["verdict"] == "fail" and state["release_blockers"] == ["W-F-1 waits for the owner"]
+    assert "Name it in `still_open` when it no longer blocks" in note
+    # beside one nobody re-read, each is given its own reason
+    state = {"verdict": "pass", "findings": [{"id": "W-F-1", "status": "open", **refused},
+                                             {"id": "W-F-2", "status": "open", "carried_forward": "x"}]}
+    hold_blockers(state, {**last, "release_blockers": [LINE, "W-F-2 too"]}, {"was": "pass"})
+    assert state["verdict_rule"]["raised_by"] == ["W-F-1", "W-F-2"]
+    assert state["verdict_rule"]["rule"] == "a release blocker nobody re-read"
+    assert state["verdict_rule"]["reason"].count("blocked the release on the last run") == 2
 
 
 def test_a_blocker_is_about_the_first_finding_it_names():
