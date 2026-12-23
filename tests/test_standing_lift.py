@@ -201,7 +201,7 @@ def test_under_money_a_range_that_cannot_be_read_keeps_the_fail(tmp_path):
 def _stuck(monkeypatch, repo, qa):
     """Runs 2 and 3 as the code before 2026-12-09 wrote them: red, then green and still fail."""
     with monkeypatch.context() as old:
-        old.setattr(small, "LIFTABLE", ())                      # no `verdict_if_green` written
+        old.setattr(small, "beneath", lambda *_: {})            # no `verdict_if_green` written
         old.setattr(small, "lift_standing", lambda *a: None)    # and no history read
         _red_suite(repo, True)
         assert delta(repo, qa) == 0

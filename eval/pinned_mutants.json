@@ -4139,14 +4139,14 @@
  {
   "label": "0.96.2 recheck 1: a gate that turned red on an unchanged head reads as unchanged",
   "path": "src/verdict_mcp/gate_outcome.py",
-  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
-  "new": "        if now.get(\"result\") != \"pass\" and _bad(before) != _bad(now):\n"
+  "old": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n"
  },
  {
   "label": "0.96.2 recheck 2: a red gate that fails differently reads as unchanged",
   "path": "src/verdict_mcp/gate_outcome.py",
-  "old": "        if before.get(\"result\") != now.get(\"result\") \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
-  "new": "        if before.get(\"result\") != now.get(\"result\"):\n"
+  "old": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE) \\\n                or (now.get(\"result\") != \"pass\" and _bad(before) != _bad(now)):\n",
+  "new": "        if before.get(\"result\") != now.get(\"result\") or (describe(before) == IDLE) != (describe(now) == IDLE):\n"
  },
  {
   "label": "0.96.2 recheck 3: a gate that changed on an unchanged head still repeats the standing verdict",
@@ -4175,8 +4175,8 @@
  {
   "label": "0.96.2 recheck 7: a verdict a red gate shaped is carried past the night the gate turns green",
   "path": "src/verdict_mcp/runner_sweep.py",
-  "old": "        if g.get(\"result\") == \"pass\" and isinstance(before, dict) \\\n                and before.get(\"result\") not in (None, \"pass\"):\n",
-  "new": "        if False:\n"
+  "old": "                and (was := describe(before)) != \"pass\":\n",
+  "new": "                and (was := describe(before)) != \"pass\" and was == IDLE:\n"
  },
  {
   "label": "0.96.2 banner 1: a gate that did not pass is not named in the session banner",
@@ -4372,9 +4372,9 @@
  },
  {
   "label": "0.96.3 verdict 2: the verdict with green gates is not recorded",
-  "path": "src/verdict_mcp/small.py",
-  "old": "        **({\"verdict_if_green\": if_green} if if_green in LIFTABLE else {}),\n",
-  "new": "        **({}),\n"
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "    return {\"verdict_if_green\": clear} if gate_failed(facts) and clear in LIFTABLE else {}\n",
+  "new": "    return {}\n"
  },
  {
   "label": "0.96.3 verdict 3: a judged fail is lifted too",

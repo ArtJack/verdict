@@ -17,6 +17,7 @@ import re
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 #: The counts that say a test did not pass, in every dialect facts_suite reads.
 BAD = ("failed", "errors")
+IDLE = "ran no test"            # a suite that ended well with nothing in it: all skipped, or none found
 
 
 def _bad(gate: dict) -> int:
@@ -36,10 +37,11 @@ def plain(text) -> str:
 
 
 def describe(gate: dict) -> str:
-    """`pass`, `fail (1 failed, 22 errors)`, `fail (exit 2)` or `could not start (exit 127)`."""
+    """`pass`, `ran no test`, `fail (1 failed, 22 errors)`, `fail (exit 2)` or `could not start
+    (exit 127)`."""
     result = gate.get("result")
     if result == "pass":
-        return "pass"
+        return IDLE if gate.get("executed_nothing") else "pass"
     if result == "unavailable":
         return f"could not start (exit {gate.get('exit_code')})"
     counts = gate.get("counts") if isinstance(gate.get("counts"), dict) else {}
@@ -51,9 +53,10 @@ def changes(recorded: dict, fresh: dict) -> list[str]:
     """Each gate in `fresh` that did not end as `recorded` says, in words; [] when all did.
 
     Ended the same: the same result, and, for a gate that did not pass, the same number of
-    failed and erroring tests. Counts of a gate that passed both times are not compared: a
-    type checker at its baseline passes with 36 errors one night and 35 the next. A gate the
-    record has and `fresh` lacks was not re-run, which the caller says; it is not a change.
+    failed and erroring tests. Counts of a gate that passed both times are not compared, only
+    whether it ran a test: a type checker at its baseline passes with 36 errors one night and 35
+    the next. A gate the record has and `fresh` lacks was not re-run, which the caller says; it is
+    not a change.
     """
     recorded = recorded if isinstance(recorded, dict) else {}
     out = []
@@ -64,7 +67,7 @@ def changes(recorded: dict, fresh: dict) -> list[str]:
         if not isinstance(before, dict):
             out.append(f"gate {name} was not in the record and ended {describe(now)}")
             continue
-        if before.get("result") != now.get("result") \
+        if before.get("result") != now.get("result") or (describe(before) == IDLE) != (describe(now) == IDLE) \
                 or (now.get("result") != "pass" and _bad(before) != _bad(now)):
             out.append(f"gate {name}: {describe(before)} → {describe(now)}")
     return out
@@ -77,7 +80,7 @@ def how_gates_ended(gates: dict | None) -> dict:
     for name, gate in (gates or {}).items():
         if not isinstance(gate, dict) or not gate.get("result"):
             continue
-        out[name] = {"result": gate["result"]}
+        out[name] = {"result": gate["result"], **({"executed_nothing": True} if describe(gate) == IDLE else {})}
         if gate["result"] != "pass":
             counts = gate.get("counts") if isinstance(gate.get("counts"), dict) else {}
             out[name].update({k: v for k, v in (("exit_code", gate.get("exit_code")), ("counts", {

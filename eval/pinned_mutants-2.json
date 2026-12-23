@@ -80,7 +80,7 @@
  {
   "label": "never wrong 14 (F-94): a green verdict the money rule fails stays in the record",
   "path": "src/verdict_mcp/finalize_if_green.py",
-  "old": "    kept = {k: v for k, v in local.items() if k != \"verdict_if_green\"}\n",
+  "old": "    kept = {k: v for k, v in local.items() if k != key}\n",
   "new": "    kept = dict(local)\n"
  },
  {
@@ -2296,5 +2296,65 @@
   "path": "src/verdict_mcp/finalize_policy.py",
   "old": "    return posixpath.normpath(str(path).replace(\"\\\\\", \"/\"))\n",
   "new": "    return str(path)\n"
+ },
+ {
+  "label": "idle night 1: one night of skipped tests blocks every later one",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "idle night 2: a run over nothing does not keep what it would have said",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        return {\"verdict_if_measured\": clear}\n",
+  "new": "        return {}\n"
+ },
+ {
+  "label": "idle night 3: a fail under a block is lost",
+  "path": "src/verdict_mcp/local_verdict.py",
+  "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
+  "new": "        if if_measured in LIFTABLE:\n"
+ },
+ {
+  "label": "idle night 4: a proven money defect goes with the block",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "UNDER = {\"fail\": \"verdict_if_green\", \"blocked\": \"verdict_if_measured\"}\n",
+  "new": "UNDER = {\"fail\": \"verdict_if_green\"}\n"
+ },
+ {
+  "label": "idle night 5: the fail under a block is not kept",
+  "path": "src/verdict_mcp/finalize_if_green.py",
+  "old": "        kept[key] = \"fail\"              # the block goes when a suite runs, and this is under it\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "idle night 6: a suite that ran nothing ended like one that ran",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "        return IDLE if gate.get(\"executed_nothing\") else \"pass\"\n",
+  "new": "        return \"pass\"\n"
+ },
+ {
+  "label": "idle night 7: a sweep carries the block past a suite that runs again",
+  "path": "src/verdict_mcp/runner_sweep.py",
+  "old": "                and (was := describe(before)) != \"pass\":\n",
+  "new": "                and (was := describe(before)) not in (\"pass\", IDLE):\n"
+ },
+ {
+  "label": "idle night 8: what a run keeps of its gates forgets that one ran nothing",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "**({\"executed_nothing\": True} if describe(gate) == IDLE else {})}\n",
+  "new": "}\n"
+ },
+ {
+  "label": "idle night 9: the report of a blocked night says its tests ran",
+  "path": "src/verdict_mcp/local_owner_summary.py",
+  "old": "    if counted and all(g.get(\"executed_nothing\") for g in counted):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "idle night 10: the gate table of a blocked night says pass",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "{', ran no test' if g.get('executed_nothing') else ''}",
+  "new": ""
  }
 ]

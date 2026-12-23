@@ -112,7 +112,7 @@ try:
                               measured_resolution as measured_resolution)
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                    merge_quarantine, released_ids, requarantine, resolved_by_test)
-    from .local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
+    from .local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
                                 local_verdict, standing_verdict, unexercised_diff,
                                 verdict_for as verdict_for)
     from .standing_lift import lift_standing
@@ -167,7 +167,7 @@ except ImportError:  # executed as a bare script
                              measured_resolution as measured_resolution)
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
-    from local_verdict import (CARRIED_BLOCKED, LIFTABLE, counts_measured, gate_failed,
+    from local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
                                local_verdict, standing_verdict, unexercised_diff,
                                verdict_for as verdict_for)
     from standing_lift import lift_standing
@@ -584,7 +584,6 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
               "No judgment, no state; the run marker is left in place.", file=sys.stderr)
         return 5
 
-    measured = counts_measured(facts)
     cold_lines = unexercised_diff(facts)
     carried_records = [by_id[f] for f in still_open_ids if f in by_id]
     # A prior state with no verdict in it is unknown, not clean — and `None` here
@@ -598,15 +597,13 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         prior_verdict = lifted["verdict"] or prior_verdict
     braced_read = examined > 0 and any(languages.language_of(rel) not in (None, "python")
                                        for rel in files)
-    gates_red = gate_failed(facts)
     unread = non_python or bool(ranged and changed and not examined)   # a change nobody asked about
     ceiling = NO_CODE_READ if unread else READ_NOT_RUN if braced_read else None
-    verdict = local_verdict(prior_verdict, filed, carried_records, measured, cold_lines,
-                            ceiling=ceiling, gates_failed=gates_red)
-    # What this run would have said with green gates: the next run starts from it, if they
-    # pass again. Recorded only when the red gates are the whole reason for the `fail`.
-    if_green = (local_verdict(prior_verdict, filed, carried_records, measured, cold_lines,
-                              ceiling=ceiling) if gates_red else None)
+    verdict = local_verdict(prior_verdict, filed, carried_records, counts_measured(facts), cold_lines,
+                            ceiling=ceiling, gates_failed=gate_failed(facts))
+    # What this run would have said with green gates and a suite that ran: the next run starts
+    # from it, and its own gates decide. Recorded only when it is not what this one says.
+    clear = local_verdict(prior_verdict, filed, carried_records, True, cold_lines, ceiling=ceiling)
 
     touched = touches_findings(reference, changed) if reference else []
     owed = needs_claude(facts, filed, refiled, touched, len(asked_questions),
@@ -693,9 +690,10 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
                       + (" " + READ_NOT_RUN if braced_read else "")),
             "notes": ("No Claude tokens were spent on this run. The verdict cannot improve on "
                       "its own: a previous `fail` stays `fail`, and a previous `blocked` "
-                      "stays `blocked`, until something with judgment looks at it. The one "
-                      "exception is a `fail` that red gates alone made: it lifts when the "
-                      "same gates pass again."
+                      "stays `blocked`, until something with judgment looks at it. The "
+                      "exceptions are what a gate alone made, a `fail` over red ones and a "
+                      "`blocked` over a suite that ran nothing: they lift when the same gates "
+                      "pass again."
                       + (" " + CARRIED_BLOCKED[0].upper() + CARRIED_BLOCKED[1:] + "."
                          if carried_blocked else "")
                       + (" " + lifted["note"] if lifted else "")
@@ -723,7 +721,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
         "retries": model.retries, "errors": model.errors, "num_ctx": model.num_ctx,
         "functions_read": examined, "functions_skipped": budget.skipped,
         "seconds": round(budget.elapsed_s(), 1),
-        **({"verdict_if_green": if_green} if if_green in LIFTABLE else {}),
+        **beneath(facts, clear),
         **({"lifted": lifted["record"]} if lifted and lifted.get("record") else {}),
     }
     if owed:
