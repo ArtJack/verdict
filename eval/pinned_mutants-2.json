@@ -2048,8 +2048,8 @@
  {
   "label": "fresh code 5: what setuptools installed editable is today's",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n",
-  "new": "        for table in ():\n"
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in attrs.values():\n"
  },
  {
   "label": "fresh code 6: a finder that names a file the fresh tree lacks is kept",
@@ -2060,8 +2060,8 @@
  {
   "label": "fresh code 7: a finder's own table keeps today's files",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                    setattr(f, name, moved(value))\n",
-  "new": "                    pass\n"
+  "old": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None), *attrs.values()):\n",
+  "new": "            for table in (getattr(module, \"MAPPING\", None), getattr(module, \"NAMESPACES\", None)):\n"
  },
  {
   "label": "fresh code 8: a package beside the project is today's",
@@ -2110,5 +2110,11 @@
   "path": "src/verdict_mcp/run_marker.py",
   "old": "    working = [run for run in others if not run.get(\"finished\")]\n",
   "new": "    working = others\n"
+ },
+ {
+  "label": "fresh code 12: a finder's own paths keep today's folder",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                    setattr(f, name, moved(value))\n",
+  "new": "                    pass\n"
  }
 ]

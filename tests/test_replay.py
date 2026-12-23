@@ -355,16 +355,20 @@ def test_an_editable_finder_is_pointed_at_the_fresh_tree(tmp_path):
     class Editables2(Editables):
         _redirections = {"new": str(here / "new/__init__.py"), "app": str(here / "backend/app/__init__.py")}
 
+    class Meson:                                          # what it was built from is not in a fresh tree
+        _tree = {"app": str(here / "backend/app/__init__.py")}
+        _build_path = str(here / "build/cp313")
+
     module = types.SimpleNamespace(
         MAPPING={"app": str(here / "backend/app"), "tool": str(here / "backend/tool"), "new": str(here / "new"),
                  "theirs": "/elsewhere/theirs"},
         NAMESPACES={"ns": [str(here / "ns")], "backend": [str(here / "backend")]})
     path, finders = ns["disarm"](
-        [str(there / "backend"), str(here / "backend"), str(here / "new"), ""], [Setuptools, Editables, Editables2],
+        [str(there / "backend"), str(here / "backend"), str(here / "new"), ""], [Setuptools, Editables, Editables2, Meson],
         [str(here)], ["/usr"], str(there), {"__editable___app_finder": module})
     assert [os.path.normcase(p) for p in path] == [os.path.normcase(str(there / "backend")), ""], \
         "once, and what the fresh tree lacks is gone"
-    assert finders == [Setuptools, Editables], "one that names a file the fresh tree lacks finds nothing"
+    assert finders == [Setuptools, Editables, Editables2]
 
     def same(a, b):
         return os.path.normcase(a) == os.path.normcase(str(b))
@@ -372,6 +376,7 @@ def test_an_editable_finder_is_pointed_at_the_fresh_tree(tmp_path):
     assert same(module.MAPPING["app"], there / "backend/app") and same(module.MAPPING["tool"], there / "backend/tool")
     assert set(module.NAMESPACES) == {"backend"} and same(module.NAMESPACES["backend"][0], there / "backend")
     assert same(Editables._redirections["app"], there / "backend/app/__init__.py")
+    assert set(Editables2._redirections) == {"app"}, "the commit before has no such package"
     assert same(Editables.roots[0], there / "backend") and Editables.roots[1] == "/elsewhere"
 
 
