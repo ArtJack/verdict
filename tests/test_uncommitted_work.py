@@ -258,6 +258,14 @@ def test_another_branch_checked_out_meanwhile_is_a_change_and_a_new_note_is_not(
 
 # ── a measurement is reused only for the same code ───────────────────────────
 
+def test_a_measurement_a_run_was_written_from_is_used_up(shop, qa_root, capsys):
+    """Reused after its run was finalized, it carried that run's number: "run_number did not advance"."""
+    assert measure(shop, qa_root)["run_number"] == 1 and judge(qa_root)[0] == 0
+    assert measure(shop, qa_root, "--reuse-if-fresh")["run_number"] == 2
+    code, state = judge(qa_root)
+    assert code == 0 and state["run_number"] == 2, capsys.readouterr().err
+
+
 def test_an_uncommitted_edit_makes_an_old_measurement_old(shop, qa_root, capsys):
     ran = shop / "ran"
     gate = ("--gate", f"suite={PY} -c \"open('ran','a').write('x')\"")

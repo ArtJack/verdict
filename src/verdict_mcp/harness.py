@@ -731,7 +731,11 @@ def facts_main(argv=None) -> int:
                     tzinfo=timezone.utc)).total_seconds() / 60
         except (ValueError, TypeError):
             age = 1e9
-        same_head = (existing.get("last_run") or {}).get("git_sha") == head
+        # Facts a run has already been written from are that run's: finalized again, they would be
+        # the same run number twice.
+        used = existing.get("run_number") and existing["run_number"] <= (
+            (_read_json(qa_root / "state.json") or {}).get("run_number") or 0)
+        same_head = (existing.get("last_run") or {}).get("git_sha") == head and not used
         same_range = (existing.get("last_run") or {}).get("sha_range") == (args.sha_range or None) \
             or not args.sha_range
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range

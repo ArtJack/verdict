@@ -1978,5 +1978,11 @@
   "path": "src/verdict_mcp/replay.py",
   "old": "            p = tree + v[len(root):] if tree else \"\"\n",
   "new": "            p = \"\"\n"
+ },
+ {
+  "label": "tree 33: a measurement is finalized twice under one run number",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        same_head = (existing.get(\"last_run\") or {}).get(\"git_sha\") == head and not used\n",
+  "new": "        same_head = (existing.get(\"last_run\") or {}).get(\"git_sha\") == head\n"
  }
 ]
