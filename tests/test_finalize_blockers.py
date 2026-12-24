@@ -7,7 +7,7 @@ import pytest
 
 from test_identity import accept_it, finding, gate, night as night
 from verdict_mcp import accept
-from verdict_mcp.finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking, stood
+from verdict_mcp.finalize_blockers import about, cap_outgrown, hold_blockers, rests_on, still_blocking, stood
 from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.gate import news_line
 from verdict_mcp.state import names_finding
@@ -106,7 +106,7 @@ def held(previous, verdict="pass with risks", own=(), **f):
 
 
 def test_what_the_rule_holds_and_what_it_leaves():
-    stood = {"verdict": "fail", "release_blockers": [LINE]}
+    stood = {"verdict": "fail", "release_blockers": [LINE], "findings": [{"id": "W-F-1", "status": "open"}]}
     assert held(stood)[0]["verdict"] == "fail"
     for untouched in ({"status": "resolved"}, {"status": "accepted"}):       # settled since
         state, notes = held(stood, **untouched)
@@ -129,6 +129,11 @@ def test_a_blocker_about_nothing_the_record_holds_is_dropped_aloud():
     (note,) = notes
     assert note.startswith("release blocker(s) of the last run dropped") and "the keys are public" in note
     assert held(last, own=["the keys are public"])[1] == [], "listed again"
+    # so is one about a finding that was settled before the line was written
+    worse = {"verdict": "fail", "release_blockers": ["W-F-1 is worse than it was accepted as"],
+             "findings": [{"id": "W-F-1", "status": "accepted"}]}
+    (note,) = held(worse, status="accepted")[1]
+    assert "worse than it was accepted as" in note
     assert held({**last, "verdict": "pass with risks"})[1] == [], "it held no `fail`"
     state, notes = held({**last, "release_blockers": [LINE, "the keys are public"]})
     assert state["verdict"] == "fail" and state["release_blockers"] == [LINE] and len(notes) == 2
@@ -185,7 +190,17 @@ def test_a_refused_resolution_has_no_word_on_what_blocks():
     ("W-F-3: waits, see W-F-1. A refund is wrong too: W-F-12", ["W-F-3", "W-F-12"]),
     ("see W-F-1", ["W-F-1"]),
     ("W-F-1 charges twice, W-F-1 refunds twice", ["W-F-1"]),
-    ("the keys are public", [])])
+    ("the keys are public", []),
+    # ids nobody wrote out: with both ends mended, the ones between them blocked nothing any more
+    ("W-F-1..W-F-4: charged twice", ["W-F-1", "W-F-3"]), ("W-F-3..W-F-1 charge twice", ["W-F-1", "W-F-3"]),
+    ("F-2 to F-12 (Critical)", ["W-F-3", "W-F-12"]), ("W-F-2 through W-F-4", ["W-F-3"]),
+    ("W-F-1–W-F-3", ["W-F-1", "W-F-3"]), ("W-F-2-11: charged twice", ["W-F-3"]), ("X-F-1..X-F-3", []),
+    ("W-F-1/3 charge twice", ["W-F-1", "W-F-3"]), ("W-F-2, 3 and 12 charge twice", ["W-F-3", "W-F-12"]),
+    ("W-F-1 and 3: charged twice", ["W-F-1", "W-F-3"]),
+    # and numbers that are none
+    ("W-F-1, 3 customers were charged twice", ["W-F-1"]), ("W-F-1: charged 3 times", ["W-F-1"]),
+    ("W-F-1 and 3 others", ["W-F-1"]), ("W-F-1 — W-F-12 waits for it", ["W-F-1", "W-F-12"]),
+    ("W-F-1-2026-12-23: charged twice", ["W-F-1"])])
 def test_what_a_blocker_line_is_about(line, ids):
     findings = [{"id": "W-F-1"}, {"id": "W-F-12"}, {"id": "W-F-3"}, {"title": "no id"}]
     assert sorted(f["id"] for f in about(line, findings)) == sorted(ids)
@@ -209,6 +224,18 @@ def test_a_minor_that_a_line_only_mentions_is_not_what_it_is_about(line, ids):
     assert [f["id"] for f in about(line, GRADED)] == ids
 
 
+@pytest.mark.parametrize("line, about_it, rests", [
+    ("W-F-1: charged twice, like W-F-3", ["W-F-1"], ["W-F-1", "W-F-3"]),
+    ("W-F-1: charged twice (see also W-F-4, W-F-5)", ["W-F-1"], ["W-F-1", "W-F-4"]),
+    ("charged twice, see W-F-3 and W-F-1", ["W-F-3", "W-F-1"], ["W-F-3", "W-F-1"]),
+    ("W-F-1: charged twice, like W-F-3..W-F-5", ["W-F-1"], ["W-F-1", "W-F-3", "W-F-4"]),
+    ("W-F-2: a label", ["W-F-2"], ["W-F-2"]), ("the keys are public", [], [])])
+def test_a_line_may_rest_on_every_finding_it_names_but_a_minor_it_only_mentions(line, about_it, rests):
+    """Read as a pointer, `like W-F-3` blocked nothing: with W-F-1 mended, the gate opened over a Critical
+    the same line named (2026-12-23)."""
+    assert [f["id"] for f in about(line, GRADED)] == about_it and [f["id"] for f in rests_on(line, GRADED)] == rests
+
+
 # ── a line about two findings, and a `fail` that names none ──────────────────
 
 TWO = [finding(severity="Critical", title="charges twice", repro=SHOWS),
@@ -216,15 +243,19 @@ TWO = [finding(severity="Critical", title="charges twice", repro=SHOWS),
 
 
 BOTH = ["W-F-2 and W-F-1 (Critical): the customer is charged twice"]
+SEE, LIKE = ["the customer is charged twice (see W-F-2, W-F-1)"], ["W-F-2: refunds go out twice, like W-F-1"]
 
 
 @pytest.mark.parametrize("lines, judged, behind", [
+    (SEE, {"resolved": ["W-F-2"]}, ["W-F-1"]), (LIKE, {"resolved": ["W-F-2"]}, ["W-F-1"]),
+    (["W-F-1..W-F-2: money moves twice"], {"still_open": ["W-F-1"]}, ["W-F-2"]),
     (BOTH, {"resolved": ["W-F-1", "W-F-2"]}, ["W-F-1"]), (BOTH, {"resolved": ["W-F-2"]}, ["W-F-1"]),
     (BOTH, {"resolved": ["W-F-1"]}, ["W-F-1", "W-F-2"]),
     (BOTH, {"resolved": ["W-F-2"], "still_open": ["W-F-1"]}, []),
     ([], {}, ["W-F-1", "W-F-2"]), ([], {"still_open": ["W-F-1", "W-F-2"]}, []),
     (["the customer is charged twice, do not ship"], {"resolved": ["W-F-1", "W-F-2"]}, ["W-F-1"])],
-    ids=["one still there", "one nobody named", "one still there, one unread", "both settled",
+    ids=["both only pointed to", "one only pointed to", "one end of a span, unread",
+         "one still there", "one nobody named", "one still there, one unread", "both settled",
          "no line, nobody looked", "no line, both re-read", "a line without an id, one still there"])
 def test_every_finding_behind_a_fail_is_settled_before_it_is_lifted(lines, judged, behind, night, qa_root, capsys):
     """With the first finding of a line fixed, the second blocked nothing; and a `fail` with no line,
@@ -241,7 +272,7 @@ def test_every_finding_behind_a_fail_is_settled_before_it_is_lifted(lines, judge
         f"{i}: {by_id[i]['title']} (Critical)" for i in ("W-F-1", "W-F-2") if i in behind]
     assert state["release_blockers"] == (named if behind else [])
     if behind and named != lines:
-        assert "was open under the last run's `fail`, which named no finding, is open still, and was" in said
+        assert "was open under the last run's `fail`, which did not name all it rests on, is open still, and" in said
         night(verdict="pass with risks")            # and from then on the record names them
         assert state_of(qa_root)["verdict"] == "fail" and state_of(qa_root)["release_blockers"] == named
 
@@ -279,6 +310,7 @@ def test_what_stands_behind_a_fail_that_names_no_finding():
         return state["verdict"]
     assert after() == "fail" == after(severity="Blocker")
     assert after({"release_blockers": ["W-F-1 charges twice"]}) == "fail"
+    assert after({"release_blockers": ["W-F-9's fix refunds twice: take it back"]}) == "fail", "and W-F-9 is closed"
     # not what is no reason for a `fail`, was somebody's decision then, or is the scan's own to measure
     for not_behind in ({"severity": "Major"}, {"status": "accepted"}, {"source": "hygiene"}):
         assert after(**not_behind) == "pass with risks", not_behind
@@ -290,11 +322,52 @@ def test_what_stands_behind_a_fail_that_names_no_finding():
     assert after(blocked, [{"verdict": "pass with risks"}, blocked]) == "pass with risks"
 
 
+def test_a_line_that_names_nothing_beside_one_that_does_may_rest_on_any_critical(night, qa_root, capsys):
+    """`W-F-2: …` and `the customer is charged twice, do not ship`: with W-F-2 mended the second line was
+    dropped, aloud, and the gate opened over the Critical it was about (2026-12-23)."""
+    words = "the customer is charged twice, do not ship"
+    night(*TWO, verdict="fail", release_blockers=["W-F-2: refunds twice", words])
+    capsys.readouterr()
+    night(resolved=["W-F-2"], verdict="pass with risks")
+    said, state = capsys.readouterr().err, state_of(qa_root)
+    assert (state["verdict"], state["release_blockers"]) == ("fail", ["W-F-1: charges twice (Critical)"])
+    assert f"because they name no finding that was open: {words}" in said and gate(qa_root)["exit_code"] == 1
+    night(still_open=["W-F-1"], verdict="pass with risks")
+    assert gate(qa_root)["exit_code"] == 0, "a run that looked may"
+
+
+def test_a_critical_the_lines_leave_out_blocks_only_when_a_line_names_nothing():
+    """Every line names what it is about: the tester knew of W-F-1, and did not say that it blocks."""
+    def after(*lines, own=()):
+        were = [{"id": f"W-F-{n}", "status": "open", "severity": "Critical", "title": "x"} for n in (1, 2)]
+        state = {"verdict": "pass with risks", "release_blockers": list(own),
+                 "findings": [{**were[0], "carried_forward": "x"}, {**were[1], "status": "resolved"}]}
+        notes = hold_blockers(state, {"verdict": "fail", "findings": were, "release_blockers": list(lines)},
+                              {"was": "pass with risks"})
+        return state["verdict"], state["release_blockers"], len(notes)
+    assert after("W-F-2: refunds twice") == ("pass with risks", [], 0)
+    assert after("W-F-2: refunds twice", "do not ship") == ("fail", ["W-F-1: x (Critical)"], 2)
+    assert after("W-F-1: charges twice", "do not ship") == ("fail", ["W-F-1: charges twice"], 2), "once"
+    # the same words again are no word on W-F-1, and the finding itself is
+    assert after("do not ship", own=["do not ship"]) == ("fail", ["do not ship", "W-F-1: x (Critical)"], 1)
+    assert after("do not ship", own=["W-F-1 waits for the owner"])[0] == "pass with risks"
+
+
+def test_the_last_runs_line_listed_again_speaks_of_all_it_names():
+    line = "W-F-1: charged twice, like W-F-2"
+    were = [{"id": f"W-F-{n}", "status": "open", "severity": "Critical", "carried_forward": "x"} for n in (1, 2)]
+    for own, verdict in (([line], "pass with risks"), (["W-F-1 waits for the owner"], "fail")):
+        state = {"verdict": "pass with risks", "release_blockers": list(own), "findings": were}
+        hold_blockers(state, {"verdict": "fail", "findings": were, "release_blockers": [line]}, {})
+        assert state["verdict"] == verdict and state["release_blockers"] == [*own, *([line] if own != [line] else [])]
+
+
 def test_a_line_leaves_with_the_last_finding_it_is_about():
     findings = [{"id": f"W-F-{n}", "status": s} for n, s in ((1, "open"), (2, "open"), (3, "accepted"), (12, "open"))]
     both, first, taken, other = "W-F-1 and W-F-2: charged twice", "W-F-1 alone", "W-F-1, W-F-3", "W-F-12, see W-F-1"
-    lines = [both, first, taken, other, "the keys are public"]
-    assert still_blocking(lines, findings, ["W-F-1"]) == [both, other, "the keys are public"]
+    like = "W-F-1: charged twice, like W-F-2"
+    lines = [both, first, taken, other, like, "the keys are public"]
+    assert still_blocking(lines, findings, ["W-F-1"]) == [both, other, like, "the keys are public"]
     assert still_blocking(lines, findings, ["W-F-1", "W-F-2"]) == [other, "the keys are public"]
     assert still_blocking(lines, findings, []) == lines and still_blocking(None, findings, ["W-F-1"]) == []
 

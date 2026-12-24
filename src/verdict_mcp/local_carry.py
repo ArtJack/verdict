@@ -105,12 +105,13 @@ def partition_prior(previous: dict | None, facts: dict) -> tuple:
 def blockers_left(previous: dict | None, resolved_ids, accepted: dict | None = None) -> list:
     """The previous run's release blockers, without the ones whose findings this run resolved, or
     somebody has taken on since (`accepted` is `load_accepted`). Whole ids, and all of them: resolving
-    F-1 took F-12 off the list too, and `F-1 and F-12: …` whole."""
+    F-1 took F-12 off the list too, and `F-1 and F-12: …` whole. A finding that was closed before the
+    line was written settles nothing: `F-1's fix refunds every order twice` left on the first night."""
     prior = previous or {}
-    findings = fold_accepted([f for f in prior.get("findings") or [] if isinstance(f, dict) and f.get("id")],
-                             accepted or {})
-    return still_blocking(prior.get("release_blockers"), findings,
-                          [*resolved_ids, *(f["id"] for f in findings if not is_open(f))])
+    were = [f for f in prior.get("findings") or [] if isinstance(f, dict) and f.get("id")]
+    findings = fold_accepted(were, accepted or {})
+    taken = [f["id"] for was, f in zip(were, findings) if is_open(was) and not is_open(f)]
+    return still_blocking(prior.get("release_blockers"), findings, [*resolved_ids, *taken])
 
 
 _REFILE_NARRATIVE = (

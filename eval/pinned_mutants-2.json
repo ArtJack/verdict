@@ -1904,7 +1904,7 @@
  {
   "label": "whole ids 3: a resolved F-1 takes F-12 off a local night's blockers",
   "path": "src/verdict_mcp/local_carry.py",
-  "old": "    return still_blocking(prior.get(\"release_blockers\"), findings,\n                          [*resolved_ids, *(f[\"id\"] for f in findings if not is_open(f))])\n",
+  "old": "    return still_blocking(prior.get(\"release_blockers\"), findings, [*resolved_ids, *taken])\n",
   "new": "    return [b for b in prior.get(\"release_blockers\") or []\n            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
  },
  {
@@ -2966,13 +2966,13 @@
  {
   "label": "blocker 16: what follows a pointer is only pointed to",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "            pointing, later = bare in _POINTS, bool(named)\n",
-  "new": "            pointing, later = pointing or bare in _POINTS, bool(named)\n"
+  "old": "            pointing, later = bool(named) and bare in _POINTS, bool(named)\n",
+  "new": "            pointing, later = pointing or (bool(named) and bare in _POINTS), bool(named)\n"
  },
  {
   "label": "blocker 17: a `fail` that names no finding is lifted by silence",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "    if previous and not any(named for _line, named, _how in behind):\n",
+  "old": "    if previous and (nameless or not behind):\n",
   "new": "    if False:\n"
  },
  {
@@ -3008,14 +3008,14 @@
  {
   "label": "blocker 23: a line leaves with the first of its findings",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": " or any(is_open_ for fid, is_open_ in ids.items() if fid not in gone)\n",
+  "old": " \\\n            or any(is_open(f) for f in rests_on(line, findings) if str(f[\"id\"]) not in gone)\n",
   "new": "\n"
  },
  {
   "label": "blocker 24: a line stays for a finding that is open no more",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "any(is_open_ for fid, is_open_ in ids.items()",
-  "new": "any(True for fid, is_open_ in ids.items()"
+  "old": "or any(is_open(f) for f in rests_on(line, findings)",
+  "new": "or any(True for f in rests_on(line, findings)"
  },
  {
   "label": "blocker 25: a risk somebody accepted comes back as open when a run is wrong that it is gone",
@@ -3140,8 +3140,8 @@
  {
   "label": "blocker 30: a risk somebody took on still blocks a local night",
   "path": "src/verdict_mcp/local_carry.py",
-  "old": "                          [*resolved_ids, *(f[\"id\"] for f in findings if not is_open(f))])\n",
-  "new": "                          resolved_ids)\n"
+  "old": "findings, [*resolved_ids, *taken])\n",
+  "new": "findings, resolved_ids)\n"
  },
  {
   "label": "blocker 31: a local night is not told which risks were taken on",
@@ -3600,9 +3600,117 @@
   "new": "    return None\n"
  },
  {
+  "label": "blocker 32: findings a line points to before it names one are only pointed to",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "            pointing, later = bool(named) and bare in _POINTS, bool(named)\n",
+  "new": "            pointing, later = bare in _POINTS, bool(named)\n"
+ },
+ {
+  "label": "blocker 33: a line about a finding that was closed before it leaves on the first night",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": "if is_open(was) and not is_open(f)]\n",
+  "new": "if not is_open(f)]\n"
+ },
+ {
+  "label": "blocker 34: a line rests only on the findings it is about",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    return [*named, *(f for f in findings if f not in named and names_finding(line, f.get(\"id\"))\n                      and f.get(\"severity\") not in (\"Minor\", \"Trivial\"))]\n",
+  "new": "    return named\n"
+ },
+ {
+  "label": "blocker 35: a Minor a line only mentions keeps the release blocked",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "names_finding(line, f.get(\"id\"))\n                      and f.get(\"severity\") not in (\"Minor\", \"Trivial\"))]\n",
+  "new": "names_finding(line, f.get(\"id\")))]\n"
+ },
+ {
+  "label": "blocker 36: a judged run lifts a line whose second finding is only pointed to",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    behind = [(line, [f for f in rests_on(line, findings) if",
+  "new": "    behind = [(line, [f for f in about(line, findings) if"
+ },
+ {
+  "label": "blocker 37: a line about a finding settled before it leaves without a word",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " if is_open(f) or str(f[\"id\"]) in were], _BLOCKED)",
+  "new": "], _BLOCKED)"
+ },
+ {
+  "label": "blocker 38: words beside a line that names a finding are no reason",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if previous and (nameless or not behind):\n",
+  "new": "    if previous and not any(named for _line, named, _how in behind):\n"
+ },
+ {
+  "label": "blocker 39: a Critical another line names is listed twice",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " if f[\"id\"] not in listed]\n",
+  "new": "]\n"
+ },
+ {
+  "label": "blocker 40: the last run's line listed again is no word on what it names",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " \\\n        + [f[\"id\"] for line, named, _how in behind for f in named if str(line) in own]\n",
+  "new": "\n"
+ },
+ {
+  "label": "blocker 41: words listed again are said to be dropped",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "[line for line in nameless if line not in own]\n",
+  "new": "nameless\n"
+ },
+ {
   "label": "blocker 42: a red night's own row says what stood under it",
   "path": "src/verdict_mcp/finalize_blockers.py",
   "old": "        if row.get(\"run_number\") is None or row[\"run_number\"] != (previous or {}).get(\"run_number\"):\n            verdict",
   "new": "        if True:\n            verdict"
+ },
+ {
+  "label": "blocker 43: a span names its two ends",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "_SPAN.sub(span, str(line)))\n",
+  "new": "str(line))\n"
+ },
+ {
+  "label": "blocker 44: a list of numbers names the first",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": ", *map(int, re.findall(r\"\\d+\", m[3]))]",
+  "new": "]"
+ },
+ {
+  "label": "blocker 45: a span written from its end names nothing",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        low, high = sorted((int(m[2]), int(m[3])))\n",
+  "new": "        low, high = int(m[2]), int(m[3])\n"
+ },
+ {
+  "label": "blocker 46: a span ends before its last finding",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "range(low, high + 1)",
+  "new": "range(low, high)"
+ },
+ {
+  "label": "blocker 47: a span names the findings of another project",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "if prefix in (\"\", of) and number in numbers)",
+  "new": "if number in numbers)"
+ },
+ {
+  "label": "blocker 48: three customers are a finding",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "\\d{1,9})+(?=[:;,.)]|$))\")\n",
+  "new": "\\d{1,9})+)\")\n"
+ },
+ {
+  "label": "blocker 49: a dash between two findings is a span",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "|…|[-–]|\\bto\\b|",
+  "new": "|…|[-–—]|\\bto\\b|"
+ },
+ {
+  "label": "blocker 50: a date is a span",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "r\"(\\d{1,9})(?![\\w-])\")\n",
+  "new": "r\"(\\d{1,9})\")\n"
  }
 ]
