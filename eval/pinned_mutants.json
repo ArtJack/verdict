@@ -3203,7 +3203,7 @@
  {
   "label": "0.94.0 call site 1: a gate runs outside the box",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        proc = sandbox.run(rendered, cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
+  "old": "        proc = sandbox.run(marked(rendered), cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
   "new": "        proc = _run(rendered, cwd=repo, shell=True)\n"
  },
  {

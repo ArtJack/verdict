@@ -552,12 +552,13 @@ close a finding:
 Otherwise the finding stays as the tester left it. `fix_suspected` on it says which rule fell
 short, and `repro_stopped` that the repro no longer runs to its end on today's code. Both stay on
 the finding until a reading says otherwise or its repro is replaced. A cited `verification_test` is
-held to the same: three answers a side, two commits, a fix that is committed. It has to pass on a fresh
+held to the same: three answers a side, two commits, the defect shown at the previous commit both as that
+commit was and with today's tests and data in it, a fix that is committed. It has to pass on a fresh
 checkout of HEAD as well. The previous commit is always a fresh one, and a test that needs a file git
 does not hold (an ignored settings file, an installed package) fails there and passes in the project's
-own folder with nothing mended. `verification.unsettled`
-says why its fail→pass shows no fix, and `races` that the test itself has answered both ways on one
-commit: the next run's record of the same test keeps that, and it is never proof again.
+own folder with nothing mended. `verification.unsettled` says why its fail→pass shows no fix, and so does
+`fix_suspected` on a finding the judgment left alone. `races` says that the test itself has answered both
+ways on one commit: the next run's record of the same test keeps that, and it is never proof again.
 `isolated` is false when the output cites a path into the original checkout other than its
 hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
@@ -944,17 +945,29 @@ What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`):
 - **A runner the command starts itself** (`pytest -q`, `cd web && npx jest`, `uv run python -m pytest`),
   alone or in a chain of `&&`, ended 0 on its own word. What a test printed is not held against it. Its
   own last summary is: one told to end 0 over failed tests (`--testFailureExitCode=0`) is red.
-- **`first || again`,** one runner on the same tests, is a retry. When the tests that failed passed the
-  second time, the gate is `result: pass` with `failed_first`, the count and the names of the first round
-  under `failures`. A flaky test is no clean pass: an unqualified `pass` is refused over it like over a
-  red gate. The two tries hold the same words, but for how the run looks or is spread (`-q`, `--tb=short`,
-  `-n 4`), `--lf` or its like, and an option that stops at a failure. After a first try that did stop
-  there, `--lf` leaves out tests that never ran, and is no retry.
+- **`first || again`** is a retry when both sides start the same tests: any command twice in the same words
+  (`npm test || npm test`, `tox || tox`), or one runner by its name. Its two tries may differ in how the run
+  looks or is spread (`-q`, `--tb=short`, `-n 4`), in `--lf` or its like, and in an option that stops at a
+  failure. After a first try that did stop there, `--lf` leaves out tests that never ran, and is no retry;
+  neither is one that ran fewer tests than had failed. The harness says a line of its own between the two,
+  on both streams, so that each try is read alone and none is guessed at. The record shows neither the line
+  nor the command with it. When the last try holds no red summary, the gate is `result: pass` with
+  `failed_first`: how many tests had failed, their names under `failures`, or, where nothing read here
+  counted them, that the first try did not end 0. A flaky test is no clean pass: an unqualified `pass` is
+  refused over it like over a red gate.
 - **Anywhere else** (a pipe, a `;`, `|| true`, `make`, `npm test`, a script) nobody can tell whose exit
-  code it is. Every summary in the output is read, whichever runner printed it: pytest, unittest, node,
-  jest, vitest, rspec, phpunit, cargo, dotnet, Maven surefire or `go test`. One red one makes the gate red,
-  also with a green one after it, because a second suite looks there just like a second try. A retry
-  inside a script or a loop is red until the profile says it as `first || again`.
+  code it is. Every summary read here counts, and one red one makes the gate red, also with a green one
+  after it, because a second suite looks there just like a second try. A retry inside a script or a loop
+  is red until the profile says it as `first || again`.
+
+  Read are the summaries of pytest, unittest, node, jest, vitest, rspec, phpunit, cargo, dotnet, Maven
+  surefire and `go test`, and any line that tallies tests and nothing else (`tally.py`): Playwright's,
+  Cypress's, nextest's, Gradle's, Deno's, Pest's, or one of these behind a label
+  (`@shop/api:test: Tests: 1 failed, 2 passed, 3 total`). A test's title ("locks the account after 3 failed
+  logins") and a line the code logs ("import finished: 8 loaded, 2 failed") are no tally. Not read are
+  Mocha, AVA, Bun, Jasmine, Karma, tape, minitest, ExUnit, Flutter, sbt, Swift, CTest, GoogleTest and
+  gotestsum, nor a pytest that broke before its summary. Behind one of those a pipe hides a red run, so
+  let such a gate end with the runner's own exit code.
 
 ## Diff coverage — which changed lines any test executed
 
@@ -1116,19 +1129,37 @@ the old source — and is marked `test_copied_from_head` when the old commit's c
 or was absent. Copying only when the file was *absent* read presence of the file as
 presence of the test, so the commonest real shape, a regression test appended to a test
 file that already existed, could never verify (VERDICT-F-25). Every `conftest.py` from the
-repository root down to the test's own directory travels with it too, listed in
-`support_copied_from_head`: a test is not only its file, and a regression test that lands
-with the fixture it needs met an old commit that had never seen that fixture and errored
-there, which is not a measurement (VERDICT-F-33). **So does everything else that is not the code**
-(0.97.0): the previous commit is asked with today's tests, helpers and data, and with every other
-changed file that is no program source, a golden file or a `settings.ini` that came into git that day.
-Each of those had closed a live Critical with nothing mended. A file the finding cites in its evidence
-stays as the previous commit had it, because it is the product's own and may be what mends the defect:
-a fix in a settings file, a template or a lock file is shown by the test only when the finding names
-that file, and is the tester's to confirm otherwise. The previous commit missing from this clone (a squash-merged
-branch head) leaves `at_previous: unavailable`; the HEAD half still runs, so a still-
-failing test still refuses resolution. Bounded: at most 25 findings per run, 120 s per
-test run, so verification cannot become the suite.
+repository root down to the test's own directory travels with it when it cannot run there without:
+a test is not only its file, and a regression test that lands with the fixture it needs met an old
+commit that had never seen that fixture and errored there, which is not a measurement (VERDICT-F-33).
+
+**The previous commit is asked twice** (0.97.0). First as it was, with nothing from HEAD but the cited
+test's file. When the test passes at HEAD and did not pass there, once more with today's tests, helpers
+and data, and every other changed file that is no program source, laid over yesterday's code. A fix is a
+`fail` both times:
+
+- passed the second time, it was the test or its data that changed: a golden file rewritten to the
+  defect's own value, a `settings.ini` that came into git that day;
+- failed only the second time, it had never been red: today's data does not fit yesterday's code, as when
+  a feature changes both. Asked only that way, a live Critical was closed over a test that had passed on
+  every commit;
+- could not run the first time (`error`), the second answers for it, and `support_copied_from_head` names
+  up to ten of the files that came with it;
+- could not be asked the second time, nothing says that it is the code that changed.
+
+A file the finding cites in its evidence stays as the previous commit had it, because it is the product's
+own and may be what mends the defect: a fix in a settings file, a template or a lock file is shown by the
+test only when the finding names that file, and is the tester's to confirm otherwise. So is a program file
+whose name only reads like a test's (`shop/price_spec.py`), when the finding cites it and no test stands in
+it or beside it. Of what git does not hold, only the run's own uncommitted work is laid there.
+
+A test that fails at the previous commit for want of a name its code does not have (an `AttributeError`, an
+import, an argument that was renamed), where that commit's own version of the test passed, shows a rename
+and no fix. That is read from the error, as pytest and unittest name it.
+
+The previous commit missing from this clone (a squash-merged branch head) leaves `at_previous:
+unavailable`; the HEAD half still runs, so a still-failing test still refuses resolution. Bounded: at most
+25 findings per run, 120 s per test run, so verification cannot become the suite.
 
 A ledger row carries `verification` too — the test, both results and how it was chosen,
 four fields and no more. A row outlives its finding, so without the measurement a
