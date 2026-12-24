@@ -929,12 +929,22 @@ Two gate readings changed with it: a command that ends 0 while its own runner co
 `result: fail` with `exit_hidden` saying why (`pytest -q | tail -5` ends with tail's exit code),
 and a runner that found no test at all (`# tests 0`, `0 examples`) is `executed_nothing`.
 
-A command that ends 0 because its runner went again is not red: `jest || jest --onlyFailures`. When every
-summary with failures is followed by one with room for all of them, and the last has none, the gate is
-`result: pass` with `failed_first`, the count and the names of the first round under `failures`. It may be a
-flaky test, and it may be another suite that ran after a red one (`rspec spec/unit; rspec spec/system`),
-which no output tells apart, so an unqualified `pass` is refused over it like over a red gate. A later
-summary too small to be the same tests settles nothing: the gate is red.
+What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`):
+
+- **A runner the command starts itself** (`pytest -q`, `cd web && npx jest`, `uv run python -m pytest`),
+  alone or in a chain of `&&`, ended 0 on its own word. What a test printed is not held against it. Its
+  own last summary is: one told to end 0 over failed tests (`--testFailureExitCode=0`) is red.
+- **`first || again`,** one runner on the same tests, is a retry. When the tests that failed passed the
+  second time, the gate is `result: pass` with `failed_first`, the count and the names of the first round
+  under `failures`. A flaky test is no clean pass: an unqualified `pass` is refused over it like over a
+  red gate. The two tries hold the same words, but for how the run looks or is spread (`-q`, `--tb=short`,
+  `-n 4`), `--lf` or its like, and an option that stops at a failure. After a first try that did stop
+  there, `--lf` leaves out tests that never ran, and is no retry.
+- **Anywhere else** (a pipe, a `;`, `|| true`, `make`, `npm test`, a script) nobody can tell whose exit
+  code it is. Every summary in the output is read, whichever runner printed it: pytest, unittest, node,
+  jest, vitest, rspec, phpunit, cargo, dotnet, Maven surefire or `go test`. One red one makes the gate red,
+  also with a green one after it, because a second suite looks there just like a second try. A retry
+  inside a script or a loop is red until the profile says it as `first || again`.
 
 ## Diff coverage — which changed lines any test executed
 

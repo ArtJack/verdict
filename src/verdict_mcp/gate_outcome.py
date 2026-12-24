@@ -37,8 +37,9 @@ def plain(text) -> str:
 
 
 def describe(gate: dict) -> str:
-    """`pass`, `ran no test`, `fail (1 failed, 22 errors)`, `fail (exit 2)` or `could not start
-    (exit 127)`."""
+    """`pass`, `ran no test`, `fail (1 failed, 22 errors)`, `fail (exit 2)`, `could not start
+    (exit 127)` or, of a gate whose exit code hid it, `fail (the command ended 0 and its runner
+    counted 1 failed)`."""
     result = gate.get("result")
     if result == "pass":
         return IDLE if gate.get("executed_nothing") else "pass"
@@ -46,6 +47,8 @@ def describe(gate: dict) -> str:
         return f"could not start (exit {gate.get('exit_code')})"
     counts = gate.get("counts") if isinstance(gate.get("counts"), dict) else {}
     named = [f"{counts[k]} {k}" for k in BAD if counts.get(k)]
+    if not named and gate.get("exit_hidden"):          # the counts are another suite's
+        named = [str(gate["exit_hidden"]).split(":")[0]]
     return f"fail ({', '.join(named)})" if named else f"fail (exit {gate.get('exit_code')})"
 
 
@@ -131,12 +134,14 @@ def news(before: dict | None, gates: dict | None) -> list[str]:
 
 def failing(gates: dict) -> list[str]:
     """`name: summary` for each gate that did not pass: the runner's own summary line, or, with
-    none, how the gate ended. A gate that could not start says so before what it printed."""
+    none, how the gate ended. A gate that could not start says so before what it printed, and so
+    does one whose last summary is a green suite's."""
     out = []
     for name, gate in sorted((gates or {}).items()):
         if not isinstance(gate, dict) or gate.get("result") == "pass":
             continue
         summary = plain(gate.get("summary"))[:120]
-        lead = describe(gate) if gate.get("result") == "unavailable" or not summary else ""
+        lead = describe(gate) if gate.get("result") == "unavailable" or not summary \
+            or (gate.get("exit_hidden") and not _bad(gate)) else ""
         out.append(f"{name}: " + " — ".join(part for part in (lead, summary, known(gate)) if part))
     return out

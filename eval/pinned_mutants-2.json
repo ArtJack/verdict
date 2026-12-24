@@ -1862,7 +1862,7 @@
  {
   "label": "green pass 4: a pipe that hides the exit code makes a red suite green",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        zero = behind_zero(proc.returncode, counts, dialect, output)\n",
+  "old": "        zero = behind_zero(proc.returncode, counts, dialect, output, rendered)\n",
   "new": "        zero = {}\n"
  },
  {
@@ -1892,8 +1892,8 @@
  {
   "label": "green pass 9: a checker's ratchet reads as a hidden failure",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if returncode != 0 or not (dialect in _READ or str(dialect).startswith(\"report/\")):\n",
-  "new": "    if returncode != 0:\n"
+  "old": "loose = not worth and dialect in _SUMMARY and dialect != _GO",
+  "new": "loose = not worth and dialect != _GO"
  },
  {
   "label": "money lines 1: the rule blames the line number a finding was filed with",
@@ -2720,14 +2720,14 @@
  {
   "label": "exit 0 1: a suite that passed when it was tried again is red",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if dialect in _ONE_A_RUN and all(_bad(said[i]) <= _ran(after[i]) for i in red):\n",
-  "new": "    if False:\n"
+  "old": "    if worth == \"again\" and not _bad(counted)",
+  "new": "    if False and not _bad(counted)"
  },
  {
-  "label": "exit 0 2: a small green suite settles a big red one before it",
+  "label": "exit 0 2: a small green run settles a big red one before it",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "all(_bad(said[i]) <= _ran(after[i]) for i in red):\n",
-  "new": "red[-1] < len(said) - 1:\n"
+  "old": "            _bad(said[i]) <= sum(map(_ran, said[i + 1:])) for i in red):\n",
+  "new": "            True for i in red):\n"
  },
  {
   "label": "exit 0 3: a skipped test counts as tried again",
@@ -2736,22 +2736,22 @@
   "new": "    return row.get(\"collected\", sum(row.get(k, 0) for k in _PARTS))\n"
  },
  {
-  "label": "exit 0 4: a red cargo binary is settled by the next one",
+  "label": "exit 0 4: a green suite after a red one is its retry wherever nobody can tell",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if dialect in _ONE_A_RUN and all(",
-  "new": "    if all("
+  "old": "    if worth == \"again\" and not _bad(counted)",
+  "new": "    if worth != \"own\" and not _bad(counted)"
  },
  {
   "label": "exit 0 5: an example named after a number is rspec's summary",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "_SUMMARY.get(name, signature).finditer(text)",
-  "new": "signature.finditer(text)"
+  "old": "    \"rspec\": r\"\\d+ examples?, \\d+ failures?\\b\",\n",
+  "new": "    \"rspec\": r\".*\\d+ examples?\\b\",\n"
  },
  {
   "label": "exit 0 6: the last line of the command is not its last word",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if _bad(counts) and (dialect == \"pytest\" or not any(map(_bad, said))):\n        said = [counts]\n",
-  "new": ""
+  "old": "    counted = counts if report or loose else {}\n",
+  "new": "    counted = counts if report else {}\n"
  },
  {
   "label": "exit 0 7: a pass stands over a suite that was red at first",
@@ -2774,13 +2774,13 @@
  {
   "label": "exit 0 10: what is printed after a summary is read as part of it",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "following if dialect in _OVER_LINES else text.index(\"\\n\", start)]\n",
+  "old": "following if name in _OVER_LINES else text.index(\"\\n\", start)]\n",
   "new": "following]\n"
  },
  {
   "label": "exit 0 11: a summary of several lines is read by its first",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "_OVER_LINES = (\"node\", \"unittest\")\n",
+  "old": "_OVER_LINES = (\"node\", \"unittest\", \"vitest\")\n",
   "new": "_OVER_LINES = ()\n"
  },
  {
@@ -2798,13 +2798,187 @@
  {
   "label": "exit 0 12: a test file that did not load is no failure behind a pipe",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "        if dialect in _UNLOADED and not _bad(row) and (m :=",
-  "new": "        if False and (m :="
+  "old": "        if not _bad(row):\n            row.update(",
+  "new": "        if False:\n            row.update("
  },
  {
   "label": "exit 0 13: a failed test is counted again with its file",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "dialect in _UNLOADED and not _bad(row) and (m :=",
-  "new": "dialect in _UNLOADED and (m :="
+  "old": "        if not _bad(row):\n            row.update(",
+  "new": "        if True:\n            row.update("
+ },
+ {
+  "label": "exit 0 14: a line a test printed is a word against a runner that ended 0 itself",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if worth == \"own\":           # each",
+  "new": "    if False:                    # each"
+ },
+ {
+  "label": "exit 0 15: the last line that looks like a runner's is a word against one that ended 0 itself",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "loose = not worth and dialect in _SUMMARY",
+  "new": "loose = dialect in _SUMMARY"
+ },
+ {
+  "label": "exit 0 16: a runner told to end 0 over failed tests is green",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        said = [] if report else [{",
+  "new": "        said = [] if True else [{"
+ },
+ {
+  "label": "exit 0 17: what a project told its runner to ignore makes the gate red",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "[{k: v for k, v in row.items() if k in _TESTS} for row in",
+  "new": "[dict(row) for row in"
+ },
+ {
+  "label": "exit 0 18: a suite of another runner hides the red one before it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "for name, row in _summaries(output) if not worth or name in runners]",
+  "new": "for name, row in _summaries(output) if name == dialect]"
+ },
+ {
+  "label": "exit 0 19: of two suites that write one report file only the second is read",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    said = [row for _, row in found]\n",
+  "new": "    said = [] if report else [row for _, row in found]\n"
+ },
+ {
+  "label": "exit 0 20: a second try of fewer tests settles a red suite",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    return first == again or (kept(first)",
+  "new": "    return True or (kept(first)"
+ },
+ {
+  "label": "exit 0 21: the failed tests of a run that stopped early stand for all of it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        any(map(_STOPS_EARLY.fullmatch, first)) and any(",
+  "new": "        False and any("
+ },
+ {
+  "label": "exit 0 22: a script is taken for the runner it starts",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if not steps or \"\" in runners:\n",
+  "new": "    if not steps:\n"
+ },
+ {
+  "label": "exit 0 23: a pipe is one more word of the runner's",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if _MORE_SHELL.search(_JOIN.sub(\"  \", bare)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "exit 0 24: a `;` between two suites passes the first one's exit code on",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if \";\" in joins:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "exit 0 25: an operator in quotes is the shell's",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    bare = _outside_quotes(command) ",
+  "new": "    bare = command "
+ },
+ {
+  "label": "exit 0 26: a redirection hides the runner",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    for m in _REDIRECTED.finditer(bare):\n",
+  "new": "    for m in ():\n"
+ },
+ {
+  "label": "exit 0 27: a line a test printed is pytest's summary",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "_OUTCOME = r\"\\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed|warnings?|rerun|subtests \\w+)\"\n",
+  "new": "_OUTCOME = r\"\\d+ \\w+\"\n"
+ },
+ {
+  "label": "exit 0 28: a plugin's word in pytest's summary hides it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "|=+ \\d+ [a-z ]+(?:, \\d+ [a-z ]+)*{_TIMED}.*=)",
+  "new": ")"
+ },
+ {
+  "label": "exit 0 29: a test class that failed and then ran again makes a green Maven module red",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "(?:, Flakes: \\d+)?[ \\t]*$\",\n",
+  "new": "\",\n"
+ },
+ {
+  "label": "exit 0 30: a test gotestsum ran again until it passed makes the gate red",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "\n             if name != _GO or not _GOTESTSUM.search(text)}",
+  "new": "}"
+ },
+ {
+  "label": "exit 0 31: a test gotestsum ran again is counted by the line",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "dialect in _SUMMARY and dialect != _GO",
+  "new": "dialect in _SUMMARY"
+ },
+ {
+  "label": "exit 0 32: a Go package that did not build is no failure",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "|FAIL[ \\t]+\\S+[ \\t]+(?:\\d|\\[\\w+ failed\\])",
+  "new": ""
+ },
+ {
+  "label": "exit 0 33: the word an option takes is taken for the program",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        words = words[2 if words[0] in _TAKES_A_WORD else 1:]\n",
+  "new": "        words = words[1:]\n"
+ },
+ {
+  "label": "exit 0 34: an argument named like a runner is the program",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        if not words[0].startswith(\"-\"):\n            return []\n",
+  "new": ""
+ },
+ {
+  "label": "exit 0 35: a step before the runner hides it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    while len(steps) > 1 and _runs_no_test(steps[0][1]) and steps[1][0] != \"||\":\n",
+  "new": "    while False:\n"
+ },
+ {
+  "label": "exit 0 36: a runner that starts when a step before it fails is its own retry",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": " and steps[1][0] != \"||\":\n",
+  "new": ":\n"
+ },
+ {
+  "label": "exit 0 37: `go run … test` is `go test`",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        return _TOLD[name] if words[1:2] == [\"test\"] else \"\"\n",
+  "new": "        return _TOLD[name]\n"
+ },
+ {
+  "label": "exit 0 38: a script given `--test` is node's own runner",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "lambda rest: rest[0] == \"--test\") else \"\"\n",
+  "new": "lambda rest: \"--test\" in rest) else \"\"\n"
+ },
+ {
+  "label": "exit 0 39: any module python runs is a runner",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "if kind == \"-m\" and module in (\"pytest\", \"unittest\") else",
+  "new": "if kind == \"-m\" else"
+ },
+ {
+  "label": "exit 0 40: a sourced script runs no test",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": " and Path(words[-1]).name.startswith(\"activate\")))\n",
+  "new": "))\n"
+ },
+ {
+  "label": "exit 0 41: a red gate whose counts are a green suite's says nothing of why",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": "    if not named and gate.get(\"exit_hidden\"): ",
+  "new": "    if False: "
+ },
+ {
+  "label": "exit 0 42: the banner names a red gate by a green suite's summary",
+  "path": "src/verdict_mcp/gate_outcome.py",
+  "old": " \\\n            or (gate.get(\"exit_hidden\") and not _bad(gate)) else \"\"",
+  "new": " else \"\""
  }
 ]

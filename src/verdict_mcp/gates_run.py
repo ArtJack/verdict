@@ -70,7 +70,7 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
         if unparsed:    # any count is the shell quoting the line it could not parse
             counts, dialect = {}, None
-        zero = behind_zero(proc.returncode, counts, dialect, output)
+        zero = behind_zero(proc.returncode, counts, dialect, output, rendered)
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,
