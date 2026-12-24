@@ -53,7 +53,7 @@ from pathlib import Path
 
 try:
     from .harness import finalize_main, finding_hash, is_test_file
-    from .harness_common import range_problem
+    from .harness_common import empty_range, range_problem
     from .run_marker import overtaken
     from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
@@ -70,7 +70,7 @@ except ImportError:  # bare-script execution
     import known_failures
     import languages
     from harness import finalize_main, finding_hash, is_test_file
-    from harness_common import range_problem
+    from harness_common import empty_range, range_problem
     from run_marker import overtaken
     from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
@@ -829,6 +829,8 @@ def main(argv=None) -> int:
     if sha_range and (problem := range_problem(sha_range, repo)):
         print(f"verdict-local: {problem}. Nothing was measured.", file=sys.stderr)
         return 2
+    if sha_range and (note := empty_range(sha_range, repo)):
+        print(f"verdict-local: {note}", file=sys.stderr)
     if args.qa_root:
         qa_root = Path(args.qa_root).expanduser().resolve()
         project = args.project or str(qa_root)

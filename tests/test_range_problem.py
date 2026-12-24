@@ -15,7 +15,7 @@ from conftest import git
 from test_local_delta import GATE, ScriptedModel
 from verdict_mcp import runner, small
 from verdict_mcp.harness import facts_main
-from verdict_mcp.harness_common import range_problem
+from verdict_mcp.harness_common import empty_range, range_problem
 
 
 def sha(repo, ref="HEAD"):
@@ -79,6 +79,35 @@ def test_every_entry_refuses_before_it_measures(asker, asked, why, branches, tmp
     assert code == 2 and why in err, err
     assert "Nothing was measured" in err or "Nothing ran" in err
     assert list(root.iterdir()) == [], "nothing was written, not even a marker"
+
+
+@pytest.mark.parametrize("asker", ["facts", "local"])
+def test_a_branch_its_base_has_taken_in_still_gets_its_gates(asker, branches, tmp_path, monkeypatch, capsys):
+    """main merged the branch and moved on. `main..HEAD` was refused as typed the wrong way round, every
+    night until the branch's next commit (VERDICT-F-102)."""
+    git(["merge", "-q", "--no-edit", "feature"], branches)
+    git(["checkout", "-q", "feature"], branches)
+    assert "holds no commit" in empty_range("main..HEAD", branches) and range_problem("main..feature", branches) is None
+    assert empty_range("HEAD~1..HEAD", branches) == empty_range("HEAD~1..", branches) == ""
+    root = tmp_path / "qa"
+    root.mkdir()
+    if asker == "facts":
+        assert facts_main(["--repo", str(branches), "--qa-root", str(root), "--gate", f'suite="{sys.executable}" -c "print(1)"',
+                           "--range", "main..HEAD"]) == 0
+    else:
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
+        monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "t")
+        small.main(["--repo", str(branches), "--qa-root", str(root), "--range", "main..HEAD"])
+    err = capsys.readouterr().err
+    assert f"verdict-{asker}: the range main..HEAD holds no commit, because main already has everything" in err
+    assert "names no commit" not in err, "and the range is no reason to stop"
+
+
+def test_on_a_branch_the_wrong_way_round_is_still_refused(branches):
+    git(["checkout", "-qb", "later"], branches)
+    commit(branches, "later.py")
+    assert "the other way round it is main..HEAD" in range_problem("HEAD..main", branches)
+    assert "the other way round it is main..later" in range_problem("later..main", branches)
 
 
 def test_a_base_missing_from_a_shallow_clone_is_said(branches, tmp_path):

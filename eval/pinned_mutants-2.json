@@ -2384,7 +2384,7 @@
  {
   "label": "range 6: a range typed the wrong way round is a clean pass",
   "path": "src/verdict_mcp/harness_common.py",
-  "old": "    if found[0] != found[1] and _git([\"merge-base\", \"--is-ancestor\", found[1], found[0]], repo) is not None:\n",
+  "old": "    if found[1] not in (found[0], head) and _git([\"merge-base\", \"--is-ancestor\", found[1], found[0]], repo) is not None:\n",
   "new": "    if False:\n"
  },
  {
@@ -2692,5 +2692,29 @@
   "path": "src/verdict_mcp/fresh_tree.py",
   "old": "    lost = sorted(_large_files(dest, \"-\") & _large_files(repo, \"*\"))\n",
   "new": "    lost = sorted(_large_files(dest, \"-\"))\n"
+ },
+ {
+  "label": "range 7: a branch its base has taken in gets no gates",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if found[1] not in (found[0], head) and _git(",
+  "new": "    if found[1] != found[0] and _git("
+ },
+ {
+  "label": "range 8: facts runs the gates over an empty range and does not say so",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if args.sha_range and (note := empty_range(args.sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 9: the local tier runs over an empty range and does not say so",
+  "path": "src/verdict_mcp/small.py",
+  "old": "    if sha_range and (note := empty_range(sha_range, repo)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "range 10: every range is said to be empty",
+  "path": "src/verdict_mcp/harness_common.py",
+  "old": "    if _git([\"merge-base\", \"--is-ancestor\", end, base], repo) is None:\n        return \"\"\n",
+  "new": ""
  }
 ]
