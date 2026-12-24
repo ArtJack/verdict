@@ -14,7 +14,7 @@ import pytest
 from conftest import judgment
 from test_green_pass import behind
 from verdict_mcp.exit_zero import behind_zero, green_counts
-from verdict_mcp.gate_command import _NEXT_TRY, marked, tries, worth
+from verdict_mcp.gate_command import _NEXT_TRY, each_try, marked, tries, worth
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.harness import facts_main, finalize_main
 
@@ -69,6 +69,34 @@ def test_a_command_that_is_tried_again(each, result, says, repo):
         "failed_first" not in got and "exit_hidden" not in got
     assert got["command"] == f"{PY} suite.py || {PY} suite.py", "the record names the profile's command"
     assert _NEXT_TRY not in json.dumps(got)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="cmd.exe knows no comment, and a `;` is an argument there")
+@pytest.mark.parametrize("closing", ["  # one retry", ";", " ; # one retry", ";# it's one"])
+def test_a_comment_after_the_command_is_none_of_it(closing, repo):
+    """The two tries were not known for two, and a flaky night was red."""
+    command = f"{PY} suite.py || {PY} suite.py{closing}"
+    got = gate(repo, (1, RED, ""), (0, GREEN, ""), command=command)
+    assert got["result"] == "pass" and "a flaky test" in got["failed_first"] and got["command"] == command
+    assert gate(repo, (1, RED, ""), (0, RED, ""), command=command)["exit_hidden"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="how a POSIX shell reads it")
+@pytest.mark.parametrize("command, known", [
+    ("pytest # all", {"pytest"}), ("pytest;", {"pytest"}), ("pytest -k 'a # b; c'", {"pytest"}),
+    ("pytest a#b", {"pytest"}), ("pytest | tail -5 # all", set()), ("pytest; true # all", set()),
+    ("pytest -k 'a'#b | tail", set()), ("# pytest", set()), ("pytest # all\ntrue", set()), ("pytest;;", set())])
+def test_what_a_command_closes_with_hides_no_step_of_it(command, known):
+    assert worth(command) == (known, "")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="how a POSIX shell reads it")
+@pytest.mark.parametrize("command", [
+    "pytest -k 'x # y;' || pytest --lf -k 'x # y;'", "pytest || pytest \\; # x", "pytest || pytest \\ #x",
+    "pytest || pytest;; # x", "pytest || pytest a#x"])
+def test_a_try_keeps_its_own_words_and_loses_the_comment(command):
+    first, again = each_try(command, "failed")
+    assert f"{first} || {again}" == command.removesuffix(" # x")
 
 
 def test_a_third_try_is_told_from_the_second(repo):

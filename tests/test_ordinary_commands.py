@@ -43,6 +43,17 @@ def test_a_build_tool_ends_red_when_a_runner_it_starts_does(command):
     assert not ends_on_its_word(command), "and what its output says counts, for a test that is cited too"
 
 
+@pytest.mark.parametrize("command, known", [
+    ("rake db:test:prepare test; rspec", False), ("rails db:migrate test; rspec", False), ("rake; rspec", False),
+    ("rake -t db:setup spec; rspec", False), ("rake -t; rspec", False), ("rake db:create db:migrate; rspec", True),
+    ("rails db:migrate RAILS_ENV=test; rspec", True), ("rake --trace db:test:prepare; rspec", True)])
+def test_a_tool_that_is_given_many_tasks_does_them_all(command, known):
+    """Read by its first word alone, a red `rake test` in front of a green suite was a step that runs no test."""
+    assert worth(command) == ({"rspec"} if known else set(), "")
+    red = "5 runs, 9 assertions, 1 failures, 0 errors, 0 skips\n3 examples, 0 failures\n"
+    assert behind(red, command) == ([] if known else ["exit_hidden"])
+
+
 def test_a_build_tool_and_a_runner_beside_it():
     assert worth("mvn package && pytest") == ({BUILD_TOOL, "pytest"}, "")
     assert behind(LOGGED + "3 passed in 0.10s\n", "mvn package && pytest") == []

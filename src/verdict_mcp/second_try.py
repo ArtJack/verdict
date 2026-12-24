@@ -6,12 +6,20 @@ runner's own word for "only what failed". Any other word may pick other tests, o
 from __future__ import annotations
 
 import re
+import sys
+from pathlib import Path
+
+try:
+    from .suite_closes import GO
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from suite_closes import GO
 
 # How a run looks, where it writes what it found, and how it is spread.
 _LOOKS = re.compile(
     r"-[qvs]+|-r[fEsxXpPaAwN]+|-[nj]=?(?:\d+|auto|logical)|-i|-count=1|--(?:ff|failed-first|runInBand|verbose|silent|"
-    r"no-cov|cov-append|no-build|no-header|cov|coverage|parallel|output-on-failure|state=save|"
-    r"(?:tb|color|durations|workers|retries|dist|lfnf|jobs|parallel|maxWorkers)=\w+|"
+    r"no-cov|cov-append|no-build|no-restore|no-header|cov|coverage|parallel|output-on-failure|state=save|"
+    r"(?:tb|color|durations|workers|retries|dist|lfnf|jobs|parallel|maxWorkers|test-threads)=\w+|"
     r"(?:reporter|test-reporter|cov|cov-report|junit-?xml|html|outputFile|output-junit|log-junit|junitfile)=\S+)")
 _ONLY_FAILED = re.compile(r"--(?:lf|last-failed|onlyFailures|only-failures|failed|rerun-failed|rerunfailed=\S+|"
                           r"filter-status=failed|state=(?:\w+,)*failed(?:,\w+)*)|@\S*(?:rerun|fail)\S*|testQuick")
@@ -20,14 +28,16 @@ _STOPS_EARLY = re.compile(r"-[qvs]*x[qvs]*|--(?:exitfirst|(?:maxfail|max-failure
 # Options that take the word after them, `--dist loadfile`, and those that take it when it is a number, `-n 4`.
 _TAKES_A_WORD = re.compile(r"--(?:dist|tb|lfnf|reporter|test-reporter|cov|cov-report|junit-?xml|html|outputFile|"
                            r"output-junit|log-junit|junitfile|rerunfailed|filter-status)")
-_TAKES_A_NUMBER = re.compile(r"-[nj]|--(?:maxfail|max-failures|bail|durations|workers|retries|jobs|parallel)")
+_TAKES_A_NUMBER = re.compile(r"-[nj]|--(?:maxfail|max-failures|bail|durations|workers|retries|jobs|parallel"
+                             r"|test-threads)")
 _NUMBER = re.compile(r"\d+|auto|logical")
 # What a runner's own options are in the words above. `-f` is Jest's "only failures", and a format elsewhere.
 _WRITES = {"behave": "-f --format -o --outfile", "cucumber": "-f --format -o --out", "rspec": "-f --format -o --out",
            "robot": "-o --output -l --log -r --report -d --outputdir -x --xunit"}
 _IN_LONG = {**{runner: dict.fromkeys(options.split(), "--reporter") for runner, options in _WRITES.items()},
             "jest": {"-f": "--onlyFailures", "-b": "--bail"}, "mocha": {"-b": "--bail", "-R": "--reporter"},
-            "unittest": {"-b": "--verbose", "-f": "--failfast"}, "ctest": {"-V": "--verbose", "-VV": "--verbose"}}
+            "unittest": {"-b": "--verbose", "-f": "--failfast"}, "ctest": {"-V": "--verbose", "-VV": "--verbose"},
+            GO: {"-p": "--parallel", "-parallel": "--parallel"}}
 _IN_LONG["robot"]["-R"], _IN_LONG["rspec"]["-b"] = "--rerunfailed", "--verbose"
 # The runners that know a test that failed by its name, whatever paths they are given. pytest looks for it in the
 # project's own paths, and where it finds none it runs all that is there.

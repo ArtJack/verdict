@@ -96,9 +96,12 @@ def _through(words: list[str]) -> list[str]:
 def _prepares(words: list[str]) -> bool:
     if tool_name(words[0]).startswith("python"):       # `python -m pip install`, `python manage.py migrate`
         words = words[2 if words[1:2] == ["-m"] else 1:] or words
-    name, told = tool_name(words[0]), words[1] if len(words) > 1 else ""
-    return name in _QUIET or re.split("[:.]", told)[0] in _PREPARES.get(name, ()) or \
-        name.startswith("docker") and {"up", "-d"} <= set(words)      # `rails db:migrate`, `docker compose up -d`
+    name = tool_name(words[0])
+    told = [word for word in words[1:] if not word.startswith("-") and not _ENV_ASSIGN.match(word)] \
+        if name in ("rails", "rake") else words[1:2]                  # `rake db:test:prepare test` does both
+    return name in _QUIET or bool(told) and all(
+        re.split("[:.]", word)[0] in _PREPARES.get(name, ()) for word in told) or \
+        name.startswith("docker") and {"up", "-d"} <= set(words)      # `docker compose up -d`
 
 
 def _inside(words: list[str]) -> list[str]:

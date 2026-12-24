@@ -29,6 +29,7 @@ _JOIN = re.compile(r"&&|\|\||;")
 _GROUP = re.compile(r"(?:^|(?<=&&)|(?<=\|\|)|(?<=[;(]))\s*(\([^()|`\n]*\))")
 _REDIRECTED = re.compile(r"\d*>{1,2}\s*(?:&\d|[^\s;&|()<>`]+)")
 _MORE_SHELL = re.compile(r"[&|`()<>\n]|(?:^|\s)#")
+_COMMENT = re.compile(r"(?<![^\s;])(?<!\\\s)#")
 _SETS = ("env", "cross-env", "time")                   # what sets the environment of the step after it
 _UNKNOWN = ["?"]                                       # a step nobody can see into
 _NOTHING = ["true"]                                    # one that is known to run no test
@@ -44,9 +45,21 @@ def _cut(command: str, joins) -> list[str]:
     return [command[a:b].strip() for a, b in zip(edges[::2], edges[1::2])]
 
 
+def _to_its_end(command: str) -> str:
+    """A command without the comment and the `;` it closes with, which are none of its steps. A second line may
+    follow a comment, and `cmd` knows neither."""
+    if os.name == "nt" or "\n" in command.strip():
+        return command
+    bare = _outside_quotes(command)
+    said = command[:next((m.start() for m in _COMMENT.finditer(command) if bare[m.start()] == "#"), None)].rstrip()
+    closes = bare[:len(said)]
+    return said[:-1].rstrip() if closes.endswith(";") and not closes.endswith(";;") else said
+
+
 def _steps(command: str) -> list[tuple[str, list[str]]]:
     """`a && b || c` as [("", a), ("&&", b), ("||", c)], each in words without its redirections; [] for a
     line with more of the shell in it: a pipe, `&`, a second line. `(cd web && a)` is what `sh -c` would be given."""
+    command = _to_its_end(command)
     bare = _outside_quotes(command)                    # as long as the command: a place in it is one in both
     while m := _GROUP.search(bare):
         bare = f"{bare[:m.start(1)]}{'_' * len(m[1])}{bare[m.end():]}"
@@ -143,7 +156,10 @@ def ends_on_its_word(command: str, folder=None) -> bool:
 
 def each_try(command: str, again: str) -> list[str]:
     """The tries of a command that `worth` says tries `again`, or the whole of any other."""
-    return _cut(command, re.finditer(r"\|\|", _outside_quotes(command))) if again else [command]
+    if not again:
+        return [command]
+    command = _to_its_end(command)
+    return _cut(command, re.finditer(r"\|\|", _outside_quotes(command)))
 
 
 def marked(command: str, again: str) -> str:

@@ -34,6 +34,9 @@ EVERY_TEST = [
     "pytest --lf --lfnf=all || pytest", "pytest --lf --lfnf all || pytest", "prove -j9 t || prove -j 1 t",
     "npx mocha --parallel || npx mocha", "npx mocha -R dot || npx mocha -R spec", "mocha -b || mocha",
     "go test ./... || go test -count=1 ./...", "ctest -j 8 || ctest -j1", "npx jest --maxWorkers=4 || npx jest -i",
+    "go test ./... || go test -p 1 ./...", "go test -parallel=8 ./... || go test -parallel 1 ./...",
+    "cargo test || cargo test -- --test-threads=1", "cargo test -- --test-threads 4 || cargo test -- --test-threads 1",
+    "dotnet test || dotnet test --no-build --no-restore",
     "python -m unittest -b || python -m unittest", "python -m unittest -f || python -m unittest",
     "npx vitest run --reporter=dot || npx vitest run --reporter verbose", "npx jest -b || npx jest",
     "node --test --test-reporter=dot || node --test --test-reporter spec"]
@@ -47,7 +50,8 @@ NOBODY_CAN_TELL = [
     "pytest -m slow || pytest --lf", "ctest -R unit || ctest --rerun-failed", "cucumber -t @a || cucumber @rerun.txt",
     "mix test --only slow || mix test --failed", "cucumber || cucumber -t @failing", "mocha || mocha -f pay",
     "mocha --parallel unit || mocha --parallel e2e", "prove -b t || prove t", "pytest || pytest -V",
-    "jest --ci || jest --onlyFailures", "go test -race ./... || go test ./...",
+    "jest --ci || jest --onlyFailures", "go test -race ./... || go test ./...", "go test -p 1 ./a || go test -p 1 ./b",
+    "cargo test || cargo test -- --ignored", "pytest || pytest -p no:randomly",
     "robot tests || robot --rerunfailed output.xml other",
     # another step beside the tests, or one more
     "sh -c 'pytest && eslint .' || sh -c 'pytest && ./more.sh'", "sh -c 'pytest && vitest run' || pytest",
