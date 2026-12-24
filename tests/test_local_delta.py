@@ -179,7 +179,7 @@ def test_the_partition_puts_every_prior_open_finding_in_exactly_one_place():
         {"id": "P-F-5", "status": "accepted"},
     ]}
     facts = {
-        "verification": {"P-F-1": {"at_previous": "fail", "at_head": "pass",
+        "verification": {"P-F-1": {"at_previous": "fail", "at_head": "pass", "mended_by": "a.py",
                                    "selected_by": "explicit", "test": "t::a"}},
         "evidence_drift": {"status": "measured", "findings": {
             "P-F-2": {"drift": "changed", "refs": [{"ref": "a.py:3", "status": "changed"}]},
@@ -205,9 +205,10 @@ def test_a_resolution_needs_a_measured_fail_then_pass_on_a_chosen_test():
                                        "selected_by": "first_cited"}}}
     assert small.measured_resolution(quoted, "F-1") is None, \
         "a test quoted in prose is not a test somebody chose"
-    real = {"verification": {"F-1": {"at_previous": "fail", "at_head": "pass",
-                                     "selected_by": "added_this_run"}}}
-    assert small.measured_resolution(real, "F-1") is not None
+    real = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit"}
+    assert small.measured_resolution({"verification": {"F-1": real}}, "F-1") is None, \
+        "nothing says that a change in the finding's own code did it"
+    assert small.measured_resolution({"verification": {"F-1": {**real, "mended_by": "a.py"}}}, "F-1") is not None
     assert small.measured_resolution({}, "F-1") is None
 
 

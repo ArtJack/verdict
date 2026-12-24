@@ -9,6 +9,7 @@ independent review of 2026-12-22). A repro has been asked three times a side sin
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -28,20 +29,33 @@ ANSWER = {"F": "fail", "P": "pass", "E": "error"}
 
 class Scripted:
     """Stands in for the project's runner: answers the cited test from a list, per side. `head` is the
-    checkout, `fresh` a fresh one of the same commit."""
+    checkout and `fresh` a fresh one of its commit. `before` is the earlier commit with today's test, `bare`
+    that commit as it was, and `mended` that commit with a.py as HEAD has it."""
 
-    def __init__(self, before="", head="", fresh="PPP"):
-        self.answers, self.asked = {"before": list(before), "head": list(head), "fresh": list(fresh)}, []
+    def __init__(self, before="", head="", fresh="PPP", bare="FFF", mended="PPP", then=None):
+        self.answers = {side: list(said) for side, said in (
+            ("before", before), ("head", head), ("fresh", fresh), ("bare", bare), ("mended", mended))}
+        self.asked, self.tree, self.then = [], None, then
 
     def __call__(self, template, test_id, cwd, repo, timeout, pythonpath=None):
-        side = "head" if not pythonpath else "fresh" if sha(Path(cwd)) == sha(repo) else "before"
+        if not pythonpath:
+            side = "head"
+        elif sha(Path(cwd)) == sha(repo):
+            side = "fresh"
+        elif (Path(cwd) / "a.py").read_bytes() == (Path(repo) / "a.py").read_bytes():
+            side = "mended"
+        else:
+            self.tree = self.tree or cwd
+            side = "before" if cwd == self.tree else "bare"
         self.asked.append(side)
+        if self.then:
+            self.then(self.asked)
         return {"result": ANSWER[self.answers[side].pop(0)], "summary": "", "exit_code": 0}
 
 
 @pytest.fixture()
 def prior(repo):
-    commit(repo, {"tests/test_a.py": "def test_a():\n    pass\n"})
+    commit(repo, {"a.py": "a = 0\n", "tests/test_a.py": "def test_a():\n    pass\n"})
     return {"id": "W-F-1", "status": "open", "severity": "Major", "title": "a race",
             "evidence": ["a.py:1"], "verification_test": "tests/test_a.py::test_a"}
 
@@ -55,22 +69,26 @@ def measured(repo, prior, before, run):
 
 def test_three_answers_a_side_close_a_finding_nobody_named(repo, prior):
     before = sha(repo)
-    commit(repo, {"b.py": "b = 1\n"})
+    commit(repo, {"a.py": "a = 1\n"})
     run = Scripted(before="FFF", head="PPP")
     rec, f, _ = measured(repo, prior, before, run)
-    assert "unsettled" not in rec and run.asked == ["head", *["before"] * 3, *["head"] * 2, *["fresh"] * 3]
+    assert "unsettled" not in rec and rec["mended_by"] == "a.py"
+    assert run.asked == ["head", *["before"] * 3, *["head"] * 2, *["fresh"] * 3, *["bare"] * 3, *["mended"] * 3]
     assert f["status"] == "resolved" and f["outcome"] == "confirmed" and f["outcome_basis"] == "measured"
 
 
+EARLIER, NOW, AFRESH = "the previous commit", "HEAD", "a fresh checkout of HEAD"
+
+
 @pytest.mark.parametrize("answers, side", [
-    ({"before": "FPF", "head": "P"}, "the previous commit"), ({"before": "FFP", "head": "P"}, "the previous commit"),
-    ({"before": "FFF", "head": "PFP"}, "HEAD"), ({"before": "FFF", "head": "PPF"}, "HEAD"),
-    ({"before": "FFF", "head": "PEP"}, "HEAD")])
+    ({"before": "FPF"}, EARLIER), ({"before": "FFP"}, EARLIER), ({"head": "PFP"}, NOW), ({"head": "PPF"}, NOW),
+    ({"head": "PEF"}, NOW), ({"fresh": "PPF"}, AFRESH), ({"fresh": "PF"}, AFRESH),
+    ({"bare": "FFP"}, EARLIER), ({"mended": "PPF"}, EARLIER)])
 def test_a_test_that_answers_both_ways_closes_nothing(answers, side, repo, prior):
     before = sha(repo)
-    commit(repo, {"b.py": "b = 1\n"})
-    rec, f, _ = measured(repo, prior, before, Scripted(**answers))
-    assert f"three times at {side}" in rec["unsettled"]
+    commit(repo, {"a.py": "a = 1\n"})
+    rec, f, _ = measured(repo, prior, before, Scripted(**{"before": "FFF", "head": "PPP", **answers}))
+    assert f"three times at {side}, so" in rec["unsettled"] and rec["races"] is True
     assert (rec["at_previous"], rec["at_head"]) == ("fail", "pass"), "what the first run of each said"
     assert f["status"] == "open" and f["outcome"] == "unknown" and "fix_verified" not in f
     # and a tester who names it resolved is believed, not called measured
@@ -80,12 +98,58 @@ def test_a_test_that_answers_both_ways_closes_nothing(answers, side, repo, prior
     assert _stamp_outcome(named, prior)["outcome"] == "unknown"
 
 
-@pytest.mark.parametrize("fresh", ["F", "PPF", "E"])
+@pytest.mark.parametrize("answers, why", [
+    ({"bare": "P"}, "as the previous commit had it, the test passes there, so what shows the defect came with the "
+                    "change"),
+    ({"bare": "E"}, "as the previous commit had it, the test cannot run there, so what shows the defect came with"),
+    ({"bare": "FE"}, "as the previous commit had it, the test cannot run there"),
+    ({"mended": "F"}, "with only a.py as at HEAD, the previous commit still fails it, so something else changed too"),
+    ({"mended": "E"}, "with only a.py as at HEAD, the previous commit cannot run it, so something else changed too"),
+    ({"mended": "PPE"}, "with only a.py as at HEAD, the previous commit cannot run it")])
+def test_the_change_of_its_own_file_has_to_be_what_mends_it(answers, why, repo, prior):
+    before = sha(repo)
+    commit(repo, {"a.py": "a = 1\n"})
+    rec, f, _ = measured(repo, prior, before, Scripted("FFF", "PPP", **answers))
+    assert why in rec["waits"] and not {"unsettled", "races", "mended_by"} & set(rec)
+    assert f["status"] == "open" and why in f["fix_suspected"] and "fix_verified" not in f
+    # A tester who names it has the fix confirmed: today's test is red there and green here, three times over.
+    named = {**prior, "status": "resolved", "delta": "RESOLVED"}
+    _apply_verification(named, prior, {"W-F-1": rec}, "2026-12-22T00:00:00Z")
+    assert named["fix_verified"] is True and _stamp_outcome(named, prior)["outcome_basis"] == "measured"
+
+
+def test_a_commit_that_goes_away_in_the_middle_shows_no_fix(repo, prior):
+    """`git gc` ran, or the disk is full: nothing is concluded from a tree nobody could look at."""
+    before = sha(repo)
+    commit(repo, {"a.py": "a = 1\n"})
+
+    def lose_it(asked):
+        held = repo / ".git" / "objects" / before[:2] / before[2:]
+        if asked.count("bare") == 3 and held.exists():
+            held.chmod(0o644)
+            held.unlink()
+
+    rec, f, _ = measured(repo, prior, before, Scripted("FFF", "PPP", then=lose_it))
+    assert rec["waits"] == "the previous commit could not be checked out again" and f["status"] == "open"
+
+
+def test_no_change_is_confirmed_past_the_time_for_it(repo, prior, monkeypatch):
+    before = sha(repo)
+    commit(repo, {"a.py": "a = 1\n"})
+    ticks = iter([0, 9999])
+    monkeypatch.setattr(time, "monotonic", lambda: next(ticks))
+    run = Scripted("F", "P")
+    rec, f, _ = measured(repo, prior, before, run)
+    assert "ran out before the change was confirmed" in rec["unsettled"] and run.asked == ["head", "before"]
+    assert f["status"] == "open" and "mended_by" not in rec
+
+
+@pytest.mark.parametrize("fresh", ["F", "E", "PE"])
 def test_a_test_that_is_red_on_a_fresh_checkout_of_head_shows_no_fix(fresh, repo, prior):
     """It passes here and failed on a fresh checkout of the previous commit. A fresh one of HEAD says
     whether that was the fix, or a file git does not hold (VERDICT-F-96)."""
     before = sha(repo)
-    commit(repo, {"b.py": "b = 1\n"})
+    commit(repo, {"a.py": "a = 1\n"})
     rec, f, _ = measured(repo, prior, before, Scripted("FFF", "PPP", fresh))
     assert "a file git does not hold" in rec["unsettled"] and "uncommitted" not in rec and "races" not in rec
     assert f["status"] == "open" and "fix_verified" not in f
@@ -117,7 +181,7 @@ def nights(repo, prior, *scripts):
     out = []
     for n, (before, head) in enumerate(scripts):
         was = sha(repo)
-        commit(repo, {"b.py": f"b = {n}\n"})
+        commit(repo, {"a.py": f"a = {n + 1}\n"})
         rec, prior, _ = measured(repo, prior, was, Scripted(before, head))
         out.append((rec, prior["status"]))
     return out
@@ -130,7 +194,7 @@ def test_a_race_seen_once_is_remembered_until_another_test_is_cited(repo, prior)
     assert first["races"] is second["races"] is third["races"] is True and one == two == three == "open"
     assert third["unsettled"] == first["unsettled"]
     was = sha(repo)
-    commit(repo, {"tests/test_b.py": "def test_b():\n    pass\n"})
+    commit(repo, {"a.py": "a = 9\n", "tests/test_b.py": "def test_b():\n    pass\n"})
     cited = {**prior, "verification": third, "verification_test": "tests/test_b.py::test_b"}
     rec, f, _ = measured(repo, cited, was, Scripted("FFF", "PPP"))
     assert "races" not in rec and f["status"] == "resolved"
@@ -145,14 +209,16 @@ def test_two_nights_on_one_commit_are_a_memory_too(repo, prior):
 
 def test_a_run_that_broke_once_is_no_race(repo, prior):
     (first, one), (second, two) = nights(repo, prior, ("FFF", "PEP"), ("FFF", "PPP"))
-    assert "unsettled" in first and "races" not in first and one == "open"
+    assert first["unsettled"] == "it broke in one of three runs at HEAD" and "races" not in first and one == "open"
     assert "unsettled" not in second and two == "resolved"
 
 
 @pytest.mark.parametrize("word", ["unsettled", "uncommitted"])
 def test_the_free_checker_closes_nothing_its_own_record_calls_open(word):
-    rec = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit"}
+    rec = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit", "mended_by": "a.py"}
     assert measured_resolution({"verification": {"W-F-1": rec}}, "W-F-1") is rec
+    said = {k: v for k, v in rec.items() if k != "mended_by"}
+    assert measured_resolution({"verification": {"W-F-1": {**said, "waits": "x"}}}, "W-F-1") is None
     assert measured_resolution({"verification": {"W-F-1": {**rec, word: True}}}, "W-F-1") is None
 
 
@@ -326,7 +392,7 @@ def test_a_venvs_python_is_run_by_its_own_name(repo):
 
 def test_a_reading_that_did_not_change_is_asked_once(repo, prior):
     before = sha(repo)
-    commit(repo, {"b.py": "b = 1\n"})
+    commit(repo, {"a.py": "a = 1\n"})
     run = Scripted(before="F", head="F")
     rec, f, _ = measured(repo, prior, before, run)
     assert run.asked == ["head", "before"] and rec["at_head"] == "fail" and f["status"] == "open"

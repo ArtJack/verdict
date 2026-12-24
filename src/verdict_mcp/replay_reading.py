@@ -148,8 +148,8 @@ def errors_alone(expect: dict, counts: dict) -> bool:
 
 
 def fewer_tests(before: dict, after: dict) -> str:
-    """Why two readings of a test runner did not look at the same tests, or ""."""
+    """Why two readings of a test runner did not look at the same tests, or "": the one that had failed may
+    have been skipped, and another one passed."""
     ran = sum(int(before.get(k) or 0) for k in ("passed", "failed", "errors"))
     passed = int(after.get("passed") or 0)
-    return (f"{ran} test(s) ran at the previous commit and only {passed} passed at HEAD"
-            if passed < ran else "")
+    return f"only {passed} of its {ran} tests passed" if passed < ran else ""

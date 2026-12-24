@@ -93,9 +93,10 @@ def measured_commit(facts: dict) -> str:
 
 def replay_shows_fix(finding: dict) -> bool:
     """Whether the harness watched this finding's own repro stop showing the defect
-    (`replay_measure`). Not for a repro a model wrote (`verdict-backfill`): one checked by hand on
-    2026-10-18 tested something near its finding, so an unrelated change may be why it went
-    quiet (0.92.0). And not for a repro the finding no longer carries."""
+    (`replay_measure`), which confirms a resolution. Not for a repro a model wrote
+    (`verdict-backfill`): one checked by hand on 2026-10-18 tested something near its finding, so
+    an unrelated change may be why it went quiet (0.92.0). And not for a repro the finding no
+    longer carries."""
     rec = finding.get("replay") if isinstance(finding.get("replay"), dict) else {}
     repro = finding.get("repro")
     return (rec.get("shows_fix") is True and rec.get("isolated") is not False
@@ -115,7 +116,11 @@ def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
     v = entry.get("verification")
     if isinstance(v, dict) and v.get("at_head") == "fail" and not v.get("not_weighed"):
         return f"its cited test still fails at HEAD ({v.get('test')})"
-    return "" if rec.get("shows_fix") else "the two readings do not show a fix"
+    if not rec.get("shows_fix"):
+        return "the two readings do not show a fix"
+    # A tester's word and the two readings settle it. With no such word, one file's change has to.
+    return "" if entry.get("delta") == "RESOLVED" or rec.get("mended_by") else str(
+        rec.get("waits") or "nothing says which change mends it")
 
 
 def _asks_the_same(entry: dict, prior: dict | None) -> bool:
@@ -145,10 +150,11 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
     `at_head: reproduced` refuses a claimed resolution the way a cited test that
     still fails does. A repro that showed the defect at the previous commit and, by
     every rule of `replay_measure`, no longer does is a fix the harness watched: a
-    claimed resolution becomes `fix_verified`, and a finding held open is resolved by
-    measurement, which is what a record that carried thirteen fixed findings open was
-    missing (trace 2026-10-15). A change that falls short of the rules is said on the
-    finding (`fix_suspected`, `repro_stopped`) and settles nothing.
+    claimed resolution becomes `fix_verified`. A finding held open is resolved by
+    measurement when the change in its own file alone does that (`mended_by`), which is
+    what a record that carried thirteen fixed findings open was missing (trace
+    2026-10-15). A change that falls short of the rules is said on the finding
+    (`fix_suspected`, `repro_stopped`) and settles nothing.
     """
     key = str(entry.get("id") or (prior or {}).get("id") or "")
     rec = replays.get(key) if replays else None
@@ -199,8 +205,8 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
         entry.update(status="resolved", delta="RESOLVED", resolved_by="measurement (repro)")
         if "carried_forward" in entry:
             entry["carried_forward"] = ("not named in this run's judgment; its repro "
-                                        "reproduces at the previous commit and not at HEAD — "
-                                        "resolved by measurement")
+                                        "reproduces at the previous commit, and not there with "
+                                        f"only {rec['mended_by']} as at HEAD — resolved by measurement")
     entry["fix_verified"] = True
     if measured_at:
         entry["fixed_at"] = measured_at[:10]

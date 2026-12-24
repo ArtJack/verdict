@@ -155,7 +155,7 @@ def test_a_projects_own_test_command_is_a_test_run(command, repo, qa_root):
         commit(repo, change)
         (f,) = run(repo, qa_root)[1]["findings"]
         assert f["replay"]["at_head"] == want and f["status"] == "open"
-    assert "the test it runs changed too (billing/tests.py)" in f["fix_suspected"]
+    assert "the code it cites (shop.py) is the same at both commits" in f["fix_suspected"]
     commit(repo, {"billing/tests.py": case})
     run(repo, qa_root)
     commit(repo, {"shop.py": FIX})
@@ -199,19 +199,22 @@ def test_a_finding_filed_again_open_without_a_repro_is_not_closed_by_the_old_one
     assert "Looks fixed, not settled: its repro shows the defect at" in report
 
 
-@pytest.mark.parametrize("change, why", [
-    ({"tests/test_total.py": TEST.replace("== 5", "== 4")}, "the test it runs changed too (tests/test_total.py)"),
-    ({"shop.py": FIX, "tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == 0\n"},
-     "the test it runs changed too (tests/test_total.py)"),
-], ids=["the test now expects the wrong value", "the fix came with a second test"])
-def test_a_test_that_changed_with_the_code_is_left_to_the_tester(change, why, shop, qa_root):
-    """The harness cannot tell a fix from a test bent to the defect, so it says so."""
+def test_a_test_that_changed_with_the_code_shows_a_fix_only_where_the_code_does(shop, qa_root):
+    """Bent to the defect, it is quiet over the same code. With one more test beside it, the change of the
+    code alone still turns the previous commit quiet."""
     filed(shop, qa_root, BY_TEST)
-    commit(shop, change)
+    commit(shop, {"tests/test_total.py": TEST.replace("== 5", "== 4")})
     _, state = run(shop, qa_root)
     (f,) = state["findings"]
+    why = "the code it cites (shop.py) is the same at both commits"
     assert f["replay"]["at_head"] == "not reproduced" and f["replay"]["unsettled"] == why
     assert f["status"] == "open" and why in f["fix_suspected"] and "shows_fix" not in f["replay"]
+    commit(shop, {"tests/test_total.py": TEST})
+    assert run(shop, qa_root)[1]["findings"][0]["replay"]["at_head"] == "reproduced"
+    commit(shop, {"shop.py": FIX, "tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == 0\n"})
+    _, state = run(shop, qa_root)
+    (f,) = state["findings"]
+    assert f["replay"]["mended_by"] == "shop.py" and f["resolved_by"] == "measurement (repro)"
 
 
 SKIPS_IT = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
@@ -219,15 +222,15 @@ SKIPS_IT = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
             "            item.add_marker(pytest.mark.skip(reason='slow'))\n")
 
 
-def test_a_run_of_fewer_tests_is_left_to_the_tester(shop, qa_root):
-    """The file is the same and it ends green; the one test that failed was skipped elsewhere."""
+def test_a_test_skipped_from_elsewhere_is_left_to_the_tester(shop, qa_root):
+    """The file is the same and it ends green; the one test that failed was skipped by a conftest.py."""
     commit(shop, {"tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == -1\n"})
     filed(shop, qa_root, {"command": f"{PY} -m pytest -q tests/test_total.py", "expect": {"exit": 1}})
     commit(shop, {"conftest.py": SKIPS_IT})
     _, state = run(shop, qa_root)
     (f,) = state["findings"]
     assert f["replay"]["at_head"] == "not reproduced" and f["status"] == "open"
-    assert "2 test(s) ran at the previous commit and only 1 passed at HEAD" in f["fix_suspected"]
+    assert "the code it cites (shop.py) is the same at both commits" in f["fix_suspected"]
 
 
 def test_a_real_fix_is_still_closed_by_measurement_on_three_runs_a_side(shop, qa_root):
@@ -406,8 +409,7 @@ def test_which_commands_start_a_test_runner():
 
 def test_the_same_number_of_tests_must_have_run():
     assert fewer_tests({"failed": 1, "passed": 1}, {"passed": 2}) == ""
-    assert "2 test(s) ran at the previous commit and only 1 passed" in fewer_tests(
-        {"failed": 1, "passed": 1}, {"passed": 1, "skipped": 1})
+    assert fewer_tests({"failed": 1, "passed": 1}, {"passed": 1, "skipped": 1}) == "only 1 of its 2 tests passed"
     assert fewer_tests({}, {}) == "", "a plain program counts no tests"
 
 

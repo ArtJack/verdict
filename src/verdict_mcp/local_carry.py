@@ -52,7 +52,8 @@ def drift_of(facts: dict, fid: str) -> tuple:
 def measured_resolution(facts: dict, fid: str) -> dict | None:
     """The one record that closes a finding with no model in the room: its cited
     test failed at the previous commit and passes at HEAD, on a test somebody
-    chose — `explicit`, or collected for the first time this run.
+    chose — `explicit`, or collected for the first time this run — and the change in
+    the finding's own file alone does that (`mended_by`, `own_file.py`).
 
     A test that merely passes at HEAD proves nothing: it may never have
     demonstrated the defect at all. `harness._chosen` draws the same line for the
@@ -65,7 +66,7 @@ def measured_resolution(facts: dict, fid: str) -> dict | None:
         return None
     if rec.get("selected_by") not in ("explicit", "added_this_run"):
         return None
-    if rec.get("unsettled") or rec.get("uncommitted"):
+    if rec.get("unsettled") or rec.get("uncommitted") or not rec.get("mended_by"):
         return None                # `verdict-facts` says on the record itself that it settles nothing
     return rec
 

@@ -778,7 +778,7 @@ def test_a_stale_cache_planted_in_the_scratch_does_not_survive_the_run(tmp_path,
     previous_state(qa, sha_a, verification_test=CITED)
 
     real_scratch = h._scratch_checkout
-    planted = {}                    # the previous commit's scratch, and HEAD's
+    planted = {}                    # one checkout after another, in the order they were asked for
 
     def poisoned(repo_path, sha):
         """A real worktree, plus the stale cache a previous run could leave."""
@@ -806,8 +806,9 @@ def test_a_stale_cache_planted_in_the_scratch_does_not_survive_the_run(tmp_path,
     monkeypatch.setattr(facts_verify, "_run_test", watch)
     facts = collect(repo, qa, [], test_one_cmd=CMD)
 
-    assert len(planted) == 2, "a scratch was never built; this test measured nothing"
-    for which, scratch_dir in zip(("the previous commit", "HEAD"), planted):
+    sides = ("the previous commit", "HEAD", "the previous commit as it was", "it with the fix alone")
+    assert len(planted) == len(sides), "a scratch was never built; this test measured nothing"
+    for which, scratch_dir in zip(sides, planted):
         in_scratch = [cache_present for cwd, cache_present in seen if cwd == scratch_dir]
         assert in_scratch, f"{which} never ran in its scratch; saw {seen}"
         assert not any(in_scratch), (

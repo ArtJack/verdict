@@ -219,6 +219,18 @@ def _committed_since(repo, name: str, was: str) -> bytes | None:
     return blob if blob is not None and _of(blob, len(blob)) == was else None
 
 
+def content(repo, tree: dict | None, name: str) -> bytes | None:
+    """What an uncommitted file held when `tree` was read, or None when it was no plain file or has changed
+    since and was never committed as it was."""
+    was, source = str(_files(tree).get(name)), Path(repo) / name
+    try:
+        if _fingerprint(source) == was and source.is_file() and not source.is_symlink():
+            return source.read_bytes()
+    except OSError:
+        return None
+    return _committed_since(repo, name, was)
+
+
 def lay(repo, tree: dict | None, dest) -> str:
     """Put the uncommitted files of `tree` over `dest`, a fresh checkout of its commit → "", or why
     that is not the code that was measured. A file edited since is taken from HEAD when it was

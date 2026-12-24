@@ -1250,14 +1250,14 @@
  {
   "label": "earned 8: a test bent to the defect counts as a fix",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    if changed:\n        return f\"the test it runs changed too ({', '.join(changed[:3])})\"\n",
-  "new": ""
+  "old": "asked, said = repro_of(finding), \"unsettled\" ",
+  "new": "asked, said = repro_of(finding), \"waits\" "
  },
  {
   "label": "earned 9: fewer tests ran, and nobody says so",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    return (fewer_tests(before[0].get(\"tests\") or {}, after[0].get(\"tests\") or {})\n            or _changed_tests(",
-  "new": "    return (_changed_tests("
+  "old": "        fewer = fewer_tests(ran, rows[0].get(\"tests\") or {})\n",
+  "new": "        fewer = \"\"\n"
  },
  {
   "label": "earned 10: the old repro closes a finding filed again with another",
@@ -1446,30 +1446,6 @@
   "new": "(\"command\", \"\"), (\"expect\", {\"exit\": 0})))\n"
  },
  {
-  "label": "same 4: a fixture bent in conftest.py counts as a fix",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    found = _changed(repo, before, after, chain)\n",
-  "new": "    found = []\n"
- },
- {
-  "label": "same 5: a data file bent beside the test counts as a fix",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    held = _changed(repo, before, after, folders, \"--diff-filter=a\")\n",
-  "new": "    held = []\n"
- },
- {
-  "label": "same 6: a fix that comes with a test module of its own never closes",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                               *(p for p in held if not _TEST_MODULE.match(Path(p).name))]))\n",
-  "new": "                               *held]))\n"
- },
- {
-  "label": "same 7: a test file run as a script may be bent",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "(of_the_tests(name) or runner not in (\"\", DJANGO))",
-  "new": "runner not in (\"\", DJANGO)"
- },
- {
   "label": "same 8: the assertion a probe was written around is another error",
   "path": "src/verdict_mcp/replay_reading.py",
   "old": "        return \"\" if _own_check_failed(argv, expect, said, err) else ",
@@ -1526,8 +1502,8 @@
  {
   "label": "guard 1: a racing test closes a finding nobody named",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if unnamed and (rec.get(\"unsettled\") or rec.get(\"uncommitted\")):\n            # Left for a run with judgment, and said where a reader looks (`gate.py`, the report).\n            entry[\"fix_suspected\"] = (f\"its cited test {rec['test']} fails at the previous commit and \"\n                                      \"passes on this checkout, and that settles nothing: \"\n                                      f\"{rec.get('unsettled') or 'what mends it is not committed yet'}\")\n            return\n        if rec.get(\"unsettled\"):\n            return\n",
-  "new": "        if unnamed and rec.get(\"uncommitted\"):\n            return\n"
+  "old": "    return \"\" if rec.get(\"mended_by\") else str(rec.get(\"waits\") or \"nothing says which change mends it\")\n",
+  "new": "    return \"\"\n"
  },
  {
   "label": "guard 2: a racing test confirms a finding its tester resolved",
@@ -1688,8 +1664,8 @@
  {
   "label": "tree 3: a cited test over an uncommitted fix closes a finding by itself",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "if unnamed and (rec.get(\"unsettled\") or rec.get(\"uncommitted\")):",
-  "new": "if unnamed and rec.get(\"unsettled\"):"
+  "old": "    if rec.get(\"unsettled\") or rec.get(\"uncommitted\"):\n        return str(",
+  "new": "    if rec.get(\"unsettled\"):\n        return str("
  },
  {
   "label": "tree 4: an uncommitted fix cannot be verified while HEAD stands still",
@@ -1776,10 +1752,10 @@
   "new": "    return json.dumps(facts, indent=2)\n"
  },
  {
-  "label": "tree 18: the test that turned green was changed in the same uncommitted work",
+  "label": "tree 18: an uncommitted fix is asked for in the commit, which has none",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "*(p for p in within if of_the_tests(p)), *held]))",
-  "new": "*(p for p in within if of_the_tests(p))]))"
+  "old": "                                   self.tree if rec.get(\"uncommitted\") else None)\n",
+  "new": "                                   None)\n"
  },
  {
   "label": "tree 19: reading a checkout refreshes its index",
@@ -2156,14 +2132,14 @@
  {
   "label": "guard 7: a run that broke once is a race for good",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "**({\"races\": True} if {\"pass\", \"fail\"} & set(odd) else {})}\n",
-  "new": "\"races\": True}\n"
+  "old": "        if {\"pass\", \"fail\"} & set(odd):\n            return _raced(side)\n",
+  "new": "        if odd:\n            return _raced(side)\n"
  },
  {
   "label": "guard 8: the free checker closes what its own record calls open",
   "path": "src/verdict_mcp/local_carry.py",
-  "old": "    if rec.get(\"unsettled\") or rec.get(\"uncommitted\"):\n        return None",
-  "new": "    if False:\n        return None"
+  "old": "    if rec.get(\"unsettled\") or rec.get(\"uncommitted\") or not rec.get(\"mended_by\"):\n",
+  "new": "    if not rec.get(\"mended_by\"):\n"
  },
  {
   "label": "guard 9: a venv's python is followed out of its venv",
@@ -2222,8 +2198,8 @@
  {
   "label": "tree 31: any uncommitted file keeps a test's committed fix open",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if green():\n            return {}\n",
-  "new": "        if not tree_state.dirty(work) and green():\n            return {}\n"
+  "old": "    for lay in (todays_test, *([and_the_work] if tree_state.dirty(work) else [])):\n",
+  "new": "    for lay in (and_the_work if tree_state.dirty(work) else todays_test,):\n"
  },
  {
   "label": "tree 32: a person's replay of uncommitted work passes for one of the commit",
@@ -2498,14 +2474,14 @@
  {
   "label": "tree 34: an older test of that name says the fix is committed",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        _bring_test(repo, tree, file_of(repo, test_id))\n        paths",
-  "new": "        paths"
+  "old": "        _bring_test(repo, in_checkout(repo, fresh), file_of(repo, test_id))\n",
+  "new": "        pass\n"
  },
  {
   "label": "tree 35: one lucky run says the fix is committed",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "            return all(ask(tree, paths) == \"pass\" for _ in range(3))\n",
-  "new": "            return all(ask(tree, paths) == \"pass\" for _ in range(1))\n"
+  "old": "        for run in range(SAMPLES):\n            said = ask(tree, _paths(tree))\n",
+  "new": "        for run in range(1):\n            said = ask(tree, _paths(tree))\n"
  },
  {
   "label": "red before 20: another word in the same error is the same failure",
@@ -2582,20 +2558,20 @@
  {
   "label": "fresh head 1: a file git does not hold reads as a fix",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                           or _shown_on_a_fresh_head(repo, head_sha, work, rec[\"test\"], again))\n",
-  "new": "                           or {})\n"
+  "old": " or _shown_on_a_fresh_head(repo, head_sha, work, rec[\"test\"], ask)\n",
+  "new": "\n"
  },
  {
   "label": "fresh head 2: a fix nobody has committed reads as a missing file",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if tree_state.dirty(work) and not tree_state.lay(repo, work, fresh) and green():\n",
-  "new": "        if False:\n"
+  "old": "(todays_test, *([and_the_work] if tree_state.dirty(work) else []))",
+  "new": "(todays_test,)"
  },
  {
-  "label": "fresh head 3: a cached module decides what a fresh HEAD says",
+  "label": "fresh head 3: a cached module decides what a fresh checkout says",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "            _drop_bytecode(tree)                      # as at",
-  "new": "            pass                                      # as at"
+  "old": "        tree = in_checkout(repo, fresh)\n        _drop_bytecode(tree)\n",
+  "new": "        tree = in_checkout(repo, fresh)\n"
  },
  {
   "label": "fresh head 4: the uncommitted work is not handed over",
@@ -2640,16 +2616,10 @@
   "new": "        if True:\n"
  },
  {
-  "label": "own runner 6: manage.py is compared as if it were the test",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "runner not in (\"\", DJANGO))",
-  "new": "runner)"
- },
- {
-  "label": "own runner 7: tests that name no file are the same tests",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    if not names and not runner and not counted:\n",
-  "new": "    if not names:\n"
+  "label": "own runner 7: a test nobody can name stands somewhere else",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": " or not (tests or _NO_TESTS_HERE.search(path))):\n",
+  "new": "):\n"
  },
  {
   "label": "own runner 8: a silent doctest says the defect is gone",
@@ -2658,10 +2628,10 @@
   "new": "TEST_RUNNERS = (\"pytest\", \"unittest\")\n"
  },
  {
-  "label": "own runner 9: how many tests a project's own runner ran is not kept",
+  "label": "own runner 9: a project's own script that prints a line after its summary runs no test",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                              bool(before[0].get(\"tests\") or after[0].get(\"tests\"))))\n",
-  "new": "                              False))\n"
+  "old": "        if any(row.get(\"tests\") or _said(row.get(\"output_tail\") or \"\", set()) for row in (before[0], after[0])):\n",
+  "new": "        if any(row.get(\"tests\") for row in (before[0], after[0])):\n"
  },
  {
   "label": "fresh tree 4: a project in a folder of its repository has no clone",
@@ -3060,190 +3030,34 @@
   "new": " not in spoken:\n"
  },
  {
-  "label": "stands on 1: a test nobody can see in the command may be what changed",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                   or trees.by_the_tests(f, before[fid][0][\"checkout\"], after[fid][0][\"checkout\"],\n                                         bool(before[fid][0].get(\"tests\") or after[fid][0].get(\"tests\"))))\n",
-  "new": "                   )\n"
- },
- {
-  "label": "stands on 2: a repro that asks the product is refused its mended setting",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        files, why = not_the_code(self.repo, before, [finding], counted, self.tree)\n",
-  "new": "        files, why = not_the_code(self.repo, before, [finding], True, self.tree)\n"
- },
- {
-  "label": "stands on 3: a test's own data may be bent when a repro runs it",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        files, why = not_the_code(self.repo, before, [finding], counted, self.tree)\n",
-  "new": "        files, why = not_the_code(self.repo, before, [finding], False, self.tree)\n"
- },
- {
-  "label": "stands on 4: a file nobody committed is named in the record",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "    names = sorted((p for p in every if p in known),",
-  "new": "    names = sorted((p for p in every),"
- },
- {
-  "label": "stands on 5: a repro that could not be asked of today's tests shows a fix",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        said = rows[0][\"result\"] if rows else \"unavailable\"\n        if said == SHOWN:\n",
-  "new": "        said = rows[0][\"result\"] if rows else \"unavailable\"\n        if said != GONE:\n"
- },
- {
-  "label": "stands on 6: git could not say what changed, and that reads as nothing",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "            return f\"{why} between the two commits, so nothing says that it is the code\"\n",
-  "new": "            return \"\"\n"
- },
- {
   "label": "stands on 7: a module is no file, so a fix shown by unittest never closes",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "    parts = name.split(\".\") if _DOTTED.fullmatch(name) else []\n",
   "new": "    parts = []\n"
  },
  {
   "label": "stands on 8: a file named past the checkout is the checkout's",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "    if \"..\" not in path.parts and repo in",
   "new": "    if repo in"
  },
  {
   "label": "stands on 9: a folder of tests named as a module is nothing",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "        if os.path.isdir(repo / stem):\n            return stem\n",
   "new": ""
  },
  {
   "label": "stands on 10: Django's tests.py is program source",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "    return is_test_path(path) or bool(_DJANGOS.search(str(path)))\n",
   "new": "    return is_test_path(path)\n"
  },
  {
   "label": "stands on 11: any name that ends in tests.py is a test",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "re.compile(r\"(?:^|/)tests?\\.py$\")",
   "new": "re.compile(r\"tests?\\.py$\")"
- },
- {
-  "label": "stands on 12: a comment that names a test holds a probe that runs none",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "and id(node) not in loose]",
-  "new": "]"
- },
- {
-  "label": "stands on 13: a probe that imports the project's test is not known to",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "            said += [within + alias.name for alias in node.names]\n",
-  "new": "            pass\n"
- },
- {
-  "label": "stands on 14: a word that is also a folder is a folder of tests",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "(folders and name == text and of_the_tests(f\"{path}/x\") if os.path.isdir(repo / path)",
-  "new": "(folders if os.path.isdir(repo / path)"
- },
- {
-  "label": "stands on 15: a file is cited by the end of a longer name",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "(?<![\\w./-])(?:\\./)?",
-  "new": ""
- },
- {
-  "label": "stands on 16: a file is cited by the start of a longer name",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "(?![\\w/-]|\\.\\w)",
-  "new": ""
- },
- {
-  "label": "stands on 17: a golden file bent to the defect is laid nowhere",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "            return not the_products(repo, path, evidence)\n",
-  "new": "            return language_of(path) is not None\n"
- },
- {
-  "label": "stands on 18: a settings file that came into git that day proves a fix",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "        return data and language_of(path) is None and not _cites(evidence, path)\n",
-  "new": "        return False\n"
- },
- {
-  "label": "stands on 19: a fix in the file the finding cites is never shown",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "language_of(path) is None and not _cites(evidence, path)\n",
-  "new": "language_of(path) is None\n"
- },
- {
-  "label": "stands on 20: today's code is laid over yesterday's",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "        return data and language_of(path) is None and",
-  "new": "        return data and"
- },
- {
-  "label": "stands on 21: more changed than a run carries, and the rest is left out unsaid",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "    if tree is None or tree.get(\"left_out\"):\n",
-  "new": "    if tree is None:\n"
- },
- {
-  "label": "stands on 22: a cited test is asked of yesterday's data",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if turned:\n            _with_todays(",
-  "new": "        if False:\n            _with_todays("
- },
- {
-  "label": "stands on 23: a commit without today's tests is asked all the same",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        now = {\"result\": \"unavailable\"} if why else ask(rec[\"test\"], tree)\n",
-  "new": "        now = ask(rec[\"test\"], tree)\n"
- },
- {
-  "label": "stands on 24: a probe of the tester's own is a test nobody can name",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "            own = own or whole.suffix == \".py\"           # both commits ran the same file\n",
-  "new": ""
- },
- {
-  "label": "stands on 25: the word after an option is a test",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        if word.startswith(\"-\") or option in _TAKES_A_WORD or",
-  "new": "        if word.startswith(\"-\") or"
- },
- {
-  "label": "stands on 26: `manage.py test` names the folder test",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": " or Path(option).name == \"manage.py\":\n",
-  "new": ":\n"
- },
- {
-  "label": "stands on 27: the coverage of a folder is a run of its tests",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "(runner or counted) and (of_the_tests(f\"{name}/x\") or not option.startswith(\"--\"))\n",
-  "new": "(runner or counted)\n"
- },
- {
-  "label": "stands on 28: a test bent inside the folder a repro runs counts as a fix",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "*(p for p in within if of_the_tests(p)), *held]))",
-  "new": "*held]))"
- },
- {
-  "label": "stands on 29: a new test in the folder a repro runs keeps an honest fix open",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                       _changed(repo, before, after, folders, \"--diff-filter=a\"))   #",
-  "new": "                       _changed(repo, before, after, folders))   #"
- },
- {
-  "label": "stands on 30: what a probe's own code starts is not read",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        names += files_named_in(repo, code, counted)\n",
-  "new": "        pass\n"
- },
- {
-  "label": "stands on 31: the project's own test script is not read",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "            code = (base / code).read_text(encoding=\"utf-8\")\n",
-  "new": "            code = \"\"\n"
  },
  {
   "label": "stands on 32: the words before a command hide its runner",
@@ -3300,12 +3114,6 @@
   "new": "        pass\n"
  },
  {
-  "label": "stands on 33: a project under a folder with a space in its name has no test to name",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "    words = past_the_environment([word.replace(\"{repo}\", str(repo)).replace(\"{qa_root}\", str(qa_root))\n                                  for word in _split(repro[\"command\"])])      # a path may hold a space\n",
-  "new": "    words = past_the_environment(_split(repro[\"command\"].replace(\"{repo}\", str(repo))\n                                        .replace(\"{qa_root}\", str(qa_root))))\n"
- },
- {
   "label": "echo 7: an assertion on a line of its own is the only one",
   "path": "src/verdict_mcp/replay_reading.py",
   "old": "_ASSERTS = re.compile(r\"(?:^|[;:])\\s*(?:assert",
@@ -3342,54 +3150,6 @@
   "new": "blockers_left(previous, resolved_ids)"
  },
  {
-  "label": "both ways 1: a test that was never red is a fix once today's data is laid",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        elif rec[\"at_previous\"] != \"fail\" and now[\"result\"] in (\"pass\", \"fail\"):\n",
-  "new": "        elif now[\"result\"] in (\"pass\", \"fail\"):\n"
- },
- {
-  "label": "both ways 2: a test that never was red at that commit is asked all the same",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "if head[\"result\"] == \"pass\" and said[\"result\"] in (\"fail\", \"error\"):",
-  "new": "if head[\"result\"] == \"pass\":"
- },
- {
-  "label": "both ways 3: a test that could not run there is never answered for",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "said[\"result\"] in (\"fail\", \"error\"):",
-  "new": "said[\"result\"] == \"fail\":"
- },
- {
-  "label": "both ways 4: a test's own helper is laid the first time",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "support=False) for name in files}",
-  "new": "support=True) for name in files}"
- },
- {
-  "label": "both ways 5: the reason a cited test closed nothing is not said",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                                      f\"{rec.get('unsettled') or 'what mends it is not committed yet'}\")\n",
-  "new": "                                      \"what mends it is not committed yet\")\n"
- },
- {
-  "label": "both ways 6: a function renamed in the code and the test is a fix",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                           or _moved_with_the_code(repo, str(previous_sha), rec, said, ask)\n",
-  "new": ""
- },
- {
-  "label": "both ways 7: a new test that asks for a new name is a rename",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if ask(rec[\"test\"], in_checkout(repo, was))[\"result\"] != \"pass\":\n",
-  "new": "        if ask(rec[\"test\"], in_checkout(repo, was))[\"result\"] == \"never\":\n"
- },
- {
-  "label": "both ways 8: any test that failed there and asks more now is a rename",
-  "path": "src/verdict_mcp/facts_verify.py",
-  "old": " or not _NO_SUCH_NAME.match(str(said.get(\"error\") or \"\")):\n",
-  "new": ":\n"
- },
- {
   "label": "both ways 9: a runner that found no such test says that it passed",
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "    return \"error\" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else \"pass\"\n",
@@ -3403,51 +3163,9 @@
  },
  {
   "label": "both ways 11: a word too long to be a file's name stops the run",
-  "path": "src/verdict_mcp/stands_on.py",
+  "path": "src/verdict_mcp/own_file.py",
   "old": "if \"..\" not in path.parts and repo in (repo / path).parents and os.path.exists(repo / path):",
   "new": "if \"..\" not in path.parts and repo in (repo / path).parents and (repo / path).stat():"
- },
- {
-  "label": "both ways 12: a word too long to be a file's name stops the replay",
-  "path": "src/verdict_mcp/replay_measure.py",
-  "old": "            found = os.path.isfile(whole) and",
-  "new": "            found = whole.stat() and"
- },
- {
-  "label": "both ways 13: the product's file is a test because its name reads like one",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "            return not the_products(repo, path, evidence)\n",
-  "new": "            return True\n"
- },
- {
-  "label": "both ways 14: any test the finding cites is the product's",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "    if language_of(path) is None or _ONLY_TESTS.search(path) or not _cites(evidence, path):\n",
-  "new": "    if language_of(path) is None or not _cites(evidence, path):\n"
- },
- {
-  "label": "both ways 15: a helper beside tests is the product's",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "    if folders and any(of_the_tests(name) for",
-  "new": "    if False and any(of_the_tests(name) for"
- },
- {
-  "label": "both ways 16: a file that holds a test is the product's",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "        return not _HOLDS_A_TEST.search((Path(repo) / path).read_text(encoding=\"utf-8\", errors=\"replace\"))\n",
-  "new": "        return True\n"
- },
- {
-  "label": "both ways 17: ten thousand files nobody added to git are laid too",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "tree = tree_state.read(repo, since, most=(most, most), untracked=False)",
-  "new": "tree = tree_state.read(repo, since, most=(most, most))"
- },
- {
-  "label": "both ways 18: the run's own uncommitted test is not laid",
-  "path": "src/verdict_mcp/stands_on.py",
-  "old": "    tree[\"new\"].update((p, was) for p, was in (work or {}).get(\"new\", {}).items() if p not in tree[\"changed\"])\n",
-  "new": ""
  },
  {
   "label": "tally 1: a word beside its number makes any line a tally",
@@ -3588,6 +3306,270 @@
   "new": "|\\s*(?=.* passed\\b)"
  },
  {
+  "label": "own file 1: a test that a finding cites is the product's code",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
+  "new": "        if language_of(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+ },
+ {
+  "label": "own file 2: a golden file that a finding cites is its code",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
+  "new": "        if not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+ },
+ {
+  "label": "own file 3: a double that a finding cites is the product's code",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
+  "new": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\"):\n"
+ },
+ {
+  "label": "own file 4: a file outside the project is a finding's own",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
+  "new": "        if language_of(path) and not of_the_tests(path) \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+ },
+ {
+  "label": "own file 5: the last file a finding cites is its own",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    for path, _ in refs_in(evidence or []):\n",
+  "new": "    for path, _ in reversed(list(refs_in(evidence or []))):\n"
+ },
+ {
+  "label": "own file 6: `FakeGateway` is one word, and no double",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "_WORDS = re.compile(r\"[A-Z]?[a-z]+|[A-Z]+(?![a-z])\")",
+  "new": "_WORDS = re.compile(r\"[A-Za-z]+\")"
+ },
+ {
+  "label": "own file 7: a link is written through, out of the tree",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "if row.startswith(b\"100\") else None\n",
+  "new": "if row else None\n"
+ },
+ {
+  "label": "own file 8: a path in a folder of the repository is read from its top",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "f\"{sha}:./{path}\")",
+  "new": "f\"{sha}:{path}\")"
+ },
+ {
+  "label": "own file 9: a file that did not change is asked about all the same",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    if was == now:\n        return path, now, f\"the code it cites ({path}) is the same at both commits\"\n",
+  "new": ""
+ },
+ {
+  "label": "own file 10: an example in the code's own comments is no test",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    if any(_EXAMPLES.search(held.decode(\"utf-8\", \"replace\")) for held in (was, now)):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "own file 11: only the new file is searched for examples",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "for held in (was, now)):\n",
+  "new": "for held in (now,)):\n"
+ },
+ {
+  "label": "own file 12: the change of the very file a test stands in shows a fix",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    if tests is not None and (path in tests or not (",
+  "new": "    if tests is not None and (not ("
+ },
+ {
+  "label": "own file 13: a Go or Maven test nobody can name may stand in the code",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "not (tests or _NO_TESTS_HERE.search(path))",
+  "new": "not tests"
+ },
+ {
+  "label": "own file 14: a folder is a test's file",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "[stands_in] if stands_in and (repo / stands_in).is_file() else [])",
+  "new": "[stands_in] if stands_in else [])"
+ },
+ {
+  "label": "own file 15: a folder in a command is a test's file",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    return [path for word in words if (path := file_of(repo, str(word))) and os.path.isfile(repo / path)\n",
+  "new": "    return [path for word in words if (path := file_of(repo, str(word)))\n"
+ },
+ {
+  "label": "first word 1: what a test said first is forgotten on the third night",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "        if was.get(mark):\n            return {mark: was[mark]}\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "first word 2: what the last run saw where the finding was left open does not count",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "    for rec, sha, side in ((was, \"head_sha\", \"at_head\"), (now, \"previous_sha\", \"at_previous\")):\n",
+  "new": "    for rec, sha, side in ((now, \"previous_sha\", \"at_previous\"),):\n"
+ },
+ {
+  "label": "first word 3: a test over uncommitted work had the first word on the commit",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "                and not (rec is was and rec.get(\"uncommitted\")):\n",
+  "new": "                and True:\n"
+ },
+ {
+  "label": "first word 4: a run that was not kept to the checkout has the first word",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": " and rec.get(\"isolated\") is not False \\\n",
+  "new": " \\\n"
+ },
+ {
+  "label": "first word 5: a run that broke has the first word",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "rec.get(side) in (shown, quiet)",
+  "new": "rec.get(side)"
+ },
+ {
+  "label": "first word 6: a test that never saw the defect closes the finding",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if rec.get(\"quiet_at\"):\n        return {\"waits\"",
+  "new": "    if False:\n        return {\"waits\""
+ },
+ {
+  "label": "first word 7: a repro that never saw the defect closes the finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        if quiet_at := rec.get(\"quiet_at\"):\n",
+  "new": "        if quiet_at := \"\":\n"
+ },
+ {
+  "label": "first word 8: today's test says what the older commit's own test said there",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    todays = {\"test_copied_from_head\", \"support_copied_from_head\"} & set(rec)\n",
+  "new": "    todays = set()\n"
+ },
+ {
+  "label": "first word 9: a new repro inherits the word of the one before it",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        rec.update(first_word(last if same_repro(f.get(\"repro\"), last) else {}, rec, SHOWN, GONE))\n",
+  "new": "        rec.update(first_word(last or {}, rec, SHOWN, GONE))\n"
+ },
+ {
+  "label": "mended by 1: a test that never failed there shows a fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    now = _afresh(repo, before, ask, \"pass\", with_it) if was[\"result\"] == \"fail\" else {\"result\": \"not asked\"}\n",
+  "new": "    now = _afresh(repo, before, ask, \"pass\", with_it)\n"
+ },
+ {
+  "label": "mended by 2: the older commit is asked by today's test",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        (in_checkout(repo, fresh) / path).write_bytes(held)\n",
+  "new": "        _bring_test(repo, in_checkout(repo, fresh), stands_in)\n        (in_checkout(repo, fresh) / path).write_bytes(held)\n"
+ },
+ {
+  "label": "mended by 3: a change that mends nothing shows a fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if \"pass\" not in said:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "mended by 4: a test that answers both ways there shows a fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if BOTH_WAYS in said:\n        return _raced(\"the previous commit\")\n",
+  "new": ""
+ },
+ {
+  "label": "mended by 5: a commit that is gone says the test cannot run there",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if \"unavailable\" in said:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "mended by 6: a test skipped with the change shows a fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    fewer = fewer_tests(was.get(\"tests\") or {}, now.get(\"tests\") or {})\n",
+  "new": "    fewer = \"\"\n"
+ },
+ {
+  "label": "mended by 7: a fix is not looked for once the change is confirmed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "\n                       or _by_its_own_file(repo, finding, rec, head_sha, ask))\n",
+  "new": ")\n"
+ },
+ {
+  "label": "mended by 8: nothing ends the asking of one test after another",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "            if time.monotonic() - started > VERIFY_BUDGET_S:\n",
+  "new": "            if False:\n"
+ },
+ {
+  "label": "mended by 9: a tree that cannot be put together is asked all the same",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if lay is not None and lay(fresh):\n            return",
+  "new": "        if lay is not None and lay(fresh) == 0:\n            return"
+ },
+ {
+  "label": "mended by 10: two answers on one tree are one",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                return {**said, \"result\": BOTH_WAYS} if run and said[\"result\"] in (\"pass\", \"fail\") else said\n",
+  "new": "                return said\n"
+ },
+ {
+  "label": "mended by 11: the free checker closes what nothing says is mended",
+  "path": "src/verdict_mcp/local_carry.py",
+  "old": " or not rec.get(\"mended_by\"):\n",
+  "new": ":\n"
+ },
+ {
+  "label": "mended by 12: a repro that nobody named an own file for closes its finding",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return \"\" if entry.get(\"delta\") == \"RESOLVED\" or rec.get(\"mended_by\") else str(\n        rec.get(\"waits\") or \"nothing says which change mends it\")\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "mended by 13: a tester's word waits for the experiment",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return \"\" if entry.get(\"delta\") == \"RESOLVED\" or rec.get(\"mended_by\") else str(\n",
+  "new": "    return \"\" if rec.get(\"mended_by\") else str(\n"
+ },
+ {
+  "label": "mended by 14: the previous commit is asked again as it was",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "                (in_checkout(self.repo, scratch) / with_file[0]).write_bytes(with_file[1])\n",
+  "new": "                pass\n"
+ },
+ {
+  "label": "mended by 15: one quiet run with the change is enough",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        if len(rows) < SAMPLES:\n",
+  "new": "        if not rows:\n"
+ },
+ {
+  "label": "mended by 16: a repro that cannot run with the change is quiet",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        if odd := next((row[\"result\"] for row in rows if row[\"result\"] != GONE), \"\"):\n",
+  "new": "        if odd := next((row[\"result\"] for row in rows if row[\"result\"] == SHOWN), \"\"):\n"
+ },
+ {
+  "label": "mended by 17: a test named from the folder a repro runs in has no name",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "[*words, *(f\"{asked.get('cwd')}/{word}\" for word in words)]",
+  "new": "words"
+ },
+ {
+  "label": "mended by 18: a test named by its whole path has no name",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "words = [word.replace(\"{repo}\", str(self.repo)) for word in",
+  "new": "words = [word for word in"
+ },
+ {
+  "label": "mended by 19: a test named inside a one-liner has no name",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "for word in _WORD.findall(str(asked[\"command\"]))]",
+  "new": "for word in str(asked[\"command\"]).split()]"
+ },
+ {
+  "label": "mended by 20: a repro that shows a fix by its two readings alone says nothing of it",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "            if \"unsettled\" not in rec:\n                rec[\"shows_fix\"] = True\n",
+  "new": "            if \"mended_by\" in rec:\n                rec[\"shows_fix\"] = True\n"
+ },
+ {
   "label": "in one of several 1: a test still red in one browser of three passes",
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "        if any(row.get(\"failed\") for _, row in _said(output, set())):\n            return \"fail\"\n",
@@ -3604,5 +3586,17 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "        return \"pass\" if counts.get(\"passed\") and _ONLY_COVERAGE.search(output) else \"error\"\n",
   "new": "        return \"error\"\n"
+ },
+ {
+  "label": "uncommitted 1: a file edited after it was measured is read as it is now",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "        if _fingerprint(source) == was and source.is_file() and not source.is_symlink():\n",
+  "new": "        if source.is_file():\n"
+ },
+ {
+  "label": "uncommitted 2: work committed while the tester read it is nowhere",
+  "path": "src/verdict_mcp/tree_state.py",
+  "old": "    return blob if blob is not None and _of(blob, len(blob)) == was else None\n",
+  "new": "    return None\n"
  }
 ]
