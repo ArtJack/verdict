@@ -158,6 +158,19 @@ RED = {
     "pytest": ("FAILED tests/test_a.py::test_a\n==== 2 failed, 1 passed, 1 skipped, 1 xfailed, 1 error in 0.30s ====\n",
                {"passed": 1, "failed": 2, "skipped": 1, "xfailed": 1, "errors": 1}),
     "pytest -q": ("1 failed in 75.12s (0:01:15)\n", {"failed": 1}),
+    "pytest, no conftest": ("ImportError while loading conftest '/w/conftest.py'.\nconftest.py:1: in <module>\n"
+                            "    import nosuch\nE   ModuleNotFoundError: No module named 'nosuch'\n",
+                            {"runs that ended red": 1}),
+    "pytest, an option": ("ERROR: usage: pytest [options] [file_or_dir] [file_or_dir] [...]\n"
+                          "pytest: error: unrecognized arguments: --cov\n  inifile: /w/pytest.ini\n  rootdir: /w\n",
+                          {"runs that ended red": 1}),
+    "pytest, Python 3.11": ("ERROR: usage: __main__.py [options] [file_or_dir] [file_or_dir] [...]\n"
+                            "__main__.py: error: unrecognized arguments: --cov\n", {"runs that ended red": 1}),
+    "pytest, its last words": ("python -m pytest: error: unrecognized arguments: --cov\n  rootdir: /w\n",
+                               {"runs that ended red": 1}),
+    "pytest, a plugin": ('ERROR: Error importing plugin "nosuch": No module named \'nosuch\'\n',
+                         {"runs that ended red": 1}),
+    "pytest, no plugin": ("ERROR: Missing required plugins: pytest-nosuch\n", {"runs that ended red": 1}),
     "pytest, a plugin's word": ("=== 1 failed, 2 passed, 1 quarantined in 0.20s ===\n", {"passed": 2, "failed": 1}),
     "Go": ("--- FAIL: TestAdd (0.00s)\n    a_test.go:5: got 1\n--- FAIL: TestSub (0.00s)\n"
            "FAIL\nFAIL\tshop\t0.005s\nFAIL\n",
@@ -312,7 +325,8 @@ def test_a_command_that_ran_tests_whoever_counted_them():
     "[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.1 s <<< FAILURE! -- in a.T",
     "FAILED (failures=1)", "FAILED | 1 passed", "pass 1, fail 1", "fail 1", "    --- FAIL: TestA/sub (0.00s)", "FAIL",
     "Executed 3 tests", "Total: 3, Failed: 1", "# fails 1", "  ok 1 a", "    not ok 2 b", "Result: FAIL",
-    "** BUILD FAILED **"])
+    "** BUILD FAILED **", "mytool: error: unrecognized arguments: --cov", "ImportError: cannot import name 'x'",
+    "ERROR: usage: mytool [options] file", "ERROR: file or directory not found: tests/x.py"])
 def test_a_line_in_other_words_is_no_close(line):
     assert not bad(f"{line}\n") and not bad(f"api-1  | {line}\n")
 

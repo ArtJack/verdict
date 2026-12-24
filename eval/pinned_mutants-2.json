@@ -4312,5 +4312,35 @@
   "path": "src/verdict_mcp/suite_doubt.py",
   "old": "|\\[?ELIFECYCLE\\]? +Test",
   "new": "|ELIFECYCLE +Test"
+ },
+ {
+  "label": "closes 22: a pytest whose conftest.py does not load is green behind a pipe",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(\"pytest\", r\"ImportError while loading conftest ",
+  "new": "(\"pytest\", r\"no such ImportError while loading conftest "
+ },
+ {
+  "label": "closes 23: a pytest that does not know an option is green behind a pipe",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?:pytest|py\\.test): error: .+",
+  "new": "(?:pytest|py\\.test): no such error: .+"
+ },
+ {
+  "label": "closes 24: so is one of Python 3.11 and before",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|ERROR: usage: .+ \\[file_or_dir\\]",
+  "new": "|ERROR: no usage: .+ \\[file_or_dir\\]"
+ },
+ {
+  "label": "closes 25: a pytest without a plugin it asks for is green behind a pipe",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|ERROR: (?:Missing required plugins: ",
+  "new": "|ERROR: (?:No such missing required plugins: "
+ },
+ {
+  "label": "closes 26: so is one whose plugin does not load",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|Error importing plugin ",
+  "new": "|No such error importing plugin "
  }
 ]

@@ -190,6 +190,10 @@ _TABLE = (
      _in(passed=r"- Passed: (\d+)", failed=r"- Failed: (\d+)", skipped=r"- Skipped: (\d+)")),
     ("pytest", PYTEST_CLOSES, _in(failed=r"(\d+) (?:subtests )?failed", errors=r"(\d+) errors?",
                                   skipped=r"(\d+) skipped", xfailed=r"(\d+) xfailed")),
+    # One that broke before it had a test to run: a conftest.py that does not load, an option nobody knows.
+    ("pytest", r"ImportError while loading conftest '.+'\.|(?:python -m )?(?:pytest|py\.test): error: .+"
+               r"|ERROR: usage: .+ \[file_or_dir\] \[\.\.\.\]\n.+: error: .+"
+               r"|ERROR: (?:Missing required plugins: |Error importing plugin \").+", {RED_RUN: r"^."}),
     # `go test` prints no totals: a line for each test that failed, and one for each package after its own.
     (GO, r"--- FAIL: \S+ \([\d.]+s\)", {"failed": r"FAIL"}),
     (GO, r"(?:FAIL|ok)[ \t]+\S+[ \t]+(?:[\d.]+s|\(cached\)|\[\w+ failed\]).*", {"passed": r"^ok", "errors": r"^FAIL"}),
