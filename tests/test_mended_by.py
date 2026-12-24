@@ -86,13 +86,13 @@ STILL = "with only shop.py as at HEAD, the previous commit still fails it, so so
 GREEN, SHOWS, BROKE = ("pass", "pass"), ("fail", "pass"), ("error", "pass")
 
 
-def cited(repo, before, change, evidence=("shop.py:2",), test=CITED, **kw):
+def cited(repo, before, change, evidence=("shop.py:2",), test=CITED, one=ONE, **kw):
     """The defect at one commit and `change` at the next → what the harness makes of the cited test."""
     commit(repo, {"shop.py": BUG, "one_test.py": ONE_TEST, "tests/__init__.py": "", **before})
     was = sha(repo)
     commit(repo, change)
     f = {"id": "W-F-1", "status": "open", "evidence": list(evidence), "verification_test": test}
-    return verify_findings(repo, {"findings": [f]}, ONE, was, **kw)[0]["W-F-1"]
+    return verify_findings(repo, {"findings": [f]}, one, was, **kw)[0]["W-F-1"]
 
 
 NOTHING_MENDED = [
@@ -167,6 +167,35 @@ def test_a_test_that_is_skipped_with_only_that_file_shows_no_fix(repo):
                 {"shop.py": f"OLD = True\n{BUG}"}, test="tests/test_total.py")
     assert (rec["at_previous"], rec["at_head"]) == SHOWS and "mended_by" not in rec
     assert rec["waits"] == "with only shop.py as at HEAD, only 1 of its 2 tests passed"
+
+
+def test_todays_test_has_no_word_on_the_commit_before(repo):
+    """As that commit had it, it was green over the defect. That it asks more now is no word of it from then."""
+    rec = cited(repo, {"tests/test_total.py": TEST.replace("== 5", "> 0")}, {"tests/test_total.py": TEST})
+    assert rec["at_previous"] == "fail" and rec["test_copied_from_head"] is True
+    assert not {"showed_at", "quiet_at"} & set(rec), rec
+
+
+def test_a_folder_of_tests_names_no_test(repo):
+    """Any file under it may be the one, and nobody can say that it is not the code itself."""
+    rec = cited(repo, {"tests/test_total.py": TEST}, {"shop.py": FIX}, test="tests",
+                one=f"{PY} -m pytest -q -p no:cacheprovider {{id}}")
+    assert (rec["at_previous"], rec["at_head"]) == SHOWS and "mended_by" not in rec, rec
+    assert rec["waits"] == "its test may stand in the code it cites (shop.py), and be what changed"
+
+
+def test_work_that_was_edited_since_is_not_asked_about(repo):
+    """What was measured is nowhere any more, and the commit alone is not it."""
+    commit(repo, {"shop.py": BUG, "one_test.py": ONE_TEST, "tests/__init__.py": "", "tests/test_total.py": TEST})
+    was = sha(repo)
+    commit(repo, {"n.md": "x"})
+    (repo / "shop.py").write_text(FIX, encoding="utf-8")
+    work = tree_state.read(repo, sha(repo))
+    (repo / "shop.py").write_text(f"{FIX}# edited since\n", encoding="utf-8")
+    f = {"id": "W-F-1", "status": "open", "evidence": ["shop.py:2"], "verification_test": CITED}
+    rec = verify_findings(repo, {"findings": [f]}, ONE, was, work=work)[0]["W-F-1"]
+    assert (rec["at_previous"], rec["at_head"]) == SHOWS and "uncommitted" not in rec
+    assert rec["unsettled"] == "it could not be asked on a fresh checkout of HEAD, as it was at the previous commit"
 
 
 @pytest.mark.parametrize("test, one, said, why", [
@@ -358,6 +387,17 @@ def test_a_probe_of_the_code_confirms_a_tester_and_closes_by_its_own_file_alone(
     assert rec["shows_fix"] is True and rec["mended_by"] == "shop.py" and "waits" not in rec
 
 
+@pytest.mark.parametrize("judged, status", [({"resolved": ["W-F-1"]}, "resolved"), ({}, "open")],
+                         ids=["a tester says so", "nobody does"])
+def test_a_fix_in_the_settings_needs_a_testers_word(judged, status, repo, qa_root):
+    """The two readings confirm the word, and no change of the code alone shows the fix."""
+    commit(repo, {"shop.py": RATES, "rates.json": "1"})
+    assert night(repo, qa_root, {"n.md": "x"}, findings=[finding(BY_CODE)])["replay"]["at_head"] == "reproduced"
+    f = night(repo, qa_root, {"rates.json": "0"}, **judged)
+    assert f["status"] == status and f.get("fix_verified") is (True if judged else None), f
+    assert judged or SAME in f["fix_suspected"]
+
+
 def test_a_test_skipped_by_that_file_alone_is_fewer_tests(repo, qa_root):
     skips = UT.replace("import unittest\n", "import unittest\nimport shop\n").replace(
         "    def test", "    @unittest.skipIf(shop.OLD, 'later')\n    def test") + ONE_MORE
@@ -385,11 +425,20 @@ class Answers:
 ASKED = {"id": "W-F-1", "status": "open", "severity": "Major", "evidence": ["shop.py:2"], "repro": {"command": "x"}}
 
 
-def scripted(repo, qa_root, mended, budget=600, **kw):
+def scripted(repo, qa_root, mended, budget=600, last=None, **kw):
     was = commit(repo, {"shop.py": BUG})
     commit(repo, {"shop.py": FIX})
-    return measure_findings(repo, [ASKED], was, qa_root, "now", run=Answers(repo, was, mended, **kw),
+    f = {**ASKED, **({"replay": last} if last else {})}
+    return measure_findings(repo, [f], was, qa_root, "now", run=Answers(repo, was, mended, **kw),
                             budget=budget)[0]["W-F-1"]
+
+
+@pytest.mark.parametrize("last, mended_by", [("x", None), ("another", "shop.py")])
+def test_a_new_repro_has_its_own_first_word(last, mended_by, repo, qa_root):
+    """The one before it never saw the defect, and a tester wrote one that does."""
+    rec = scripted(repo, qa_root, "NNN", last={"command": last, "quiet_at": "0" * 40})
+    assert rec.get("mended_by") == mended_by and ("quiet_at" in rec) is (mended_by is None), rec
+    assert mended_by or "it did not show the defect at 0000000, where this finding stood open" in rec["waits"]
 
 
 @pytest.mark.parametrize("mended, why", [

@@ -46,14 +46,16 @@ def test_what_is_of_the_tests(path, of):
 
 
 def test_the_test_files_that_a_command_names(tree):
-    words = ["python", "-m", "pytest", "tests/test_shop.py::T", "app.tests", "tests", "shop.py", "checks/total.py",
-             LONG]
+    words = ["python", "-m", "pytest", "tests/test_shop.py::T", "app.tests", "tests", "tests/unit", "shop.py",
+             "checks/total.py", LONG]
     assert named_tests(tree, words) == ["tests/test_shop.py", "app/tests.py"], "files, and of the tests"
     assert named_tests(tree, []) == []
 
 
 @pytest.mark.parametrize("evidence, path", [
     (["shop/pay.py:3", "shop/testing/fake_gateway.py:6"], "shop/pay.py"),
+    (["shop/pay.py:3", "shop/cart.py:6"], "shop/pay.py"),
+    (["shop/cart.py:6, called from shop/pay.py:3"], "shop/cart.py"),
     (["src/FakeGateway.java:3", "src/Pay.java:9"], "src/Pay.java"),
     (["src/mockGateway.ts:3 x", "src/pay.ts:1"], "src/pay.ts"),
     (["src/HTTPDummy.go:1", "src/HTTPClient.go:2"], "src/HTTPClient.go"),

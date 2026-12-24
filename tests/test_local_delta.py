@@ -307,6 +307,16 @@ def test_a_fail_judgment_gave_is_not_lifted_by_green_gates(tmp_path):
     assert state_of(qa)["verdict"] == "fail"
 
 
+def test_a_local_night_drops_the_line_about_a_risk_somebody_took_on(tmp_path):
+    from verdict_mcp import accept
+    repo, qa = project(tmp_path, judgment_extra={
+        "verdict": "fail", "release_blockers": ["PROJ-F-1: the rate is wrong", "the keys are public"]})
+    assert accept.main([str(qa), "PROJ-F-1", "--cite", "ADR-7 the rate", "--by", "Art",
+                        "--reason", "the customer asked for exactly this rate"]) == 0
+    assert delta(repo, qa) == 0
+    assert state_of(qa)["verdict"] == "fail" and state_of(qa)["release_blockers"] == ["the keys are public"]
+
+
 def test_a_standing_blocked_verdict_is_never_improved_by_a_local_run():
     """`blocked` is the harder half of the same rule, and the more expensive one
     to get wrong: the gate turns exit 3 into exit 0. `blocked` means a previous
