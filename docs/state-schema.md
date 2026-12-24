@@ -560,10 +560,12 @@ a live Critical closed. So all of this holds too:
 
 - **A line it cites in that file was changed.** A line is changed when it is gone from there, or when code was
   put directly before, in or after it. One that only moved is as it was, and comments, blank lines and layout
-  are no code.
+  are no code. A new function beside the line is no change of it, nor is code outside the function that the line
+  stands in (`definitions.py`).
 - **Every place its `root_cause.class.sites` lists was changed.** Where it lists none, so was a line it cites in
   each other file of the product. A site may be `path:line`, or name a file (`invoice.py has it too`), which
-  then has to have changed.
+  then has to have changed by more than a new function. One word that names no file (`invoice_total`) is a place
+  nobody here can look at, and the finding waits.
 - **The line that is gone does not stand in another file of the product now.**
 - **HEAD came from the commit where the finding stood open.** A night on main, which never had the defect, used
   to close what a feature branch had.
@@ -592,9 +594,10 @@ A review before the commit is no such case. Its findings are about work that the
 hold (`last_run.uncommitted`), so a proof that is quiet on the commit under that work says nothing about them,
 and they close like any other once a commit has held the defect and a later one mended it.
 
-What this lets through: any change of a cited line counts, whatever it is, and so does code put beside it. A
-repro that ends in an error only at the one wrong value it knows (`sys.exit(total == 14)`) goes quiet when the
-value is wrong in another way. A site that names no file is not asked about.
+What this lets through: any change of a cited line counts, whatever it is, and so does code put beside it in the
+same function, or a new function in a form that is not known here. A repro that ends in an error only at the one
+wrong value it knows (`sys.exit(total == 14)`) goes quiet when the value is wrong in another way. A site in prose
+that names no file (`the invoice has it too`) is not asked about.
 
 `fix_suspected`, and `repro_stopped` when the repro no longer runs to its end on today's code, stay on the
 finding until a reading says otherwise or its proof is replaced. A cited `verification_test` is also asked
@@ -607,11 +610,15 @@ ways on one commit: the next run's record of the same test keeps that, and it is
 
 A fix can go in at the entrance: the API refuses a negative line now, and a repro that calls the function behind
 it shows the defect for ever. A tester who is right that the defect is gone files the finding as `resolved` with
-a new `repro` of what a caller meets (0.97.0, `refiled.py`). It takes the old one's place when it shows the
-defect at the commit where the old one first did (`showed_at`) and not at HEAD, three times out of three on each.
+a new `repro` of what a caller meets (0.97.0, `refiled.py`). It takes the old one's place when it ends in an
+error at the commit where the old one first showed the defect (`showed_at`) and in 0 at HEAD, three times out of
+three on each. One that only waits for the wrong answer does not: the answer may be wrong in another way by now.
 Otherwise the resolution is refused, the finding keeps the repro that has shown it, and `replay.refiled` says what
 the new one did instead. A `resolved` that comes with no repro is refused as before, and `resolution_refused`
-says at which commit a new one has to show the defect.
+says at which commit a new one has to fail.
+
+A finding filed again as open keeps the old repro too, when the new one does not show the defect at HEAD and the
+old one still does. `verdict-finalize` says so.
 
 ### Whose code a replay ran
 
@@ -1026,8 +1033,11 @@ What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`, 
   end 0.
   - After a first try that stopped early, a second one of only the failed tests leaves out tests that never
     ran, and is no retry. An option says so (`-x`), or the runner does: pytest's `stopping after 1 failures`
-    and a file it could not load, Jest's `1 of 9 total`, Playwright's `4 did not run`. So is a try that ran
-    fewer tests than had failed.
+    and a file it could not load, Jest's `1 of 9 total`, Playwright's `4 did not run`. Nor is a second try of
+    the failed tests that ran none of them. One that ran fewer than had failed is a second try, and
+    `failed_first` says how many ran: pytest counts a test that fails in its body and again when it is taken
+    down twice, and each subtest that failed by itself.
+  - A comment after the command and a closing `;` are no part of it.
 - **Anywhere else** (a pipe, a `;`, `|| true`, `make`, a script nobody here can read) nobody can tell whose
   exit code it is, so the output is read:
   - **A line set as a runner sets the one it closes its tests with** counts. The forms of more than sixty
@@ -1049,8 +1059,8 @@ What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`, 
 
 **A tool that runs its failed tests again itself** closes its first run red and ends well over it: Gradle's retry
 plugin, `gotestsum --rerun-fails`, `xcodebuild -retry-tests-on-failure`, `dotnet test --retry-failed-tests`. The same
-lines stand there when it was told to go on over failed tests, so the gate carries `exit_unsure`. A report file
-that holds the last run of each test settles it.
+lines stand there when it was told to go on over failed tests, as tox is by `ignore_outcome`, so the gate carries
+`exit_unsure`. A report file that holds the last run of each test settles it.
 
 **What is not read as failed tests.** Let such a gate end with the runner's own exit code, or write a report file:
 
@@ -1060,7 +1070,9 @@ that holds the last run of each test settles it.
 - JSON on the output (`jest --json`), and CUnit, munit, yath, buck2, Pants, Please, Maestro, Molecule, gotestfmt;
 - a coverage threshold that failed, and a runner that broke before it ran a test, but for pytest: a `conftest.py`
   that does not load, an option or a plugin it does not know;
-- most lines behind a time without brackets (`10:11:12 …`) or a system's journal.
+- most lines behind a time without brackets (`10:11:12 …`) or a system's journal;
+- a second try that asks its runner for something else than tests (`jest || jest -v` prints the version): the gate
+  carries `failed_first`, and no unqualified `pass` stands over it.
 
 **What is red until the profile says it another way:** behind a pipe, a suite that prints another runner's own
 summary, such as the tests of a test tool; and a second try inside `{ …; }`, a loop or a script, which has to be
@@ -1071,8 +1083,10 @@ nx, lerna, `npm test --workspaces`, `pnpm --filter`, a workspace named by its pa
 container, `python run.py`, `node build.js && …`.
 
 A gate that stays green counts no failed test, whatever its output said, and one whose tests ran again
-counts the whole suite: after `pytest || pytest --lf` the ones that had failed are among the passed. So are the
-ones that a runner like `gotestsum --rerun-fails` ran again itself.
+counts the whole suite: after `pytest || pytest --lf` the ones that had failed are among the passed, as many as
+ran again. So are the ones that a runner like `gotestsum --rerun-fails` ran again itself. A test that may have
+failed (`exit_unsure`) is not. A gate that is still red after two tries holds the counts of its last `{report}` file,
+and after `--lf` that is the failed tests alone.
 
 ## Diff coverage — which changed lines any test executed
 

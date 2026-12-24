@@ -9,13 +9,13 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
-## 0.97.0 — 2026-12-23 · "silence closes nothing, and a pass has nothing against it"
+## 0.97.0 — 2026-12-24 · "silence closes nothing, and a pass has nothing against it"
 
 An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding, and for ways a
 run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
 put first. Each was shown by a script on 0.96.5 before it was fixed. Five rounds of independent review
 and a paid gate over the whole release then attacked the fixes. What they broke is fixed here too, but
-for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,358 rules).
+for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,784 rules).
 
 **The record keeps its findings (#242)**
 
@@ -48,7 +48,7 @@ for one sentence and the limits under "Before you upgrade". Every rule is pinned
   - And what changed there has to be what the finding names: a line it cites, and every place it lists for the
     defect. A fee that was still charged twice went from 2 to 3, its repro waited for the old wrong total, and a
     live Critical closed. So did one whose first place of two was mended, and one that a feature branch had and
-    main never did.
+    main never did. A function added beside the second place is no change of it.
   - The expected text has to be what the program said. A traceback repeats source lines, since Python
     3.13 all of a `python -c`, so the message of an assertion that was never reached had counted.
   - A cited test has to pass on a fresh checkout as well. One that needs a file git does not hold,
@@ -56,8 +56,8 @@ for one sentence and the limits under "Before you upgrade". Every rule is pinned
   - A fix nobody has committed closes nothing by itself.
   - What falls short stays open and says why, in `fix_suspected` or `repro_stopped`. A tester who names
     the finding in `resolved` still closes it, unless today's code still shows the defect. When the repro is
-    what is out of date, a new one filed with the resolution takes its place, if it shows the defect where the
-    old one did and not today.
+    what is out of date, a new one filed with the resolution takes its place, if it fails where the old one
+    showed the defect and ends 0 today. One that shows nothing never replaces one that still shows the defect.
   - A night replays twelve repros at most. The ones whose code changed go first now, and the report names the
     rest.
 - **An earlier commit's run imports that commit's code.** A package installed editable (a folder
