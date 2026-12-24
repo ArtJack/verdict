@@ -88,6 +88,13 @@ def test_what_the_blockers_stand_behind():
     rows = [{"verdict": v} for v in ("pass", "fail", "blocked", "blocked")]
     assert stood({"verdict": "blocked"}, rows) == "fail" and stood({"verdict": "pass"}, rows) == "pass"
     assert stood({"verdict": "blocked"}, []) == "blocked" and stood(None, None) is None
+    # the record says itself what is under its verdict, and its own row in the history does not
+    red, idle = ({"last_run": {"local": {f"verdict_if_{key}": "pass"}}} for key in ("green", "measured"))
+    assert stood({"verdict": "fail", **red}, rows) == "pass" == stood({"verdict": "blocked", **idle}, rows)
+    # a tester's `blocked`, and a red night after it: the row of that night is a `fail`, and nothing stood there
+    red["last_run"]["local"]["verdict_if_green"] = "blocked"
+    history = [{"verdict": v, "run_number": n} for n, v in enumerate(("pass with risks", "blocked", "fail"), 1)]
+    assert stood({**history[-1], **red}, history) == "pass with risks"
 
 
 def held(previous, verdict="pass with risks", own=(), **f):

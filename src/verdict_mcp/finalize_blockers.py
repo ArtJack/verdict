@@ -26,11 +26,13 @@ from pathlib import Path
 try:
     from .finalize_unstarted import after
     from .hygiene import is_hygiene
+    from .local_verdict import standing_verdict
     from .state import is_open, names_finding
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from finalize_unstarted import after
     from hygiene import is_hygiene
+    from local_verdict import standing_verdict
     from state import is_open, names_finding
 
 RULE = "a release blocker nobody re-read"
@@ -73,24 +75,26 @@ def still_blocking(lines, findings: list, settled) -> list:
 
 
 def stood(previous: dict | None, rows: list | None) -> str | None:
-    """The verdict the last run's blockers stand behind: its own, or, when it was `blocked`, that of
-    the last run that could judge. A `blocked` run between two others tested nothing, and a `fail`
-    was lifted by the silence of the one after it."""
-    verdict = (previous or {}).get("verdict")
+    """The verdict the last run's blockers stand behind: the one its record says a run may start from
+    (`standing_verdict`), or, when that is `blocked`, that of the last run that could judge. A `blocked`
+    run between two others tested nothing, and a `fail` was lifted by the silence of the one after it.
+    And a `fail` that red gates alone had made came back over a green suite, when the night between them
+    ran no test: its own record said what was under it, and only the history was asked (2026-12-23)."""
+    verdict = standing_verdict(previous)
     for row in reversed(rows or []):
         if verdict != "blocked":
             break
-        verdict = row.get("verdict")
+        if row.get("run_number") is None or row["run_number"] != (previous or {}).get("run_number"):
+            verdict = row.get("verdict")
     return verdict
 
 
 def _unnamed(previous: dict, stand: str | None, findings: list) -> list:
-    """What a `fail` that names no finding rests on. It takes a Critical or a Blocker (the tester's
+    """What a `fail` that does not name it rests on. It takes a Critical or a Blocker (the tester's
     contract), so every one that was open stands behind it, but for the scan's own, which is measured
-    again. Red gates alone make a `fail` over none, and a local run says so on the record. `stand` is
-    `stood`: a night whose suite ran nothing stood between, and the `fail` before it was lost."""
-    local = (previous.get("last_run") or {}).get("local") or {}
-    if stand != "fail" or "verdict_if_green" in local:
+    again. `stand` is `stood`: no `fail` that red gates alone made, and one that a night whose suite ran
+    nothing came after."""
+    if stand != "fail":
         return []
     were = {str(f.get("id")) for f in previous.get("findings") or [] if isinstance(f, dict) and is_open(f)
             and f.get("severity") in ("Critical", "Blocker") and not is_hygiene(f)}
