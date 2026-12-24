@@ -9,6 +9,7 @@ shop.tests` and `python -m unittest tests.test_shop` name their tests as modules
 """
 
 import json
+import os
 import shutil
 
 import pytest
@@ -311,6 +312,7 @@ def test_data_nobody_committed_yet_is_todays_data_too(repo):
     assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("pass", "pass")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="chmod keeps nobody from reading a file on Windows")
 def test_a_previous_commit_that_cannot_be_given_todays_tests_is_not_asked(repo):
     """Its own tests say something else, and a test that fails there for want of a file proves nothing."""
     commit(repo, {"shop.py": BUG, "tests/test_total.py": PT})

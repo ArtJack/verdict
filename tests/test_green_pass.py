@@ -6,6 +6,7 @@ a failure in it, read as `suite: pass`; and `node --test` whose glob matched no 
 """
 
 import json
+import os
 import sys
 
 import pytest
@@ -209,7 +210,9 @@ def test_where_nobody_can_tell_every_summary_counts(command):
 
 @pytest.mark.parametrize("command", [
     "pytest -q", "python -m pytest -q -rA tests", "cd api && ../.venv/bin/python3.12 -m pytest > out.txt 2>&1",
-    "source .venv/bin/activate && pytest -k 'a or b; c | d'", "uv run --group dev python -m pytest \\\n -q",
+    "source .venv/bin/activate && pytest -k 'a or b; c | d'",
+    pytest.param("uv run --group dev python -m pytest \\\n -q", marks=pytest.mark.skipif(
+        os.name == "nt", reason="a line does not go on after a backslash in cmd.exe")),
     "pytest api && echo done && npx jest", "CI=1 env FORCE_COLOR=1 pytest", "set -e; rm -f a.db; pytest",
 ])
 def test_a_runner_that_ended_0_itself_is_believed(command):
