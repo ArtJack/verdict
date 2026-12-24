@@ -24,6 +24,7 @@ try:
     from .fresh_tree import check_out, drop
     from .gate_failures import why_it_failed
     from .gitenv import git_env
+    from .stands_on import file_of, not_the_code
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
@@ -35,6 +36,7 @@ except ImportError:  # executed as a bare script
     from fresh_tree import check_out, drop
     from gate_failures import why_it_failed
     from gitenv import git_env
+    from stands_on import file_of, not_the_code
 
 
 # ── fix verification ───────────────────────────────────────────────────────
@@ -325,7 +327,7 @@ def _shown_on_a_fresh_head(repo: Path, sha: str, work: dict | None, test_id: str
         tree = in_checkout(repo, fresh)
         # The commit may hold an older test of that name, which asked less and was green over the defect:
         # by it a fix nobody had committed was called committed.
-        _bring_test(repo, tree, test_id.split("::", 1)[0])
+        _bring_test(repo, tree, file_of(repo, test_id))
         paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
 
         def green() -> bool:
@@ -465,6 +467,15 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
 
     tree = in_checkout(repo, scratch) if scratch is not None else None
     try:
+        brought: dict = {}
+        if tree is not None:
+            files = {file_of(repo, test_id) for _, _, test_id, _ in runnable}
+            brought = {name: _bring_test(repo, tree, name) for name in sorted(files)}
+            beside = not_the_code(repo, str(previous_sha), open_prior)
+            if why := ("git could not say what changed" if beside is None else tree_state.lay(repo, beside, scratch)):
+                notes.append(f"the previous commit could not be asked with today's tests and data ({why}) — "
+                             "verification ran at HEAD only")
+                tree = None
         for finding, tests, test_id, how in runnable:
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
                    "previous_sha": previous_sha,
@@ -474,7 +485,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
             rec["at_head"] = head["result"]
             parts = [head.get("summary", "")]
             if tree is not None:
-                rec.update(_bring_test(repo, tree, test_id.split("::", 1)[0]))
+                rec.update(brought[file_of(repo, test_id)])
                 # The old source must be what runs. An editable install points at
                 # the main checkout regardless of cwd; PYTHONPATH outranks it.
                 pp = [str(p) for p in (tree / "src", tree) if p.is_dir()]

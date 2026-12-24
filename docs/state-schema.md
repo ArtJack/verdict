@@ -530,10 +530,16 @@ close a finding:
 - three runs on each side said the same, and `replays.jsonl` holds no night on which this repro
   answered both ways at one commit. A defect that shows in one run of three is there;
 - as many tests ran, and neither the test file the command names nor what stands beside it changed
-  with the code: every `conftest.py` above it, the helpers and data of its folder. A test file run as
-  a script counts as one. So does `manage.py test`, and any program that ends on a test runner's own
-  summary with the exit code that goes with it; where the command names no test file, nothing says the
-  same tests ran, and the fix is left to a tester;
+  with the code: every `conftest.py` above it, the helpers and data of its folder. The name may be a
+  path, a module (`python -m unittest tests.test_shop`, `manage.py test shop.tests`), a folder, or stand
+  in the code of the probe that starts the test. A test file run as a script counts as one. So does
+  `manage.py test`, and any program that ends on a test runner's own summary with the exit code that
+  goes with it; where the command names no test file, nothing says the same tests ran, and the fix is
+  left to a tester;
+- with today's tests in place the previous commit still shows the defect (0.97.0). It is asked once
+  more, with every changed file of the tests laid over it, and for a repro that runs tests every changed
+  file that is no program source as well, unless the finding cites it. A test that somebody skipped,
+  started by a script nothing here can read, had closed a live Critical;
 - the finding still carries that repro (the command, its `cwd` and its `expect`), no model wrote it,
   and the finding's `verification_test` does not still fail;
 - what mends it is committed. A tester who names the finding in `resolved` closes it over uncommitted
@@ -1109,7 +1115,13 @@ file that already existed, could never verify (VERDICT-F-25). Every `conftest.py
 repository root down to the test's own directory travels with it too, listed in
 `support_copied_from_head`: a test is not only its file, and a regression test that lands
 with the fixture it needs met an old commit that had never seen that fixture and errored
-there, which is not a measurement (VERDICT-F-33). The previous commit missing from this clone (a squash-merged
+there, which is not a measurement (VERDICT-F-33). **So does everything else that is not the code**
+(0.97.0): the previous commit is asked with today's tests, helpers and data, and with every other
+changed file that is no program source, a golden file or a `settings.ini` that came into git that day.
+Each of those had closed a live Critical with nothing mended. A file the finding cites in its evidence
+stays as the previous commit had it, because it is the product's own and may be what mends the defect:
+a fix in a settings file, a template or a lock file is shown by the test only when the finding names
+that file, and is the tester's to confirm otherwise. The previous commit missing from this clone (a squash-merged
 branch head) leaves `at_previous: unavailable`; the HEAD half still runs, so a still-
 failing test still refuses resolution. Bounded: at most 25 findings per run, 120 s per
 test run, so verification cannot become the suite.

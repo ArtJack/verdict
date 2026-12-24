@@ -5,8 +5,10 @@ together show a fix.
 They show one (`shows_fix` on the record) when the defect appeared at the previous commit, did
 not at HEAD, the two are different commits, the same tests ran, and three runs on each side said
 the same. One run a side closed a race that shows every other time: on a branch whose HEAD never
-moved it was "resolved, fix verified" within a few nights (2026-12-22). Anything short of that is
-said (`unsettled`) and left for a run with judgment.
+moved it was "resolved, fix verified" within a few nights (2026-12-22). And the previous commit has
+to show the defect once more with today's tests (`stands_on.py`), whatever the command calls them:
+a test somebody skipped, started from a script nothing here can read, closed a live Critical
+(2026-12-23). Anything short of that is said (`unsettled`) and left for a run with judgment.
 """
 from __future__ import annotations
 
@@ -23,8 +25,9 @@ try:
     from .gitenv import git_env
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                          replay_rows, replayable, repro_of, same_repro)
-    from .replay_reading import DJANGO, fewer_tests, test_runner
-    from .repro_shape import _split
+    from .replay_reading import DJANGO, fewer_tests, past_the_environment, test_runner
+    from .repro_shape import _program, _split
+    from .stands_on import file_of, not_the_code, of_the_tests, files_named_in
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
@@ -32,8 +35,9 @@ except ImportError:  # executed as a bare script
     from gitenv import git_env
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                         replay_rows, replayable, repro_of, same_repro)
-    from replay_reading import DJANGO, fewer_tests, test_runner
-    from repro_shape import _split
+    from replay_reading import DJANGO, fewer_tests, past_the_environment, test_runner
+    from repro_shape import _program, _split
+    from stands_on import file_of, not_the_code, of_the_tests, files_named_in
 
 MEASURE_MAX_FINDINGS = 12
 MEASURE_TIMEOUT_S = 180
@@ -42,6 +46,8 @@ MEASURE_BUDGET_S = 600
 SAMPLES = 3
 SHOWN, GONE = "reproduced", "not reproduced"
 _TEST_MODULE = re.compile(r"test_.*\.py$|.*_test\.py$")
+#: Options of a test runner whose next word is no test: a folder there is not what it runs.
+_TAKES_A_WORD = ("-c", "-k", "-m", "-n", "-o", "-p", "-W", "--basetemp", "--confcutdir", "--rootdir", "--settings")
 
 
 def _git_lines(repo: Path, *args) -> list | None:
@@ -65,14 +71,15 @@ class _Trees:
         self.notes: list[str] = []
         self.over: set[str] = set()
 
-    def look(self, ref: str, side: str, wanted: list, times: int = 1, bare: bool = False) -> dict:
+    def look(self, ref: str, side: str, wanted: list, times: int = 1, bare: bool = False, over=None) -> dict:
         """Run each wanted finding's repro `times` over on a fresh checkout of `ref`
-        → {finding id: its rows}. `bare`: of the commit alone, with no uncommitted work."""
+        → {finding id: its rows}. `bare`: of the commit alone, with no uncommitted work. `over`: files
+        of this checkout to lay over it instead."""
         rows: dict = {}
         if not wanted:
             return rows
         scratch, sha, problem = _fresh_checkout(self.repo, ref)
-        tree = self.tree if side == "HEAD" and not bare else None
+        tree = over or (self.tree if side == "HEAD" and not bare else None)
         if scratch is not None and (problem := tree_state.lay(self.repo, tree, scratch)):
             _remove_checkout(self.repo, scratch)
             scratch = None
@@ -92,6 +99,28 @@ class _Trees:
         finally:
             _remove_checkout(self.repo, scratch)
         return rows
+
+    def by_the_tests(self, finding: dict, before: str, after: str, counted: bool) -> str:
+        """Why it may be the tests that changed and not the code, or "": with today's tests in place the
+        previous commit still has to show the defect. For a repro that runs tests (`counted`) their data
+        may stand in any file that is no program source; another asks the product itself, and a changed
+        setting may well be the fix."""
+        files = not_the_code(self.repo, before, [finding], counted)
+        if files is None:
+            return "git could not say what changed beside the code between the two commits"
+        if not any(files.values()):
+            return ""
+        rows = self.look(before, "previous", [finding], over=files).get(str(finding.get("id")))
+        said = rows[0]["result"] if rows else "unavailable"
+        if said == SHOWN:
+            return ""
+        # A file nobody committed can be called anything, and the record may be public.
+        known = [p for p in _git_lines(self.repo, "diff", "--name-only", "--relative", before, after) or []
+                 if p in {**files["changed"], **files["new"]}]
+        what = ", ".join(known[:3]) or "its tests"
+        return f"with {what} as at HEAD the previous commit " + (
+            "does not show it either, so it may be the test that changed" if said == GONE else
+            "could not be asked, so nothing says that it is the code that changed")
 
 
 def _reading(rows: list) -> dict | None:
@@ -124,15 +153,20 @@ def _answered_both_ways(finding: dict, ledger: list, now: list) -> bool:
     return any({SHOWN, GONE} <= results for results in seen.values())
 
 
+def _changed(repo: Path, before: str, after: str, paths: list, *how) -> list | None:
+    """The paths, of those given, that differ between two commits; None when git could not say."""
+    return _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", *how, before, after, "--",
+                      *paths) if paths else []
+
+
 def _beside(repo: Path, tests: list, before: str, after: str, tree=None) -> list | None:
     """What stands beside the tests a repro names and changed between the two commits: every
     conftest.py above them, and the helpers and data of a folder of tests (another test module
     there is not theirs to read). None when git could not say."""
     chain = sorted({(folder / "conftest.py").as_posix() for t in tests for folder in Path(t).parents})
     folders = sorted({Path(t).parent.as_posix() for t in tests if is_test_file(f"{Path(t).parent.as_posix()}/x")})
-    found = _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", before, after, "--", *chain)
-    held = [] if not folders else _git_lines(repo, "--literal-pathspecs", "diff", "--name-only",
-                                             "--diff-filter=a", before, after, "--", *folders)
+    found = _changed(repo, before, after, chain)
+    held = _changed(repo, before, after, folders, "--diff-filter=a")
     if found is None or held is None:
         return None
     # Uncommitted work is in the second checkout and in neither commit.
@@ -142,44 +176,69 @@ def _beside(repo: Path, tests: list, before: str, after: str, tree=None) -> list
                                *(p for p in held if not _TEST_MODULE.match(Path(p).name))]))
 
 
-def _changed_tests(finding: dict, repo: Path, before: str, after: str, tree=None, counted=False) -> str:
+def _named_tests(finding: dict, repo: Path, qa_root: Path, counted: bool) -> tuple[list, bool, str]:
+    """The files and folders of tests a repro names, by path, as a module, or in the code it runs; whether
+    it runs a file of the tester's own, the same at both commits; and the test runner it starts, or ""."""
+    repro = repro_of(finding)
+    words = past_the_environment(_split(repro["command"].replace("{repo}", str(repo))
+                                        .replace("{qa_root}", str(qa_root))))
+    where = str(repro.get("cwd") or "repo")
+    base = qa_root if where == "qa_root" else repo / ("" if where == "repo" else where)
+    runner = test_runner(words)
+    kind, code = _program(words) if words and runner != "pytest" else (None, "")
+    named, own = [], False
+    for option, word in zip(words, words[1:]):
+        if word.startswith("-") or option in _TAKES_A_WORD or Path(option).name == "manage.py":
+            continue
+        whole = next((at / path for at in (base, repo) if (path := file_of(at, word))),
+                     base / word.split("::", 1)[0])
+        if qa_root in whole.parents or repo not in whole.parents:
+            own = own or whole.suffix == ".py"           # both commits ran the same file
+            continue
+        name = whole.relative_to(repo).as_posix()
+        if whole.is_dir():                               # `manage.py test shop`, not `pytest --cov shop`
+            found = (runner or counted) and (of_the_tests(f"{name}/x") or not option.startswith("--"))
+        else:                                            # `manage.py` is the runner, not the test
+            found = whole.is_file() and (of_the_tests(name) or runner not in ("", DJANGO))
+        if found and ".." not in whole.parts:
+            named.append(name)
+    if kind == "script" and not runner:
+        try:
+            code = (base / code).read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            code = ""
+    if kind and not runner:
+        named += files_named_in(repo, code, counted)
+    return list(dict.fromkeys(named)), own, runner
+
+
+def _changed_tests(finding: dict, repo: Path, qa_root: Path, before: str, after: str, tree=None,
+                   counted=False) -> str:
     """Why the test a repro runs is not the same test at both commits, or "". A test that was
     skipped, or made to expect the wrong value, goes quiet with the defect still there; so does
     one whose fixture was. `counted` says that a runner's summary was read, whatever ran it."""
-    repro = repro_of(finding)
-    words = _split(repro["command"].replace("{repo}", str(repo)))
-    where = str(repro.get("cwd") or "repo")
-    named, own = [], False
-    for word in words:
-        path = Path(word.split("::", 1)[0])
-        if path.suffix != ".py" or word.startswith("-"):
-            continue
-        if not path.is_absolute() and not word.startswith("{") and where != "qa_root":
-            path = repo / ("" if where == "repo" else where) / path
-        if repo in path.parents:
-            named.append(path.relative_to(repo).as_posix())
-        else:
-            own = True            # a probe of the tester's own: both commits ran the same file
-    runner = test_runner(words)
-    if not runner or runner == DJANGO:                   # `manage.py` is the runner, not the test
-        named = [n for n in named if is_test_file(n)]    # `python tests/test_a.py` runs tests too
-        if not named and not runner and not counted:
-            return ""
+    named, own, runner = _named_tests(finding, repo, qa_root, counted)
+    if not named and not runner and not counted:
+        return ""
     if not named:
         return "" if own else ("its command names no test file, so nothing says the same tests "
                                "ran at both commits")
-    changed = _git_lines(repo, "--literal-pathspecs", "diff", "--name-only", before, after, "--",
-                         *named)
+    folders = [n for n in named if (repo / n).is_dir()]
+    files = [n for n in named if n not in folders]
+    changed, within = (_changed(repo, before, after, files),
+                       _changed(repo, before, after, folders, "--diff-filter=a"))   # a new test took none away
     beside = _beside(repo, named, before, after, tree)
-    if changed is None or beside is None:
+    if changed is None or within is None or beside is None:
         return f"git could not compare {', '.join(named[:3])} between the two commits"
-    changed += [p for p in named if p in (tree or {}).get("changed", ()) and p not in changed]
+    held = [p for p in (tree or {}).get("changed", ())
+            if p in files or (of_the_tests(p) and p.startswith(tuple(f"{n}/" for n in folders)))]
+    changed = list(dict.fromkeys([*changed, *(p for p in within if of_the_tests(p)), *held]))
     if changed:
         return f"the test it runs changed too ({', '.join(changed[:3])})"
     return f"what the test it runs stands on changed too ({', '.join(beside[:3])})" if beside else ""
 
 
-def _unsettled(finding: dict, repo: Path, before: list, after: list, ledger: list, tree=None) -> str:
+def _unsettled(finding: dict, repo: Path, qa_root: Path, before: list, after: list, ledger: list, tree=None) -> str:
     """Why a repro that showed the defect at the previous commit and not at HEAD is no proof of
     a fix, or "" when it is."""
     if min(len(before), len(after)) < SAMPLES:
@@ -189,7 +248,7 @@ def _unsettled(finding: dict, repo: Path, before: list, after: list, ledger: lis
     if {r["result"] for r in before} != {SHOWN} or {r["result"] for r in after} != {GONE}:
         return "its runs did not all end the same way"
     return (fewer_tests(before[0].get("tests") or {}, after[0].get("tests") or {})
-            or _changed_tests(finding, repo, before[0]["checkout"], after[0]["checkout"], tree,
+            or _changed_tests(finding, repo, qa_root, before[0]["checkout"], after[0]["checkout"], tree,
                               bool(before[0].get("tests") or after[0].get("tests"))))
 
 
@@ -259,7 +318,9 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
         if trees.tree and fid not in mended:
             rec["uncommitted"] = True
         if (rec["at_previous"], rec["at_head"]) == (SHOWN, GONE):
-            why = _unsettled(f, repo, before[fid], after[fid], ledger, trees.tree)
+            why = (_unsettled(f, repo, Path(qa_root), before[fid], after[fid], ledger, trees.tree)
+                   or trees.by_the_tests(f, before[fid][0]["checkout"], after[fid][0]["checkout"],
+                                         bool(before[fid][0].get("tests") or after[fid][0].get("tests"))))
             rec.update({"unsettled": why} if why else {"shows_fix": True})
         records[fid] = rec
         written += [row for row in (was, now) if row]

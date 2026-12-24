@@ -149,13 +149,18 @@ def test_a_projects_own_test_command_is_a_test_run(command, repo, qa_root):
     _, state = run(repo, qa_root)
     (f,) = state["findings"]
     assert f["status"] == "open" and "did not end with a passing test" in f["repro_stopped"], f
-    # The test is back and the defect is mended. It names no file, so nothing says it is the same test.
+    # It names its tests as a module, and a module is a file: bent to the defect is not mended, mended is.
+    for change, want in (({"billing/tests.py": case}, "reproduced"),
+                         ({"billing/tests.py": case.replace(", 5)", ", 4)")}, "not reproduced")):
+        commit(repo, change)
+        (f,) = run(repo, qa_root)[1]["findings"]
+        assert f["replay"]["at_head"] == want and f["status"] == "open"
+    assert "the test it runs changed too (billing/tests.py)" in f["fix_suspected"]
     commit(repo, {"billing/tests.py": case})
-    assert run(repo, qa_root)[1]["findings"][0]["replay"]["at_head"] == "reproduced"
+    run(repo, qa_root)
     commit(repo, {"shop.py": FIX})
     (f,) = run(repo, qa_root)[1]["findings"]
-    assert f["replay"]["at_head"] == "not reproduced" and f["status"] == "open"
-    assert "its command names no test file" in f["fix_suspected"]
+    assert f["status"] == "resolved" and f["fix_verified"] is True
 
 
 def test_a_tester_who_says_resolved_over_a_stopped_repro_is_not_called_measured(shop, qa_root):

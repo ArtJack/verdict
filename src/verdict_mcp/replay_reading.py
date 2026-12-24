@@ -41,15 +41,20 @@ _LAST_WORDS = re.compile(
     re.M)
 
 
+def past_the_environment(words: list) -> list:
+    """`env A=1 pytest …` starts pytest."""
+    while words and (_ASSIGNS.match(words[0]) or Path(words[0]).name == "env"):
+        words = words[1:]
+    return words
+
+
 def test_runner(argv) -> str:
     """The test runner a command starts, or "". A list is the argv the harness runs by itself;
     a string is a person's command, which a shell reads."""
     if isinstance(argv, str):
         m = _IN_A_SHELL.search(argv)
         return m.group(m.lastindex) if m else ""
-    words = [str(w) for w in argv]
-    while words and (_ASSIGNS.match(words[0]) or Path(words[0]).name == "env"):
-        words = words[1:]                                  # `env A=1 pytest …` starts pytest
+    words = past_the_environment([str(w) for w in argv])
     if not words:
         return ""
     name = Path(words[0]).name.lower()
