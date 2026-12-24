@@ -4840,5 +4840,53 @@
   "path": "src/verdict_mcp/harness.py",
   "old": "    for note in (note for note in rnotes if \"capped\" in note):\n",
   "new": "    for note in []:\n"
+ },
+ {
+  "label": "dotted 1: in a project whose name has a dot a range names its two ends",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "_OF = r\"(?:[\\w.]+-)*?\"",
+  "new": "_OF = r\"(?:\\w+-)*?\""
+ },
+ {
+  "label": "blocker shape 1: a blocker written as an object is taken",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "    bad.extend(_blockers_shape(judgment, previous))\n",
+  "new": ""
+ },
+ {
+  "label": "blocker shape 2: an object that an old record holds stops every run that carries it",
+  "path": "src/verdict_mcp/validate.py",
+  "old": "isinstance(line, str) or line in held for",
+  "new": "isinstance(line, str) for"
+ },
+ {
+  "label": "blocker shape 3: the gate stops on an old record's object",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "lines.append(\"release blockers: \" + \", \".join(map(str, r[\"release_blockers\"])))",
+  "new": "lines.append(\"release blockers: \" + \", \".join(r[\"release_blockers\"]))"
+ },
+ {
+  "label": "blocker shape 4: the comment stops on an old record's object",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "\"**Release blockers:** \" + \", \".join(map(str, r[\"release_blockers\"])))",
+  "new": "\"**Release blockers:** \" + \", \".join(r[\"release_blockers\"]))"
+ },
+ {
+  "label": "night line 1: a night with no tester keeps the line of what it measured as mended",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if not with_judgment(state): ",
+  "new": "    if False: "
+ },
+ {
+  "label": "night line 2: a tester's own line over a mended finding is dropped",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if not with_judgment(state): ",
+  "new": "    if True: "
+ },
+ {
+  "label": "night line 3: a finding closed another way takes its line along",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "f[\"id\"] for f in findings if str(f.get(\"resolved_by\")).startswith(\"measurement\")])",
+  "new": "f[\"id\"] for f in findings if f.get(\"status\") == \"resolved\"])"
  }
 ]

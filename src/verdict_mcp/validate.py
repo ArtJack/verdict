@@ -245,6 +245,17 @@ def _not_tested_shape(carrier) -> list:
     return []
 
 
+def _blockers_shape(judgment, previous) -> list:
+    """A release blocker is a sentence that names its finding. One written as an object was taken, and the
+    gate that had to print it stopped on it (2026-12-24). What the record already holds is let through: the
+    run that carries it did not write it."""
+    lines, held = judgment.get("release_blockers") or [], (previous or {}).get("release_blockers") or []
+    if isinstance(lines, list) and all(isinstance(line, str) or line in held for line in lines):
+        return []
+    return ["release_blockers must be a list of sentences, each with the finding it is about: "
+            "`W-F-1: the fee is charged twice`"]
+
+
 def validate_judgment(judgment, previous=None, known_tests=None):
     """Check `judgment.json` at the boundary where its author still stands.
 
@@ -268,6 +279,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
         bad.append("verified_intact must be a list of checked-and-held invariants, "
                    "each carrying its evidence like any finding would")
     bad.extend(_not_tested_shape(judgment))
+    bad.extend(_blockers_shape(judgment, previous))
     bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here
     bad.extend(attacks_shape(judgment))
     # A hygiene finding is the scan's, filed and resolved by verdict-finalize alone: a

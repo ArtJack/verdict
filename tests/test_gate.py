@@ -139,6 +139,14 @@ def test_github_comment_marker_and_ordering(tmp_path):
     assert "\\|" in out  # pipe in a title is escaped, not table-breaking
 
 
+def test_a_blocker_that_an_old_record_holds_as_an_object_is_shown(tmp_path):
+    """No run writes one any more. The gate stopped on it, and a gate that stops says nothing (2026-12-24)."""
+    held = {"release_blockers": [{"finding": "P-F-1", "reason": "charged twice"}]}
+    for args in ((), ("--format", "github-comment"), ("--format", "github-output"), ("--format", "json")):
+        p = gate(tmp_path, "pricer", *args, state_kwargs=held)
+        assert p.returncode == 1 and "charged twice" in p.stdout, p.stderr
+
+
 def test_json_format(tmp_path):
     proc = gate(tmp_path, "pricer", "--format", "json")
     data = json.loads(proc.stdout)

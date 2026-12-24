@@ -121,6 +121,25 @@ def test_what_the_rule_holds_and_what_it_leaves():
     assert held(None)[1] == [] == held({"verdict": "fail"})[1]
 
 
+CLOSED = {"status": "resolved", "delta": "RESOLVED", "resolved_by": "measurement (repro)"}
+
+
+@pytest.mark.parametrize("night, f, line, kept", [
+    ({"engine": "verdict-local"}, CLOSED, LINE, False), ({}, CLOSED, LINE, True),
+    ({"engine": "verdict-local"}, {}, LINE, True), ({"engine": "verdict-local"}, CLOSED, "the keys are public", True),
+    ({"engine": "verdict-local"}, {**CLOSED, "resolved_by": None}, LINE, True),
+    ({"engine": "verdict-local"}, CLOSED, "W-F-1 and W-F-12: charged twice", True)],
+    ids=["mended", "a tester's own line", "open as before", "about no finding", "closed another way", "one is open"])
+def test_a_night_with_no_tester_keeps_no_line_over_what_it_measured_as_mended(night, f, line, kept):
+    """It copies the last run's lines before any repro is weighed, so the line stayed beside a finding that its
+    repro had closed (2026-12-24). The `fail` stays, for a run with judgment to lift."""
+    state = {"verdict": "fail", "release_blockers": [line], "last_run": night, "findings": [
+        {"id": "W-F-1", "status": "open", **f}, {"id": "W-F-12", "status": "open"}]}
+    last = {"verdict": "fail", "release_blockers": [line], "findings": [{"id": "W-F-1", "status": "open"}]}
+    hold_blockers(state, last, {"was": "fail"})
+    assert state["release_blockers"] == ([line] if kept else []) and state["verdict"] == "fail"
+
+
 def test_a_blocker_about_nothing_the_record_holds_is_dropped_aloud():
     """No later run could settle it, so it is not held: whoever judged is told, and can list it again."""
     last = {"verdict": "fail", "release_blockers": ["the keys are public"]}
@@ -205,6 +224,18 @@ def test_what_a_blocker_line_is_about(line, ids):
     findings = [{"id": "W-F-1"}, {"id": "W-F-12"}, {"id": "W-F-3"}, {"title": "no id"}]
     assert sorted(f["id"] for f in about(line, findings)) == sorted(ids)
     assert names_finding("W-F-1, W-F-3", "W-F-3") and not names_finding("W-F-12", "W-F-1")
+
+
+@pytest.mark.parametrize("key", ["EXAMPLE.COM-", "my.site-2-", "W-", "A.B.C-"])
+@pytest.mark.parametrize("line, numbers", [
+    ("{0}F-1..{0}F-3: the money is wrong", "123"), ("{0}F-1 to {0}F-2 (Critical)", "12"), ("{0}F-2..3: twice", "23"),
+    ("{0}F-1, 2 and 3 (Critical): the money is wrong", "123"), ("F-1..F-2", "12"), ("{0}F-3: a label", "3"),
+    ("{0}F-1—{0}F-3", "123"), ("0.96.{0}F-1 is another project's", "")])
+def test_the_name_of_a_project_may_hold_a_dot(line, numbers, key):
+    """`verdict-facts` mints `EXAMPLE.COM-F-1` in a folder called `example.com`. There a range named its two ends,
+    and the Critical between them was let go (2026-12-24)."""
+    findings = [{"id": f"{key}F-{n}"} for n in (1, 2, 3)]
+    assert [f["id"][-1] for f in about(line.format(key), findings)] == list(numbers)
 
 
 GRADED = [{"id": "W-F-1", "severity": "Critical"}, {"id": "W-F-2", "severity": "Minor"},

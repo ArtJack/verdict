@@ -28,12 +28,14 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_carry import with_judgment
     from .finalize_unstarted import after
     from .hygiene import is_hygiene
     from .standing import standing_verdict
     from .state import is_open, names_finding
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_carry import with_judgment
     from finalize_unstarted import after
     from hygiene import is_hygiene
     from standing import standing_verdict
@@ -50,8 +52,9 @@ _JOINS = {"and", "or", "also", "&", "+", "/"}
 # What stands between two findings of a list: `W-F-1 (Critical/P1), W-F-2 (Major)`.
 _GRADE = re.compile(r"(?:(?:blocker|critical|major|minor|trivial|p[0-4])/?)+")
 # Ids a line does not write out: `W-F-1..W-F-3`, `W-F-1 to W-F-3`, `W-F-1-3`, and `W-F-1/2`, `W-F-1, 2 and 3`.
-_FIRST = r"(?<![\w.-])((?:\w+-)*?)F-(\d{1,9})"
-_SPAN = re.compile(_FIRST + r"(?:(?:\s*(?:\.\.+|…|[-–]|\bto\b|\bthrough\b)\s*|—)(?:\w+-)*?F-|\.\.+|…|[-–—])"
+_OF = r"(?:[\w.]+-)*?"                                         # a project's key: `EXAMPLE.COM-`, for a site
+_FIRST = rf"(?<![\w.-])({_OF})F-(\d{{1,9}})"
+_SPAN = re.compile(_FIRST + rf"(?:(?:\s*(?:\.\.+|…|[-–]|\bto\b|\bthrough\b)\s*|—){_OF}F-|\.\.+|…|[-–—])"
                    r"(\d{1,9})(?![\w-])")
 _LIST = re.compile(_FIRST + r"((?:[/,+&]\d{1,9})+(?!\w)|(?:, ?\d{1,9})+,? (?:and|or|&) \d{1,9}(?!\w)"
                    r"|(?:,? (?:and |or |& )?\d{1,9})+(?=[:;,.)]|$))")
@@ -174,6 +177,9 @@ def hold_blockers(state: dict, previous: dict | None, overruled: dict,
     stays `fail`, and nothing over one is a clean `pass`. `overruled` is `_overruled(state,
     judgment)`, taken by the caller, and `rows` the run history before this run."""
     findings = [f for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")]
+    if not with_judgment(state):             # copied from the last run before any repro was weighed
+        state["release_blockers"] = still_blocking(state.get("release_blockers"), findings, [
+            f["id"] for f in findings if str(f.get("resolved_by")).startswith("measurement")])
     stand, was = stood(previous, rows), state.get("verdict")
     lines, why, nameless = _standing(previous, stand, findings, [str(b) for b in state.get("release_blockers") or []])
     # No later run could settle a line about nothing the record holds, so it is not held, only said.
