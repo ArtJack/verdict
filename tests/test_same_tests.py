@@ -4,21 +4,19 @@ An independent review of 0.97.0 (2026-12-23) closed a live Critical as a verifie
 with nothing mended: the test was skipped, or made to expect the wrong value, and Python had started
 `node --test`, a probe in the QA root had started pytest, or the project's own script had printed a line
 after the summary; and the test a finding cites read a golden file, a new data file or a settings file
-that had changed. It also found honest fixes that nothing closed any more, because `manage.py test
-shop.tests` and `python -m unittest tests.test_shop` name their tests as modules.
+that had changed (`test_cited_both_ways.py`). It also found honest fixes that nothing closed any more,
+because `manage.py test shop.tests` and `python -m unittest tests.test_shop` name their tests as modules.
 """
 
 import json
-import os
 import shutil
 
 import pytest
 
 from test_replay_earned import BUG, BY_CODE, FIX, PY, Scripted, commit, measure, sha
 from verdict_mcp import replay_measure, tree_state
-from verdict_mcp.facts_verify import verify_findings
 from verdict_mcp.replay_measure import _named_tests, measure_findings
-from verdict_mcp.stands_on import _cites, file_of, files_named_in, not_the_code, of_the_tests
+from verdict_mcp.stands_on import _cites, file_of, files_named_in, not_the_code, of_the_tests, the_products
 
 UT = ("import unittest\nfrom shop import total\n\n\nclass T(unittest.TestCase):\n"
       "    def test_total(self):\n        self.assertEqual(total([2, 3]), 5)\n")
@@ -62,6 +60,7 @@ NODE = "-c \"import subprocess, sys; sys.exit(subprocess.call(['node', '--test',
     ("manage.py test", "repo", True, [], False),
     ("runtests.py app.tests", "repo", True, ["app/tests.py", "tests"], False),
     ("runtests.py", "repo", False, [], False),
+    ("a_script_that_is_not_there.py", "repo", True, [], False),
     ("tests/test_shop.py", "repo", True, ["tests/test_shop.py"], False),
     (NODE, "repo", False, ["test/shop.test.js"], False),
     ("{qa_root}/probes/runs.py", "repo", True, ["tests/test_shop.py"], True),
@@ -95,6 +94,34 @@ def test_a_folder_with_a_space_in_its_name_is_one_word(tmp_path):
 def test_the_file_a_tests_name_stands_in(name, path, tree):
     assert file_of(tree, name) == path
     assert file_of(tree, str(tree / "shop.py")) == "shop.py" and file_of(tree, str(tree.parent / "x.py")) == ""
+
+
+# A file name holds 255 characters, and asking for a longer one is an error, not a no.
+CARD = "QUJD" * 90
+SHOWS_IT = "import shop\nimport sys\nCARD = '{}'\nsys.exit(0 if shop.total([2, 3]) == 4 else 3)\n"
+
+
+@pytest.mark.parametrize("name", [CARD, f"tests/{CARD}.py", f"{CARD}.T.test_x", f"tests/test_shop.py/{CARD}", "a\0b"])
+def test_a_word_that_can_be_no_files_name_names_none(name, tree):
+    assert file_of(tree, name) == ""
+
+
+@pytest.mark.parametrize("command, probe", [
+    (f"{{qa_root}}/probe.py {CARD}", SHOWS_IT), (f"{{qa_root}}/probe.py {{repo}}/{CARD}", SHOWS_IT),
+    ("{qa_root}/probe.py", SHOWS_IT.format(CARD)),
+    (f"-c \"import shop; card = '{CARD}'; assert shop.total([2, 3]) == 4\"", "")],
+    ids=["an argument", "a path nobody has", "a token in the probe", "a one-liner"])
+def test_a_long_word_in_a_repro_stops_no_run(command, probe, repo, qa_root):
+    """verdict-facts died over such a repro, and every run after it did too (review of 0.97.0, 2026-12-23)."""
+    qa_root.mkdir(parents=True, exist_ok=True)
+    (qa_root / "probe.py").write_text(probe, encoding="utf-8")
+    commit(repo, {"shop.py": BUG})
+    was = sha(repo)
+    commit(repo, {"shop.py": FIX})
+    f = {"id": "W-F-1", "status": "open", "severity": "Critical", "evidence": ["shop.py:2"],
+         "repro": {"command": f"{PY} {command}", "expect": {"exit": 0}}}
+    rec = measure_findings(repo, [f], was, qa_root, "now")[0]["W-F-1"]
+    assert (rec["at_previous"], rec["at_head"], rec["shows_fix"]) == ("reproduced", "not reproduced", True)
 
 
 @pytest.mark.parametrize("code, folders, found", [
@@ -247,85 +274,7 @@ def test_a_change_that_nobody_could_read_settles_nothing(repo, qa_root, monkeypa
     before = commit(repo, {"BEFORE": "x"})
     two = repo, before, commit(repo, {"BEFORE": None})
     rec, _ = measure(two, qa_root, Scripted(before="RRR", after="NNN"))
-    assert "git could not say what changed beside the code" in rec["unsettled"] and "shows_fix" not in rec
-
-
-# ── a cited test ─────────────────────────────────────────────────────────────
-
-ONE = f"{PY} -m pytest -q -p no:cacheprovider {{id}}"
-CITED = "tests/test_total.py::test_total"
-READS = ("import json\nimport pathlib\nfrom shop import total\n\nCASES = json.loads((pathlib.Path(__file__).parent / "
-         "'cases.json').read_text())\n\n\ndef test_total():\n    for items, want in CASES:\n        assert total(items) == want\n")
-HELPED = "from shop import total\nfrom tests import helper\n\n\ndef test_total():\n    assert total([2, 3]) == helper.WANT\n"
-AS_WRITTEN, BENT = "[[[2, 3], 5]]", "[[[2, 3], 4]]"
-
-
-def cited(repo, before, change, evidence=("shop.py:2",), **kw):
-    """The defect at one commit and `change` at the next → what the cited test says at each."""
-    commit(repo, {"shop.py": BUG, "conftest.py": "", "tests/__init__.py": "", **before})
-    was = sha(repo)
-    commit(repo, change)
-    f = {"id": "W-F-1", "status": "open", "evidence": list(evidence), "verification_test": CITED}
-    records, notes = verify_findings(repo, {"findings": [f]}, ONE, was, **kw)
-    return records["W-F-1"], notes
-
-
-@pytest.mark.parametrize("before, change, said", [
-    pytest.param({"tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN}, {"tests/cases.json": BENT},
-                 ("pass", "pass"), id="its golden file is rewritten to what the defect says"),
-    pytest.param({}, {"tests/test_total.py": READS, "tests/cases.json": BENT}, ("pass", "pass"),
-                 id="a new test, with the defect's own value in a new data file"),
-    pytest.param({"tests/test_total.py": HELPED, "tests/helper.py": "WANT = 5\n"}, {"tests/helper.py": "WANT = 4\n"},
-                 ("pass", "pass"), id="its helper is bent"),
-    pytest.param({"tests/test_total.py": PT.replace("== 5", "== int(open('want.txt').read())")}, {"want.txt": "4"},
-                 ("pass", "pass"), id="a file it reads came into git that day"),
-    pytest.param({"tests/test_total.py": PT.replace("def test_total():", "def test_total():\n    assert not __import__('os').path.exists('old.txt')"),
-                  "old.txt": "x", "shop.py": FIX}, {"old.txt": None}, ("pass", "pass"), id="a file it trips over is gone"),
-    pytest.param({}, {"tests/test_total.py": PT, "shop.py": FIX}, ("fail", "pass"), id="mended, with a new test"),
-    pytest.param({"tests/test_total.py": READS, "tests/cases.json": "[[[], -1]]"},
-                 {"tests/cases.json": AS_WRITTEN, "shop.py": FIX}, ("fail", "pass"),
-                 id="mended, with the failing case added to its data"),
-    pytest.param({"tests/test_total.py": HELPED, "tests/helper.py": "WANT = 5\n"},
-                 {"tests/helper.py": "WANT = 5  # five\n", "shop.py": FIX}, ("fail", "pass"), id="mended, and its helper touched"),
-])
-def test_a_cited_test_is_asked_of_yesterdays_code_with_todays_data(before, change, said, repo):
-    rec, notes = cited(repo, before, change)
-    assert (rec["at_previous"], rec["at_head"]) == said, (rec, notes)
-
-
-def test_a_fix_in_a_file_the_finding_cites_is_the_products(repo):
-    """A wrong rate in rates.json is the defect when the finding says so, and else what the test reads."""
-    before, change = {"shop.py": RATES, "rates.json": "1", "tests/test_total.py": PT}, {"rates.json": "0"}
-    assert cited(repo, before, change)[0]["at_previous"] == "pass"
-    assert cited(repo, before, change, evidence=["rates.json:1 `1`"])[0]["at_previous"] == "fail"
-    # A file of the tests is the tests' own, whoever cites it.
-    before = {"shop.py": BUG, "tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN}
-    assert cited(repo, before, {"tests/cases.json": BENT}, evidence=["tests/cases.json:1"])[0]["at_previous"] == "pass"
-
-
-def test_data_nobody_committed_yet_is_todays_data_too(repo):
-    rec, _ = cited(repo, {"tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN}, {"n.md": "x"})
-    assert (rec["at_previous"], rec["at_head"]) == ("fail", "fail")
-    (repo / "tests" / "cases.json").write_text(BENT, encoding="utf-8")
-    f = {"id": "W-F-1", "status": "open", "verification_test": CITED}
-    records, _ = verify_findings(repo, {"findings": [f]}, ONE, sha(repo, "HEAD~1"))
-    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("pass", "pass")
-
-
-@pytest.mark.skipif(os.name == "nt", reason="chmod keeps nobody from reading a file on Windows")
-def test_a_previous_commit_that_cannot_be_given_todays_tests_is_not_asked(repo):
-    """Its own tests say something else, and a test that fails there for want of a file proves nothing."""
-    commit(repo, {"shop.py": BUG, "tests/test_total.py": PT})
-    was = sha(repo)
-    commit(repo, {"shop.py": FIX, "data.txt": "x"})
-    (repo / "data.txt").chmod(0)
-    f = {"id": "W-F-1", "status": "open", "verification_test": CITED}
-    try:
-        records, notes = verify_findings(repo, {"findings": [f]}, ONE, was)
-    finally:
-        (repo / "data.txt").chmod(0o644)
-    assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("unavailable", "pass")
-    assert any("could not be asked with today's tests and data" in n and "HEAD only" in n for n in notes), notes
+    assert rec["unsettled"].startswith("more than 0 files changed between the two commits") and "shows_fix" not in rec
 
 
 def test_what_is_no_code_is_told_from_git(repo, monkeypatch):
@@ -333,12 +282,52 @@ def test_what_is_no_code_is_told_from_git(repo, monkeypatch):
     was = sha(repo)
     commit(repo, {"shop.py": FIX, "tests/test_a.py": UT, "rates.json": "0", "gone.txt": None, "docs/new.md": "x"})
     (repo / "tests" / "loose.json").write_text("1", encoding="utf-8")
-    every = not_the_code(repo, was, [])
-    assert set(every["changed"]) == {"tests/test_a.py", "rates.json", "gone.txt"}
-    assert set(every["new"]) == {"docs/new.md", "tests/loose.json"} and every["changed"]["gone.txt"] == tree_state.GONE
-    of_tests = not_the_code(repo, was, [], data=False)
+    every, why = not_the_code(repo, was, [])
+    assert set(every["changed"]) == {"tests/test_a.py", "rates.json", "gone.txt"} and why == ""
+    assert set(every["new"]) == {"docs/new.md"} and every["changed"]["gone.txt"] == tree_state.GONE
+    # Of what git does not hold, only what the run carries as uncommitted work.
+    work = tree_state.read(repo, sha(repo))
+    assert set(not_the_code(repo, was, [], work=work)[0]["new"]) == {"docs/new.md", "tests/loose.json"}
+    of_tests, _ = not_the_code(repo, was, [], data=False, work=work)
     assert (set(of_tests["changed"]), set(of_tests["new"])) == ({"tests/test_a.py"}, {"tests/loose.json"})
-    assert "rates.json" not in not_the_code(repo, was, [{"evidence": ["rates.json:1"]}])["changed"]
-    assert not_the_code(repo, "0" * 40, []) is None, "a commit that is not here"
+    assert "rates.json" not in not_the_code(repo, was, [{"evidence": ["rates.json:1"]}])[0]["changed"]
+    assert not_the_code(repo, "0" * 40, []) == ({}, "git could not say what changed"), "a commit that is not here"
     monkeypatch.setattr(tree_state, "MAX_CHANGED", 3)
-    assert not_the_code(repo, was, []) is None, "more changed than a run carries"
+    assert not_the_code(repo, was, []) == ({}, "more than 3 files changed")
+
+
+def test_files_git_does_not_hold_are_never_too_many(repo, monkeypatch):
+    """Over ten thousand photographs beside the code no fix was measured, and the note said that git could
+    not tell what had changed."""
+    commit(repo, {"shop.py": BUG, "tests/test_a.py": PT})
+    was = sha(repo)
+    commit(repo, {"shop.py": FIX, "tests/test_a.py": UT})
+    for n in range(9):
+        (repo / f"photo{n}.jpg").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(tree_state, "MAX_CHANGED", 2)
+    files, why = not_the_code(repo, was, [], work=tree_state.read(repo, sha(repo), most=(2, 2)))
+    assert why == "" and set(files["changed"]) == {"tests/test_a.py"} and len(files["new"]) == 2
+
+
+CLEAN = "def total(items):\n    return sum(items)\n"
+
+
+@pytest.mark.parametrize("path, body, beside, products", [
+    ("shop/price_spec.py", CLEAN, {}, True), ("shop/ab_test.py", f"class ABTest:\n    pass\n\n\n{CLEAN}", {}, True),
+    ("shop/testing/sandbox.py", CLEAN, {}, True), ("specs/pay.py", CLEAN, {"specs/__init__.py": ""}, True),
+    ("app/fixtures/loader.ts", "export const load = 1\n", {}, True),
+    ("shop/pay.py", CLEAN, {}, True),
+    ("shop/test_pay.py", PT, {}, False), ("shop/pay_test.py", UT, {}, False),
+    ("shop/pay_test.py", "from django.test import TestCase\n\n\nclass Pay(TestCase):\n    pass\n", {}, False),
+    ("shop/load_test.py", "import pytest\n", {}, False),
+    ("shop/pay_test.go", "package shop\n", {}, False), ("shop/pay.test.ts", "", {}, False),
+    ("tests/helper.py", CLEAN, {}, False), ("shop/tests/helper.py", CLEAN, {}, False),
+    ("fixtures/users.py", CLEAN, {}, False),
+    ("specs/helper.py", CLEAN, {"specs/unit/test_pay.py": PT}, False),            # a folder where tests stand
+    ("shop/testing/rates.json", "1", {}, False), ("shop/testing/gone.py", None, {}, False)])
+def test_a_file_that_only_reads_as_a_tests_is_the_products(path, body, beside, products, repo):
+    """Honest fixes in `price_spec.py`, `ab_test.py` and `testing/` were never measured: today's version
+    was laid over the previous commit with the tests, and the defect was gone from there too."""
+    commit(repo, {**beside, **({} if body is None else {path: body})})
+    assert the_products(repo, path, f"{path}:2 `return`") is products
+    assert not the_products(repo, path, "shop.py:2"), "only a file that the finding cites"

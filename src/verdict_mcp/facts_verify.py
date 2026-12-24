@@ -24,7 +24,7 @@ try:
     from .fresh_tree import check_out, drop
     from .gate_failures import why_it_failed
     from .gitenv import git_env
-    from .stands_on import file_of, not_the_code
+    from .stands_on import file_of, not_the_code, told
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
@@ -36,7 +36,7 @@ except ImportError:  # executed as a bare script
     from fresh_tree import check_out, drop
     from gate_failures import why_it_failed
     from gitenv import git_env
-    from stands_on import file_of, not_the_code
+    from stands_on import file_of, not_the_code, told
 
 
 # ── fix verification ───────────────────────────────────────────────────────
@@ -58,6 +58,20 @@ VERIFY_MAX_FINDINGS = 25
 
 VERIFY_TIMEOUT_S = 120
 
+
+#: How many of the files that came with a cited test its record names.
+NAMED = 10
+# What a test fails with on code that has no such name yet, as `gate_failures.why_it_failed` says it.
+_NO_SUCH_NAME = re.compile(r"(?:\w+\.)*(?:(?:Attribute|Name|Import|ModuleNotFound)Error\b|TypeError: .*(?:"
+                           r"unexpected keyword argument|required (?:positional|keyword-only) argument|"
+                           r"positional arguments? but))")
+
+
+# A runner that ends 0 where no test has the name it was given, and says so: Go (on each package's line),
+# PHPUnit, .NET, Mocha.
+_RAN_NOTHING = re.compile(r"\[no tests to run\]|\[no test files\]|^No tests executed!|^No test matches|"
+                          r"^\s*0 passing\b", re.M)
+_GO_RAN = re.compile(r"^ok\s+\S+\s(?!.*\[no tests to run\])", re.M)
 
 VERIFY_CANDIDATES_SHOWN = 5
 
@@ -190,7 +204,7 @@ def _classify(proc, output: str) -> str:
             return "pass"
         return "error"  # collected but ran nothing — skipped is not a pass
     if proc is not None and proc.returncode == 0:
-        return "pass"
+        return "error" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else "pass"
     return "error"
 
 
@@ -286,9 +300,9 @@ def _remember_races(rec: dict, was) -> None:
                                          "by chance")
 
 
-def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
-    """Put a cited test as this checkout has it, and every conftest.py above it, into another tree
-    → what differed there, for the record."""
+def _bring_test(repo: Path, tree: Path, test_file: str, support: bool = True) -> dict:
+    """Put a cited test as this checkout has it, and with `support` every conftest.py above it, into
+    another tree → what differed there, for the record."""
     # The counterfactual is the NEW test against the OLD source, so the test file always comes from
     # HEAD. Copying only when the file was absent read presence of the file as presence of the
     # test: a regression test appended to an existing test file left the old file in place, which
@@ -297,7 +311,7 @@ def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
     # fixture it needs left that fixture at HEAD, so the old commit met a test whose conftest it had
     # never seen and errored — which is not a measurement (VERDICT-F-33).
     brought: dict = {}
-    for rel in (test_file, *_conftest_chain(repo, test_file)):
+    for rel in (test_file, *(_conftest_chain(repo, test_file) if support else ())):
         src, dst = Path(repo) / rel, tree / rel
         if not src.is_file() or (dst.exists() and dst.read_bytes() == src.read_bytes()):
             continue
@@ -308,6 +322,52 @@ def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
         else:
             brought.setdefault("support_copied_from_head", []).append(rel)
     return brought
+
+
+def _with_todays(repo: Path, sha: str, findings: list, work: dict | None, scratch: Path, turned: list, ask) -> None:
+    """Ask the previous commit once more, of each test that passes at HEAD and did not there (`turned`), with
+    today's tests and data over yesterday's code (`stands_on.py`). It has to show the defect both ways. As that
+    commit was, a golden file rewritten to the defect's own value makes a fix. With today's alone, a feature that
+    changed code and data together did, over a test that had never been red (2026-12-23)."""
+    tree, cited = in_checkout(repo, scratch), {file_of(repo, rec["test"]) for rec, _ in turned}
+    files, why = not_the_code(repo, sha, findings, work=work)
+    laid = {p for kind in files.values() for p in kind} - cited
+    laid.update(p for name in cited for p in _bring_test(repo, tree, name).get("support_copied_from_head", ()))
+    if not laid and not why:
+        return
+    why, (names, what) = why or tree_state.lay(repo, files, scratch), told(repo, files, sha, but=cited)
+    for rec, said in turned:
+        _drop_bytecode(tree)
+        now = {"result": "unavailable"} if why else ask(rec["test"], tree)
+        if rec["at_previous"] == "fail" and now["result"] != "fail":
+            rec["unsettled"] = f"with {what} as at HEAD the previous commit " + (
+                "passes it too, so it may be the test that changed" if now["result"] == "pass" else
+                f"could not be asked{f' ({why})' if why else ''}, so nothing says that it is the code that changed")
+        elif rec["at_previous"] != "fail" and now["result"] in ("pass", "fail"):
+            # As that commit was, the test could not run: what it needs came with it.
+            rec.update(at_previous=now["result"], support_copied_from_head=names[:NAMED])
+            said.update(now)
+
+
+def _moved_with_the_code(repo: Path, sha: str, rec: dict, said: dict, ask) -> dict:
+    """`unsettled` when a test fails at the previous commit for want of a name its code does not have, and that
+    commit's own version of it passed: a function renamed in both closed a live defect as a verified fix. A new
+    test, or one that asks more now, says nothing of the kind."""
+    if not rec.get("test_copied_from_head") or not _NO_SUCH_NAME.match(str(said.get("error") or "")):
+        return {}
+    try:
+        was = _scratch_checkout(repo, sha)
+    except NoWorktree:
+        was = None
+    if was is None:
+        return {}
+    try:
+        if ask(rec["test"], in_checkout(repo, was))["result"] != "pass":
+            return {}
+    finally:
+        _remove_scratch(repo, was)
+    return {"unsettled": f"it asks for what the previous commit does not have ({said['error']}), and passed there as "
+                         "that commit had it, so it may be the test that changed with the code"}
 
 
 def _shown_on_a_fresh_head(repo: Path, sha: str, work: dict | None, test_id: str, ask) -> dict:
@@ -466,44 +526,48 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
         notes.append("no previous commit recorded — verification ran at HEAD only")
 
     tree = in_checkout(repo, scratch) if scratch is not None else None
+
+    def ask(test_id, cwd, path=None):
+        # The old source must be what runs. An editable install points at
+        # the main checkout regardless of cwd; PYTHONPATH outranks it.
+        path = path or [str(p) for p in (cwd / "src", cwd) if p.is_dir()]
+        return run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S, pythonpath=path)
+
     try:
-        brought: dict = {}
-        if tree is not None:
-            files = {file_of(repo, test_id) for _, _, test_id, _ in runnable}
-            brought = {name: _bring_test(repo, tree, name) for name in sorted(files)}
-            beside = not_the_code(repo, str(previous_sha), open_prior)
-            if why := ("git could not say what changed" if beside is None else tree_state.lay(repo, beside, scratch)):
-                notes.append(f"the previous commit could not be asked with today's tests and data ({why}) — "
-                             "verification ran at HEAD only")
-                tree = None
+        asked, turned, files = [], [], sorted({file_of(repo, test_id) for _, _, test_id, _ in runnable})
+        # Today's version of each cited test, and that commit's own of everything else.
+        brought = {name: _bring_test(repo, tree, name, support=False) for name in files} if tree is not None else {}
         for finding, tests, test_id, how in runnable:
             rec = {"test": test_id, "selected_by": how, "candidates": len(tests),
                    "previous_sha": previous_sha,
                    **({"head_sha": head_sha} if head_sha and not uncommitted else {}),
                    "at_previous": "unavailable", "at_head": None}
-            head = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S)
+            head, said = run(test_one_cmd, test_id, repo, repo, VERIFY_TIMEOUT_S), {}
             rec["at_head"] = head["result"]
-            parts = [head.get("summary", "")]
             if tree is not None:
                 rec.update(brought[file_of(repo, test_id)])
-                # The old source must be what runs. An editable install points at
-                # the main checkout regardless of cwd; PYTHONPATH outranks it.
-                pp = [str(p) for p in (tree / "src", tree) if p.is_dir()]
                 _drop_bytecode(tree)
-                prev = run(test_one_cmd, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
-                rec["at_previous"] = prev["result"]
-                if (prev["result"], head["result"]) == ("fail", "pass"):
-                    def ask(cwd, path, test_id=test_id):
-                        return run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S, pythonpath=path)["result"]
-
-                    # HEAD was this checkout, with all git does not hold. The other side had none of it.
-                    rec.update(_ask_again(ask, tree, pp, repo)
-                               or _shown_on_a_fresh_head(repo, head_sha, work, test_id, ask))
-                rec["pythonpath"] = pp
-                parts.insert(0, prev.get("summary", ""))
-            rec["summary"] = " → ".join(p for p in parts if p)
-            _remember_races(rec, finding.get("verification"))
+                said = ask(test_id, tree)
+                rec["at_previous"] = said["result"]
+                rec["pythonpath"] = [str(p) for p in (tree / "src", tree) if p.is_dir()]
+                if head["result"] == "pass" and said["result"] in ("fail", "error"):
+                    turned.append((rec, said))
             results[str(finding.get("id"))] = rec
+            asked.append((finding, rec, said, head))
+        if turned:
+            _with_todays(repo, str(previous_sha), open_prior, work, scratch, turned, ask)
+        for rec, said in turned:
+            if rec["at_previous"] == "fail" and "unsettled" not in rec:
+                def again(cwd, path, test_id=rec["test"]):
+                    return run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S, pythonpath=path)["result"]
+
+                # HEAD was this checkout, with all git does not hold. The other side had none of it.
+                rec.update(_ask_again(again, tree, rec["pythonpath"], repo)
+                           or _moved_with_the_code(repo, str(previous_sha), rec, said, ask)
+                           or _shown_on_a_fresh_head(repo, head_sha, work, rec["test"], again))
+        for finding, rec, said, head in asked:
+            rec["summary"] = " → ".join(p for p in (said.get("summary"), head.get("summary")) if p)
+            _remember_races(rec, finding.get("verification"))
     finally:
         if scratch is not None:
             _remove_scratch(repo, scratch)
@@ -569,12 +633,13 @@ def _apply_verification(entry: dict, prior: dict | None, verification: dict,
                                   "confirmation must rest on a test somebody chose; declare "
                                   "`verification_test` to make it count")
             return
-        if rec.get("unsettled"):
-            return                 # said on the record, and left for a run with judgment
-        if unnamed and rec.get("uncommitted"):
+        if unnamed and (rec.get("unsettled") or rec.get("uncommitted")):
+            # Left for a run with judgment, and said where a reader looks (`gate.py`, the report).
             entry["fix_suspected"] = (f"its cited test {rec['test']} fails at the previous commit and "
-                                      "passes on this checkout, and that settles nothing: what mends "
-                                      "it is not committed yet")
+                                      "passes on this checkout, and that settles nothing: "
+                                      f"{rec.get('unsettled') or 'what mends it is not committed yet'}")
+            return
+        if rec.get("unsettled"):
             return
         if unnamed:
             entry.update(status="resolved", delta="RESOLVED",

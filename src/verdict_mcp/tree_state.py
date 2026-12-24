@@ -73,12 +73,13 @@ def _fingerprint(path: Path) -> str:
         return "unreadable"
 
 
-def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW)) -> dict | None:
+def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW), untracked: bool = True) -> dict | None:
     """The files of a checkout that are not as commit `sha` holds them, each with its fingerprint:
     `changed`, which the commit has, and `new`, which it has not. None when git cannot say. The QA
     root is the run's own to write, `.claude/` is where a paid run puts its agent, and an installed
     package is nobody's work. At most `most` of each kind, program source first and folders git knows
-    before folders it does not; `left_out` says how many of each were more than that."""
+    before folders it does not; `left_out` says how many of each were more than that. Without
+    `untracked` only what git holds, or is about to."""
     where = _git(repo, "rev-parse", "--git-path", "index") if sha else None
     if where is None:
         return None
@@ -91,7 +92,7 @@ def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW)) -> dict 
             shutil.copy2(real, index)
         against = _git(repo, "diff", "--name-status", "--no-renames", "--no-ext-diff",
                        "--ignore-submodules=all", "--relative", "-z", str(sha), "--", index=index)
-        others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z", index=index)
+        others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z", index=index) if untracked else b""
         held = _git(repo, "ls-files", "-z", index=index)
     if against is None or others is None:
         return None

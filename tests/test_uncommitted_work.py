@@ -182,9 +182,9 @@ def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_r
 def test_one_lucky_run_does_not_say_a_fix_is_committed(laid, mark, shop):
     before = sha(shop, "HEAD~1")
     write(shop, {"loose.py": "x = 1\n"})
-    # HEAD, the commit before it, two more a side, then the bare commit: green, green, red. And then the
-    # commit with the uncommitted work over it, which has to be green as often.
-    answers = iter(["pass", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail", *laid.split()])
+    # HEAD, the commit before it, that one with today's conftest.py, two more a side, then the bare commit:
+    # green, green, red. And then the commit with the uncommitted work over it, which has to be green as often.
+    answers = iter(["pass", "fail", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail", *laid.split()])
     seen, _ = verify_findings(shop, {"findings": [{"id": "W-F-1", "status": "open", "verification_test": GUARD}]},
                               "x {id}", before, work=tree_state.read(shop, sha(shop)),
                               run=lambda *_, pythonpath=None: {"result": next(answers), "summary": ""})
