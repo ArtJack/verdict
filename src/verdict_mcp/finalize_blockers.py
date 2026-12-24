@@ -19,6 +19,7 @@ next run whatever it said of the Critical behind it (both found by the review of
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -40,18 +41,23 @@ _BLOCKED = "blocked the release on the last run, is open, and"
 _UNDER = "was open under the last run's `fail`, which named no finding, is open still, and"
 _POINTS = {"see", "cf", "like", "unlike"}                     # the word before a finding a line only points to
 _JOINS = {"and", "or", "also", "&", "+", "/"}
+# What stands between two findings of a list: `W-F-1 (Critical/P1), W-F-2 (Major)`.
+_GRADE = re.compile(r"(?:(?:blocker|critical|major|minor|trivial|p[0-4])/?)+")
 
 
 def about(line, findings: list) -> list:
     """The findings a blocker line is about: the first one it names, and every other but one it only
-    points to. `W-F-1 and W-F-2: charged twice` is about both, `W-F-3: waits, see W-F-1` about W-F-3."""
-    named, pointing = [], False
+    points to. `W-F-1 and W-F-2: charged twice` is about both, `W-F-3: waits, see W-F-1` about W-F-3.
+    No `fail` rests on a Minor, so one that a line comes to later, `(same function as W-F-2)`, is only
+    mentioned: with the Critical mended, it kept the release blocked (2026-12-23)."""
+    named, pointing, later = [], False, False
     for word in str(line).split():
         here = [f for f in findings if names_finding(word, f.get("id")) and f not in named]
-        named += here if not (named and pointing) else []
+        named += [f for f in here if not named or not (
+            pointing or (later and f.get("severity") in ("Minor", "Trivial")))]
         bare = word.strip("(),;:.").lower()
-        if not here and bare not in _JOINS:
-            pointing = bare in _POINTS
+        if not here and bare not in _JOINS and not _GRADE.fullmatch(bare):
+            pointing, later = bare in _POINTS, bool(named)
     return named
 
 
@@ -78,26 +84,28 @@ def stood(previous: dict | None, rows: list | None) -> str | None:
     return verdict
 
 
-def _unnamed(previous: dict, findings: list) -> list:
+def _unnamed(previous: dict, stand: str | None, findings: list) -> list:
     """What a `fail` that names no finding rests on. It takes a Critical or a Blocker (the tester's
     contract), so every one that was open stands behind it, but for the scan's own, which is measured
-    again. Red gates alone make a `fail` over none, and a local run says so on the record."""
+    again. Red gates alone make a `fail` over none, and a local run says so on the record. `stand` is
+    `stood`: a night whose suite ran nothing stood between, and the `fail` before it was lost."""
     local = (previous.get("last_run") or {}).get("local") or {}
-    if previous.get("verdict") != "fail" or "verdict_if_green" in local:
+    if stand != "fail" or "verdict_if_green" in local:
         return []
     were = {str(f.get("id")) for f in previous.get("findings") or [] if isinstance(f, dict) and is_open(f)
             and f.get("severity") in ("Critical", "Blocker") and not is_hygiene(f)}
     return [f for f in findings if str(f["id"]) in were]
 
 
-def _standing(previous: dict | None, findings: list, own: list) -> tuple[list, dict, list]:
-    """The last run's blockers against this run's findings → the lines to keep, why each finding
-    behind one still blocks, by its id, and the lines about no finding of the record."""
+def _standing(previous: dict | None, stand: str | None, findings: list, own: list) -> tuple[list, dict, list]:
+    """The last run's blockers, which stand behind the verdict `stand`, against this run's findings → the
+    lines to keep, why each finding behind one still blocks, by its id, and the lines about no finding
+    of the record."""
     behind = [(line, about(line, findings), _BLOCKED) for line in (previous or {}).get("release_blockers") or []]
     nameless = [str(line) for line, named, _how in behind if not named and str(line) not in own]
     if previous and not any(named for _line, named, _how in behind):
         behind = [(f"{f['id']}: {f.get('title') or ''} ({f.get('severity')})", [f], _UNDER)
-                  for f in _unnamed(previous, findings)]
+                  for f in _unnamed(previous, stand, findings)]
     spoken = [f["id"] for line in own for f in about(line, findings)]     # the judgment speaks of it itself
     lines, why = [], {}
     for line, named, how in behind:
@@ -120,8 +128,8 @@ def hold_blockers(state: dict, previous: dict | None, overruled: dict,
     stays `fail`, and nothing over one is a clean `pass`. `overruled` is `_overruled(state,
     judgment)`, taken by the caller, and `rows` the run history before this run."""
     findings = [f for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")]
-    lines, why, nameless = _standing(previous, findings, [str(b) for b in state.get("release_blockers") or []])
     stand, was = stood(previous, rows), state.get("verdict")
+    lines, why, nameless = _standing(previous, stand, findings, [str(b) for b in state.get("release_blockers") or []])
     # No later run could settle a line about nothing the record holds, so it is not held, only said.
     lost = [f"release blocker(s) of the last run dropped, because they name no finding of the record: "
             f"{'; '.join(nameless)[:300]}. List one again if it still blocks"] if nameless and stand == "fail" else []

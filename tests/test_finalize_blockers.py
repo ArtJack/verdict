@@ -185,6 +185,23 @@ def test_what_a_blocker_line_is_about(line, ids):
     assert names_finding("W-F-1, W-F-3", "W-F-3") and not names_finding("W-F-12", "W-F-1")
 
 
+GRADED = [{"id": "W-F-1", "severity": "Critical"}, {"id": "W-F-2", "severity": "Minor"},
+          {"id": "W-F-3", "severity": "Critical"}, {"id": "W-F-4", "severity": "Major"},
+          {"id": "W-F-5", "severity": "Trivial"}]
+
+
+@pytest.mark.parametrize("line, ids", [
+    ("W-F-1: charges twice (same function as W-F-2)", ["W-F-1"]),
+    ("W-F-1: charges twice. W-F-5 is cosmetic and does not block", ["W-F-1"]),
+    ("W-F-1: charges twice, W-F-2 and W-F-3 too", ["W-F-1", "W-F-3"]),
+    ("W-F-1, W-F-2: money moves twice", ["W-F-1", "W-F-2"]),
+    ("W-F-1 (Critical/P1), W-F-2 (Minor/P3) — money moves twice", ["W-F-1", "W-F-2"]),
+    ("W-F-1: charges twice; W-F-4 ships twice", ["W-F-1", "W-F-4"]),
+    ("a label is wrong, W-F-2, and W-F-1 charges twice", ["W-F-2", "W-F-1"])])
+def test_a_minor_that_a_line_only_mentions_is_not_what_it_is_about(line, ids):
+    assert [f["id"] for f in about(line, GRADED)] == ids
+
+
 # ── a line about two findings, and a `fail` that names none ──────────────────
 
 TWO = [finding(severity="Critical", title="charges twice", repro=SHOWS),
@@ -222,11 +239,35 @@ def test_every_finding_behind_a_fail_is_settled_before_it_is_lifted(lines, judge
         assert state_of(qa_root)["verdict"] == "fail" and state_of(qa_root)["release_blockers"] == named
 
 
+def test_a_mended_critical_opens_the_gate_when_its_line_only_mentions_a_minor(night, qa_root):
+    minor = finding(id="W-F-2", severity="Minor", priority="P3", title="no currency sign",
+                    evidence=["app/b.py:1 — `def b():`"])
+    night(finding(severity="Critical", title="charges twice"), minor, verdict="fail",
+          release_blockers=["W-F-1: charges twice (same function as W-F-2)"])
+    assert gate(qa_root)["exit_code"] == 1
+    night(resolved=["W-F-1"], verdict="pass with risks")
+    state = state_of(qa_root)
+    assert (state["verdict"], state["release_blockers"], gate(qa_root)["exit_code"]) == ("pass with risks", [], 0)
+
+
+@pytest.mark.parametrize("lines", [[], ["the customer is charged twice, do not ship"]])
+def test_a_fail_in_words_outlives_a_night_that_could_not_judge(lines, blocked, qa_root):
+    """A night whose suite ran no test read every finding and judged nothing. The rule asked what the last run
+    had said, which was `blocked`, and the silence of the next one opened the gate over a live Critical."""
+    blocked(finding(severity="Critical", title="charges twice"), verdict="fail", release_blockers=lines)
+    blocked(verdict="blocked", still_open=["W-F-1"])
+    assert state_of(qa_root)["release_blockers"] == []
+    blocked(verdict="pass with risks")
+    state = state_of(qa_root)
+    assert state["verdict"] == "fail" and state["release_blockers"] == ["W-F-1: charges twice (Critical)"]
+    assert gate(qa_root)["exit_code"] == 1
+
+
 def test_what_stands_behind_a_fail_that_names_no_finding():
-    def after(previous=(), **f):
+    def after(previous=(), rows=None, **f):
         was = {"id": "W-F-1", "status": "open", "severity": "Critical", "title": "charges twice", **f}
         state = {"verdict": "pass with risks", "findings": [{**was, "status": "open", "carried_forward": "x"}]}
-        hold_blockers(state, {"verdict": "fail", "findings": [was], **dict(previous)}, {"was": "pass with risks"})
+        hold_blockers(state, {"verdict": "fail", "findings": [was], **dict(previous)}, {"was": "pass with risks"}, rows)
         assert bool(state.get("release_blockers")) is (state["verdict"] == "fail")
         return state["verdict"]
     assert after() == "fail" == after(severity="Blocker")
@@ -237,6 +278,9 @@ def test_what_stands_behind_a_fail_that_names_no_finding():
     # nor when the record says red gates alone made the `fail`, or it was none
     assert after({"last_run": {"local": {"verdict_if_green": "pass with risks"}}}) == "pass with risks"
     assert after({"last_run": {"local": {}}}) == "fail" and after({"verdict": "pass with risks"}) == "pass with risks"
+    blocked = {"verdict": "blocked"}                       # and behind a `blocked` night, what stood before it
+    assert after(blocked, [{"verdict": "fail"}, blocked]) == "fail"
+    assert after(blocked, [{"verdict": "pass with risks"}, blocked]) == "pass with risks"
 
 
 def test_a_line_leaves_with_the_last_finding_it_is_about():
