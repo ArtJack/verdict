@@ -4366,7 +4366,7 @@
  },
  {
   "label": "0.96.3 verdict 1: a fail red gates alone made stays",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "        if if_green in LIFTABLE:\n            return if_green\n",
   "new": "        if if_green in LIFTABLE:\n            pass\n"
  },
@@ -4378,7 +4378,7 @@
  },
  {
   "label": "0.96.3 verdict 3: a judged fail is lifted too",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\")\n",
   "new": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\", \"fail\")\n"
  },

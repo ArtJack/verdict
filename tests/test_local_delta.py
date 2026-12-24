@@ -241,7 +241,7 @@ def test_the_verdict_never_improves_on_its_own():
 
 def test_only_a_fail_that_red_gates_alone_made_stands_at_its_green_verdict():
     """`standing_verdict`: what a local run starts from."""
-    from verdict_mcp.local_verdict import standing_verdict
+    from verdict_mcp.standing import standing_verdict
     assert standing_verdict(None) is None, "no state is a baseline"
     assert standing_verdict({"verdict": None}) == "blocked", "a state with no verdict is unknown"
     assert standing_verdict({"verdict": "pass with risks"}) == "pass with risks"

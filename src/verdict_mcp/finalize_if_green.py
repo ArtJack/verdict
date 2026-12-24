@@ -3,7 +3,7 @@ before the next night may start from it (VERDICT-F-94).
 
 When red gates alone made a local run's `fail`, the local tier records what the run would have
 said with green gates (`last_run.local.verdict_if_green`), and the next run starts from that
-verdict if its own gates pass (`local_verdict.standing_verdict`). The local tier counts it
+verdict if its own gates pass (`standing.standing_verdict`). The local tier counts it
 before finalize's rules run, and over a `fail` the money rule does not run at all. So under
 `risk_class: money` a proven defect the change made, on a night the suite went red, never
 blocked: the next night's range no longer held the defect, and the fail was lifted away.

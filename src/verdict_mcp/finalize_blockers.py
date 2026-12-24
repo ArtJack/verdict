@@ -30,13 +30,13 @@ from pathlib import Path
 try:
     from .finalize_unstarted import after
     from .hygiene import is_hygiene
-    from .local_verdict import standing_verdict
+    from .standing import standing_verdict
     from .state import is_open, names_finding
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from finalize_unstarted import after
     from hygiene import is_hygiene
-    from local_verdict import standing_verdict
+    from standing import standing_verdict
     from state import is_open, names_finding
 
 RULE = "a release blocker nobody re-read"

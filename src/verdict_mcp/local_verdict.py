@@ -2,8 +2,7 @@
 measured, a diff no test executed, a carried block, and the verdict over the findings.
 
 Split out of small.py by the structure pass (2026-11-15) as a pure move, and small.py imports
-back what its callers use. `standing_verdict` came later (2026-12-09): the one `fail` a
-measurement may take back is the one a measurement made.
+back what its callers use. The verdict a run starts from is `standing.py`'s.
 """
 from __future__ import annotations
 
@@ -12,11 +11,11 @@ from pathlib import Path
 
 try:
     from .facts_suite import runner_counts
-    from .finalize_unstarted import RULE as UNSTARTED
+    from .standing import LIFTABLE
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from facts_suite import runner_counts
-    from finalize_unstarted import RULE as UNSTARTED
+    from standing import LIFTABLE
 
 
 # ── the verdict, which may never improve on its own ───────────────────────────
@@ -99,11 +98,6 @@ def local_verdict(previous_verdict, filed: list, carried: list, measured: bool,
     return str(previous_verdict or "pass")
 
 
-# The verdicts a red gate's `fail` may fall back to once the gates pass again. Not `fail`: a
-# fail that was a fail before the gates went red is judgment's, and stays.
-LIFTABLE = ("pass", "pass with risks", "blocked")
-
-
 def beneath(facts: dict, clear: str) -> dict:
     """What `last_run.local` keeps of `clear`, the verdict this run would have had over green gates
     and a suite that ran, when its own gates kept it from saying so: the next local run starts from
@@ -112,42 +106,6 @@ def beneath(facts: dict, clear: str) -> dict:
     if not counts_measured(facts):
         return {"verdict_if_measured": clear}
     return {"verdict_if_green": clear} if gate_failed(facts) and clear in LIFTABLE else {}
-
-
-def standing_verdict(previous: dict | None) -> str | None:
-    """The verdict a local run starts from: `None` for a baseline, else the previous run's,
-    with three exceptions. A `fail` that red gates alone made, recorded by that run as
-    `last_run.local.verdict_if_green`, stands at what it would have been with green gates.
-    This run's own gates then decide: red, and the verdict is `fail` again; green, and the
-    fail is lifted. A `blocked` the harness made because a gate never started
-    (`verdict_rule.rule`, `finalize_unstarted.RULE`) stands at the verdict it blocked, and
-    this run's gates decide the same way. So does one a local run gave because no suite ran a
-    test, at `last_run.local.verdict_if_measured`: one night of skipped tests kept every later one
-    `blocked`, and a `fail` a tester had given was gone from under it (2026-12-22).
-
-    `local_verdict` keeps a `fail` because something with judgment found a defect and nothing
-    here may say it is gone. A red gate is a measurement, and a measurement can be taken
-    again. Measured 2026-12-09: second-brain's run 19 went red under launchd's limit of 256
-    open files on an unchanged HEAD, run 20 measured the same suite green, and the record
-    stayed `fail`. The run before had been a paid re-baseline, run for the same reason."""
-    if not previous:
-        return None
-    standing = previous.get("verdict") or "blocked"
-    if standing == "fail":
-        if_green = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_green")
-        if if_green in LIFTABLE:
-            return if_green
-    if standing == "blocked":
-        if_measured = ((previous.get("last_run") or {}).get("local") or {}).get("verdict_if_measured")
-        if if_measured in (*LIFTABLE, "fail"):
-            return if_measured
-    rule = previous.get("verdict_rule") if isinstance(previous.get("verdict_rule"), dict) else {}
-    if standing == "blocked" and rule.get("rule") == UNSTARTED \
-            and rule.get("was") in ("pass", "pass with risks"):
-        # The harness blocked a green verdict because a gate never started
-        # (`finalize_unstarted.py`). That is a measurement too: this run's gates decide again.
-        return rule["was"]
-    return standing
 
 
 CARRIED_BLOCKED = ("the previous run was blocked and this engine cannot tell whether what "

@@ -31,7 +31,7 @@
  },
  {
   "label": "never wrong 6 (F-93): the block a gate that never started made is carried for ever",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "        return rule[\"was\"]\n",
   "new": "        return standing\n"
  },
@@ -2275,7 +2275,7 @@
  },
  {
   "label": "idle night 1: one night of skipped tests blocks every later one",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
   "new": "        if False:\n"
  },
@@ -2287,7 +2287,7 @@
  },
  {
   "label": "idle night 3: a fail under a block is lost",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "        if if_measured in (*LIFTABLE, \"fail\"):\n",
   "new": "        if if_measured in LIFTABLE:\n"
  },

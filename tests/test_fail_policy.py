@@ -17,7 +17,7 @@ import copy
 
 from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.finalize_unstarted import RULE as UNSTARTED
-from verdict_mcp.local_verdict import standing_verdict
+from verdict_mcp.standing import standing_verdict
 from verdict_mcp.report_rule import rule_lines
 
 

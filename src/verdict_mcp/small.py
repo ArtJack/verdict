@@ -113,8 +113,9 @@ try:
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                    merge_quarantine, released_ids, requarantine, resolved_by_test)
     from .local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
-                                local_verdict, standing_verdict, unexercised_diff,
+                                local_verdict, unexercised_diff,
                                 verdict_for as verdict_for)
+    from .standing import standing_verdict
     from .standing_lift import lift_standing
     from .local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                               NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
@@ -168,8 +169,9 @@ except ImportError:  # executed as a bare script
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
     from local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
-                               local_verdict, standing_verdict, unexercised_diff,
+                               local_verdict, unexercised_diff,
                                verdict_for as verdict_for)
+    from standing import standing_verdict
     from standing_lift import lift_standing
     from local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                              NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)

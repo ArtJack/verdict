@@ -19,7 +19,8 @@ from verdict_mcp import small
 from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.gate_outcome import changes, describe, how_gates_ended
 from verdict_mcp.harness import facts_main, finalize_main
-from verdict_mcp.local_verdict import beneath, standing_verdict
+from verdict_mcp.local_verdict import beneath
+from verdict_mcp.standing import standing_verdict
 from verdict_mcp.runner_sweep import sweep_blockers
 from verdict_mcp.standing_lift import lift_due
 

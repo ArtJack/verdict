@@ -2,7 +2,7 @@
 
 Since 2026-12-09 a local run whose `fail` red gates alone made records what it would have said
 with green gates (`last_run.local.verdict_if_green`), and the next run starts from that verdict
-once the gates pass again (`local_verdict.standing_verdict`). A record written before then
+once the gates pass again (`standing.standing_verdict`). A record written before then
 carries no such marker, and its `fail` stayed for good: a local run keeps a standing `fail`, a
 sweep carries it, and a night on an unchanged head repeats it. Measured on a nightly record: a
 paid run said `pass with risks`, the next local night went red on a suite an environment limit
@@ -34,18 +34,20 @@ try:
     from .finalize_blockers import stood
     from .finalize_policy import _money_rule, change_lines
     from .hygiene import is_hygiene
-    from .local_verdict import LIFTABLE, counts_measured
+    from .local_verdict import counts_measured
     from .profile import ProfileError, risk_class_from
     from .profile import load as load_profile
+    from .standing import LIFTABLE
     from .state import is_open, load_runs
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from finalize_blockers import stood
     from finalize_policy import _money_rule, change_lines
     from hygiene import is_hygiene
-    from local_verdict import LIFTABLE, counts_measured
+    from local_verdict import counts_measured
     from profile import ProfileError, risk_class_from
     from profile import load as load_profile
+    from standing import LIFTABLE
     from state import is_open, load_runs
 
 LOCAL = "local:"            # a local run's `model` in its history row
