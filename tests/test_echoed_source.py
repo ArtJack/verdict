@@ -6,9 +6,11 @@ could not be imported at all. After an honest fix that also renamed the module t
 defect at HEAD and refused the tester's `resolved` (review of 0.97.0, 2026-12-23).
 """
 
+import sys
+
 import pytest
 
-from test_replay_earned import BUG, FIX, PY, commit, filed, finding, run
+from test_replay_earned import BUG, FIX, PY, commit, filed, run
 from verdict_mcp.replay import _verdict
 from verdict_mcp.replay_reading import said_on_stderr
 
@@ -34,8 +36,12 @@ WANTS = "assert shop.total(2) == 2"
                  id="one of two tracebacks is that assertion"),
     pytest.param(WANTS, TB + IN_A_FILE + '  File "/r/shop.py", line 4, in total\n    assert n > 2\nAssertionError\n', False,
                  id="an assertion of the product failed first"),
-    pytest.param(WANTS, TB + ONE_LINE + CARETS + "AssertionError: another one\n", False,
-                 id="which statement of a line failed is not said"),
+    pytest.param(WANTS, TB + ONE_LINE + CARETS + "AssertionError: charged twice\n", True,
+                 id="it names the one assertion of its line, which failed"),
+    pytest.param(WANTS, TB + ONE_LINE.replace("import shop;", "for n in (1, 2):") + CARETS + "AssertionError\n", True,
+                 id="the one assertion of a loop on one line"),
+    pytest.param(WANTS, TB + ONE_LINE.replace("shop;", "shop; assert shop.READY;") + CARETS + "AssertionError\n",
+                 False, id="which of two assertions on a line failed is not said"),
     pytest.param("self.assertEqual(4, 5)", TB + '  File "t.py", line 7, in test_x\n    self.assertEqual(4, 5)\n'
                  "    ~~~~~~~~~~~~~~~~^^^^^^\nAssertionError: 4 != 5\n\nRan 1 test in 0.001s\n\nFAILED (failures=1)\n",
                  True, id="unittest's own assertion"),
@@ -73,9 +79,11 @@ def test_a_module_that_was_renamed_is_not_the_defect(change, judged, status, rep
     assert f["status"] == status and "resolution_refused" not in f
 
 
-def test_the_probe_a_tester_is_taught_still_shows_its_defect(repo, qa_root):
+@pytest.mark.parametrize("text", ["one short", pytest.param("assert shop.total([2, 3]) == 5", marks=pytest.mark.skipif(
+    sys.version_info < (3, 13), reason="an older traceback does not repeat a -c"))])
+def test_the_probe_a_tester_is_taught_still_shows_its_defect(text, repo, qa_root):
     commit(repo, {"shop.py": BUG})
-    filed(repo, qa_root, ASSERTS)
+    filed(repo, qa_root, {**ASSERTS, "expect": {"exit": 1, "stderr_contains": text}})
     commit(repo, {"shop.py": FIX})
     (f,) = run(repo, qa_root, findings=[])[1]["findings"]
-    assert f["status"] == "resolved" and f["fix_verified"] is True and finding(ASSERTS)["repro"] == ASSERTS
+    assert f["status"] == "resolved" and f["fix_verified"] is True

@@ -354,7 +354,9 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         # baseline", as if the whole repository had been read).
         why = f"no previous state; a gate over {sha_range}"
         gate_label = (f"Gate over {sha_range}, in a root of its own: the change is the scope, "
-                      "not a baseline of the repository")
+                      "not a baseline of the repository" if sha_range != NO_CHANGE else
+                      "Gate over a range that holds no commit, in a root of its own: the gates ran, "
+                      "and no change was judged")
     if previous:
         run_type, why = "delta", "previous state present"
         prev_ts = ((previous or {}).get("last_run") or {}).get("timestamp_utc")

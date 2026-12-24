@@ -92,8 +92,8 @@ def test_a_branch_its_base_has_taken_in_still_gets_its_gates(asker, branches, tm
     root = tmp_path / "qa"
     root.mkdir()
     if asker == "facts":
-        assert facts_main(["--repo", str(branches), "--qa-root", str(root), "--gate", f'suite="{sys.executable}" -c "print(1)"',
-                           "--range", "main..HEAD"]) == 0
+        assert facts_main(["--repo", str(branches), "--qa-root", str(root), "--range", "main..HEAD",
+                           "--gate", f'suite="{sys.executable}" -c "print(1)"']) == 0
     else:
         monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")
         monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "t")
@@ -121,6 +121,8 @@ def test_mains_later_work_is_no_change_of_a_branch_it_took_in(asker, branches, t
         assert facts_main(asked) == 0
         facts = json.loads((root / "facts.json").read_text(encoding="utf-8"))
         assert facts["run_type_reason"] == "no previous state; a gate over HEAD..HEAD"
+        assert "holds no commit" in facts["run_label"] and "no change was judged" in facts["run_label"]
+        assert "the change is the scope" not in facts["run_label"]
         assert not facts["last_run"].get("files_changed") and not facts["last_run"].get("diff_stat")
     else:
         model = ScriptedModel()

@@ -35,7 +35,7 @@ _ASSIGNS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _FRAME = re.compile(r'^  File "([^"]+)", line \d+', re.M)
 # A frame of a traceback, and the source lines Python repeats under it.
 _ECHO = re.compile(r'^(  File "[^"\n]+", line \d+.*\n)((?:    .*(?:\n|\Z))+)', re.M)
-_ASSERTS = re.compile(r"\s*(?:assert\b|self\.(?:assert|fail))")
+_ASSERTS = re.compile(r"(?:^|[;:])\s*(?:assert\b|self\.(?:assert|fail))")
 _IN_A_SHELL = re.compile(r"(?:^|[\s;&|/])(pytest)(?=\s|$)|-m\s*(pytest|unittest|doctest)\b|\b(manage\.py test)\b")
 # How unittest, with Django's line after it, and pytest end what they print.
 _LAST_WORDS = re.compile(
@@ -48,11 +48,11 @@ def said_on_stderr(text: str, err: str) -> bool:
     """Whether a program said `text`, and not only its source. A traceback repeats the line it stopped
     on, and since Python 3.13 the whole program of a `python -c`: `import shop; assert …, "charged
     twice"` printed "charged twice" when shop could not be imported, and read as the defect on every
-    commit. A repeated line counts when it is the assertion that failed."""
+    commit. A repeated line counts when it holds the assertion that failed, and no other."""
     if text in _ECHO.sub(r"\1", err):
         return True
-    return any(text in frame[2] and _ASSERTS.match(frame[2]) and err.startswith("AssertionError", frame.end())
-               for frame in _ECHO.finditer(err))
+    return any(text in frame[2] and len(_ASSERTS.findall(frame[2])) == 1
+               and err.startswith("AssertionError", frame.end()) for frame in _ECHO.finditer(err))
 
 
 def past_the_environment(words: list) -> list:
