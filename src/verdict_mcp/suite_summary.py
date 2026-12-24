@@ -14,16 +14,16 @@ from pathlib import Path
 
 try:
     from .facts_suite import _ANSI, _PARTS
-    from .suite_closes import (BUILD, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP,
-                               UNDECIDED, UNEXPECTED, closes)
+    from .suite_closes import (BUILD, BUILD_TOOL, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE,
+                               RED_RUN, TAP, UNDECIDED, UNEXPECTED, closes)
     from .suite_column import failures_between_lines
     from .suite_doubt import may_count_failures
     from .tally import is_tally
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from facts_suite import _ANSI, _PARTS
-    from suite_closes import (BUILD, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP,
-                              UNDECIDED, UNEXPECTED, closes)
+    from suite_closes import (BUILD, BUILD_TOOL, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE,
+                              RED_RUN, TAP, UNDECIDED, UNEXPECTED, closes)
     from suite_column import failures_between_lines
     from suite_doubt import may_count_failures
     from tally import is_tally
@@ -132,13 +132,16 @@ def _closes(output: str, named: bool) -> tuple[list[tuple[str, str, dict]], list
 
 def said_of_tests(output: str, runners=()) -> tuple[list[tuple[str, dict]], str]:
     """(the runner and the counts of each close in this output, the last words that may count failed tests as well).
-    Where the command names its `runners`, only theirs, and no other line is a word against them."""
-    rows, each_name = _closes(output, bool(runners))
-    if runners:
+    Where the command names its `runners`, only theirs, and no other line is a word against them. Whose tests a build
+    tool started nobody knows, and there no line is a word against it but a runner's."""
+    named = bool(runners) and BUILD_TOOL not in runners
+    rows, each_name = _closes(output, named)
+    if named:
         return [(name, row) for name, _, row in rows if name in runners], ""
     undecided = (said for _, said, row in reversed(rows) if row.get(UNDECIDED))
     alone, together = filter(_doubt, filter(None, reversed(each_name[0]))), map(failures_between_lines, each_name)
-    return [(name, row) for name, _, row in rows], next(filter(None, chain(alone, together, undecided)), "")
+    said = undecided if runners else chain(alone, together, undecided)
+    return [(name, row) for name, _, row in rows], next(filter(None, said), "")
 
 
 def _doubt(line: str) -> bool:

@@ -10,6 +10,8 @@
   was recorded as a red suite (VERDICT-F-100). It is one runner on the same tests, or one command twice in
   the same words, `npm test || npm test`. The gate says a line of its own between the two (`marked`), so
   that nobody guesses from the output whether there was a second try, and which of them said what.
+- A build tool, `mvn test`, starts runners nobody named and ends red when one of them does. What a runner closes
+  with there counts, and a line of another kind is no word against it.
 - Behind a pipe, a `;` or a script nobody can tell, so the output is read. A line set as a runner sets its own
   (`suite_closes.py`), with failed tests in it, makes the gate red: a second suite looks there just like a
   second try, and a red package of a workspace, with a bigger green one after it, was taken for its own retry
@@ -25,11 +27,13 @@ from pathlib import Path
 try:
     from .facts_suite import _ANSI, CHECKER, _counts
     from .gate_failures import _clean
+    from .suite_closes import BUILD_TOOL
     from .suite_summary import _TESTS, _WRONG, _bad, _ran, said_of_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from facts_suite import _ANSI, CHECKER, _counts
     from gate_failures import _clean
+    from suite_closes import BUILD_TOOL
     from suite_summary import _TESTS, _WRONG, _bad, _ran, said_of_tests
 
 # A run that stopped at a failure as its project's settings say, or could not load every test: what it left out is
@@ -58,11 +62,11 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
     runners, again = worth
     read = [said_of_tests(output, runners) for output in printed]
     rows, doubt = [found for found, _ in read], read[-1][1]
-    last = rows[-1]
-    if runners:                                        # each runner's last word on its tests
+    last, named = rows[-1], bool(runners) and BUILD_TOOL not in runners
+    if named:                                          # each runner's last word on its tests
         last = [(name, {k: v for k, v in row.items() if k in _TESTS}) for name, row in dict(last).items()]
     if str(dialect).startswith("report/"):             # and its report file has it before the output
-        last, doubt = [*([] if runners else last), (str(dialect), counts)], ""
+        last, doubt = [*([] if named else last), (str(dialect), counts)], ""
     red, first = (next((row for name, row in some if _bad(row)), {})
                   for some in (last, [row for each in rows[:-1] for row in each]))
     stopped = again == "failed" and any(map(_stopped_early, printed[:-1]))

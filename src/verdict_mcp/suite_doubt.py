@@ -48,8 +48,7 @@ _SAYS_SO = re.compile(
     r"|g?make(?:\[\d+\])?: \*\*\* \[(?:[^\]]*[ /:._-])?(?:(?:tests?|specs?)(?:[._/-][^\]]*)?|check)\] [A-Z]"
     r"|FAILURES!+\s*$|FAILED \((?:failures|errors)=[1-9]|FAILED \S+\.py::\S"
     r"|ERROR \S*test\S*\.py(?:::\S+)?(?: - .*)?$|ERROR: (?:file or directory not found: |not found: \S+::)"
-    r"|FAIL +\S+\.(?:[cm]?[jt]sx?|vue|svelte)\b"
-    r"|(?:\[\w+\] |> )?There (?:are|were) (?:test failures|failing tests)\b|Overall result: Failed\b"
+    r"|FAIL +\S+\.(?:[cm]?[jt]sx?|vue|svelte)\b|Overall result: Failed\b"
     r"|The following tests FAILED:|Errors while running CTest|Test Run Aborted\b|(?i:fail(?:ed|ing) tests:\s*$)"
     r"|error: (?:could not compile\b|(?i:test(?: run)? failed)\b)|COMPILATION ERROR :|The forked VM terminated without "
     r"|\{(?:\"Time\":\"[^\"]*\",)?\"Action\":\"fail\""                                               # go test -json

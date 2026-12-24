@@ -4,6 +4,7 @@ Only a test that failed before a fix and passes after it has shown the defect. A
 or a file Vitest could not load is red too, and says nothing of the code under test (2026-12-23).
 """
 
+import os
 import subprocess
 import sys
 
@@ -83,3 +84,13 @@ def test_a_run_behind_a_pipe_is_read_by_what_it_printed(tmp_path):
     piped = f'{ask} | "{sys.executable}" -c "import sys; print(sys.stdin.read())"'
     for command, says in ((ask, "pass"), (piped, "fail")):
         assert _run_test(command, "test_says.py::test_a", tmp_path, tmp_path, 60)["result"] == says
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in for the tool is a shell script")
+def test_a_build_tool_may_go_on_over_the_test_that_failed(tmp_path):
+    """`mvn test -Dmaven.test.failure.ignore` ends 0: the tool's word, and the runner it started printed its own."""
+    tool = tmp_path / "mvnw"
+    tool.write_text("#!/bin/sh\necho 'Tests run: 1, Failures: 1, Errors: 0, Skipped: 0'\n"
+                    "echo 'Tests run: 4, Failures: 0, Errors: 0, Skipped: 0'\n", encoding="utf-8")
+    tool.chmod(0o755)
+    assert _run_test("./mvnw test -Dtest={id}", "ShopTest", tmp_path, tmp_path, 60)["result"] == "fail"

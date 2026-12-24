@@ -26,7 +26,7 @@ try:
     from .replay_reading import fewer_tests
     from .facts_suite import _counts, _summary_line
     from .fresh_tree import check_out, drop
-    from .gate_command import worth
+    from .gate_command import ends_on_its_word
     from .gate_failures import why_it_failed
     from .gitenv import git_env
     from .own_file import file_of, first_word, own_file
@@ -43,7 +43,7 @@ except ImportError:  # executed as a bare script
     from replay_reading import fewer_tests
     from facts_suite import _counts, _summary_line
     from fresh_tree import check_out, drop
-    from gate_command import worth
+    from gate_command import ends_on_its_word
     from gate_failures import why_it_failed
     from gitenv import git_env
     from own_file import file_of, first_word, own_file
@@ -206,7 +206,7 @@ def _classify(proc, output: str, its_own: bool = True) -> str:
     errors beside it; an unparsed non-zero exit is `error`. Where the runner's own
     closing line is known (`suite_closes.py`), the last red one says which it is.
 
-    A run that passed also ended 0, on the runner's own word (`its_own`, by `gate_command.worth`): behind a
+    A run that passed also ended 0, on the runner's own word (`its_own`, by `gate_command.py`): behind a
     pipe the exit code is somebody else's. One summary of several can be green: a test that
     still failed in one browser, one binary or one assembly read as passing, and its
     live Critical was closed as a verified fix (2026-12-23)."""
@@ -255,7 +255,7 @@ def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
             shutil.rmtree(guard, ignore_errors=True)
     output = proc.stdout + proc.stderr
     said, exactly = why_it_failed(output, cwd)
-    return {"result": _classify(proc, output, bool(worth(cmd, cwd)[0])), "summary": _summary_line(output),
+    return {"result": _classify(proc, output, ends_on_its_word(cmd, cwd)), "summary": _summary_line(output),
             "exit_code": proc.returncode, "tests": _counts(output, proc.returncode)[0],
             **({"error": said, "error_id": exactly} if said else {})}
 

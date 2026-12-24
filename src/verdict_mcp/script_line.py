@@ -4,8 +4,8 @@
 the line in hand the step is read like any other: a project whose script is `vitest run` starts Vitest itself, and
 a line its tests log is no word against Vitest's own exit code.
 
-Only what is certain is read: one package in one folder, with options known here. For a workspace run, an option
-nobody here knows, or a script that is not there the answer is None, and nobody can see into the step.
+Only what is certain is read: one package in one folder, with options known here. For a run of every workspace, an
+option nobody here knows, or a script that is not there the answer is None, and nobody can see into the step.
 """
 from __future__ import annotations
 
@@ -20,6 +20,11 @@ _MANAGERS = {"npm": (("run", "run-script"), ("test", "t", "tst")), "pnpm": (("ru
 _BY_NAME = ("yarn", "pnpm")                            # `yarn lint` is `yarn run lint`
 _QUIETLY = ("-s", "--silent", "-q", "--quiet", "--if-present")
 _ELSEWHERE = ("--prefix", "-C", "--dir", "--cwd")      # the folder of the package is the next word
+_WORKSPACE = ("-w", "--workspace")                     # and of npm's: its folder, or its name, which is not read
+# A script that builds or checks, by its name, and the words of one that may run tests all the same.
+_BUILDS = re.compile(r"(?:pre|post)?(?:build|bundle|clean|codegen|compile|fmt|format|generate|lint|prepare|type-?check|"
+                     r"types)(?:[:_.-].*)?")
+_MAY_TEST = re.compile(r"(?i)test|spec|jest|mocha|\bava\b|cypress|playwright|karma|jasmine|e2e")
 _SHELLS = ("sh", "bash", "dash", "zsh")
 
 
@@ -36,7 +41,16 @@ def shell_line(words: list[str], folder: Path) -> tuple[str, Path] | None:
         return (given, folder) if given else None
     if tool == "node" and words[1:2] == ["--run"] and len(words) > 2:
         return _script(folder, words[2], words[4:], around=False) if words[3:4] in ([], ["--"]) else None
-    return _through_a_manager(tool, words[1:], folder) if tool in _MANAGERS else None
+    asked = _script_of(tool, words[1:], folder) if tool in _MANAGERS else None
+    return _script(*asked) if asked else None
+
+
+def builds(words: list[str], folder: Path) -> bool:
+    """Whether a step is a package's script that builds or checks: what it starts nobody may know, and it is no test."""
+    tool = tool_name(words[0]) if words else ""
+    asked = _script_of(tool, words[1:], folder) if tool in _MANAGERS else None
+    line = _script(*asked) if asked and _BUILDS.fullmatch(asked[1]) else None
+    return bool(line) and not _MAY_TEST.search(f"{asked[1]} {line[0]}")
 
 
 def _given(words: list[str]) -> str:
@@ -49,7 +63,8 @@ def _given(words: list[str]) -> str:
     return ""
 
 
-def _through_a_manager(tool: str, rest: list[str], folder: Path) -> tuple[str, Path] | None:
+def _script_of(tool: str, rest: list[str], folder: Path) -> tuple[Path, str, list[str]] | None:
+    """The package's folder, the name of its script and the words after it, of what a manager is told."""
     verbs, tests = _MANAGERS[tool]
     asked, name, args = False, "", []
     while rest:
@@ -59,7 +74,7 @@ def _through_a_manager(tool: str, rest: list[str], folder: Path) -> tuple[str, P
             args, rest = [word, *rest], []
         elif name and word == "--":
             args, rest = [*args, *rest], []
-        elif option in _ELSEWHERE:
+        elif option in _ELSEWHERE or tool == "npm" and option in _WORKSPACE:
             if not value and not rest:
                 return None
             folder = folder / (value or rest.pop(0))
@@ -77,7 +92,7 @@ def _through_a_manager(tool: str, rest: list[str], folder: Path) -> tuple[str, P
             name = "test"
         else:
             return None
-    return _script(folder, name, args) if name and "--" not in args else None
+    return (folder, name, args) if name and "--" not in args else None
 
 
 def _script(folder: Path, name: str, args: list[str], around: bool = True) -> tuple[str, Path] | None:

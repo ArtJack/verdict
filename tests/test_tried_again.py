@@ -131,9 +131,8 @@ def test_a_first_try_that_was_not_green_is_no_clean_pass_whatever_ran(repo, qa_r
 # ── which commands try the same tests again ──────────────────────────────────
 
 @pytest.mark.parametrize("command", [
-    "npm test || npm test", "yarn test || yarn test", "make test || make test", "tox || tox", "./test.sh || ./test.sh",
-    "docker compose run --rm web pytest -q || docker compose run --rm web pytest -q", "mvn -q test || mvn -q test",
-    "uv run --frozen tox -e pytest || uv run --frozen tox -e pytest", "CI=1 npm test || CI=1 npm test",
+    "npm test || npm test", "yarn test || yarn test", "make test || make test", "./test.sh || ./test.sh",
+    "docker compose run --rm web pytest -q || docker compose run --rm web pytest -q", "CI=1 npm test || CI=1 npm test",
     "cd web && npm test || npm test", "npm test > out.txt 2>&1 || npm test > out.txt 2>&1"])
 def test_a_command_nobody_knows_is_tried_again_in_the_same_words(command):
     assert worth(command) == (set(), "again") and marked(command, "again") != command

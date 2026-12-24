@@ -52,7 +52,7 @@ def test_the_line_a_step_hands_on(words, line, web):
 
 @pytest.mark.parametrize("words", [
     "npm --prefix web test", "npm test --prefix web", "npm --prefix=web test", "npm -C web test", "pnpm --dir web test",
-    "pnpm -C web test", "yarn --cwd web test"])
+    "pnpm -C web test", "yarn --cwd web test", "npm test -w web", "npm --workspace=web test", "npm run -w web test"])
 def test_a_package_in_another_folder(words, web):
     assert shell_line(words.split(), web) == ("eslint . && jest --ci && echo done", web / "web")
 
@@ -63,10 +63,10 @@ def test_node_runs_the_script_alone(web):
 
 @pytest.mark.parametrize("words", [
     "npm run nothing", "npm run", "npm", "npm install", "npm ci", "npm --prefix", "npm test --workspaces",
-    "npm test -w web", "npm --workspace=web test", "npm run test --foreground-scripts", "pnpm -r test",
-    "pnpm --filter web test", "yarn workspaces foreach run test", "yarn install", "bun test", "bun unit", "npx jest",
-    "node --run", "node --run unit --ci", "node index.js", "sh test.sh", "sh -c", "bash -c 'echo $1' x", "bash",
-    "pytest"])
+    "npm test -w @shop/web", "npm test -w web -w api", "npm test -w", "pnpm -w web test", "pnpm -r test",
+    "npm run test --foreground-scripts", "pnpm --filter web test", "yarn workspaces foreach run test", "yarn install",
+    "bun test", "bun unit", "npx jest", "node --run", "node --run unit --ci", "node index.js", "sh test.sh", "sh -c",
+    "bash -c 'echo $1' x", "bash", "pytest"])
 def test_a_step_nobody_can_see_into(words, web):
     from verdict_mcp.repro_shape import _split
     assert shell_line(_split(words), web) is None

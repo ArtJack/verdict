@@ -24,6 +24,7 @@ except ImportError:  # executed as a bare script
 
 GO, TAP, ONE_CLASS, BUILD = "go test -v", "TAP", "surefire, one class", "gradle, the build"
 NOT_LOADED, OUTSIDE, UNEXPECTED = "files not loaded", "errors outside the tests", "unexpected successes"
+BUILD_TOOL = "a build tool"                # starts the runners itself, and its 0 is a word on them all
 RED_RUN = "runs that ended red"            # of a runner that says so and gives no number
 UNDECIDED = "undecided"                    # what its runner fails on or not, as it is told
 # A tool's own last word on the runs before it: it ended well over them, or red.
@@ -60,6 +61,7 @@ _TABLE = (
     ("surefire", r"(?:\[\w+\] )?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+(?:, Flakes: \d+)?", _XUNIT),
     (ONE_CLASS, r"(?:\[\w+\] )?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+, Time elapsed: .+",
      {UNDECIDED: r"(?:Failures|Errors): *(\d+)"}),
+    ("surefire", r"(?:\[\w+\] )?There are test failures\.", {RED_RUN: r"^."}),
     ("junit", r"Tests run: \d+,  Failures: \d+|OK \(\d+ tests?\)", _XUNIT),
     ("junit", r"\[ +\d+ (?:tests (?:successful|failed)|containers failed) +\]",
      _in(passed=r"(\d+) tests successful", failed=r"(\d+) tests failed", **{NOT_LOADED: r"(\d+) containers"})),
@@ -129,6 +131,7 @@ _TABLE = (
      _in(passed=r"(?m)^ (\d+) pass$", failed=r"(?m)^ (\d+) fail$", errors=r"(?m)^ (\d+) errors?$")),
     ("gradle", r"\d+ tests? completed, \d+ failed(?:, \d+ skipped)?",
      {"collected": r"(\d+) tests?", "failed": r"(\d+) failed", "skipped": r"(\d+) skipped"}),
+    ("gradle", r"(?:> )?There were failing tests\. See the \w+ at: .+", {RED_RUN: r"^."}),
     (BUILD, r"BUILD (?:SUCCESSFUL|FAILED) in .+", {ENDED_WELL: r"SUCCESSFUL", ENDED_RED: r"FAILED"}),
     ("exunit", r"(?:\d+ [a-z]+, )*\d+ tests?, \d+ failures?(?:, \d+ [a-z ]+)*(?: in \d+ seconds?)?",       # and bats
      {"collected": r"(\d+) tests?", "failed": r"(\d+) (?:failure|timed out)", "errors": r"(\d+) invalid",
