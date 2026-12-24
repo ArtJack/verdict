@@ -1754,8 +1754,8 @@
  {
   "label": "tree 14: another version of a file is laid as the measured one",
   "path": "src/verdict_mcp/tree_state.py",
-  "old": "                if blob is None or _of(blob, len(blob)) != was:\n",
-  "new": "                if blob is None:\n"
+  "old": "    return blob if blob is not None and _of(blob, len(blob)) == was else None\n",
+  "new": "    return blob\n"
  },
  {
   "label": "tree 15: the cut of a long list reads as an edit",

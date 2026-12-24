@@ -211,6 +211,14 @@ def reader(facts: dict):
     return at
 
 
+def _committed_since(repo, name: str, was: str) -> bytes | None:
+    """What HEAD holds at `name`, when that is the content with the fingerprint `was`."""
+    # As a checkout holds it: where git ends lines its own way (Windows) or a filter
+    # runs, the committed bytes are not the ones that were measured on disk.
+    blob = _git(repo, "cat-file", "--filters", f"HEAD:./{name}")
+    return blob if blob is not None and _of(blob, len(blob)) == was else None
+
+
 def lay(repo, tree: dict | None, dest) -> str:
     """Put the uncommitted files of `tree` over `dest`, a fresh checkout of its commit → "", or why
     that is not the code that was measured. A file edited since is taken from HEAD when it was
@@ -238,13 +246,10 @@ def lay(repo, tree: dict | None, dest) -> str:
                 os.symlink(os.readlink(source), target)
             elif _fingerprint(source) == was:
                 shutil.copy(source, target)
+            elif (blob := _committed_since(repo, name, was)) is None:
+                return (f"{name} was not committed when it was measured, and has changed since: "
+                        "the code that was measured is nowhere to put in a fresh checkout")
             else:
-                # As a checkout holds it: where git ends lines its own way (Windows) or a filter
-                # runs, the committed bytes are not the ones that were measured on disk.
-                blob = _git(repo, "cat-file", "--filters", f"HEAD:./{name}")
-                if blob is None or _of(blob, len(blob)) != was:
-                    return (f"{name} was not committed when it was measured, and has changed since: "
-                            "the code that was measured is nowhere to put in a fresh checkout")
                 target.write_bytes(blob)
         except OSError as exc:
             return f"{name} could not be put in the fresh checkout ({exc.strerror or exc})"
