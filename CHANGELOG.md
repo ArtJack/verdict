@@ -13,8 +13,9 @@ validator couldn't inspect". The limit is most likely 256 KiB.
 
 An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding, and for ways a
 run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
-put first. Each was shown by a script on 0.96.5 before it was fixed, three rounds of independent
-review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
+put first. Each was shown by a script on 0.96.5 before it was fixed. Three rounds of independent
+review then attacked the fixes, and a paid gate over the whole release found eight more problems, which
+are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1,228 rules).
 
 **The record keeps its findings (#242)**
 
@@ -24,17 +25,22 @@ review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
   - A finding nobody names stays open, marked not re-read, and `verdict-finalize` lists the ids. A
     measurement closes it, or a run that names it in `resolved`.
   - Its release blocker is held with it, and so is the `fail` it stood behind, also across a
-    `blocked` run. A gate over a README change used to turn exit 1 into exit 0.
+    `blocked` run, and also when a run calls the defect gone and the harness still sees it. A gate
+    over a README change used to turn exit 1 into exit 0.
   - `full_sweep` has left the template and is read as nothing. One paragraph of the tester's
     contract says the new rule.
 - **A repro or a test that stops for another reason closes nothing.** "Not reproduced" meant that
   the exit code or the text did not match, whatever the reason: a skipped test, a renamed file or
   function closed a live Critical as a verified fix.
-  - The command has to end on its own, with a test passed when it runs tests. A change is asked
+  - The command has to end on its own, with a test passed when it runs tests: under pytest, under
+    `manage.py test`, or in any program that ends on a runner's own summary. A change is asked
     three times on each side of two commits. A proof that ever answered both ways at one commit is
     never proof again. The test, and what stands beside it, must not have changed with the code.
+  - A cited test has to pass on a fresh checkout as well. One that needs a file git does not hold,
+    such as an ignored settings file, failed on the earlier commit for that reason alone.
   - A fix nobody has committed closes nothing by itself.
-  - What falls short stays open and says why, in `fix_suspected` or `repro_stopped`.
+  - What falls short stays open and says why, in `fix_suspected` or `repro_stopped`, also where the
+    function a repro imports was renamed.
 - **An earlier commit's run imports that commit's code.** A package installed editable (a folder
   on the path, or the finder that setuptools and editables leave), a project that is a folder of a
   bigger repository, and a command that names the checkout by its full path ran today's code, so a
@@ -65,6 +71,9 @@ review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
   and beside a release blocker. A command that ends 0 while its own runner counted failures
   (`pytest | tee log`) is a red gate. A sweep or a local night, which nobody can send back, is
   lowered to `pass with risks`.
+  - A suite that passed when it was tried again (`jest || jest --onlyFailures`) is green and marked
+    `failed_first`: a flaky test, or a second suite after a red one. No unqualified `pass` stands
+    over it.
   - A local night whose suite ran no test is `blocked`, and the night after it starts from what the
     run would have said (`last_run.local.verdict_if_measured`).
 - **The money rule reads a cited line where it is now,** and whole ids. It asked blame about the line
@@ -72,10 +81,12 @@ review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
   the change". Uncommitted work counts as the change's, with or without a range.
 - **A range nobody can read stops the run:** a commit that does not exist, a base missing from a
   shallow clone, a range that ends outside the checkout, one typed the wrong way round. `verdict-facts`,
-  `verdict-local` and `verdict-run` exit 2 before anything is measured or paid for.
+  `verdict-local` and `verdict-run` exit 2 before anything is measured or paid for. `main..HEAD` on a
+  branch that main has already taken in holds nothing to judge: the gates run, and the console says so.
 - **Proofs are replayed inside a paid run's sandbox.** `git worktree add` writes into the repository,
   which that sandbox forbids, so no proof was replayed there. The tree is a clone that borrows the
-  repository's objects when git may not add a worktree.
+  repository's objects when git may not add a worktree. Files in Git LFS are filled in from this
+  machine's own store, and nothing is downloaded.
 - **A test that was red before the change is said to be.** Each failing test runs alone on this
   checkout and on the commit the change started from (`gates.<name>.failures.before`). It needs
   `test_one_cmd` in the profile, takes two minutes at most, and changes no verdict.
@@ -91,6 +102,9 @@ review then attacked the fixes, and every rule is pinned (953 to 1,186 rules).
   six older versions (0.46.0 to 0.93.1) were read without losing a finding.
 - Not solved: two testers at work at the same moment in one QA root still share its `findings/` folder
   and its `judgment.json`.
+- Not said yet in the tester's contract: that a `pass` is refused over a red gate, a suite that ran no
+  test or a listed blocker. The refusal says what to change. The sentence waits for the next change of
+  that prompt, because the eval of this release covers the prompt as it is.
 
 **Also**
 
