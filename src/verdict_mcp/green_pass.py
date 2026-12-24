@@ -1,5 +1,5 @@
-"""What an unqualified `pass` cannot stand over: a gate that ran and went red, a suite that ran no
-test, a release blocker.
+"""What an unqualified `pass` cannot stand over: a gate that ran and went red, now or before it was
+tried again, a suite that ran no test, a release blocker.
 
 A gate that never *started* has made the run `blocked` since 0.96.4 (`finalize_unstarted.py`). One
 that ran and failed did nothing to a `pass`: a judgment said `pass` over "1 failed, 1 passed", the
@@ -38,6 +38,8 @@ def against_pass(state: dict) -> list[str]:
         if isinstance(state.get("gates"), dict) else {}
     out = [f"gate {name} went red: {describe(g)}" for name, g in sorted(gates.items())
            if g.get("result") == "fail"]
+    out += [f"gate {name} was red at first: {g['failed_first']}" for name, g in sorted(gates.items())
+            if g.get("failed_first")]
     counted = {name: g for name, g in gates.items() if runner_counts(g)}
     if counted and all(g.get("executed_nothing") for g in counted.values()):
         out += [f"gate {name} ran no test: {g['executed_nothing']}" for name, g in sorted(counted.items())]

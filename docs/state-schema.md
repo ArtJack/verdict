@@ -926,6 +926,13 @@ Two gate readings changed with it: a command that ends 0 while its own runner co
 `result: fail` with `exit_hidden` saying why (`pytest -q | tail -5` ends with tail's exit code),
 and a runner that found no test at all (`# tests 0`, `0 examples`) is `executed_nothing`.
 
+A command that ends 0 because its runner went again is not red: `jest || jest --onlyFailures`. When every
+summary with failures is followed by one with room for all of them, and the last has none, the gate is
+`result: pass` with `failed_first`, the count and the names of the first round under `failures`. It may be a
+flaky test, and it may be another suite that ran after a red one (`rspec spec/unit; rspec spec/system`),
+which no output tells apart, so an unqualified `pass` is refused over it like over a red gate. A later
+summary too small to be the same tests settles nothing: the gate is red.
+
 ## Diff coverage — which changed lines any test executed
 
 "Coverage on changed files must not decrease" (§6) was a gate the agent could only declare

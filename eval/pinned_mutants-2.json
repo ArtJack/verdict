@@ -1844,8 +1844,8 @@
  {
   "label": "green pass 1: a pass stands over a red suite",
   "path": "src/verdict_mcp/green_pass.py",
-  "old": "           if g.get(\"result\") == \"fail\"]\n    counted",
-  "new": "           if False]\n    counted"
+  "old": "           if g.get(\"result\") == \"fail\"]\n    out +=",
+  "new": "           if False]\n    out +="
  },
  {
   "label": "green pass 2: a pass stands beside a release blocker",
@@ -1862,8 +1862,8 @@
  {
   "label": "green pass 4: a pipe that hides the exit code makes a red suite green",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        hidden = hidden_failure(proc.returncode, counts, dialect)\n",
-  "new": "        hidden = None\n"
+  "old": "        zero = behind_zero(proc.returncode, counts, dialect, output)\n",
+  "new": "        zero = {}\n"
  },
  {
   "label": "green pass 5: a runner that found no test passes for a green suite",
@@ -1892,7 +1892,7 @@
  {
   "label": "green pass 9: a checker's ratchet reads as a hidden failure",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith(\"report/\")):\n",
+  "old": "    if returncode != 0 or not (dialect in _READ or str(dialect).startswith(\"report/\")):\n",
   "new": "    if returncode != 0:\n"
  },
  {
@@ -2716,5 +2716,71 @@
   "path": "src/verdict_mcp/harness_common.py",
   "old": "    if _git([\"merge-base\", \"--is-ancestor\", end, base], repo) is None:\n        return \"\"\n",
   "new": ""
+ },
+ {
+  "label": "exit 0 1: a suite that passed when it was tried again is red",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if dialect in _ONE_A_RUN and all(_bad(said[i]) <= _ran(after[i]) for i in red):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "exit 0 2: a small green suite settles a big red one before it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "all(_bad(said[i]) <= _ran(after[i]) for i in red):\n",
+  "new": "red[-1] < len(said) - 1:\n"
+ },
+ {
+  "label": "exit 0 3: a skipped test counts as tried again",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    return row.get(\"collected\", sum(row.get(k, 0) for k in _PARTS)) - row.get(\"skipped\", 0)\n",
+  "new": "    return row.get(\"collected\", sum(row.get(k, 0) for k in _PARTS))\n"
+ },
+ {
+  "label": "exit 0 4: a red cargo binary is settled by the next one",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if dialect in _ONE_A_RUN and all(",
+  "new": "    if all("
+ },
+ {
+  "label": "exit 0 5: an example named after a number is rspec's summary",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "_SUMMARY.get(name, signature).finditer(text)",
+  "new": "signature.finditer(text)"
+ },
+ {
+  "label": "exit 0 6: the last line of the command is not its last word",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if _bad(counts) and (dialect == \"pytest\" or not any(map(_bad, said))):\n        said = [counts]\n",
+  "new": ""
+ },
+ {
+  "label": "exit 0 7: a pass stands over a suite that was red at first",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "            if g.get(\"failed_first\")]\n",
+  "new": "            if False]\n"
+ },
+ {
+  "label": "exit 0 8: the test that failed first has no name",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "if (proc.returncode != 0 or zero) and not not_run\n",
+  "new": "if proc.returncode != 0 and not not_run\n"
+ },
+ {
+  "label": "exit 0 9: the report hides that a suite was red at first",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "{', red at first' if g.get('failed_first') else ''} ",
+  "new": " "
+ },
+ {
+  "label": "exit 0 10: what is printed after a summary is read as part of it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "following if dialect in _OVER_LINES else text.index(\"\\n\", start)]\n",
+  "new": "following]\n"
+ },
+ {
+  "label": "exit 0 11: a summary of several lines is read by its first",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "_OVER_LINES = (\"node\", \"unittest\")\n",
+  "new": "_OVER_LINES = ()\n"
  }
 ]

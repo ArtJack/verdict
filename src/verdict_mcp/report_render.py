@@ -118,7 +118,8 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         out += ["", "## Gates", "", "| Gate | Result | Exit | Duration | Summary |",
                 "|---|---|---|---|---|"]
         for name, g in gates.items():
-            out.append(f"| `{name}` | {g.get('result', '?')}{', ran no test' if g.get('executed_nothing') else ''} "
+            out.append(f"| `{name}` | {g.get('result', '?')}{', ran no test' if g.get('executed_nothing') else ''}"
+                       f"{', red at first' if g.get('failed_first') else ''} "
                        f"| {g.get('exit_code', '?')} "
                        f"| {g.get('duration_s', '?')}s | {str(g.get('summary', ''))[:120]} |")
         red = failure_lines(gates)

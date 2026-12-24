@@ -11,13 +11,14 @@ import sys
 import pytest
 
 from conftest import judgment
-from verdict_mcp.exit_zero import hidden_failure
+from verdict_mcp.exit_zero import behind_zero
 from verdict_mcp.facts_suite import _counts, ran_nothing
 from verdict_mcp.gate import evaluate
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.green_pass import RULE, against_pass, cap_unjudged, refused_pass
 from verdict_mcp.harness import facts_main, finalize_main
 from verdict_mcp.local_verdict import counts_measured
+from verdict_mcp.report_render import render_report
 
 PY = f'"{sys.executable}"'
 
@@ -29,9 +30,10 @@ def says(text, code=0):
 
 
 def finalize(repo, qa_root, gate, *more, **judged):
+    judged.setdefault("verdict", "pass")
     assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root), "--gate", f"suite={gate}",
                        *more]) == 0
-    (qa_root / "judgment.json").write_text(json.dumps(judgment(findings=[], verdict="pass", **judged)),
+    (qa_root / "judgment.json").write_text(json.dumps(judgment(findings=[], **judged)),
                                            encoding="utf-8")
     code = finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")])
     path = qa_root / "state.json"
@@ -92,10 +94,87 @@ def test_a_piped_suite_is_recorded_as_the_failure_it_is(repo):
     ("Tests run: 3, Failures: 1, Errors: 0, Skipped: 0\nTests run: 3, Failures: 0, Errors: 0, Skipped: 0", False),
 ])
 def test_which_summaries_say_that_a_green_exit_is_not_one(output, hidden):
+    assert behind(output) == (["exit_hidden"] if hidden else [])
+    counts, dialect = _counts(output)
+    assert behind_zero(1, counts, dialect, output) == {}, "the exit code said it already"
+
+
+def behind(output):
+    """Which key a gate that printed this and ended 0 gets."""
     counts, dialect = _counts(output)
     assert counts, output
-    assert bool(hidden_failure(0, counts, dialect)) is hidden
-    assert hidden_failure(1, counts, dialect) is None, "the exit code said it already"
+    return list(behind_zero(0, counts, dialect, output))
+
+
+NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0\n# duration_ms 76.1\n"
+
+
+@pytest.mark.parametrize("first, again", [
+    ("10 examples, 1 failure\n\nFailed examples:\n\nrspec ./spec/a_spec.rb:3 # Pay reads 3 examples\n",
+     "Run options: include {:last_run_status=>\"failed\"}\n.\n\nFinished in 0.1 seconds\n1 example, 0 failures\n"),
+    ("Test Suites: 1 failed, 2 passed, 3 total\nTests:       2 failed, 38 passed, 40 total\nTime: 2 s\n",
+     "Test Suites: 1 passed, 1 total\nTests:       12 passed, 12 total\nTime: 1 s\n"),
+    (" Test Files  1 failed | 2 passed (3)\n      Tests  1 failed | 27 passed (28)\n",
+     " Test Files  1 passed (1)\n      Tests  1 passed | 6 skipped (7)\n"),
+    (NODE.format(2, 1, 1), NODE.format(2, 2, 0)),
+    ("Ran 2 tests in 0.001s\n\nFAILED (failures=1)\n", "Ran 2 tests in 0.000s\n\nOK\n"),
+    ("Tests: 5, Assertions: 10, Failures: 1.\n", "OK (1 test, 2 assertions)\n"),
+    ("==== 1 failed, 1 passed in 0.01s ====\n", "==== 1 passed, 1 deselected in 0.00s ====\n"),
+], ids=["rspec", "jest", "vitest", "node", "unittest", "phpunit", "pytest"])
+def test_a_suite_that_passed_when_it_ran_again_is_green_and_says_so(first, again):
+    """`jest || jest --onlyFailures` ends 0 honestly, and it was recorded as red (VERDICT-F-100)."""
+    assert behind(first + again) == ["failed_first"]
+    assert behind(first) == behind(again + first) == ["exit_hidden"], "a red one is the last word"
+    assert behind(again + again) == [] == behind(again)
+
+
+@pytest.mark.parametrize("output", [
+    # `jest a; jest b`: the second has no room for what failed in the first
+    "Tests: 40 failed, 40 total\nTests: 12 passed, 12 total",
+    "Tests: 3 failed, 9 passed, 12 total\nTests: 38 skipped, 2 passed, 40 total",
+    # tried again twice, and the second try had one red test nobody ran again
+    "3 failed, 7 passed in 0.1s\n1 failed, 2 passed in 0.1s",
+    # three suites in a row: the big green one at the end is not the red one tried again
+    "Tests: 40 failed, 40 total\nTests: 12 passed, 12 total\nTests: 90 passed, 90 total",
+    # rspec lists the examples that failed after its summary
+    "10 examples, 1 failure\n\nrspec ./spec/a_spec.rb:3 # Pay reads 3 examples",
+    # cargo and dotnet print one summary for each binary or project of one run
+    "test result: ok. 3 passed; 0 failed; 0 ignored\ntest result: FAILED. 4 passed; 1 failed; 0 ignored",
+    "test result: FAILED. 4 passed; 1 failed; 0 ignored\ntest result: ok. 9 passed; 0 failed; 0 ignored",
+    "Failed!  - Failed: 1, Passed: 4, Skipped: 0, Total: 5\nPassed!  - Failed: 0, Passed: 9, Skipped: 0, Total: 9",
+    # another tool closes the command, in words no pattern here takes for pytest's own
+    "8 passed in 0.1s\n1 failed, 30 passed",
+    "1 failed, 8 passed in 0.1s\n9 passed in 0.1s\ne2e: 2 failed, 30 passed",
+])
+def test_a_red_suite_with_a_green_one_after_it_is_still_red(output):
+    assert behind(output) == ["exit_hidden"]
+
+
+def test_tried_again_until_it_passed():
+    assert behind("3 failed, 7 passed in 0.1s\n1 failed, 2 passed in 0.1s\n1 passed in 0.1s") == ["failed_first"]
+
+
+@pytest.mark.parametrize("output", [
+    "2 passed in 0.1s\nwarning: 3 failed logins\n4 passed in 0.1s",
+    "5 examples, 0 failures\n\nlog: 2 failures to connect",
+    "test result: ok. 3 passed; 0 failed; 0 ignored\nnote: 1 failed download",
+    "\n\n Test Files  2 passed (2)\n      Tests  28 passed (28)\n\n  1 failed upload\n",
+])
+def test_a_log_line_is_no_summary(output):
+    assert behind(output) == []
+
+
+def test_a_pass_over_a_suite_that_was_red_at_first_says_so(repo, qa_root, capsys):
+    """A flaky test, or a red suite with another after it: neither is a clean pass, and neither is a `fail`."""
+    gate = says("FAILED tests/a.py::test_x - assert 1 == 2\n1 failed, 4 passed in 0.1s\n1 passed in 0.1s")
+    code, state = finalize(repo, qa_root, gate)
+    assert code == 1 and state is None
+    assert "gate suite was red at first: the runner counted 1 failed, and none when it ran again" in capsys.readouterr().err
+    code, _ = finalize(repo, qa_root, gate, **{"verdict": "pass with risks"})
+    state = json.loads((qa_root / "state.json").read_text(encoding="utf-8"))
+    gate = state["gates"]["suite"]
+    assert code == 0 and gate["result"] == "pass" and gate["failures"]["tests"] == ["tests/a.py::test_x"]
+    assert "| `suite` | pass, red at first | 0 |" in render_report(state)
 
 
 @pytest.mark.parametrize("output, empty", [
