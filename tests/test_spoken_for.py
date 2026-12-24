@@ -8,7 +8,8 @@ told to go on over failed tests, so nobody can tell.
 import pytest
 
 from test_green_pass import behind
-from verdict_mcp.exit_zero import behind_zero
+from verdict_mcp.exit_zero import behind_zero, green_counts
+from verdict_mcp.facts_suite import _counts
 from verdict_mcp.gate_command import worth
 from verdict_mcp.suite_summary import _bad, ran_tests, said_of_tests
 
@@ -66,6 +67,20 @@ def test_a_build_that_ended_well_ran_no_test_for_that():
 def test_the_counts_a_green_run_of_its_own_word_has_are_kept():
     rows, doubt = said_of_tests("4 tests completed, 0 failed, 1 skipped\nBUILD SUCCESSFUL in 3s\n")
     assert rows == [("gradle", {"collected": 4, "failed": 0, "skipped": 1})] and doubt == ""
+
+
+@pytest.mark.parametrize("output, dialect, counts", [
+    (WELL["gotestsum"], "gotestsum", {"collected": 5, "passed": 5}),
+    ("DONE 5 tests, 1 skipped, 1 failure in 0.4s\nDONE 2 runs, 6 tests, 1 skipped, 1 failure in 0.5s\n", "gotestsum",
+     {"collected": 5, "skipped": 1, "passed": 4}),
+    ("[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0 <<< FAILURE! -- in FlakyTest\n"
+     "[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Flakes: 1\n", "surefire",
+     {"collected": 2, "errors": 0, "skipped": 0, "passed": 2}),
+    # one that says how many passed is taken at its word
+    ("OK (5 tests, 9 assertions)\n", "phpunit", {"passed": 5})])
+def test_a_test_the_runner_ran_again_itself_is_among_the_passed(output, dialect, counts):
+    """`collected 5, passed 4`, and nothing said of the fifth."""
+    assert green_counts([output], "", *_counts(output, 0)) == (counts, dialect)
 
 
 def test_subtests_that_pass_are_tests_that_ran():

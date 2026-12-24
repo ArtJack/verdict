@@ -4046,8 +4046,8 @@
  {
   "label": "doubt 18: a green gate counts failed tests",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "if not n or what not in _TESTS}, dialect",
-  "new": "}, dialect"
+  "old": "    green = {what: n for what, n in counts.items() if not n or what not in _TESTS}\n",
+  "new": "    green = dict(counts)\n"
  },
  {
   "label": "doubt 19: a green gate loses the errors its checker counts",
@@ -5686,5 +5686,17 @@
   "path": "src/verdict_mcp/exit_zero.py",
   "old": " and again == \"failed\" and dialect != CHECKER:",
   "new": " and again == \"failed\":"
+ },
+ {
+  "label": "spoken for 8: a test the runner ran again itself is missing from the passed",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        green.pop(\"passed\", None)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "spoken for 9: a runner that says how many passed loses them",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "if dialect in _TOTAL_ONLY and \"collected\" in green:",
+  "new": "if dialect in _TOTAL_ONLY:"
  }
 ]

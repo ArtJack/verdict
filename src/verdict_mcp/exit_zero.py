@@ -25,13 +25,13 @@ import sys
 from pathlib import Path
 
 try:
-    from .facts_suite import _ANSI, CHECKER, _counts
+    from .facts_suite import _ANSI, _TOTAL_ONLY, CHECKER, _counts, _with_passes
     from .gate_failures import _clean
     from .suite_closes import BUILD_TOOL
     from .suite_summary import _TESTS, _WRONG, _bad, _ran, said_of_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from facts_suite import _ANSI, CHECKER, _counts
+    from facts_suite import _ANSI, _TOTAL_ONLY, CHECKER, _counts, _with_passes
     from gate_failures import _clean
     from suite_closes import BUILD_TOOL
     from suite_summary import _TESTS, _WRONG, _bad, _ran, said_of_tests
@@ -97,7 +97,8 @@ def green_counts(printed: list[str], again: str, counts: dict, dialect: str | No
                  first: tuple[dict, str] | None = None) -> tuple[dict, str | None]:
     """The counts of a gate that ended 0 and stays green, which hold no failed test. A command that tried its tests
     again has the last try's, or, where that one ran only what had failed, the first one's, from its report file
-    (`first`) if it wrote one: those passed since."""
+    (`first`) if it wrote one: those passed since. So did the ones a runner like `gotestsum --rerun-fails` ran again
+    itself, and where it prints no passes, they are what its total leaves."""
     if len(printed) > 1 and again == "failed" and dialect != CHECKER:
         counts, dialect = first or _counts(printed[0], None)
         if counts:
@@ -106,4 +107,7 @@ def green_counts(printed: list[str], again: str, counts: dict, dialect: str | No
         return counts, dialect
     elif len(printed) > 1:
         counts, dialect = _counts(printed[-1], 0)
-    return {what: n for what, n in counts.items() if not n or what not in _TESTS}, dialect
+    green = {what: n for what, n in counts.items() if not n or what not in _TESTS}
+    if dialect in _TOTAL_ONLY and "collected" in green:
+        green.pop("passed", None)
+    return _with_passes(green, str(dialect)), dialect
