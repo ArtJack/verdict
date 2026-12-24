@@ -86,7 +86,7 @@ def test_run(argv, returncode: int, out: str, err: str) -> tuple[str, dict]:
     plain program. `python tests/test_a.py` and a project's own `runtests.py` run tests as well, and
     say so in their last words, with the exit code that goes with them. A probe that runs some tests
     and then prints or returns what it makes of them speaks for itself."""
-    counts = _counts(out + "\n" + err)[0]
+    counts = _counts(out + "\n" + err, returncode)[0]
     if named := test_runner(argv):
         return named, counts
     if _LAST_WORDS.search(out) or _LAST_WORDS.search(err):

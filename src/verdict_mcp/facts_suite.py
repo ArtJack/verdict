@@ -9,6 +9,14 @@ from __future__ import annotations
 
 import os
 import re
+import sys
+from pathlib import Path
+
+try:
+    from .tally import is_tally
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from tally import is_tally
 
 
 # Exit codes that mean the command never ran: 126 "found, not executable" and 127 "not
@@ -348,23 +356,28 @@ def _with_passes(counts: dict, name: str) -> dict:
     return counts
 
 
-def _counts(output: str) -> tuple[dict, str | None]:
+def _counts(output: str, returncode: int | None = None) -> tuple[dict, str | None]:
     """Parse a runner's summary into counts, and say which dialect was read.
 
     Naming the dialect is not decoration: a reader who sees empty counts needs
     to know whether the suite reported nothing or whether we failed to
     understand it, and those are different problems with different fixes.
+
+    pytest's words are anybody's, so a line that tallies tests (`tally.py`) is read before one
+    that only holds them, and after an exit 0 such a line counts no failure: "8 loaded, 2 failed"
+    is what the code under test logged.
     """
     output = _ANSI.sub("", output)
     for signature, name, fields in _DIALECTS:
         lines = [m.group(0) for m in signature.finditer(output)]
         if not lines:
             continue
-        text = lines[-1] if name in _LAST_LINE else output
+        tallies = [line for line in lines if name != "pytest" or is_tally(line)]
+        text = (tallies or lines)[-1] if name in _LAST_LINE else output
         counts = {}
         for field, pattern in fields.items():
             m = pattern.search(text)
-            if m:
+            if m and (tallies or returncode != 0 or field not in ("failed", "errors")):
                 counts[field] = int(m.group(1))
         if counts:
             return _with_passes(counts, name), name

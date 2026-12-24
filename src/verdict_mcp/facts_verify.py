@@ -194,7 +194,7 @@ def _classify(proc, output: str) -> str:
     does, and reading it as `fail` at the old commit would mint a verification
     the code never earned. `fail` is only ever a parsed failure count with no
     errors beside it; an unparsed non-zero exit is `error`."""
-    counts, _ = _counts(output)
+    counts, _ = _counts(output, proc.returncode if proc is not None else None)
     if counts:
         if counts.get("errors"):
             return "error"

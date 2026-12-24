@@ -14,7 +14,7 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .exit_zero import behind_zero
+    from .exit_zero import behind_zero, marked, tries
     from .facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                               start_failure)
     from .gate_failures import failing_ids, failures
@@ -24,7 +24,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from exit_zero import behind_zero
+    from exit_zero import behind_zero, marked, tries
     from facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                              start_failure)
     from gate_failures import failing_ids, failures
@@ -53,12 +53,13 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         started = time.monotonic()
         # A gate is the project's own command: target code, run in the box (`sandbox.py`).
         # A gate the profile names under `sandbox_network:` keeps the network, nothing else.
-        proc = sandbox.run(rendered, cwd=repo, shell=True,
+        proc = sandbox.run(marked(rendered), cwd=repo, shell=True,
                            writable=[repo, *([reports_dir] if reports_dir else [])],
                            network=name in sandbox.current().network_gates)
         duration = round(time.monotonic() - started, 2)
-        output = proc.stdout + proc.stderr
-        counts, dialect = _counts(output)
+        printed = tries(rendered, proc.stdout, proc.stderr)
+        output = "".join(printed)
+        counts, dialect = _counts(output, proc.returncode)
         report = None
         if report_path is not None:
             report, ids = read_report(report_path)
@@ -70,7 +71,7 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
         if unparsed:    # any count is the shell quoting the line it could not parse
             counts, dialect = {}, None
-        zero = behind_zero(proc.returncode, counts, dialect, output, rendered)
+        zero = behind_zero(proc.returncode, counts, dialect, printed, rendered)
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,

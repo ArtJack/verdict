@@ -12,7 +12,7 @@ import sys
 import pytest
 
 from conftest import judgment
-from verdict_mcp.exit_zero import behind_zero
+from verdict_mcp.exit_zero import behind_zero, marked
 from verdict_mcp.facts_suite import _counts, ran_nothing
 from verdict_mcp.gate import evaluate
 from verdict_mcp.gates_run import run_gates
@@ -108,13 +108,14 @@ def test_a_piped_suite_is_recorded_as_the_failure_it_is(repo):
 def test_which_summaries_say_that_a_green_exit_is_not_one(output, hidden):
     assert behind(output) == (["exit_hidden"] if hidden else [])
     counts, dialect = _counts(output)
-    assert behind_zero(1, counts, dialect, output, "make test") == {}, "the exit code said it already"
+    assert behind_zero(1, counts, dialect, [output], "make test") == {}, "the exit code said it already"
 
 
 def behind(output, command="make test"):
-    """Which key a gate that printed this and ended 0 gets."""
-    counts, dialect = _counts(output)
-    return list(behind_zero(0, counts, dialect, output, command))
+    """Which key a gate that ended 0 gets when its command printed this, or a list, one for each try."""
+    printed = [output] if isinstance(output, str) else output
+    counts, dialect = _counts("".join(printed), 0)
+    return list(behind_zero(0, counts, dialect, printed, command))
 
 
 NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0\n# duration_ms 76.1\n"
@@ -135,8 +136,6 @@ NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0
      "Ran 2 tests in 0.000s\n\nOK\n"),
     ("vendor/bin/phpunit || vendor/bin/phpunit", "Tests: 5, Assertions: 10, Failures: 1.\n",
      "OK (1 test, 2 assertions)\n"),
-    ("jest || jest -f", "Test Suites: 1 failed, 2 passed, 3 total\nTests:       5 passed, 5 total\nTime: 2 s\n",
-     "Test Suites: 1 passed, 1 total\nTests:       3 passed, 3 total\nTime: 1 s\n"),
     ("CI=1 uv run --with pytest-xdist pytest -n 4 -rx tests 2>&1 || CI=1 uv run --with pytest-xdist pytest --lf tests",
      "==== 1 failed, 1 passed in 0.01s ====\n", "==== 1 passed, 1 deselected in 0.00s ====\n"),
     # one summary for each binary, project or package of one run
@@ -146,16 +145,22 @@ NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0
      "Passed!  - Failed: 0, Passed: 5, Skipped: 0, Total: 5\n"),
     ("go test ./... || go test ./...", "--- FAIL: TestA (0.00s)\nFAIL\nFAIL\tshop\t0.1s\n",
      "ok  \tweb\t0.2s\nok  \tshop\t0.1s\n"),
-], ids=["rspec", "jest", "vitest", "node", "unittest", "phpunit", "a file that did not load", "pytest", "cargo",
-        "dotnet", "go"])
+], ids=["rspec", "jest", "vitest", "node", "unittest", "phpunit", "pytest", "cargo", "dotnet", "go"])
 def test_a_suite_that_passed_when_it_ran_again_is_green_and_says_so(command, first, again):
     """`jest || jest --onlyFailures` ends 0 honestly, and it was recorded as red (VERDICT-F-100)."""
-    assert behind(first + again, command) == ["failed_first"]
-    assert behind(first, command) == behind(again + first, command) == ["exit_hidden"], "a red one is the last word"
-    assert behind(again + again, command) == [] == behind(again, command)
+    assert behind([first, again], command) == ["failed_first"]
+    assert behind([first, first], command) == ["exit_hidden"], "a red one is the last word"
+    assert behind(again, command) == [], "one try was enough"
     # The same words where nobody can tell are a red suite and a green one after it (2026-12-23).
     for hidden in ("npm test --workspaces 2>&1 | tee out.txt", command.replace(" || ", "; "), f"({command})"):
         assert behind(first + again, hidden) == ["exit_hidden"], hidden
+
+
+def test_a_file_that_did_not_load_at_first_is_a_failure_too():
+    first = "Test Suites: 1 failed, 2 passed, 3 total\nTests:       5 passed, 5 total\nTime: 2 s\n"
+    again = "Test Suites: 1 passed, 1 total\nTests:       3 passed, 3 total\nTime: 1 s\n"
+    assert behind([first, again], "jest || jest -f") == ["failed_first"]
+    assert behind(first + again, "jest; jest -f") == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("command", [
@@ -175,25 +180,29 @@ def test_a_suite_that_passed_when_it_ran_again_is_green_and_says_so(command, fir
     "cd api || pytest || pytest --lf",
     "pytest || pytest --lf\ntrue",
     "pytest || pytest --lf 'unclosed",
-    "uv run --frozen tox -e pytest || uv run --frozen tox -e pytest",
+    "npm test || npm test -- --onlyFailures",       # what a script does with an option nobody can tell
 ])
 def test_not_every_second_try_is_one(command):
+    assert marked(command) == command
     assert behind("1 failed, 4 passed in 0.1s\n9 passed in 0.2s", command) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("command", ["pytest -x || pytest -x", "pytest -xq || pytest", "pytest --lf || pytest --lf -x"])
 def test_a_first_try_that_stopped_early_is_made_up_by_the_whole_suite(command):
-    assert behind("1 failed, 4 passed in 0.1s\n9 passed in 0.2s", command) == ["failed_first"]
+    assert behind(["1 failed, 4 passed in 0.1s\n", "9 passed in 0.2s"], command) == ["failed_first"]
 
 
 def test_a_retry_has_room_for_every_test_that_failed():
-    twice = "pytest || pytest --lf"
-    assert behind("3 failed, 7 passed in 0.1s\n3 passed in 0.1s", twice) == ["failed_first"]
+    twice, first = "pytest || pytest --lf", "3 failed, 7 passed in 0.1s\n"
+    assert behind([first, "3 passed in 0.1s"], twice) == ["failed_first"]
     for again in ("2 passed in 0.1s", "4 skipped in 0.1s", "no tests ran in 0.1s", "jest: No failed test found."):
-        assert behind(f"3 failed, 7 passed in 0.1s\n{again}", twice) == ["exit_hidden"], again
-    tries = "3 failed, 7 passed in 0.1s\n1 failed, 2 passed in 0.1s\n"
-    assert behind(tries + "1 passed in 0.1s", "pytest || pytest --lf || pytest --lf") == ["failed_first"]
-    assert behind(tries, "pytest || pytest --lf || pytest --lf") == ["exit_hidden"]
+        assert behind([first, again], twice) == ["exit_hidden"], again
+        assert behind([first, again], "pytest || pytest") == ["failed_first"], "every test was asked again"
+    said = behind_zero(0, {}, None, [first, "2 passed in 0.1s"], twice)["exit_hidden"]
+    assert "counted 3 failed: a second try ran fewer tests than had failed" in said
+    second, thrice = "1 failed, 2 passed in 0.1s\n", "pytest || pytest --lf || pytest --lf"
+    assert behind([first, second, "1 passed in 0.1s"], thrice) == ["failed_first"]
+    assert behind([first, second, second], thrice) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("command", [
@@ -229,7 +238,7 @@ def test_a_runner_told_to_end_0_over_failed_tests_is_red():
     told = "npx jest --testFailureExitCode=0 && npx vitest run"
     assert behind(red + green, told) == ["exit_hidden"]
     counts, dialect = _counts(red)
-    assert "an option or a plugin of the runner's own" in behind_zero(0, counts, dialect, red, told)["exit_hidden"]
+    assert "an option or a plugin of the runner's own" in behind_zero(0, counts, dialect, [red], told)["exit_hidden"]
     # `--dangerouslyIgnoreUnhandledErrors`: every test passed, and the project says what to do with the rest.
     ignored = green + "     Errors  1 error\n"
     assert behind(ignored, "vitest run --dangerouslyIgnoreUnhandledErrors") == []
@@ -238,15 +247,15 @@ def test_a_runner_told_to_end_0_over_failed_tests_is_red():
 
 def test_a_report_file_has_the_last_word_only_on_its_own_run():
     red, green = {"passed": 1, "failed": 1}, {"passed": 9, "failed": 0}
-    out = "1 failed, 1 passed in 0.1s\n9 passed in 0.1s"
-    assert list(behind_zero(0, red, "report/junit", "", "pytest --junitxml=r")) == ["exit_hidden"]
-    assert behind_zero(0, green, "report/junit", out, "pytest --junitxml=r") == {}
+    both = ["1 failed, 1 passed in 0.1s\n", "9 passed in 0.1s"]
+    assert list(behind_zero(0, red, "report/junit", [""], "pytest --junitxml=r")) == ["exit_hidden"]
+    assert behind_zero(0, green, "report/junit", ["".join(both)], "pytest --junitxml=r") == {}
     # Two suites that write one file: the second one's is left, and the first one's words.
-    assert list(behind_zero(0, green, "report/junit", out, "pytest a --junitxml=r; pytest b --junitxml=r")) \
-        == ["exit_hidden"]
-    assert list(behind_zero(0, green, "report/junit", out, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
+    twice = "pytest a --junitxml=r; pytest b --junitxml=r"
+    assert list(behind_zero(0, green, "report/junit", ["".join(both)], twice)) == ["exit_hidden"]
+    assert list(behind_zero(0, green, "report/junit", both, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
         == ["failed_first"]
-    assert list(behind_zero(0, red, "report/junit", out, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
+    assert list(behind_zero(0, red, "report/junit", both, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
         == ["exit_hidden"]
 
 
