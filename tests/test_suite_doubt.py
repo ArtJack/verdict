@@ -36,6 +36,7 @@ MAY = {
                        "8 successful, 2 failed", "3 cases ok, 1 invalid", "health: 5 checks, 1 failed",
                        "Suites:   1 pass  1 fail  2 of 2 complete"],
     "without a number": ["npm ERR! Test failed.  See above for more details.", " ELIFECYCLE  Test failed. See above.",
+                         "[ELIFECYCLE] Test failed. See above for more details.",       # pnpm 11
                          "web:test: npm error Test failed.  See above for more details.", "make: *** [test] Error 1",
                          "make[1]: *** [Makefile:3: unit-tests] Error 2", "gmake: *** [Makefile:9: check] Error 2",
                          "FAILURES!", "FAILED (failures=1)", "FAILED tests/test_a.py::test_x - assert 1 == 2",
@@ -67,6 +68,20 @@ NOT = [
     "make: *** [Makefile:12: typecheck] Error 2", "make: *** [lint] Error 1", "BUILD FAILED in 2s",
     "ERROR sync.py - timeout",
     "error Command failed with exit code 1.", "npm ERR! code ELIFECYCLE", "api-1 exited with code 1", ""]
+
+
+# A runner's own last line, when it is all that a name stands before: the package it came from, or a log.
+BEHIND_ONE_NAME = [
+    "1 failed, 4 passed in 0.10s", "5 examples, 1 failure", "5 runs, 5 assertions, 1 failures, 0 errors, 0 skips",
+    "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s",
+    "Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 12 ms - T.dll", "  1 failing"]
+
+
+@pytest.mark.parametrize("line", [f"{name}{line}" for line in BEHIND_ONE_NAME
+                                  for name in ("web:test: ", "[web] ", "api-1  | web:test: ")])
+def test_a_runner_s_last_line_behind_a_name_that_no_other_has(line):
+    assert said_of_tests(f"started\n{line}\ndone\n") == ([], line)
+    assert behind(f"{line}\n") == ["exit_unsure"] and behind(f"{line}\n", "pytest -q") == []
 
 
 @pytest.mark.parametrize("line", [line for lines in MAY.values() for line in lines])

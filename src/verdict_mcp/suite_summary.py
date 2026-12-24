@@ -33,6 +33,7 @@ _LABEL = re.compile(r"(?:\d\d:\d\d:\d\d )?([\w@./:-]+ +\|)(?: |$)"         # `ap
 _A_TOOL_S = (1, 2)
 _DEEP = 2
 _LONGEST = 500                                                             # no runner closes with a longer line
+_RED = re.compile(r"(?i)fail|error")
 _TESTS = ("failed", "errors")
 # What stands beside the failed tests of a red run. Where it is a test file with failed tests in it, the tests
 # say it already.
@@ -116,11 +117,13 @@ def said_of_tests(output: str, runners=()) -> tuple[list[tuple[str, dict]], str]
 
 
 def _doubt(line: str) -> bool:
-    """Whether a line, or what stands behind a name in it, may count tests that failed."""
+    """Whether a line, or what stands behind a name in it, may count tests that failed: in words of its own, or
+    in a runner's, behind a name that no second line has."""
     forms = [line]
     while len(forms) <= _DEEP and (m := _LABEL.match(forms[-1])):
         forms.append(forms[-1][m.end():])
-    return may_count_failures(forms)
+    return may_count_failures(forms) or bool(len(forms) > 1 and _RED.search(line)) and any(
+        _bad(row) for form in forms[1:] for *_, row in closes(form))
 
 
 def ran_tests(output: str) -> bool:

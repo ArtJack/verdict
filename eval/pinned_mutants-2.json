@@ -4294,5 +4294,23 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "_classify(proc, output, bool(worth(cmd, cwd)[0]))",
   "new": "_classify(proc, output)"
+ },
+ {
+  "label": "doubt 23: a runner's own red line behind a name that no other line has says nothing",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "    return may_count_failures(forms) or bool(len(forms) > 1 and _RED.search(line)) and any(\n        _bad(row) for form in forms[1:] for *_, row in closes(form))\n",
+  "new": "    return may_count_failures(forms)\n"
+ },
+ {
+  "label": "doubt 24: only what stands behind the first of two names is read",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "for form in forms[1:] for",
+  "new": "for form in forms[1:2] for"
+ },
+ {
+  "label": "doubt 25: `[ELIFECYCLE] Test failed.`, as pnpm 11 says it, is passed over",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|\\[?ELIFECYCLE\\]? +Test",
+  "new": "|ELIFECYCLE +Test"
  }
 ]

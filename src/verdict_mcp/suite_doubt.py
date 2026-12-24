@@ -38,7 +38,7 @@ _IN_OTHER_WORDS = tuple((re.compile(rf"(?:(?<=\d )|(?<=\d tests ))(?:{words})\b"
 _FAILED = re.compile(rf"(?<![\w.])[1-9]\d*[ \t]+(?:(?:{_A_TEST}|suites?)[ \t]+)?"
                      r"(?:failed|failures?|errors?|interrupted)\b(?! as expected)")
 _SAYS_SO = re.compile(
-    r"\s*(?:npm (?:ERR!|error) +Test failed\b|ELIFECYCLE +Test failed\b"
+    r"\s*(?:npm (?:ERR!|error) +Test failed\b|\[?ELIFECYCLE\]? +Test failed\b"
     r"|g?make(?:\[\d+\])?: \*\*\* \[(?:[^\]]*[ /:._-])?(?:(?:tests?|specs?)(?:[._/-][^\]]*)?|check)\] Error \d"
     r"|FAILURES!+\s*$|FAILED \((?:failures|errors)=[1-9]|FAILED \S+\.py::\S"
     r"|ERROR \S*test\S*\.py(?:::\S+)?(?: - .*)?$|FAIL +\S+\.(?:[cm]?[jt]sx?|vue|svelte)\b"
