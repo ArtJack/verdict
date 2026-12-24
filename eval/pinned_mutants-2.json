@@ -2782,5 +2782,17 @@
   "path": "src/verdict_mcp/exit_zero.py",
   "old": "_OVER_LINES = (\"node\", \"unittest\")\n",
   "new": "_OVER_LINES = ()\n"
+ },
+ {
+  "label": "stopped 1: a repro whose function was renamed does not say why it stopped",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        elif now and now.get(\"not_imported\") and rec[\"at_previous\"] == SHOWN:\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "stopped 2: a package that needs its build refuses a true claim",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "now.get(\"not_imported\") and rec[\"at_previous\"] == SHOWN:\n",
+  "new": "now.get(\"not_imported\"):\n"
  }
 ]

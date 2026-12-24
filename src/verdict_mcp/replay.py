@@ -515,6 +515,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
     if result == "not reproduced" and (failure := _import_failure(proc.stderr)):
         # The command never reached the defect: the fresh tree could not be imported.
         result = "could not run"
+        row["not_imported"] = failure
         checks.append(f"the fresh tree could not be imported ({failure}) — a package with "
                       "compiled extensions needs its build step in `repro.command`")
     elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,

@@ -26,6 +26,8 @@ TEST = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) 
 BY_TEST = {"command": f"{PY} -m pytest -q tests/test_total.py::test_total", "expect": {"exit": 1}}
 BY_CODE = {"command": f"{PY} -c \"import shop; print('TOTAL', shop.total([2, 3]))\"",
            "expect": {"stdout_contains": "TOTAL 4"}}
+BY_IMPORT = {"command": f"{PY} -c \"from shop import total; print('TOTAL', total([2, 3]))\"",
+             "expect": {"stdout_contains": "TOTAL 4"}}
 
 
 def sha(repo, ref="HEAD"):
@@ -89,6 +91,12 @@ STOPPED_FOR_ANOTHER_REASON = [
                  "it stopped on another error (AttributeError", id="the function is renamed"),
     pytest.param(BY_CODE, {"shop.py": BUG.replace("(items)", "(items, currency)", 1)},
                  "it stopped on another error (TypeError", id="the function takes one more argument"),
+    pytest.param(BY_IMPORT, {"shop.py": BUG.replace("total", "order_total")},
+                 "it cannot import what it asks about (ImportError: cannot import name 'total'",
+                 id="the function it imports is renamed"),
+    pytest.param(BY_IMPORT, {"shop.py": None, "store.py": BUG},
+                 "it cannot import what it asks about (ModuleNotFoundError: No module named 'shop'",
+                 id="the file it imports is moved"),
 ]
 
 
@@ -112,6 +120,19 @@ def test_a_repro_that_stops_for_another_reason_closes_nothing(repro, change, why
     assert "Its repro no longer runs to its end:" in report
     r = evaluate(str(qa_root), fail_on="fail", max_age_hours=None, min_run_number=None)
     assert "W-F-1" in _fmt_text(r, 10) and r["replays"]["could_not_run"] == ["W-F-1"]
+
+
+def test_a_package_that_needs_its_build_is_no_word_against_a_new_claim(shop, qa_root, capsys):
+    """numpy-financial's `_cfinancial` is not in a fresh checkout. That the import fails there says
+    nothing of the claim, and nothing on the finding says that its repro stopped."""
+    built = {"command": f"{PY} -c \"import shop._fast; print('TOTAL', shop._fast.total([2, 3]))\"",
+             "expect": {"stdout_contains": "TOTAL 4"}}
+    code, state = run(shop, qa_root, findings=[finding(built)])
+    assert code == 0, capsys.readouterr().err
+    commit(shop, {"n.md": "x"})
+    for f in (state["findings"][0], run(shop, qa_root)[1]["findings"][0]):
+        assert f["replay"]["at_head"] == "could not run" and f["confidence"] == "proven"
+        assert "stopped_early" not in f["replay"] and "repro_stopped" not in f, f
 
 
 @pytest.mark.parametrize("command", ["manage.py test billing.tests", "runtests.py billing.tests"])

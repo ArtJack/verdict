@@ -252,6 +252,10 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
                     rec["isolated"] = False
         if now and now.get("stopped_early"):
             rec["stopped_early"] = now["stopped_early"]
+        elif now and now.get("not_imported") and rec["at_previous"] == SHOWN:
+            # The commit before could be imported here, so it is the code that moved. Without one that
+            # was, a package may only lack its build, which is no word against a new claim.
+            rec["stopped_early"] = f"it cannot import what it asks about ({now['not_imported']})"
         if trees.tree and fid not in mended:
             rec["uncommitted"] = True
         if (rec["at_previous"], rec["at_head"]) == (SHOWN, GONE):
