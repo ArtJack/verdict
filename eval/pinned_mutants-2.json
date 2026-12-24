@@ -3298,5 +3298,11 @@
   "path": "src/verdict_mcp/small.py",
   "old": "        sha_range = NO_CHANGE\n",
   "new": "        pass\n"
+ },
+ {
+  "label": "stands on 33: a project under a folder with a space in its name has no test to name",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    words = past_the_environment([word.replace(\"{repo}\", str(repo)).replace(\"{qa_root}\", str(qa_root))\n                                  for word in _split(repro[\"command\"])])      # a path may hold a space\n",
+  "new": "    words = past_the_environment(_split(repro[\"command\"].replace(\"{repo}\", str(repo))\n                                        .replace(\"{qa_root}\", str(qa_root))))\n"
  }
 ]

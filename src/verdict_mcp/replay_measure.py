@@ -180,8 +180,8 @@ def _named_tests(finding: dict, repo: Path, qa_root: Path, counted: bool) -> tup
     """The files and folders of tests a repro names, by path, as a module, or in the code it runs; whether
     it runs a file of the tester's own, the same at both commits; and the test runner it starts, or ""."""
     repro = repro_of(finding)
-    words = past_the_environment(_split(repro["command"].replace("{repo}", str(repo))
-                                        .replace("{qa_root}", str(qa_root))))
+    words = past_the_environment([word.replace("{repo}", str(repo)).replace("{qa_root}", str(qa_root))
+                                  for word in _split(repro["command"])])      # a path may hold a space
     where = str(repro.get("cwd") or "repo")
     base = qa_root if where == "qa_root" else repo / ("" if where == "repo" else where)
     runner = test_runner(words)

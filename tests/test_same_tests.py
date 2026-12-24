@@ -78,6 +78,15 @@ def test_the_words_before_a_command_are_not_its_name(tree, qa_root):
     assert _named_tests(f, tree, qa_root, True) == (["tests/test_shop.py"], False, "unittest")
 
 
+def test_a_folder_with_a_space_in_its_name_is_one_word(tmp_path):
+    """Its repro named no test then, and an honest fix stayed open in every project under `My Projects`."""
+    repo = tmp_path / "My Projects" / "shop"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests/test_shop.py").write_text(PT, encoding="utf-8")
+    f = {"repro": {"command": f"{PY} -m pytest -q {{repo}}/tests/test_shop.py"}}
+    assert _named_tests(f, repo, tmp_path / "qa", True) == (["tests/test_shop.py"], False, "pytest")
+
+
 @pytest.mark.parametrize("name, path", [
     ("tests/test_shop.py::T::test_total", "tests/test_shop.py"), ("tests.test_shop.T.test_total", "tests/test_shop.py"),
     ("tests\\test_shop.py", "tests/test_shop.py"), ("./tests/", "tests"), ("tests.unit", "tests/unit"),
