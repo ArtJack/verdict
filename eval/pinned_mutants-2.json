@@ -3250,5 +3250,41 @@
   "path": "src/verdict_mcp/replay_reading.py",
   "old": "    while words and (_ASSIGNS.match(words[0]) or Path(words[0]).name == \"env\"):\n        words = words[1:]\n",
   "new": ""
+ },
+ {
+  "label": "echo 1: a line of source the traceback repeats is what the program said",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    if text in _ECHO.sub(r\"\\1\", err):\n",
+  "new": "    if text in err:\n"
+ },
+ {
+  "label": "echo 2: the assertion that failed is no word of the defect",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    return any(text in frame[2] and",
+  "new": "    return any(False and"
+ },
+ {
+  "label": "echo 3: an assertion's line counts whatever stopped it",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " and err.startswith(\"AssertionError\", frame.end())\n",
+  "new": "\n"
+ },
+ {
+  "label": "echo 4: a repeated line counts whichever of its statements failed",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " and _ASSERTS.match(frame[2])",
+  "new": ""
+ },
+ {
+  "label": "echo 5: a repro's text is looked for in what the traceback repeats",
+  "path": "src/verdict_mcp/replay.py",
+  "old": " and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
+  "new": "\n"
+ },
+ {
+  "label": "echo 6: nobody is told that only the source says it",
+  "path": "src/verdict_mcp/replay.py",
+  "old": " if want in text and not hit else \"\"))\n",
+  "new": " if False else \"\"))\n"
  }
 ]

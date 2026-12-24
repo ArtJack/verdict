@@ -492,6 +492,10 @@ about a finding, not a run, and does not touch `state.json`:
 
 Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither.
 
+`stderr_contains` is looked for in what the program said (0.97.0). A traceback repeats the source line it
+stopped on, and since Python 3.13 all of a `python -c`, so the message of an assertion that was never
+reached stood on stderr too. Such a line counts only when it is the assertion that failed.
+
 `result` is `reproduced` (every expectation met), `not reproduced` (one was not, and the
 command ran to its own end: the finding does not hold on a fresh checkout of this commit, or its
 `expect` describes the author's tree) or

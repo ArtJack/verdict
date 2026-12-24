@@ -2441,7 +2441,7 @@
  {
   "label": "0.90.12 replay 1: a missed expectation still counts as reproduced",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            hit = str(expect[key]) in text\n",
+  "old": "            hit = want in text and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
   "new": "            hit = True\n"
  },
  {
