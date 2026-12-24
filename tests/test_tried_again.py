@@ -13,7 +13,7 @@ import pytest
 
 from conftest import judgment
 from test_green_pass import behind
-from verdict_mcp.exit_zero import _NEXT_TRY, _worth, marked, tries
+from verdict_mcp.gate_command import _NEXT_TRY, _worth, marked, tries
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.harness import facts_main, finalize_main
 

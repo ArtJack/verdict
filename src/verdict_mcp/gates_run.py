@@ -14,9 +14,10 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .exit_zero import behind_zero, marked, tries
+    from .exit_zero import behind_zero
     from .facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                               start_failure)
+    from .gate_command import marked, tries
     from .gate_failures import failing_ids, failures
     from .profile import sandbox_from
     from .reports import read_report
@@ -24,9 +25,10 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from exit_zero import behind_zero, marked, tries
+    from exit_zero import behind_zero
     from facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                              start_failure)
+    from gate_command import marked, tries
     from gate_failures import failing_ids, failures
     from profile import sandbox_from
     from reports import read_report

@@ -23,12 +23,12 @@ try:
     from .replay import _rewrite_paths, guard_env
     from .replay_measure import SAMPLES
     from .replay_reading import fewer_tests
-    from .exit_zero import _said
     from .facts_suite import _counts, _summary_line
     from .fresh_tree import check_out, drop
     from .gate_failures import why_it_failed
     from .gitenv import git_env
     from .own_file import file_of, first_word, own_file
+    from .suite_summary import _said
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
@@ -38,12 +38,12 @@ except ImportError:  # executed as a bare script
     from replay import _rewrite_paths, guard_env
     from replay_measure import SAMPLES
     from replay_reading import fewer_tests
-    from exit_zero import _said
     from facts_suite import _counts, _summary_line
     from fresh_tree import check_out, drop
     from gate_failures import why_it_failed
     from gitenv import git_env
     from own_file import file_of, first_word, own_file
+    from suite_summary import _said
 
 
 # ── fix verification ───────────────────────────────────────────────────────

@@ -24,23 +24,23 @@ from pathlib import Path
 
 try:
     from . import tree_state
-    from .exit_zero import _said
     from .gitenv import git_env
     from .harness_common import in_checkout
     from .own_file import first_word, named_tests, own_file
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                          replay_rows, replayable, repro_of, same_repro)
     from .replay_reading import fewer_tests
+    from .suite_summary import _said
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
-    from exit_zero import _said
     from gitenv import git_env
     from harness_common import in_checkout
     from own_file import first_word, named_tests, own_file
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                         replay_rows, replayable, repro_of, same_repro)
     from replay_reading import fewer_tests
+    from suite_summary import _said
 
 MEASURE_MAX_FINDINGS = 12
 MEASURE_TIMEOUT_S = 180

@@ -12,9 +12,10 @@ import sys
 import pytest
 
 from conftest import judgment
-from verdict_mcp.exit_zero import behind_zero, marked
+from verdict_mcp.exit_zero import behind_zero
 from verdict_mcp.facts_suite import _counts, ran_nothing
 from verdict_mcp.gate import evaluate
+from verdict_mcp.gate_command import marked
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.green_pass import RULE, against_pass, cap_unjudged, refused_pass
 from verdict_mcp.harness import facts_main, finalize_main
