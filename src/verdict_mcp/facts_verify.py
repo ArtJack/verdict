@@ -28,7 +28,7 @@ try:
     from .gate_failures import why_it_failed
     from .gitenv import git_env
     from .own_file import file_of, first_word, own_file
-    from .suite_summary import _said
+    from .suite_summary import _bad, said_of_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
@@ -43,7 +43,7 @@ except ImportError:  # executed as a bare script
     from gate_failures import why_it_failed
     from gitenv import git_env
     from own_file import file_of, first_word, own_file
-    from suite_summary import _said
+    from suite_summary import _bad, said_of_tests
 
 
 # ── fix verification ───────────────────────────────────────────────────────
@@ -199,20 +199,21 @@ def _classify(proc, output: str) -> str:
     the exit code alone. A setup error exits 1 exactly like a failing assertion
     does, and reading it as `fail` at the old commit would mint a verification
     the code never earned. `fail` is only ever a parsed failure count with no
-    errors beside it; an unparsed non-zero exit is `error`.
+    errors beside it; an unparsed non-zero exit is `error`. Where the runner's own
+    closing line is known (`suite_closes.py`), the last red one says which it is.
 
     A run that passed also ended 0. One summary of several can be green: a test that
     still failed in one browser, one binary or one assembly read as passing, and its
     live Critical was closed as a verified fix (2026-12-23)."""
     code = proc.returncode if proc is not None else None
+    if red := [row for _, row in said_of_tests(output)[0] if _bad(row)] if code != 0 else []:
+        return "fail" if _bad(red[-1]) == red[-1].get("failed") else "error"
     counts, _ = _counts(output, code)
     if counts.get("errors"):
         return "error"
     if counts.get("failed"):
         return "fail"
     if code != 0:
-        if any(row.get("failed") for _, row in _said(output, set())):
-            return "fail"
         return "pass" if counts.get("passed") and _ONLY_COVERAGE.search(output) else "error"
     if counts:
         return "pass" if counts.get("passed") else "error"  # collected but ran nothing — skipped is not a pass

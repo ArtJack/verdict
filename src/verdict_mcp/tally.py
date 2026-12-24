@@ -15,14 +15,13 @@ from __future__ import annotations
 
 import re
 
-# How pytest closes a run. Between its `=` a plugin may count in words of its own; a bare line in other
-# words than pytest's is something a test printed.
+# How pytest closes a run: its time has two decimals, and past a minute the hours beside them. Between its `=` a
+# plugin may count in words of its own; a bare line in other words than pytest's is something a test printed.
 _OUTCOME = r"\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed|warnings?|rerun|subtests \w+)"
-_TIMED = r" in \d+(?:\.\d+)?s\b"
-PYTEST_CLOSES = rf"(?:=* ?{_OUTCOME}(?:, {_OUTCOME})*{_TIMED}|=+ \d+ [a-z ]+(?:, \d+ [a-z ]+)*{_TIMED}.*=)"
-# Playwright gives each count a line of its own, two spaces in, and the names under it four.
-_CLOSES = re.compile(rf"\s*{PYTEST_CLOSES}|\s*(?=\d.* passed\b){_OUTCOME}(?:, \d+ [a-z ]+)*{_TIMED}"
-                     r"|  \d+ (?:failed|flaky|interrupted|skipped|passed \([\d.]+\w+\))\s*$")
+_TIMED = r" in \d+\.\d\d(?:s(?: \([\d:, a-z]+\))?| seconds)"
+PYTEST_CLOSES = rf"(?:{_OUTCOME}(?:, {_OUTCOME})*{_TIMED}|=+ \d+ [a-z ]+(?:, \d+ [a-z ]+)*{_TIMED} =+)"
+_CLOSES = re.compile(rf"\s*(?:{PYTEST_CLOSES}|(?=\d.* passed\b){_OUTCOME}(?:, \d+ [a-z ]+)*{_TIMED})\s*$"
+                     r"|  \d+ passed \([\d.]+\w+\)\s*$")                                      # Playwright
 
 _TESTS = {"test", "tests", "spec", "specs", "suite", "suites", "scenario", "scenarios", "example", "examples",
           "subtests", "assertion", "assertions"}
@@ -39,8 +38,13 @@ _WORD = re.compile(r"[A-Za-z]{2,}")
 _OF_A_PASS = re.compile(r"\s*(?:[✓✔√]|ok \d|PASS\b)")
 
 
+def closes_a_run(line: str) -> bool:
+    """Whether pytest, or Playwright, ends a run on a line like this, to the letter."""
+    return bool(_CLOSES.match(line))
+
+
 def is_tally(line: str) -> bool:
-    if _CLOSES.match(line):
+    if closes_a_run(line):
         return True
     line = _TIME.sub(" ", line)
     counts = list(_COUNT.finditer(line))

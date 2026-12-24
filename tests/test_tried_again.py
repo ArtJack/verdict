@@ -13,7 +13,8 @@ import pytest
 
 from conftest import judgment
 from test_green_pass import behind
-from verdict_mcp.gate_command import _NEXT_TRY, _worth, marked, tries
+from verdict_mcp.exit_zero import behind_zero, green_counts
+from verdict_mcp.gate_command import _NEXT_TRY, marked, tries, worth
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.harness import facts_main, finalize_main
 
@@ -46,9 +47,11 @@ def gate(repo, *each, command=f"{PY} suite.py || {PY} suite.py"):
     ([(1, RED, ""), (0, GREEN, "")], "pass", "the runner counted 1 failed, and none when the command ran it again"),
     ([(1, "", RED), (0, "", GREEN)], "pass", "the runner counted 1 failed, and none"),
     ([(1, "", RED), (0, GREEN, "")], "pass", "the runner counted 1 failed, and none"),
-    # a runner nobody here can read, red and then green
-    ([(1, "  5 passing\n  1 failing\n", ""), (0, "  6 passing\n", "")], "pass",
-     "a try of its command did not end 0"),
+    ([(1, "  5 passing (9ms)\n  1 failing\n", ""), (0, "  6 passing (9ms)\n", "")], "pass",
+     "the runner counted 1 failed, and none"),
+    # a tool that says nothing read here, and may be no test runner at all
+    ([(1, "mypy....Failed\n", ""), (0, "mypy....Passed\n", "")], "pass",
+     "a try of its command did not end 0, and the next one did"),
     ([(1, "x  1 of 1 failed (100%)  00:01\n", ""), (0, "All specs passed!\n", "")], "pass",
      "the runner counted 1 failed, and none"),
     ([(0, GREEN, "")], "pass", None),
@@ -56,7 +59,8 @@ def gate(repo, *each, command=f"{PY} suite.py || {PY} suite.py"):
     ([(0, RED + GREEN, "")], "fail", "a script hid the runner's exit code"),        # two suites, one of them red
     ([(1, RED + RED, ""), (0, RED + GREEN, "")], "fail", "a script hid the runner's exit code"),
     ([(1, RED, ""), (1, RED, "")], "fail", None),
-], ids=["flaky", "flaky, on stderr", "flaky, on both", "flaky, nobody can read it", "flaky, only the red one is read",
+], ids=["flaky", "flaky, on stderr", "flaky, on both", "flaky, Mocha", "nobody can read it",
+        "flaky, only the red one is read",
         "green", "one try that hid its exit code", "one try of two suites", "the second try hid a red suite", "red"])
 def test_a_command_that_is_tried_again(each, result, says, repo):
     got = gate(repo, *each)
@@ -81,12 +85,44 @@ def test_the_step_before_the_tries_is_not_one(repo):
     assert (repo / "web" / "seen").read_text() == "xx" and not (repo / "seen").exists()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="how a POSIX shell traces its commands")
+def test_a_shell_that_traces_its_commands_says_it_once(repo):
+    """`set -x` prints the line between the tries too, and the second one's output was read as a third's."""
+    traced = f"set -x; {PY} suite.py || {PY} suite.py"
+    assert "a flaky test" in gate(repo, (1, RED, ""), (0, GREEN, ""), command=traced)["failed_first"]
+    assert "a flaky test" in gate(repo, (1, "", RED), (0, "", GREEN), command=traced)["failed_first"]
+    assert "exit code" in gate(repo, (1, RED, ""), (0, RED, ""), command=traced)["exit_hidden"]
+    assert "exit code" in gate(repo, (1, "", RED), (0, "", RED), command=traced)["exit_hidden"]
+
+
+BROKEN = "def test_b():\n    assert 1 == 2\n"
+FLAKY = ("import pathlib\n\nSEEN = pathlib.Path(__file__).with_name('seen')\n\n\ndef test_a():\n"
+         "    first = not SEEN.exists()\n    SEEN.write_text('')\n    assert not first\n")
+NOT_LOADED = FLAKY.replace("\n\n\ndef test_a():\n    first", "\nfirst").replace("    ", "").replace(
+    "assert not first\n", "assert not first\n\n\ndef test_a():\n    pass\n")
+
+
+@pytest.mark.parametrize("settings, broken_import, first, again", [
+    ("addopts = -x", False, "-q", "-q --lf"), ("", False, "-q --maxfail 1", "-q --maxfail 1 --lf"),
+    ("", False, "-q -x --lf", "-q -x --lf"), ("", True, "-q", "-q --lf"),
+    ("addopts = --maxfail=1", False, "-q", "--lf")])
+def test_a_first_try_that_stopped_left_a_broken_test_out(settings, broken_import, first, again, repo):
+    """The suite has a test that fails every time. The first try stopped before it, the second one was not told of
+    it, and the gate was green."""
+    (repo / "test_a.py").write_text(NOT_LOADED if broken_import else FLAKY, encoding="utf-8")
+    (repo / "test_b.py").write_text(BROKEN, encoding="utf-8")
+    (repo / "pytest.ini").write_text(f"[pytest]\n{settings}\n", encoding="utf-8")
+    got = run_gates(repo, [("suite", f"{PY} -m pytest {first} || {PY} -m pytest {again}")])[0]["suite"]
+    assert got["result"] == "fail" and got["exit_code"] == 0
+    assert "exit_hidden" in got and "failed_first" not in got
+
+
 def test_a_first_try_that_was_not_green_is_no_clean_pass_whatever_ran(repo, qa_root, capsys):
-    each = [(1, "  5 passing\n  1 failing\n", ""), (0, "  6 passing\n", "")]
+    each = [(1, "mypy....Failed\n", ""), (0, "mypy....Passed\n", "")]
     (repo / "suite.py").write_text(SCRIPT.format(tries=each), encoding="utf-8")
     assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root),
                        "--gate", f"web={PY} suite.py || {PY} suite.py",
-                       "--gate", f"suite={PY} -c \"print('3 passed in 0.1s')\""]) == 0
+                       "--gate", f"suite={PY} -c \"print('3 passed in 0.10s')\""]) == 0
     (qa_root / "judgment.json").write_text(json.dumps(judgment(findings=[], verdict="pass")), encoding="utf-8")
     assert finalize_main(["--qa-root", str(qa_root), "--judgment", str(qa_root / "judgment.json")]) == 1
     assert "gate web was red at first: a try of its command did not end 0" in capsys.readouterr().err
@@ -100,7 +136,7 @@ def test_a_first_try_that_was_not_green_is_no_clean_pass_whatever_ran(repo, qa_r
     "uv run --frozen tox -e pytest || uv run --frozen tox -e pytest", "CI=1 npm test || CI=1 npm test",
     "cd web && npm test || npm test", "npm test > out.txt 2>&1 || npm test > out.txt 2>&1"])
 def test_a_command_nobody_knows_is_tried_again_in_the_same_words(command):
-    assert _worth(command) == (set(), "again") and marked(command) != command
+    assert worth(command) == (set(), "again") and marked(command, "again") != command
     assert behind([RED, GREEN], command) == ["failed_first"]
     assert behind(RED + GREEN, command) == ["exit_hidden"], "one try, and a red suite in it"
     assert behind([RED, RED + GREEN], command) == ["exit_hidden"]
@@ -116,29 +152,100 @@ def test_a_command_nobody_knows_is_tried_again_in_the_same_words(command):
     ("pytest --cov shop || pytest --cov shop --lf --cov-append", "pytest"),
     ("pytest --no-header || pytest --lf --durations=5 --color=yes", "pytest")])
 def test_a_runner_started_through_another_tool_is_tried_again(command, runner):
-    assert _worth(command)[0] == {runner} and _worth(command)[1]
+    assert worth(command)[0] == {runner} and worth(command)[1]
 
 
 @pytest.mark.parametrize("command", [
-    "pnpm -r jest", "pnpm --filter web jest", "pnpm -r --no-bail exec jest", "yarn workspaces foreach -A run jest",
+    "pnpm -r jest", "pnpm --filter web jest", "pnpm --recursive jest", "pnpm -r --no-bail exec jest",
+    "yarn workspaces foreach -A run jest",
     "yarn test", "npm test", "coverage run tests.py", "hatch test"])
 def test_a_tool_that_runs_many_suites_is_not_taken_for_its_runner(command):
     """`pnpm -r --no-bail` goes on after a red package, and the last one's summary is not everybody's."""
-    assert _worth(command) == (set(), "")
+    assert worth(command) == (set(), "")
     assert behind(RED + GREEN, command) == ["exit_hidden"]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="how a POSIX shell is told")
 def test_the_words_of_a_command_stay_as_they_were():
     say = f">&2 echo {_NEXT_TRY}; echo {_NEXT_TRY}"
-    assert marked("pytest -k 'a || b' || pytest --lf -k 'a || b'") == \
+    assert marked("pytest -k 'a || b' || pytest --lf -k 'a || b'", "failed") == \
         f"pytest -k 'a || b' || {{ {say}; pytest --lf -k 'a || b'; }}"
     for one in ("pytest -q", "npm test", "pytest || true", "pytest | tail -5", "pytest a || pytest b", "", "true"):
-        assert marked(one) == one
+        assert marked(one, worth(one)[1]) == one
+
+
+PLAYWRIGHT = "npx playwright test || npx playwright test --last-failed"
+
+
+@pytest.mark.parametrize("command, first, again", [
+    ("pytest || pytest --lf", "!!!!!!!!!! stopping after 1 failures !!!!!!!!!!\n1 failed, 4 passed in 0.10s\n",
+     "1 passed in 0.10s\n"),
+    ("pytest || pytest --lf", "!!!!! Interrupted: 1 error during collection !!!!!\n1 error in 0.10s\n",
+     "3 passed in 0.10s\n"),
+    ("jest || jest --onlyFailures", "Test Suites: 1 failed, 1 of 3 total\nTests:       1 failed, 1 total\n",
+     "Test Suites: 1 passed, 1 total\nTests:       1 passed, 1 total\n"),
+    ("jest || jest -f", "Test Suites: 1 failed, 1 skipped, 1 passed, 2 of 4 total\nTests:       1 failed, 5 total\n",
+     "Test Suites: 1 passed, 1 total\nTests:       1 passed, 1 total\n"),
+    (PLAYWRIGHT, "  1 failed\n    [chromium] › a.spec.ts:3:1 › a ────\n  Testing stopped early after 1 maximum allowed "
+     "failures.\n", "  1 passed (1.2s)\n"),
+    (PLAYWRIGHT, "  1 failed\n    [chromium] › a.spec.ts:3:1 › a ────\n  3 did not run\n  2 passed (1.2s)\n",
+     "  1 passed (1.2s)\n")])
+def test_what_a_first_try_left_out_no_retry_of_the_failed_makes_up(command, first, again):
+    why = "a try stopped before every test had run, and the next one ran only what had failed"
+    for colour in ("", "\x1b[31m"):
+        assert why in behind_zero(0, {}, None, [f"{colour}{first}", again], worth(command))["exit_hidden"]
+    alone = command.split(" || ")[0]
+    assert behind([first, again], f"{alone} || {alone}") == ["failed_first"], "the whole suite makes it up"
+
+
+@pytest.mark.parametrize("command, first, again", [
+    ("jest || jest --onlyFailures", "Test Suites: 1 failed, 1 skipped, 1 passed, 2 of 3 total\nTests:       1 failed, "
+     "5 passed, 6 total\n", "Test Suites: 1 passed, 1 total\nTests:       1 passed, 1 total\n"),
+    ("npx playwright test || npx playwright test --last-failed", "  1 failed\n    [chromium] › a.spec.ts:3:1 › a ────\n"
+     "  5 passed (3.2s)\n", "  1 passed (1.2s)\n"),
+    ("npx playwright test --workers=1 || npx playwright test --last-failed --retries=2",
+     "  2 failed\n    [chromium] › a.spec.ts:3:1 › a ────\n", "  1 flaky\n    [chromium] › a.spec.ts:3:1 › a ────\n"
+     "  1 passed (1.2s)\n"),
+    ("pytest --maxfail 3 -n 4 || pytest --maxfail 3 -n 2", "1 failed, 4 passed in 0.10s\n", "5 passed in 0.10s\n")])
+def test_a_flaky_test_that_passed_when_it_ran_again(command, first, again):
+    said = behind_zero(0, {}, None, [first, again], worth(command))
+    assert worth(command)[1] and list(said) == ["failed_first"] and "a flaky test" in said["failed_first"]
+
+
+@pytest.mark.parametrize("command, output", [
+    ("go test -race ./... || go test ./...", "--- FAIL: TestPay (0.00s)\nFAIL\nFAIL\tshop\t0.1s\nok  \tshop\t0.1s\n"),
+    ("pytest || pytest -n 0 -p no:randomly", "1 failed, 4 passed in 0.10s\n5 passed in 0.10s\n"),
+    ("pytest --maxfail 1 || pytest --maxfail 1 --lf", "1 failed in 0.10s\n1 passed in 0.10s\n"),
+    ("pytest -m slow || pytest -m fast", "1 failed, 4 passed in 0.10s\n5 passed in 0.10s\n"),
+    ("npx playwright test --project=web || npx playwright test --project=mobile",
+     "  1 failed\n    [web] › a.spec.ts:3:1 › a ────\n  5 passed (3.2s)\n  6 passed (3.2s)\n")])
+def test_a_second_run_of_something_else_is_no_retry(command, output):
+    """`go test -race` finds a race, and the run without it does not."""
+    assert worth(command) == (set(), "") and behind(output, command) == ["exit_hidden"]
+
+
+def test_what_is_known_of_a_second_try():
+    """Tools that count no test, `pre-commit` among them, said "a flaky test" too."""
+    hooks = "pre-commit run -a || pre-commit run -a"
+    said = behind_zero(0, {}, None, ["trailing-whitespace.....Failed\n", "trailing-whitespace.....Passed\n"],
+                       worth(hooks))
+    assert said == {"failed_first": "a try of its command did not end 0, and the next one did"}
+
+
+def test_the_counts_of_a_command_that_ran_again():
+    """The last try's, or the first one's where the next ran only what had failed in it: those passed since."""
+    first, again = "2 failed, 1 error, 6 passed, 1 skipped in 0.10s\n", "3 passed, 7 deselected in 0.10s\n"
+    assert green_counts([first, again], "failed", {}, None) == ({"passed": 9, "skipped": 1}, "pytest")
+    assert green_counts([first, "9 passed, 1 skipped in 0.10s\n"], "again", {}, None)[0] == {"passed": 9, "skipped": 1}
+    assert green_counts(["nothing read here", again], "failed", {}, None) == ({}, None)
+    # A gate that ran once keeps what was counted, and a green one no failed test.
+    once = {"passed": 3, "failed": 1, "errors": 0}
+    assert green_counts([first], "", once, "pytest") == ({"passed": 3, "errors": 0}, "pytest")
+    for dialect in ("report/junit", "checker"):
+        assert green_counts([first, again], "failed", {"errors": 36}, dialect) == ({"errors": 36}, dialect)
 
 
 def test_what_each_try_printed():
-    twice = "npm test || npm test"
-    assert tries(twice, f"a\n{_NEXT_TRY}\nb\n", f"c\n{_NEXT_TRY}\nd\n") == ["a\nc\n", "\nb\n\nd\n"]
-    assert tries(twice, "a", "c") == ["ac"] == tries("npm test", "a", "c")
-    assert tries("npm test", f"a {_NEXT_TRY}", "") == [f"a {_NEXT_TRY}"], "a line somebody else printed"
+    assert tries("again", f"a\n{_NEXT_TRY}\nb\n", f"c\n{_NEXT_TRY}\nd\n") == ["a\nc\n", "\nb\n\nd\n"]
+    assert tries("again", "a", "c") == ["ac"] == tries("", "a", "c")
+    assert tries("", f"a {_NEXT_TRY}", "") == [f"a {_NEXT_TRY}"], "a line somebody else printed"

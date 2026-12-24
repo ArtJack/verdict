@@ -30,7 +30,7 @@ try:
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                          replay_rows, replayable, repro_of, same_repro)
     from .replay_reading import fewer_tests
-    from .suite_summary import _said
+    from .suite_summary import ran_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
@@ -40,7 +40,7 @@ except ImportError:  # executed as a bare script
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                         replay_rows, replayable, repro_of, same_repro)
     from replay_reading import fewer_tests
-    from suite_summary import _said
+    from suite_summary import ran_tests
 
 MEASURE_MAX_FINDINGS = 12
 MEASURE_TIMEOUT_S = 180
@@ -106,7 +106,7 @@ class _Trees:
         nothing says so: `waits`, or `unsettled` for a repro that runs a test."""
         fid, was, now = str(finding.get("id")), before[0]["checkout"], after[0]["checkout"]
         ran, tests, said = before[0].get("tests") or {}, None, "waits"
-        if any(row.get("tests") or _said(row.get("output_tail") or "", set()) for row in (before[0], after[0])):
+        if any(row.get("tests") or ran_tests(row.get("output_tail") or "") for row in (before[0], after[0])):
             asked, said = repro_of(finding), "unsettled"          # its own script may print a line after the summary
             words = [word.replace("{repo}", str(self.repo)) for word in _WORD.findall(str(asked["command"]))]
             tests = named_tests(self.repo, [*words, *(f"{asked.get('cwd')}/{word}" for word in words)])

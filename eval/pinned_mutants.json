@@ -2183,8 +2183,8 @@
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "                       else \"unavailable\" if not_run else \"fail\"),\n",
-  "new": "                       else \"fail\"),\n"
+  "old": "\"pass\" if green else \"unavailable\" if not_run else \"fail\",",
+  "new": "\"pass\" if green else \"fail\","
  },
  {
   "label": "0.90.7 report 1: an old run's label heads a new run's report",
@@ -3203,7 +3203,7 @@
  {
   "label": "0.94.0 call site 1: a gate runs outside the box",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        proc = sandbox.run(marked(rendered), cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
+  "old": "        proc = sandbox.run(marked(rendered, said[1]), cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
   "new": "        proc = _run(rendered, cwd=repo, shell=True)\n"
  },
  {

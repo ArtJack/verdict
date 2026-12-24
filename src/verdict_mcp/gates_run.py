@@ -14,10 +14,10 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .exit_zero import behind_zero
+    from .exit_zero import behind_zero, green_counts
     from .facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                               start_failure)
-    from .gate_command import marked, tries
+    from .gate_command import marked, tries, worth
     from .gate_failures import failing_ids, failures
     from .profile import sandbox_from
     from .reports import read_report
@@ -25,10 +25,10 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from exit_zero import behind_zero
+    from exit_zero import behind_zero, green_counts
     from facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                              start_failure)
-    from gate_command import marked, tries
+    from gate_command import marked, tries, worth
     from gate_failures import failing_ids, failures
     from profile import sandbox_from
     from reports import read_report
@@ -52,14 +52,15 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         if reports_dir is not None and "{report}" in command:
             report_path = reports_dir / f"{name}.report"
             rendered = command.replace("{report}", str(report_path))
+        said = worth(rendered, repo)                   # before the run, which may change the scripts it names
         started = time.monotonic()
         # A gate is the project's own command: target code, run in the box (`sandbox.py`).
         # A gate the profile names under `sandbox_network:` keeps the network, nothing else.
-        proc = sandbox.run(marked(rendered), cwd=repo, shell=True,
+        proc = sandbox.run(marked(rendered, said[1]), cwd=repo, shell=True,
                            writable=[repo, *([reports_dir] if reports_dir else [])],
                            network=name in sandbox.current().network_gates)
         duration = round(time.monotonic() - started, 2)
-        printed = tries(rendered, proc.stdout, proc.stderr)
+        printed = tries(said[1], proc.stdout, proc.stderr)
         output = "".join(printed)
         counts, dialect = _counts(output, proc.returncode)
         report = None
@@ -73,12 +74,14 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
         if unparsed:    # any count is the shell quoting the line it could not parse
             counts, dialect = {}, None
-        zero = behind_zero(proc.returncode, counts, dialect, printed, rendered)
+        zero = behind_zero(proc.returncode, counts, dialect, printed, said, repo)
+        green = proc.returncode == 0 and "exit_hidden" not in zero
+        if green:
+            counts, dialect = green_counts(printed, said[1], counts, dialect)
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,
-            "result": ("pass" if proc.returncode == 0 and "exit_hidden" not in zero
-                       else "unavailable" if not_run else "fail"),
+            "result": "pass" if green else "unavailable" if not_run else "fail",
             **zero,
             **({"unavailable": (f"{not_run} — "
                                 + ("the command in the profile is not one the shell can read"

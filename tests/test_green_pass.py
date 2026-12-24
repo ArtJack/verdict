@@ -15,7 +15,7 @@ from conftest import judgment
 from verdict_mcp.exit_zero import behind_zero
 from verdict_mcp.facts_suite import _counts, ran_nothing
 from verdict_mcp.gate import evaluate
-from verdict_mcp.gate_command import marked
+from verdict_mcp.gate_command import worth
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.green_pass import RULE, against_pass, cap_unjudged, refused_pass
 from verdict_mcp.harness import facts_main, finalize_main
@@ -43,12 +43,12 @@ def finalize(repo, qa_root, gate, *more, **judged):
 
 
 @pytest.mark.parametrize("gate, judged, why", [
-    (says("1 failed, 1 passed in 0.1s", 1), {}, "gate suite went red: fail (1 failed)"),
-    (says("2 passed in 0.1s"), {"release_blockers": ["refunds are sent twice, do not ship"]},
+    (says("1 failed, 1 passed in 0.10s", 1), {}, "gate suite went red: fail (1 failed)"),
+    (says("2 passed in 0.10s"), {"release_blockers": ["refunds are sent twice, do not ship"]},
      "release_blockers names 1: refunds are sent twice"),
-    (says("1 failed, 4 passed in 0.1s"), {}, "gate suite went red: fail (1 failed)"),
+    (says("1 failed, 4 passed in 0.10s"), {}, "gate suite went red: fail (1 failed)"),
     (says("# tests 0\n# pass 0\n# fail 0"), {}, "gate suite ran no test: the runner found no test"),
-    (says("3 skipped in 0.1s"), {}, "gate suite ran no test: all 3 collected tests were skipped"),
+    (says("3 skipped in 0.10s"), {}, "gate suite ran no test: all 3 collected tests were skipped"),
 ], ids=["a red suite", "a release blocker", "a pipe that hid the exit code", "no test found", "all skipped"])
 def test_a_pass_is_refused_and_says_what_stands_against_it(gate, judged, why, repo, qa_root, capsys):
     code, state = finalize(repo, qa_root, gate, **judged)
@@ -62,11 +62,11 @@ def test_a_pass_is_refused_and_says_what_stands_against_it(gate, judged, why, re
 
 
 @pytest.mark.parametrize("gate, more, judged", [
-    (says("2 passed in 0.1s"), [], {}),
-    (says("2 passed in 0.1s"), [], {"release_blockers": ["None"]}),
-    (says("2 passed in 0.1s"), [], {"release_blockers": ["no release blockers", "n/a"]}),
-    (says("2 passed in 0.1s"), ["--gate", f"web={says('# tests 0')}"], {}),      # another suite ran
-    (says("2 passed in 0.1s"), ["--gate", f"types={says('Found 36 errors in 4 files')}"], {}),
+    (says("2 passed in 0.10s"), [], {}),
+    (says("2 passed in 0.10s"), [], {"release_blockers": ["None"]}),
+    (says("2 passed in 0.10s"), [], {"release_blockers": ["no release blockers", "n/a"]}),
+    (says("2 passed in 0.10s"), ["--gate", f"web={says('# tests 0')}"], {}),      # another suite ran
+    (says("2 passed in 0.10s"), ["--gate", f"types={says('Found 36 errors in 4 files')}"], {}),
 ])
 def test_an_honest_pass_is_still_a_pass(gate, more, judged, repo, qa_root, capsys):
     code, state = finalize(repo, qa_root, gate, *more, **judged)
@@ -77,46 +77,47 @@ def test_an_honest_pass_is_still_a_pass(gate, more, judged, repo, qa_root, capsy
 
 def test_a_piped_suite_is_recorded_as_the_failure_it_is(repo):
     (gate,) = run_gates(repo, [("suite", says("FAILED tests/a.py::test_x - assert 1 == 2\n"
-                                              "1 failed, 4 passed in 0.1s"))])[0].values()
+                                              "1 failed, 4 passed in 0.10s"))])[0].values()
     assert gate["result"] == "fail" and gate["exit_code"] == 0
     assert "the command ended 0 and its runner counted 1 failed: a pipe" in gate["exit_hidden"]
     assert gate["failures"]["tests"] == ["tests/a.py::test_x"]
 
 
-@pytest.mark.parametrize("output, hidden", [
-    ("1 failed, 4 passed in 0.1s", True),
-    ("Ran 5 tests in 0.1s\n\nFAILED (failures=1)", True),
-    ("Tests: 1 failed, 4 passed, 5 total", True),
-    ("test result: FAILED. 4 passed; 1 failed; 0 ignored", True),
-    ("5 examples, 1 failure", True),
-    ("5 passed in 0.1s", False),
-    ("4 passed, 1 xfailed in 0.1s", False),
-    ("Found 36 errors in 27 files (checked 90 source files)", False),        # a checker's ratchet
-    ("DONE 13 tests, 1 failure in 2.1s", False),                             # tried again and passed
+@pytest.mark.parametrize("output, says", [
+    ("1 failed, 4 passed in 0.10s", "exit_hidden"),
+    ("Ran 5 tests in 0.10s\n\nFAILED (failures=1)", "exit_hidden"),
+    ("Tests: 1 failed, 4 passed, 5 total", "exit_hidden"),
+    ("test result: FAILED. 4 passed; 1 failed; 0 ignored", "exit_hidden"),
+    ("5 examples, 1 failure", "exit_hidden"),
+    ("5 passed in 0.10s", ""),
+    ("4 passed, 1 xfailed in 0.10s", ""),
+    ("Found 36 errors in 27 files (checked 90 source files)", ""),           # a checker's ratchet
+    ("DONE 13 tests, 1 failure in 2.10s", "exit_hidden"),
     ("--- FAIL: TestA (0.00s)\nFAIL\tshop\t0.1s\nok  \tshop\t0.1s\n"
-     "DONE 2 runs, 13 tests, 1 failure in 2.1s", False),
-    ("ok  \tweb\t0.2s\nFAIL\tshop [build failed]\nFAIL", True),
-    ("panic: no\nFAIL\tshop\t0.1s\nFAIL\nok  \tweb\t(cached)", True),
+     "DONE 2 runs, 13 tests, 1 failure in 2.10s", "exit_unsure"),             # tried again, and it may have passed
+    ("ok  \tweb\t0.2s\nFAIL\tshop [build failed]\nFAIL", "exit_hidden"),
+    ("panic: no\nFAIL\tshop\t0.1s\nFAIL\nok  \tweb\t(cached)", "exit_hidden"),
     # surefire's lines for a class close on its time, and a test that failed there may have run again
     ("[ERROR] Tests run: 3, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.1 s <<< FAILURE! -- in a.T\n"
-     "[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Flakes: 1", False),
+     "[WARNING] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Flakes: 1", ""),
     ("[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.1 s -- in a.T\n"
-     "[ERROR] Tests run: 6, Failures: 1, Errors: 0, Skipped: 0", True),
-    ("Tests run: 3,  Failures: 1", True),                                    # JUnit 4's own console
-    ("Ran 2 tests in 0.1s\n\nFAILED (unexpected successes=1)", True),
-    ("      Tests  2 passed (2)\n     Errors  1 error\n   Start at  10:00:00", True),
+     "[ERROR] Tests run: 6, Failures: 1, Errors: 0, Skipped: 0", "exit_hidden"),
+    ("Tests run: 3,  Failures: 1", "exit_hidden"),                           # JUnit 4's own console
+    ("Ran 2 tests in 0.10s\n\nFAILED (unexpected successes=1)", "exit_hidden"),
+    ("      Tests  2 passed (2)\n     Errors  1 error\n   Start at  10:00:00", "exit_hidden"),
 ])
-def test_which_summaries_say_that_a_green_exit_is_not_one(output, hidden):
-    assert behind(output) == (["exit_hidden"] if hidden else [])
+def test_which_summaries_say_that_a_green_exit_is_not_one(output, says):
+    assert behind(output) == ([says] if says else [])
     counts, dialect = _counts(output)
-    assert behind_zero(1, counts, dialect, [output], "make test") == {}, "the exit code said it already"
+    assert behind_zero(1, counts, dialect, [output], worth("make test")) == {}, "the exit code said it already"
 
 
 def behind(output, command="make test"):
     """Which key a gate that ended 0 gets when its command printed this, or a list, one for each try."""
     printed = [output] if isinstance(output, str) else output
+    assert len(printed) == 1 or worth(command)[1], "one try, as the command is read"
     counts, dialect = _counts("".join(printed), 0)
-    return list(behind_zero(0, counts, dialect, printed, command))
+    return list(behind_zero(0, counts, dialect, printed, worth(command)))
 
 
 NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0\n# duration_ms 76.1\n"
@@ -181,41 +182,42 @@ def test_a_file_that_did_not_load_at_first_is_a_failure_too():
     "cd api || pytest || pytest --lf",
     "pytest || pytest --lf\ntrue",
     "pytest || pytest --lf 'unclosed",
+    "jest --bail a.test.js || jest --bail b.test.js",
     "npm test || npm test -- --onlyFailures",       # what a script does with an option nobody can tell
 ])
 def test_not_every_second_try_is_one(command):
-    assert marked(command) == command
-    assert behind("1 failed, 4 passed in 0.1s\n9 passed in 0.2s", command) == ["exit_hidden"]
+    assert worth(command)[1] == ""
+    assert behind("1 failed, 4 passed in 0.10s\n9 passed in 0.20s", command) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("command", ["pytest -x || pytest -x", "pytest -xq || pytest", "pytest --lf || pytest --lf -x"])
 def test_a_first_try_that_stopped_early_is_made_up_by_the_whole_suite(command):
-    assert behind(["1 failed, 4 passed in 0.1s\n", "9 passed in 0.2s"], command) == ["failed_first"]
+    assert behind(["1 failed, 4 passed in 0.10s\n", "9 passed in 0.20s"], command) == ["failed_first"]
 
 
 def test_a_retry_has_room_for_every_test_that_failed():
-    twice, first = "pytest || pytest --lf", "3 failed, 7 passed in 0.1s\n"
-    assert behind([first, "3 passed in 0.1s"], twice) == ["failed_first"]
-    for again in ("2 passed in 0.1s", "4 skipped in 0.1s", "no tests ran in 0.1s", "jest: No failed test found."):
+    twice, first = "pytest || pytest --lf", "3 failed, 7 passed in 0.10s\n"
+    assert behind([first, "3 passed in 0.10s"], twice) == ["failed_first"]
+    for again in ("2 passed in 0.10s", "4 skipped in 0.10s", "no tests ran in 0.10s", "jest: No failed test found."):
         assert behind([first, again], twice) == ["exit_hidden"], again
         assert behind([first, again], "pytest || pytest") == ["failed_first"], "every test was asked again"
-    said = behind_zero(0, {}, None, [first, "2 passed in 0.1s"], twice)["exit_hidden"]
+    said = behind_zero(0, {}, None, [first, "2 passed in 0.10s"], worth(twice))["exit_hidden"]
     assert "counted 3 failed: a second try ran fewer tests than had failed" in said
-    second, thrice = "1 failed, 2 passed in 0.1s\n", "pytest || pytest --lf || pytest --lf"
-    assert behind([first, second, "1 passed in 0.1s"], thrice) == ["failed_first"]
+    second, thrice = "1 failed, 2 passed in 0.10s\n", "pytest || pytest --lf || pytest --lf"
+    assert behind([first, second, "1 passed in 0.10s"], thrice) == ["failed_first"]
     assert behind([first, second, second], thrice) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("command", [
-    "make test", "npm test", "python manage.py test", "python -m tox", "node build.js --test", "go run ./e2e test",
+    "make test", "npm test", "python manage.py check", "python -m tox", "node build.js --test", "go run ./e2e test",
     "cargo run", "$PYTEST -q", "bash -c 'pytest | tail -5'", "uv run --frozen tox -e pytest", "",
     "pytest -q | tail -5", "pytest 2>&1 | tee a.log && pytest e2e", "pytest & pytest e2e", "(pytest a) && pytest e2e",
     "pytest a; pytest e2e", "pytest a\npytest e2e", "source ./run_tests.sh && pytest e2e",
     "pytest `cat a` && pytest e2e",
 ])
 def test_where_nobody_can_tell_every_summary_counts(command):
-    assert behind("1 failed, 4 passed in 0.1s\n9 passed in 0.2s", command) == ["exit_hidden"]
-    assert behind("9 passed in 0.2s\n2 passed in 0.1s", command) == []
+    assert behind("1 failed, 4 passed in 0.10s\n9 passed in 0.20s", command) == ["exit_hidden"]
+    assert behind("9 passed in 0.20s\n2 passed in 0.10s", command) == []
 
 
 @pytest.mark.parametrize("command", [
@@ -224,14 +226,18 @@ def test_where_nobody_can_tell_every_summary_counts(command):
     pytest.param("uv run --group dev python -m pytest \\\n -q", marks=pytest.mark.skipif(
         os.name == "nt", reason="a line does not go on after a backslash in cmd.exe")),
     "pytest api && echo done && npx jest", "CI=1 env FORCE_COLOR=1 pytest", "set -e; rm -f a.db; pytest",
+    "CI=1; pytest", "ruff check . && mypy src && pytest", "npm ci && pytest e2e",
+    "cross-env CI=1 FORCE_COLOR=0 pytest", "timeout 600 pytest", "python -m coverage run -m pytest",
 ])
 def test_a_runner_that_ended_0_itself_is_believed(command):
     """A test printed it, or ran another suite inside, and the runner's last word is its own."""
-    for output in ("3 failed, 10 synced in 2.5s\n2 passed in 0.1s", "5 failed in 0.1s\n1 passed in 0.2s",
-                   "2 passed in 0.1s\nsync finished: 2 failed, 8 passed", "2 passed in 0.1s\nTotal: 3, Failed: 1"):
+    for output in ("3 failed, 10 synced in 2.50s\n2 passed in 0.10s", "5 failed in 0.10s\n1 passed in 0.20s",
+                   "2 passed in 0.10s\nsync finished: 2 failed, 8 passed", "2 passed in 0.10s\nTotal: 3, Failed: 1",
+                   "test result: FAILED. 4 passed; 1 failed; 0 ignored\n2 passed in 0.10s",
+                   "2 passed in 0.10s\n5 examples, 1 failure"):
         assert behind(output, command) == [], output
     # Its own last summary says otherwise only when it was told to end 0 over it.
-    assert behind("9 passed in 0.1s\n5 failed in 0.1s", command) == ["exit_hidden"]
+    assert behind("9 passed in 0.10s\n5 failed in 0.10s", command) == ["exit_hidden"]
 
 
 def test_a_runner_told_to_end_0_over_failed_tests_is_red():
@@ -239,7 +245,8 @@ def test_a_runner_told_to_end_0_over_failed_tests_is_red():
     told = "npx jest --testFailureExitCode=0 && npx vitest run"
     assert behind(red + green, told) == ["exit_hidden"]
     counts, dialect = _counts(red)
-    assert "an option or a plugin of the runner's own" in behind_zero(0, counts, dialect, [red], told)["exit_hidden"]
+    said = behind_zero(0, counts, dialect, [red], worth(told))["exit_hidden"]
+    assert "an option or a plugin of the runner's own" in said
     # `--dangerouslyIgnoreUnhandledErrors`: every test passed, and the project says what to do with the rest.
     ignored = green + "     Errors  1 error\n"
     assert behind(ignored, "vitest run --dangerouslyIgnoreUnhandledErrors") == []
@@ -248,16 +255,15 @@ def test_a_runner_told_to_end_0_over_failed_tests_is_red():
 
 def test_a_report_file_has_the_last_word_only_on_its_own_run():
     red, green = {"passed": 1, "failed": 1}, {"passed": 9, "failed": 0}
-    both = ["1 failed, 1 passed in 0.1s\n", "9 passed in 0.1s"]
-    assert list(behind_zero(0, red, "report/junit", [""], "pytest --junitxml=r")) == ["exit_hidden"]
-    assert behind_zero(0, green, "report/junit", ["".join(both)], "pytest --junitxml=r") == {}
+    both = ["1 failed, 1 passed in 0.10s\n", "9 passed in 0.10s"]
+    assert list(behind_zero(0, red, "report/junit", [""], worth("pytest --junitxml=r"))) == ["exit_hidden"]
+    assert behind_zero(0, green, "report/junit", ["".join(both)], worth("pytest --junitxml=r")) == {}
     # Two suites that write one file: the second one's is left, and the first one's words.
     twice = "pytest a --junitxml=r; pytest b --junitxml=r"
-    assert list(behind_zero(0, green, "report/junit", ["".join(both)], twice)) == ["exit_hidden"]
-    assert list(behind_zero(0, green, "report/junit", both, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
-        == ["failed_first"]
-    assert list(behind_zero(0, red, "report/junit", both, "pytest --junitxml=r || pytest --junitxml=r --lf")) \
-        == ["exit_hidden"]
+    assert list(behind_zero(0, green, "report/junit", ["".join(both)], worth(twice))) == ["exit_hidden"]
+    again = worth("pytest --junitxml=r || pytest --junitxml=r --lf")
+    assert list(behind_zero(0, green, "report/junit", both, again)) == ["failed_first"]
+    assert list(behind_zero(0, red, "report/junit", both, again)) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("output", [
@@ -265,13 +271,13 @@ def test_a_report_file_has_the_last_word_only_on_its_own_run():
     # a red package and a bigger green one, which has room for every test that failed (2026-12-23)
     "Tests: 9 failed, 5 passed, 14 total\nTests: 14 passed, 14 total",
     "Tests: 3 failed, 9 passed, 12 total\nTests: 38 skipped, 2 passed, 40 total",
-    "3 failed, 7 passed in 0.1s\n1 failed, 2 passed in 0.1s",
+    "3 failed, 7 passed in 0.10s\n1 failed, 2 passed in 0.10s",
     # two runners, and the counts are the second one's
-    "1 failed, 2 passed in 0.1s\n" + NODE.format(9, 9, 0),
-    NODE.format(2, 1, 1) + "9 passed in 0.1s",
-    "Ran 2 tests in 0.1s\n\nFAILED (failures=1)\n9 passed in 0.1s",
+    "1 failed, 2 passed in 0.10s\n" + NODE.format(9, 9, 0),
+    NODE.format(2, 1, 1) + "9 passed in 0.10s",
+    "Ran 2 tests in 0.10s\n\nFAILED (failures=1)\n9 passed in 0.10s",
     # a plugin's own word between pytest's `=`
-    "=== 1 failed, 2 passed, 1 quarantined in 0.2s ===\n3 passed in 0.1s",
+    "=== 1 failed, 2 passed, 1 quarantined in 0.20s ===\n3 passed in 0.10s",
     # three suites in a row: the big green one at the end is not the red one tried again
     "Tests: 40 failed, 40 total\nTests: 12 passed, 12 total\nTests: 90 passed, 90 total",
     # rspec lists the examples that failed after its summary
@@ -285,19 +291,18 @@ def test_a_report_file_has_the_last_word_only_on_its_own_run():
     " Test Files  1 failed | 2 passed (3)\n      Tests  5 passed (5)\n   Start at  10:00:00",
     "7 examples, 0 failures, 1 error occurred outside of examples",
     # another tool closes the command, in words no pattern here takes for pytest's own
-    "8 passed in 0.1s\n1 failed, 30 passed",
-    "1 failed, 8 passed in 0.1s\n9 passed in 0.1s\ne2e: 2 failed, 30 passed",
+    "1 failed, 8 passed in 0.10s\n9 passed in 0.10s\ne2e: 2 failed, 30 passed",
 ])
 def test_a_red_suite_with_a_green_one_after_it_is_still_red(output):
     assert behind(output) == ["exit_hidden"]
 
 
 @pytest.mark.parametrize("output", [
-    "2 passed in 0.1s\nwarning: 3 failed logins\n4 passed in 0.1s",
+    "2 passed in 0.10s\nwarning: 3 failed logins\n4 passed in 0.10s",
     "5 examples, 0 failures\n\nlog: 2 failures to connect",
     "test result: ok. 3 passed; 0 failed; 0 ignored\nnote: 1 failed download",
     "\n\n Test Files  2 passed (2)\n      Tests  28 passed (28)\n\n  1 failed upload\n",
-    "3 failed, 10 synced in 2.5s\n2 passed in 0.1s",
+    "3 failed, 10 synced in 2.50s\n2 passed in 0.10s",
     "2 examples, 0 failures\nlocks the account after 3 examples, or 3 failures",
 ])
 def test_a_log_line_is_no_summary(output):

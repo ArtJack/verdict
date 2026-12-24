@@ -20,9 +20,11 @@ from verdict_mcp.tally import is_tally
 TITLE = "locks the account after 3 failed logins"
 LOGGED = "import finished: 8 loaded, 2 failed"
 TALLIES = {
-    "pytest": ["1 failed, 5 passed in 0.30s", "= 1 failed, 2 passed, 1 quarantined in 0.2s =", "2 errors in 0.31s",
-               "1 failed, 2 passed, 1 quarantined in 0.2s", "  1 passed, 1 warning in 0.01s"],
-    "Playwright": ["  1 failed", "  2 passed (3.2s)", "  1 flaky", "  3 skipped"],
+    "pytest": ["1 failed, 5 passed in 0.30s", "= 1 failed, 2 passed, 1 quarantined in 0.20s =", "2 errors in 0.31s",
+               "1 failed, 2 passed, 1 quarantined in 0.20s", "  1 passed, 1 warning in 0.01s", "1 failed in 0.30s",
+               "=== 1 failed in 75.32s (0:01:15) ===", "2 failed in 100000.12s (1 day, 3:46:40)",
+               "1 failed in 0.12 seconds"],
+    "Playwright": ["  2 passed (3.2s)"],
     "Jest": ["Tests:       1 failed, 2 passed, 3 total"],
     "behind a label": ["@shop/api:test: Tests:       1 failed, 2 passed, 3 total", "e2e: 2 failed, 30 passed",
                        "@shop/api:test: Tests:       2 failed, 2 total", "[0] Tests: 1 failed, 2 passed, 3 total",
@@ -56,7 +58,8 @@ def test_a_tally_of_tests(line):
     "uploads: 2 failed, 8 total",
     "warning: 3 failed logins", "note: 1 failed download", "  1 failed upload", "health: 5 checks, 1 failed",
     # one count alone, and a checker's
-    "1 failed", "2 passed", "    1 failed", "1 error", "3 errors", "3 errors, 1 warning", "2 failures", "1 of 3",
+    "1 failed", "2 passed", "    1 failed", "  1 failed", "  1 flaky", "  3 skipped", "1 failed in 0.3s", "1 error",
+    "3 errors", "3 errors, 1 warning", "2 failures", "1 of 3",
     "Found 36 errors in 27 files (checked 90 source files)", "✖ 3 problems (1 error, 2 warnings)", "",
     "svelte-check found 2 errors and 1 warning", "All done: 12 passed", "failed", "3 of them"])
 def test_a_line_that_only_holds_the_words(line):
@@ -103,7 +106,10 @@ def test_a_title_or_a_log_line_makes_no_green_suite_red(output, repo):
 
 @pytest.mark.parametrize("output, counted", [
     (MOCHA, {}), (f"{LOGGED}\n5 passed in 0.10s\n", {"passed": 5}), (f"5 passed in 0.10s\n{LOGGED}\n", {"passed": 5}),
-    (f"3 passed in 0.1s\n{TITLE}\n", {"passed": 3}), ("1 failed, 4 passed in 0.1s\n", {"passed": 4, "failed": 1})])
+    (f"3 passed in 0.10s\n{TITLE}\n", {"passed": 3}), ("1 failed, 4 passed in 0.10s\n", {"passed": 4, "failed": 1}),
+    # another tally after pytest's own is somebody else's
+    ("5 passed in 0.10s\nhealth check: 1 passed, 2 failed\n", {"passed": 5}),
+    ("health check: 1 passed, 2 failed\n", {"passed": 1, "failed": 2})])
 def test_the_counts_are_of_the_line_that_tallies(output, counted):
     assert _counts(output, 0)[0] == counted
 
@@ -129,13 +135,15 @@ def test_a_repro_that_runs_tests_is_read_by_their_tally():
 # ── a red one behind a label is read ─────────────────────────────────────────
 
 @pytest.mark.parametrize("output", [
-    "@shop/api:test: Tests:       1 failed, 2 passed, 3 total\n@shop/web:test: Tests:       7 passed, 7 total\n",
-    "packages/api test:       Tests  1 failed | 2 passed (3)\npackages/web test:       Tests  7 passed (7)\n",
+    "@shop/api:test: Test Suites: 1 failed, 1 total\n@shop/api:test: Tests:       1 failed, 2 passed, 3 total\n"
+    "@shop/web:test: Tests:       7 passed, 7 total\n",
+    "packages/api test:  Test Files  1 failed (1)\npackages/api test:       Tests  1 failed | 2 passed (3)\n"
+    "packages/web test:       Tests  7 passed (7)\n",
     "api-1  | 1 failed, 5 passed in 0.30s\nweb-1  | 7 passed in 0.20s\n",
     "  1 failed\n    [chromium] › tests/login.spec.ts:9:1 › locks the account ───\n  2 passed (3.2s)\n",
-    "✖  1 of 1 failed (100%)    00:01    2    1    1    -    -\n",
-    "FAILED | 1 passed | 1 failed (12ms)\n3 passed in 0.1s\n"],
+    "✖  1 of 2 failed (50%)    00:01    2    1    1    -    -\n",
+    "FAILED | 1 passed | 1 failed (12ms)\n3 passed in 0.10s\n"],
     ids=["turbo", "pnpm -r", "docker compose", "playwright", "cypress", "deno, then pytest"])
 def test_a_red_suite_behind_a_label_is_red(output):
     assert behind(output, "npm test 2>&1 | tee out.txt") == ["exit_hidden"]
-    assert behind(output.replace("1 failed", "0 failed").replace("1 of 1", "0 of 1").replace("FAILED", "ok")) == []
+    assert behind(output.replace("1 failed", "0 failed").replace("1 of 2", "0 of 2").replace("FAILED", "ok")) == []

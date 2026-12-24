@@ -50,7 +50,7 @@
  {
   "label": "never wrong 9 (VRD-F8): pytest's counts are read off the first match, not the last summary",
   "path": "src/verdict_mcp/facts_suite.py",
-  "old": "        text = (tallies or lines)[-1] if name in _LAST_LINE else output\n",
+  "old": "        text = (list(filter(closes_a_run, tallies)) or tallies or lines)[-1] if name in _LAST_LINE else output\n",
   "new": "        text = output\n"
  },
  {
@@ -1838,7 +1838,7 @@
  {
   "label": "green pass 4: a pipe that hides the exit code makes a red suite green",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        zero = behind_zero(proc.returncode, counts, dialect, printed, rendered)\n",
+  "old": "        zero = behind_zero(proc.returncode, counts, dialect, printed, said, repo)\n",
   "new": "        zero = {}\n"
  },
  {
@@ -2630,7 +2630,7 @@
  {
   "label": "own runner 9: a project's own script that prints a line after its summary runs no test",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        if any(row.get(\"tests\") or _said(row.get(\"output_tail\") or \"\", set()) for row in (before[0], after[0])):\n",
+  "old": "        if any(row.get(\"tests\") or ran_tests(row.get(\"output_tail\") or \"\") for row in (before[0], after[0])):\n",
   "new": "        if any(row.get(\"tests\") for row in (before[0], after[0])):\n"
  },
  {
@@ -2690,8 +2690,8 @@
  {
   "label": "exit 0 1: a suite that passed when it was tried again is red",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    return {runner} - {\"\"}, \"failed\" if narrow else \"again\"\n",
-  "new": "    return {runner} - {\"\"}, \"\"\n"
+  "old": "    return runners, \"failed\" if narrow else \"again\"\n",
+  "new": "    return runners, \"\"\n"
  },
  {
   "label": "exit 0 2: a small green run settles a big red one before it",
@@ -2712,18 +2712,6 @@
   "new": "    last = rows[-1] if runners else rows[-1][-1:]\n"
  },
  {
-  "label": "exit 0 5: an example named after a number is rspec's summary",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "    \"rspec\": r\"\\d+ examples?, \\d+ failures?\\b\",\n",
-  "new": "    \"rspec\": r\".*\\d+ examples?\\b\",\n"
- },
- {
-  "label": "exit 0 6: a summary set a little otherwise than its runner sets it is not read",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "        rows.append((dialect, counts))\n",
-  "new": "        pass\n"
- },
- {
   "label": "exit 0 7: a pass stands over a suite that was red at first",
   "path": "src/verdict_mcp/green_pass.py",
   "old": "            if g.get(\"failed_first\")]\n",
@@ -2738,20 +2726,8 @@
  {
   "label": "exit 0 9: the report hides that a suite was red at first",
   "path": "src/verdict_mcp/report_render.py",
-  "old": "{', red at first' if g.get('failed_first') else ''} ",
-  "new": " "
- },
- {
-  "label": "exit 0 10: what is printed after a summary is read as part of it",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "following if name in _OVER_LINES else text.index(\"\\n\", start)]\n",
-  "new": "following]\n"
- },
- {
-  "label": "exit 0 11: a summary of several lines is read by its first",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "_OVER_LINES = (\"node\", \"unittest\", \"vitest\")\n",
-  "new": "_OVER_LINES = ()\n"
+  "old": "{', red at first' if g.get('failed_first') else ''}",
+  "new": ""
  },
  {
   "label": "stopped 1: a repro whose function was renamed does not say why it stopped",
@@ -2767,27 +2743,27 @@
  },
  {
   "label": "exit 0 12: a test file that did not load is no failure behind a pipe",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "        if not _bad(row):\n            row.update(",
-  "new": "        if False:\n            row.update("
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "**{NOT_LOADED: r\"Test Suites:.*?(\\d+) failed\"}",
+  "new": "**{}"
  },
  {
   "label": "exit 0 13: a failed test is counted again with its file",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "        if not _bad(row):\n            row.update(",
-  "new": "        if True:\n            row.update("
+  "old": "        if any(row.get(k) for k in _TESTS):\n",
+  "new": "        if False:\n"
  },
  {
   "label": "exit 0 14: a line a test printed is a word against a runner that ended 0 itself",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "    if runners:\n        return rows\n",
-  "new": ""
+  "old": "for name, _, row in rows if name in runners], \"\"",
+  "new": "for name, _, row in rows if name in runners], next(filter(_doubt, others), \"\")"
  },
  {
   "label": "exit 0 15: another runner's summary a test printed is a word against the one that ended 0 itself",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "for name, row in _summaries(output) if not runners or name in runners]",
-  "new": "for name, row in _summaries(output)]"
+  "old": " for name, _, row in rows if name in runners]",
+  "new": " for name, _, row in rows]"
  },
  {
   "label": "exit 0 16: a runner told to end 0 over failed tests is green",
@@ -2810,14 +2786,14 @@
  {
   "label": "exit 0 19: of two suites that write one report file only the second is read",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "        last = [*([] if runners else last), (str(dialect), counts)]\n",
-  "new": "        last = [(str(dialect), counts)]\n"
+  "old": "last, doubt = [*([] if runners else last), (str(dialect), counts)]",
+  "new": "last, doubt = [(str(dialect), counts)]"
  },
  {
   "label": "exit 0 20: a second try of fewer tests settles a red suite",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    return first == again or (kept(first)",
-  "new": "    return True or (kept(first)"
+  "old": "    return kept(first) == kept(again) and not (",
+  "new": "    return not ("
  },
  {
   "label": "exit 0 21: the failed tests of a run that stopped early stand for all of it",
@@ -2828,8 +2804,8 @@
  {
   "label": "exit 0 22: a script is taken for the runner it starts",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "        return (set() if \"\" in runners else runners), \"\"\n",
-  "new": "        return runners - {\"\"}, \"\"\n"
+  "old": "    return set() if \"\" in found else found\n",
+  "new": "    return found - {\"\"}\n"
  },
  {
   "label": "exit 0 23: a pipe is one more word of the runner's",
@@ -2864,32 +2840,32 @@
  {
   "label": "exit 0 28: a plugin's word in pytest's summary hides it",
   "path": "src/verdict_mcp/tally.py",
-  "old": "|=+ \\d+ [a-z ]+(?:, \\d+ [a-z ]+)*{_TIMED}.*=)\"",
+  "old": "|=+ \\d+ [a-z ]+(?:, \\d+ [a-z ]+)*{_TIMED} =+)\"",
   "new": ")\""
  },
  {
   "label": "exit 0 29: a test class that failed and then ran again makes a green Maven module red",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "(?:, Flakes: \\d+)?[ \\t]*$\",\n",
-  "new": "\",\n"
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "     {UNDECIDED: r\"(?:Failures|Errors): *(\\d+)\"}),\n",
+  "new": "     _XUNIT),\n"
  },
  {
   "label": "exit 0 30: a test gotestsum ran again until it passed makes the gate red",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": " if name != _GO or not ran_again\n",
-  "new": "\n"
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "\"failed\": r\"DONE \\d+ tests?.*?(\\d+) failure\",",
+  "new": "\"failed\": r\"(\\d+) failure\","
  },
  {
   "label": "exit 0 31: a test gotestsum ran again is counted by the line",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "dialect not in (_GO, \"pytest\", *dict(rows))",
-  "new": "dialect not in (\"pytest\", *dict(rows))"
+  "old": "        if _SAID_BY.get(name) in own:\n",
+  "new": "        if False:\n"
  },
  {
   "label": "exit 0 32: a Go package that did not build is no failure",
-  "path": "src/verdict_mcp/suite_summary.py",
-  "old": "|FAIL[ \\t]+\\S+[ \\t]+(?:\\d|\\[\\w+ failed\\])",
-  "new": ""
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "{\"passed\": r\"^ok\", \"errors\": r\"^FAIL\"}",
+  "new": "{\"passed\": r\"^ok\"}"
  },
  {
   "label": "exit 0 33: the word an option takes is taken for the program",
@@ -2918,26 +2894,26 @@
  {
   "label": "exit 0 37: `go run … test` is `go test`",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "        return _TOLD[name] if words[1:2] == [\"test\"] else \"\"\n",
-  "new": "        return _TOLD[name]\n"
+  "old": "return runner if tuple(words[1:1 + len(told)]) == told else",
+  "new": "return runner if True else"
  },
  {
   "label": "exit 0 38: a script given `--test` is node's own runner",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "lambda rest: rest[0] == \"--test\") else \"\"\n",
-  "new": "lambda rest: \"--test\" in rest) else \"\"\n"
+  "old": "lambda rest: rest[0] == \"--test\" or not rest[0].startswith(\"-\"))",
+  "new": "lambda rest: \"--test\" in rest)[-1:]"
  },
  {
   "label": "exit 0 39: any module python runs is a runner",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "if kind == \"-m\" and module in (\"pytest\", \"unittest\") else",
-  "new": "if kind == \"-m\" else"
+  "old": "return _runner(rest) if rest and (kind == \"-m\" or",
+  "new": "return _runner(rest) or \"pytest\" if rest and (kind == \"-m\" or"
  },
  {
   "label": "exit 0 40: a sourced script runs no test",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": " and Path(words[-1]).name.startswith(\"activate\")))\n",
-  "new": "))\n"
+  "old": " and Path(inside[-1]).name.startswith(\"activate\")))",
+  "new": "))"
  },
  {
   "label": "exit 0 41: a red gate whose counts are a green suite's says nothing of why",
@@ -3198,10 +3174,10 @@
   "new": "    return False and len(counts) > 1 and"
  },
  {
-  "label": "tally 6: Playwright's own `1 failed` is not read",
+  "label": "tally 6: Playwright's own `2 passed (3.2s)` is no tally",
   "path": "src/verdict_mcp/tally.py",
-  "old": "                     r\"|  \\d+ (?:failed|flaky|interrupted|skipped|passed \\([\\d.]+\\w+\\))\\s*$\")\n",
-  "new": "                     r\"\")\n"
+  "old": "\\s*$\"\n                     r\"|  \\d+ passed \\([\\d.]+\\w+\\)\\s*$\")",
+  "new": "\\s*$\"\n                     r\"\")"
  },
  {
   "label": "tally 7: a green suite whose title holds `3 failed` is red",
@@ -3236,7 +3212,7 @@
  {
   "label": "two tries 1: nothing is said between two tries of a command",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    if not _worth(command)[1]:\n        return command\n",
+  "old": "    if not again:\n        return command\n",
   "new": "    if True:\n        return command\n"
  },
  {
@@ -3248,44 +3224,44 @@
  {
   "label": "two tries 3: the line between two tries is left in the output",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    if not _worth(command)[1]:\n        return [stdout + stderr]\n",
+  "old": "    if not again:\n        return [stdout + stderr]\n",
   "new": "    if True:\n        return [stdout + stderr]\n"
  },
  {
   "label": "two tries 4: a command nobody knows is a retry of any other",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "_same_tests(first, words) if runner else words == first for",
-  "new": "_same_tests(first, words) for"
+  "old": "if runners else words == said\n",
+  "new": "if runners else True\n"
  },
  {
   "label": "two tries 5: a first try nobody can read leaves no trace",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "        return {} if len(printed) == 1 else {",
-  "new": "        return {} if not bad else {"
+  "old": "    if len(printed) > 1:\n        said[",
+  "new": "    if bad:\n        said["
  },
  {
   "label": "two tries 6: `pnpm -r --no-bail` over many packages ends on its last one's word",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "            if through[0] == \"pnpm\" and words[:1] and words[0].startswith(\"-\"):\n                return \"\"                              # `pnpm -r --no-bail`: many packages, one exit code\n",
+  "old": "            if through[0] == \"pnpm\" and words[:1] and words[0].startswith(\"-\"):\n                return []                              # `pnpm -r --no-bail`: many packages, one exit code\n",
   "new": ""
  },
  {
   "label": "two tries 7: a runner is not known behind the tool that starts it",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    for through in _THROUGH:\n",
-  "new": "    for through in ():\n"
+  "old": "    return next((through for through in _THROUGH if words[:len(through)] == through), [])\n",
+  "new": "    return []\n"
  },
  {
   "label": "two tries 8: a gate starts the command without the line between its tries",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        proc = sandbox.run(marked(rendered), cwd=repo",
-  "new": "        proc = sandbox.run(rendered, cwd=repo"
+  "old": "sandbox.run(marked(rendered, said[1]), cwd=repo",
+  "new": "sandbox.run(rendered, cwd=repo"
  },
  {
   "label": "two tries 9: a red package of Go's hides behind the green one after it",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "            rows.append((name, {\"passed\": 1} if said.startswith(\"ok\") else {\"failed\": failed or 1}))\n",
-  "new": "            rows = [(name, {\"passed\": 1} if said.startswith(\"ok\") else {\"failed\": failed or 1})]\n"
+  "old": "        rows.append((name, said, row))\n",
+  "new": "        rows = [*(r for r in rows if r[0] != name), (name, said, row)]\n"
  },
  {
   "label": "range 13: a run over no change says that it read one",
@@ -3302,8 +3278,8 @@
  {
   "label": "tally 13: a line of many spaces holds the run up",
   "path": "src/verdict_mcp/tally.py",
-  "old": "|\\s*(?=\\d.* passed\\b)",
-  "new": "|\\s*(?=.* passed\\b)"
+  "old": "|(?=\\d.* passed\\b)",
+  "new": "|(?=.* passed\\b)"
  },
  {
   "label": "own file 1: a test that a finding cites is the product's code",
@@ -3572,8 +3548,8 @@
  {
   "label": "in one of several 1: a test still red in one browser of three passes",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        if any(row.get(\"failed\") for _, row in _said(output, set())):\n            return \"fail\"\n",
-  "new": ""
+  "old": "    if red := [row for _, row in said_of_tests(output)[0] if _bad(row)] if code != 0 else []:\n",
+  "new": "    if red := []:\n"
  },
  {
   "label": "in one of several 2: a run that passed and ended red is a pass",
@@ -3714,6 +3690,570 @@
   "new": "r\"(\\d{1,9})\")\n"
  },
  {
+  "label": "in one of several 4: a test that could not be built is a failed one",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        return \"fail\" if _bad(red[-1]) == red[-1].get(\"failed\") else \"error\"\n",
+  "new": "        return \"fail\"\n"
+ },
+ {
+  "label": "in one of several 5: an earlier suite's red line says how the last one ended",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "_bad(red[-1]) == red[-1].get(\"failed\")",
+  "new": "_bad(red[0]) == red[0].get(\"failed\")"
+ },
+ {
+  "label": "doubt 21: the report hides that a gate may hide failed tests",
+  "path": "src/verdict_mcp/report_render.py",
+  "old": "{', may hide failed tests' if g.get('exit_unsure') else ''}",
+  "new": ""
+ },
+ {
+  "label": "doubt 22: an unqualified pass stands over a line that may count failed tests",
+  "path": "src/verdict_mcp/green_pass.py",
+  "old": "            if g.get(\"exit_unsure\")]\n",
+  "new": "            if False]\n"
+ },
+ {
+  "label": "closes 1: a runner's words after others are its close",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "re.compile(\"(?m)^(?:\" +",
+  "new": "re.compile(\"(?m)(?:\" +"
+ },
+ {
+  "label": "closes 2: a line that goes on after a runner's words is its close",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "r\")[ \\t]*$\")\n",
+  "new": "r\")\")\n"
+ },
+ {
+  "label": "closes 3: of what a close counts twice only the first is read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "sum(int(each) if each.isdigit() else 1 for each in numbers)",
+  "new": "int(numbers[0]) if numbers[0].isdigit() else 1"
+ },
+ {
+  "label": "closes 4: a runner that says it is red without a number is not",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "if each.isdigit() else 1 for",
+  "new": "if each.isdigit() else 0 for"
+ },
+ {
+  "label": "closes 5: a step of Zig's build that failed is a failed test",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "failed=r\"(?:tests passed|skipped); .*?(\\d+) failed\"",
+  "new": "failed=r\"(\\d+) failed\""
+ },
+ {
+  "label": "closes 6: a test Catch2 expects to fail is a failed one",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(\\d+) failed(?! as)",
+  "new": "(\\d+) failed"
+ },
+ {
+  "label": "closes 7: a test unittest expects to fail is a failed one",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?<!expected )failures=(\\d+)",
+  "new": "failures=(\\d+)"
+ },
+ {
+  "label": "closes 8: a TAP result to do later, or skipped, is a failed test",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "^not ok(?!.*# (?i:todo|skip))",
+  "new": "^not ok"
+ },
+ {
+  "label": "closes 9: a flaky test of Playwright's passed nowhere",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?m)^  (\\d+) (?:passed|flaky)",
+  "new": "(?m)^  (\\d+) (?:passed)"
+ },
+ {
+  "label": "closes 10: `  2 failed` is Playwright's without the names under it",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?:(?:\\n {4}\\S.* [›>] .*)+|(?=\\n  \\d+ (?:interrupted|flaky|\"\n               r\"skipped|did not run|passed \\()))",
+  "new": "(?:\\n {4}\\S.* [›>] .*)*\"\n               r\""
+ },
+ {
+  "label": "closes 11: a file Vitest could not load is no failure",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "NOT_LOADED: r\"(?m)^ *Test Files .*?(\\d+) failed\", ",
+  "new": ""
+ },
+ {
+  "label": "closes 12: an error outside the tests of Vitest is none",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "OUTSIDE: r\"(?m)^ *Errors +(\\d+)\"",
+  "new": ""
+ },
+ {
+  "label": "closes 13: a file RSpec could not load is no failure",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "OUTSIDE: r\"(\\d+) errors? occurred\"}",
+  "new": "}"
+ },
+ {
+  "label": "closes 14: a test that should have failed and passed is none",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "UNEXPECTED: r\"unexpected successes=(\\d+)\"",
+  "new": ""
+ },
+ {
+  "label": "closes 15: Automake's unexpected pass is none",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "failed=r\" (?:FAIL|XPASS): +(\\d+)\"",
+  "new": "failed=r\" FAIL: +(\\d+)\""
+ },
+ {
+  "label": "closes 16: a Cucumber step nobody wrote is not said",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "**{UNDECIDED: r\"(\\d+) (?:undefined|pending)\"}",
+  "new": "**{}"
+ },
+ {
+  "label": "closes 17: a test file Bazel could not build is a failed test",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(\\d+) fails? (?!to build)",
+  "new": "(\\d+) fails?"
+ },
+ {
+  "label": "names 1: what stands behind a package's name is not read",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "_DEEP = 2\n",
+  "new": "_DEEP = 0\n"
+ },
+ {
+  "label": "names 2: of two names before a line only one is taken off",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "_DEEP = 2\n",
+  "new": "_DEEP = 1\n"
+ },
+ {
+  "label": "names 3: one line of a log makes a package",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": " if len(own) > 1 or names[-1][0] in _A_TOOL_S}",
+  "new": "}"
+ },
+ {
+  "label": "names 4: one line docker prints makes no package",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "_A_TOOL_S = (1, 2)\n",
+  "new": "_A_TOOL_S = ()\n"
+ },
+ {
+  "label": "names 5: a line that begins with a name of its own is counted twice",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "            if not numbers & taken:\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "names 6: a line longer than any summary is searched",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "line if len(line) <= _LONGEST else \"\"",
+  "new": "line"
+ },
+ {
+  "label": "names 7: a coloured summary is not read",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "_ANSI.sub(\"\", output or \"\").splitlines()]\n    rows",
+  "new": "(output or \"\").splitlines()]\n    rows"
+ },
+ {
+  "label": "closes 18: a failed test of one Go package is counted for the next",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "else row), 0\n",
+  "new": "else row), failed\n"
+ },
+ {
+  "label": "closes 19: a failed Go test is lost with its package's line",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": " [*rows, (GO, \"--- FAIL\", {\"failed\": failed})] if failed else rows",
+  "new": " rows"
+ },
+ {
+  "label": "closes 20: a TAP result without its plan is a failed test",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "            row = {UNDECIDED: 1}\n",
+  "new": "            row = {\"failed\": 1}\n"
+ },
+ {
+  "label": "doubt 1: of the lines that may count failed tests the first is named",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "filter(_doubt, reversed(others))",
+  "new": "filter(_doubt, others)"
+ },
+ {
+  "label": "doubt 2: what a runner leaves undecided is not said",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "chain(filter(_doubt, reversed(others)), undecided)",
+  "new": "filter(_doubt, reversed(others))"
+ },
+ {
+  "label": "doubt 3: a doubtful line behind a package's name is not seen",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "        forms.append(forms[-1][m.end():])\n",
+  "new": "        break\n"
+ },
+ {
+  "label": "own runner 10: a script of tests in words of its own runs none",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": " or any(map(is_tally, _ANSI.sub(\"\", output or \"\").splitlines()))",
+  "new": ""
+ },
+ {
+  "label": "doubt 4: the title of a test that passed may count failed ones",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": " or any(map(_OF_A_PASS.match, forms))",
+  "new": ""
+ },
+ {
+  "label": "doubt 5: `Passed: 8, Failed: 2` counts nothing",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "    line = _NAMED_FIRST.sub(r\"\\2 \\1\", line)\n",
+  "new": ""
+ },
+ {
+  "label": "doubt 6: `2 of 9 tests failed` counts nothing",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "_SHARE.sub(r\"\\1 failed, \\2 tests\", line)",
+  "new": "line"
+ },
+ {
+  "label": "doubt 7: `failed 1 of 3 tests` counts nothing",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "_FAILED_FIRST.sub(r\"\\1 failed tests\", ",
+  "new": "str("
+ },
+ {
+  "label": "doubt 8: a count of failed tests in other words is none",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "        line = others.sub(one, line)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "doubt 9: `0 failed` may count failed tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(?<![\\w.])[1-9]\\d*[ \\t]+",
+  "new": "(?<![\\w.])\\d+[ \\t]+"
+ },
+ {
+  "label": "doubt 10: a count of something else may count tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "bool(_FAILED.search(line)) and is_tally(line)",
+  "new": "bool(_FAILED.search(line))"
+ },
+ {
+  "label": "doubt 11: a test's name may count failed tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "\"::\" not in forms[0] and any(",
+  "new": "any("
+ },
+ {
+  "label": "doubt 12: a build tool that says the tests failed is not heard",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "any(map(_SAYS_SO.match, forms)) or ",
+  "new": ""
+ },
+ {
+  "label": "doubt 13: any target of make's that failed is its tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "\\[(?:[^\\]]*[ /:._-])?(?:(?:tests?|specs?)(?:[._/-][^\\]]*)?|check)\\] Error",
+  "new": "\\[[^\\]]*\\] Error"
+ },
+ {
+  "label": "doubt 14: a report file does not settle a doubtful line",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "(str(dialect), counts)], \"\"\n",
+  "new": "(str(dialect), counts)], doubt\n"
+ },
+ {
+  "label": "doubt 15: a line of the first try may hide failed tests",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "read[-1][1]\n",
+  "new": "read[0][1]\n"
+ },
+ {
+  "label": "doubt 16: a line that may count failed tests is not said",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if doubt:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "doubt 17: the home folder stands in the record",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "_clean(doubt.strip(), str(repo) if repo else None, 120)",
+  "new": "doubt.strip()[:120]"
+ },
+ {
+  "label": "two tries 10: a tool that ran again and counts no test had a flaky one",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "and none when the command ran it again: a flaky test\" if bad else\n",
+  "new": "and none when the command ran it again: a flaky test\" if True else\n"
+ },
+ {
+  "label": "two tries 11: what a run that stopped left out is made up by the failed ones",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "stopped = again == \"failed\" and any(map(_stopped_early, printed[:-1]))",
+  "new": "stopped = False"
+ },
+ {
+  "label": "two tries 12: a run that stopped is not made up by the whole suite",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "stopped = again == \"failed\" and any(",
+  "new": "stopped = any("
+ },
+ {
+  "label": "two tries 13: pytest's own word that it stopped is not heard",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "stopping after \\d+ failures?|",
+  "new": ""
+ },
+ {
+  "label": "two tries 14: a file that broke the collection is made up by the failed ones",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "|Interrupted: \\d+ errors? during collection",
+  "new": ""
+ },
+ {
+  "label": "two tries 15: Playwright's own word that it stopped is not heard",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "|[ \\t]*Testing stopped early after \\d+ .*",
+  "new": ""
+ },
+ {
+  "label": "two tries 16: tests Playwright did not run are made up by the failed ones",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "|  \\d+ did not run",
+  "new": ""
+ },
+ {
+  "label": "two tries 17: files Jest did not come to are made up by the failed ones",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        int(skipped or 0) + int(ran) < int(every)",
+  "new": "        False and int(skipped or 0) + int(ran) < int(every)"
+ },
+ {
+  "label": "two tries 18: a file Jest skips was never come to",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "int(skipped or 0) + int(ran) < int(every)",
+  "new": "int(ran) < int(every)"
+ },
+ {
+  "label": "two tries 19: a run that stopped is not heard in colour",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    text = _ANSI.sub(\"\", output)\n",
+  "new": "    text = output\n"
+ },
+ {
+  "label": "doubt 18: a green gate counts failed tests",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "if not n or what not in _TESTS}, dialect",
+  "new": "}, dialect"
+ },
+ {
+  "label": "doubt 19: a green gate loses the errors its checker counts",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if dialect == CHECKER or str(dialect)",
+  "new": "    if str(dialect)"
+ },
+ {
+  "label": "two tries 20: the counts of a retried suite are of the failed tests alone",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "printed[0] if again == \"failed\" else printed[-1]",
+  "new": "printed[-1]"
+ },
+ {
+  "label": "two tries 21: the counts of a suite that ran again are the first try's",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "printed[0] if again == \"failed\" else printed[-1]",
+  "new": "printed[0]"
+ },
+ {
+  "label": "two tries 22: a test that passed when it ran again is not among the passed",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "            counts[\"passed\"] = sum(counts.pop(what, 0) for what in (\"passed\", *_TESTS))\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "doubt 20: a green gate's counts are not asked",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "            counts, dialect = green_counts(printed, said[1], counts, dialect)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "two tries 23: a shell that traces its commands says the line twice",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "_ITS_WORD = re.compile(rf\"(?<!echo ){",
+  "new": "_ITS_WORD = re.compile(rf\"{"
+ },
+ {
+  "label": "two tries 24: a run that stopped at a failure of its own accord is made up",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "        any(map(_STOPS_EARLY.fullmatch, first)) and any(map(_ONLY_FAILED.fullmatch, again)))\n",
+  "new": "        False)\n"
+ },
+ {
+  "label": "two tries 25: the number of an option is a test to pick",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": " if not {n, n - 1} & set(counts)\n",
+  "new": " if True\n"
+ },
+ {
+  "label": "two tries 26: any word after an option is its number",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": " and _HOW_MANY[1].fullmatch(pair[1])]",
+  "new": "]"
+ },
+ {
+  "label": "names 8: `timeout` hides the runner it starts",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "        elif tool_name(words[0]) in _TIMEOUT:\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "names 9: `CI=1;` runs a test",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "    if all(map(_ENV_ASSIGN.match, words)):             # `CI=1; pytest`\n        return True\n",
+  "new": ""
+ },
+ {
+  "label": "names 10: what a program is told to do beside testing may be a test",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": " or words[1:2] != [] and words[1] in _PREPARES.get(name, ())",
+  "new": ""
+ },
+ {
+  "label": "script 1: a script is not looked into",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "steps.append((join, words, _opened(words, at) if at else [words]))",
+  "new": "steps.append((join, words, [words]))"
+ },
+ {
+  "label": "script 2: a package in the folder a command went to is read where it began",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "            at = at / words[1] if len(words) == 2 else None\n",
+  "new": "            at = at if len(words) == 2 else None\n"
+ },
+ {
+  "label": "script 3: where a command went nobody knows, and its first folder is read",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": " if len(words) == 2 else None\n",
+  "new": " if len(words) == 2 else at\n"
+ },
+ {
+  "label": "script 4: a script with more of the shell in it ends as its runner",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "{join for join, _ in steps[1:]} - {\"&&\"}",
+  "new": "False"
+ },
+ {
+  "label": "script 5: a script that starts itself is followed for ever",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "handed[1], deep - 1)]",
+  "new": "handed[1], deep)]"
+ },
+ {
+  "label": "script 6: what a command sets for its script is lost",
+  "path": "src/verdict_mcp/gate_command.py",
+  "old": "_opened([*before, *step], handed[1]",
+  "new": "_opened(step, handed[1]"
+ },
+ {
+  "label": "script 7: a script is read after it ran",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "printed = tries(said[1], proc.stdout, proc.stderr)",
+  "new": "printed = tries(worth(rendered, repo)[1], proc.stdout, proc.stderr)"
+ },
+ {
+  "label": "script 8: what runs before a script and after it is not read",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "for line in (before, f\"{own} {shlex.join(args)}\".strip(), after) if line)",
+  "new": "for line in (f\"{own} {shlex.join(args)}\".strip(),) if line)"
+ },
+ {
+  "label": "script 9: an option nobody knows is passed over",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "        elif word.startswith(\"-\"):\n            return None\n",
+  "new": "        elif word.startswith(\"-\"):\n            continue\n"
+ },
+ {
+  "label": "script 10: the words npm hands on after `--` are lost",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "            args, rest = [*args, *rest], []\n",
+  "new": "            rest = []\n"
+ },
+ {
+  "label": "script 11: the words yarn hands on are options of its own",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "        if name and tool != \"npm\":",
+  "new": "        if False:"
+ },
+ {
+  "label": "script 12: `pnpm test` is a script called by another name",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": " and word not in tests:\n",
+  "new": ":\n"
+ },
+ {
+  "label": "script 13: a package in another folder is read here",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "            folder = folder / (value or rest.pop(0))\n",
+  "new": "            value or rest.pop(0)\n"
+ },
+ {
+  "label": "script 14: what `bash -c` is given beside its line is lost",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "return words[0] if len(words) == 1 else \"\"",
+  "new": "return words[0]"
+ },
+ {
+  "label": "script 15: the word after `-o` is what `bash` runs",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "        words = words[1:] if option.endswith(\"o\") else words\n",
+  "new": ""
+ },
+ {
+  "label": "script 16: `node --run` runs what npm runs around a script",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "words[4:], around=False)",
+  "new": "words[4:])"
+ },
+ {
+  "label": "script 17: a package.json that is no object stops the run",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "KeyError, TypeError, AttributeError)",
+  "new": "KeyError)"
+ },
+ {
+  "label": "script 18: an empty script is one",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": "not isinstance(own, str) or not own.strip() or",
+  "new": "not isinstance(own, str) or"
+ },
+ {
+  "label": "script 19: a script before it that is no text stops the run",
+  "path": "src/verdict_mcp/script_line.py",
+  "old": " or not all(isinstance(line or \"\", str) for line in (before, after))",
+  "new": ""
+ },
+ {
+  "label": "tally 14: a time in any form is pytest's",
+  "path": "src/verdict_mcp/tally.py",
+  "old": "in \\d+\\.\\d\\d(?:s(?: \\([\\d:, a-z]+\\))?| seconds)\"",
+  "new": "in \\d+(?:\\.\\d+)?(?:s(?: \\([\\d:, a-z]+\\))?| seconds)\""
+ },
+ {
+  "label": "tally 15: a run of more than a minute is not pytest's",
+  "path": "src/verdict_mcp/tally.py",
+  "old": "s(?: \\([\\d:, a-z]+\\))?|",
+  "new": "s|"
+ },
+ {
+  "label": "tally 16: a line somebody printed after pytest's own has its counts",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "(list(filter(closes_a_run, tallies)) or tallies or lines)",
+  "new": "(tallies or lines)"
+ },
+ {
   "label": "tally 17: a long number holds the run up",
   "path": "src/verdict_mcp/facts_suite.py",
   "old": "re.compile(pat.replace(r\"(\\d+)\", r\"(?<!\\d)(\\d+)\"))",
@@ -3730,5 +4270,11 @@
   "path": "src/verdict_mcp/facts_suite.py",
   "old": "(r\"(?m)^[ \\t]*Tests\\s+.*\\(\\d+\\)\\s*$\", \"vitest\"",
   "new": "(r\"(?m)^\\s*Tests\\s+.*\\(\\d+\\)\\s*$\", \"vitest\""
+ },
+ {
+  "label": "closes 21: what a green Go package printed is a failed test",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "({\"failed\": failed} if failed and row.get(\"errors\") else row), 0",
+  "new": "({\"failed\": failed} if failed else row), 0"
  }
 ]
