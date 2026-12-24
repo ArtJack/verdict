@@ -3286,5 +3286,17 @@
   "path": "src/verdict_mcp/replay.py",
   "old": " if want in text and not hit else \"\"))\n",
   "new": " if False else \"\"))\n"
+ },
+ {
+  "label": "range 11: main's later work the other way round is the branch's change, in facts",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        args.sha_range = NO_CHANGE\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "range 12: main's later work the other way round is the branch's change, in the local tier",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        sha_range = NO_CHANGE\n",
+  "new": "        pass\n"
  }
 ]

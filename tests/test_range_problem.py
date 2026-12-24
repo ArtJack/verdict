@@ -103,6 +103,37 @@ def test_a_branch_its_base_has_taken_in_still_gets_its_gates(asker, branches, tm
     assert "names no commit" not in err, "and the range is no reason to stop"
 
 
+@pytest.mark.parametrize("asker", ["facts", "local"])
+def test_mains_later_work_is_no_change_of_a_branch_it_took_in(asker, branches, tmp_path, monkeypatch):
+    """git's diff of `main..HEAD` there is main's later work the other way round. Its files were read as the
+    branch's change, and enough of them turned a night into a new baseline (review of 0.97.0, 2026-12-23)."""
+    git(["merge", "-q", "--no-edit", "feature"], branches)
+    (branches / "later").mkdir()
+    for n in range(60):
+        (branches / "later" / f"m{n}.py").write_text("def m(x):\n    return x\n", encoding="utf-8")
+    commit(branches, "main.py", "def cost(kg):\n    return kg * 3 if kg > 10 else kg * 2\n")
+    git(["checkout", "-q", "feature"], branches)
+    root = tmp_path / "qa"
+    root.mkdir()
+    asked = ["--repo", str(branches), "--qa-root", str(root), "--range", "main..HEAD",
+             "--gate", f'suite="{sys.executable}" -c "print(1)"']
+    if asker == "facts":
+        assert facts_main(asked) == 0
+        facts = json.loads((root / "facts.json").read_text(encoding="utf-8"))
+        assert facts["run_type_reason"] == "no previous state; a gate over HEAD..HEAD"
+        assert not facts["last_run"].get("files_changed") and not facts["last_run"].get("diff_stat")
+    else:
+        model = ScriptedModel()
+        monkeypatch.setattr(small, "gateway_alive", lambda *a, **k: (True, "200"))
+        monkeypatch.setattr(small, "Model", lambda *a, **k: model)
+        monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://gateway.test:4000")
+        monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "t")
+        assert small.main(asked) == 0
+        facts = json.loads((root / "state.json").read_text(encoding="utf-8"))
+        assert not [q for q in model.prompts if "later/" in q or "main.py" in q]
+    assert facts["last_run"]["sha_range"] == "HEAD..HEAD"
+
+
 def test_on_a_branch_the_wrong_way_round_is_still_refused(branches):
     git(["checkout", "-qb", "later"], branches)
     commit(branches, "later.py")

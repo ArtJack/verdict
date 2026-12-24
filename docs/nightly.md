@@ -390,8 +390,8 @@ A range is read before anything runs: a commit that is not in this clone (a shal
 only the last few), or a range whose end is not in the code checked out here, stops
 `verdict-local`, `verdict-facts` and `verdict-run` with exit 2 and nothing written. A commit that
 does not exist used to end in `pass` (2026-12-22). `main..HEAD` on a branch that main has merged and
-moved past holds no commit, and that is no mistake: the gates run, and the console says that no change
-is judged.
+moved past holds no commit, and that is no mistake: the gates run, no change is judged, the console says
+so, and the record has the range as `HEAD..HEAD`.
 `--reference-state` reads the real state read-only, to say which of its open findings the diff
 touches. The run prints a short summary ending in `Claude tokens: 0`, and `facts.needs_claude`
 names what a real model run is still owed: changed lines nothing executed, open findings the

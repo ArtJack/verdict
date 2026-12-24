@@ -63,10 +63,15 @@ def range_problem(sha_range, repo) -> str | None:
     return None
 
 
+#: What a range that holds no commit is measured as. git's diff of one is the base's later work the
+#: other way round: files the branch never touched, read as its change.
+NO_CHANGE = "HEAD..HEAD"
+
+
 def empty_range(sha_range, repo) -> str:
     """What to say of a readable range that holds no commit, or "". `main..HEAD` is one on a branch that
     main has taken in and moved past: refused as typed the wrong way round, a nightly over that branch
-    stopped until its next commit (VERDICT-F-102)."""
+    stopped until its next commit (VERDICT-F-102). Who asks measures it as `NO_CHANGE`."""
     base, _, end = str(sha_range).partition("..")
     base, end = base or "HEAD", end.lstrip(".") or "HEAD"
     if _git(["merge-base", "--is-ancestor", end, base], repo) is None:
