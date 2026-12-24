@@ -16,7 +16,7 @@ import tempfile
 from pathlib import Path
 
 try:
-    from . import sandbox
+    from . import sandbox, tree_state
     from .state import is_open
     from .harness_common import _chosen, _run, in_checkout
     from .replay import _rewrite_paths, guard_env
@@ -27,6 +27,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
+    import tree_state
     from state import is_open
     from harness_common import _chosen, _run, in_checkout
     from replay import _rewrite_paths, guard_env
@@ -307,22 +308,36 @@ def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
     return brought
 
 
-def _green_on_the_commit(repo: Path, sha: str, template: str, test_id: str, run) -> bool:
-    """Whether the test that shows the fix passes on a fresh checkout of `sha`, with none of the other
-    uncommitted work, three times over. The commit may hold an older test of that name, which asked
-    less and was green over the defect: by it a fix nobody had committed was called committed."""
+def _shown_on_a_fresh_head(repo: Path, sha: str, work: dict | None, test_id: str, ask) -> dict:
+    """What a fresh checkout of HEAD says of a test that failed on one of the previous commit and passes
+    in this one: {} when it passes there too, three times over. A fresh checkout lacks what git does
+    not hold, an ignored settings file or an installed package, and this one has it: a test that needs
+    such a file failed before, passed today and closed a live Critical as a verified fix (VERDICT-F-96).
+    So where HEAD's is red too it is `unsettled`, unless the uncommitted `work` laid over it turns it
+    green: then what mends the finding is not committed yet (`uncommitted`)."""
     try:
         fresh = _scratch_checkout(repo, sha)
     except NoWorktree:
         fresh = None
     if fresh is None:
-        return False
+        return {"unsettled": "it could not be asked on a fresh checkout of HEAD, as it was at the previous commit"}
     try:
         tree = in_checkout(repo, fresh)
+        # The commit may hold an older test of that name, which asked less and was green over the defect:
+        # by it a fix nobody had committed was called committed.
         _bring_test(repo, tree, test_id.split("::", 1)[0])
         paths = [str(p) for p in (tree / "src", tree) if p.is_dir()]
-        return all(run(template, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=paths)["result"] == "pass"
-                   for _ in range(3))
+
+        def green() -> bool:
+            _drop_bytecode(tree)                      # as at the previous commit, and of what was laid over
+            return all(ask(tree, paths) == "pass" for _ in range(3))
+
+        if green():
+            return {}
+        if tree_state.dirty(work) and not tree_state.lay(repo, work, fresh) and green():
+            return {"uncommitted": True}
+        return {"unsettled": "it does not pass on a fresh checkout of HEAD either, so what it lacked at the "
+                             "previous commit may be a file git does not hold"}
     finally:
         _remove_scratch(repo, fresh)
 
@@ -348,7 +363,7 @@ def _remove_scratch(repo: Path, tmp: Path) -> None:
 
 def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                     previous_sha: str | None, known_ids=None,
-                    added_ids=None, run=None, uncommitted: bool = False) -> tuple[dict, list[str]]:
+                    added_ids=None, run=None, work: dict | None = None) -> tuple[dict, list[str]]:
     """Re-run each open finding's cited test at HEAD and at the previous
     commit → ({finding id: record}, notes).
 
@@ -357,8 +372,10 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
     resolution whose test still fails at HEAD, and leaves everything else
     alone: pass at both commits means the test did not demonstrate the defect
     — or the old source was not what ran — and the harness cannot tell which.
+    `work` is what this checkout holds and HEAD does not (`tree_state.read`).
     """
     notes: list[str] = []
+    uncommitted = tree_state.dirty(work)
     run = run or _run_test
     open_prior = [f for f in ((previous or {}).get("findings") or [])
                   if isinstance(f, dict) and is_open(f)]
@@ -465,12 +482,12 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 prev = run(test_one_cmd, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=pp)
                 rec["at_previous"] = prev["result"]
                 if (prev["result"], head["result"]) == ("fail", "pass"):
-                    rec.update(_ask_again(
-                        lambda cwd, path: run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S,
-                                              pythonpath=path)["result"], tree, pp, repo))
-                    # HEAD is the checkout here, uncommitted work and all. Is the fix in the commit?
-                    if uncommitted and not _green_on_the_commit(repo, head_sha, test_one_cmd, test_id, run):
-                        rec["uncommitted"] = True
+                    def ask(cwd, path, test_id=test_id):
+                        return run(test_one_cmd, test_id, cwd, repo, VERIFY_TIMEOUT_S, pythonpath=path)["result"]
+
+                    # HEAD was this checkout, with all git does not hold. The other side had none of it.
+                    rec.update(_ask_again(ask, tree, pp, repo)
+                               or _shown_on_a_fresh_head(repo, head_sha, work, test_id, ask))
                 rec["pythonpath"] = pp
                 parts.insert(0, prev.get("summary", ""))
             rec["summary"] = " → ".join(p for p in parts if p)

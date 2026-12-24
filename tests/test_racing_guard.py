@@ -15,7 +15,9 @@ import pytest
 
 from conftest import git
 from test_replay_earned import BUG, BY_CODE, FIX, commit, sha
-from verdict_mcp.facts_verify import _apply_verification, _one_test_cmd, _run_test, verify_findings
+from verdict_mcp import tree_state
+from verdict_mcp.facts_verify import (_apply_verification, _one_test_cmd, _run_test, _shown_on_a_fresh_head,
+                                      verify_findings)
 from verdict_mcp.finalize_carry import _stamp_outcome, hold_unmentioned
 from verdict_mcp.local_carry import measured_resolution
 from verdict_mcp.replay import _cwd_for, _rewrite_paths, _tops
@@ -25,13 +27,14 @@ ANSWER = {"F": "fail", "P": "pass", "E": "error"}
 
 
 class Scripted:
-    """Stands in for the project's runner: answers the cited test from a list, per side."""
+    """Stands in for the project's runner: answers the cited test from a list, per side. `head` is the
+    checkout, `fresh` a fresh one of the same commit."""
 
-    def __init__(self, before="", head=""):
-        self.answers, self.asked = {"before": list(before), "head": list(head)}, []
+    def __init__(self, before="", head="", fresh="PPP"):
+        self.answers, self.asked = {"before": list(before), "head": list(head), "fresh": list(fresh)}, []
 
     def __call__(self, template, test_id, cwd, repo, timeout, pythonpath=None):
-        side = "before" if pythonpath else "head"
+        side = "head" if not pythonpath else "fresh" if sha(Path(cwd)) == sha(repo) else "before"
         self.asked.append(side)
         return {"result": ANSWER[self.answers[side].pop(0)], "summary": "", "exit_code": 0}
 
@@ -55,7 +58,7 @@ def test_three_answers_a_side_close_a_finding_nobody_named(repo, prior):
     commit(repo, {"b.py": "b = 1\n"})
     run = Scripted(before="FFF", head="PPP")
     rec, f, _ = measured(repo, prior, before, run)
-    assert "unsettled" not in rec and run.asked == ["head", "before", "before", "before", "head", "head"]
+    assert "unsettled" not in rec and run.asked == ["head", *["before"] * 3, *["head"] * 2, *["fresh"] * 3]
     assert f["status"] == "resolved" and f["outcome"] == "confirmed" and f["outcome_basis"] == "measured"
 
 
@@ -75,6 +78,38 @@ def test_a_test_that_answers_both_ways_closes_nothing(answers, side, repo, prior
     _apply_verification(named, prior, {"W-F-1": rec}, "2026-12-22T00:00:00Z")
     assert named["status"] == "resolved" and "fix_verified" not in named
     assert _stamp_outcome(named, prior)["outcome"] == "unknown"
+
+
+@pytest.mark.parametrize("fresh", ["F", "PPF", "E"])
+def test_a_test_that_is_red_on_a_fresh_checkout_of_head_shows_no_fix(fresh, repo, prior):
+    """It passes here and failed on a fresh checkout of the previous commit. A fresh one of HEAD says
+    whether that was the fix, or a file git does not hold (VERDICT-F-96)."""
+    before = sha(repo)
+    commit(repo, {"b.py": "b = 1\n"})
+    rec, f, _ = measured(repo, prior, before, Scripted("FFF", "PPP", fresh))
+    assert "a file git does not hold" in rec["unsettled"] and "uncommitted" not in rec and "races" not in rec
+    assert f["status"] == "open" and "fix_verified" not in f
+
+
+def test_a_file_git_does_not_hold_is_no_fix(repo):
+    """The settings file is ignored, so no fresh checkout has it. The defect lived on, and the first
+    commit that moved HEAD closed a Critical as `confirmed`, `measured` (VERDICT-F-96)."""
+    test = ("from pathlib import Path\nfrom shop import total\n\n\ndef test_total():\n"
+            "    assert Path('local.json').is_file()\n    assert total([]) is not None\n")
+    commit(repo, {"shop.py": BUG, "tests/test_total.py": test, "conftest.py": "", ".gitignore": "local.json\n"})
+    (repo / "local.json").write_text("{}", encoding="utf-8")
+    before = sha(repo)
+    commit(repo, {"README.md": "words\n"})
+    f = {"id": "W-F-1", "status": "open", "severity": "Critical", "verification_test": "tests/test_total.py::test_total"}
+    records, _ = verify_findings(repo, {"findings": [f]}, f'"{sys.executable}" -m pytest -q -p no:cacheprovider {{id}}',
+                                 before)
+    rec = records["W-F-1"]
+    assert (rec["at_previous"], rec["at_head"]) == ("fail", "pass") and "git does not hold" in rec["unsettled"]
+
+
+def test_a_head_that_cannot_be_checked_out_afresh_shows_no_fix(repo):
+    said = _shown_on_a_fresh_head(repo, "0" * 40, None, "tests/test_a.py::test_a", None)
+    assert "could not be asked on a fresh checkout of HEAD" in said["unsettled"]
 
 
 def nights(repo, prior, *scripts):
@@ -255,7 +290,9 @@ def test_a_project_in_a_folder_of_its_repository_is_run_in_that_folder(repo):
     records, _ = verify_findings(project, {"findings": [f]}, ask, before)
     assert (records["W-F-1"]["at_previous"], records["W-F-1"]["at_head"]) == ("fail", "pass")
     (project / "loose.py").write_text("x = 1\n", encoding="utf-8")
-    records, _ = verify_findings(project, {"findings": [f]}, ask, before, uncommitted=True)
+    work = tree_state.read(project, sha(repo))
+    records, _ = verify_findings(project, {"findings": [f]}, ask, before, work=work)
+    assert tree_state.dirty(work)
     assert "uncommitted" not in records["W-F-1"], "the commit is green in that folder too"
 
 

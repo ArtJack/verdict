@@ -534,7 +534,10 @@ close a finding:
 Otherwise the finding stays as the tester left it. `fix_suspected` on it says which rule fell
 short, and `repro_stopped` that the repro no longer runs to its end on today's code. Both stay on
 the finding until a reading says otherwise or its repro is replaced. A cited `verification_test` is
-held to the same: three answers a side, two commits, a fix that is committed. `verification.unsettled`
+held to the same: three answers a side, two commits, a fix that is committed. It has to pass on a fresh
+checkout of HEAD as well. The previous commit is always a fresh one, and a test that needs a file git
+does not hold (an ignored settings file, an installed package) fails there and passes in the project's
+own folder with nothing mended. `verification.unsettled`
 says why its fail→pass shows no fix, and `races` that the test itself has answered both ways on one
 commit: the next run's record of the same test keeps that, and it is never proof again.
 `isolated` is false when the output cites a path into the original checkout other than its

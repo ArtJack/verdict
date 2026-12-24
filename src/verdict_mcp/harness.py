@@ -567,7 +567,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     verification, vnotes = verify_findings(repo, previous, test_one_cmd, prev_sha,
                                           known_ids=facts.get("_test_ids"),
                                           added_ids=facts.get("_added_test_ids"),
-                                          uncommitted=tree_state.dirty(tree))
+                                          work=tree)
     if verification:
         facts["verification"] = verification
     if vnotes:

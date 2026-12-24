@@ -2222,8 +2222,8 @@
  {
   "label": "tree 31: any uncommitted file keeps a test's committed fix open",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                    if uncommitted and not _green_on_the_commit(",
-  "new": "                    if uncommitted and True or not _green_on_the_commit("
+  "old": "        if green():\n            return {}\n",
+  "new": "        if not tree_state.dirty(work) and green():\n            return {}\n"
  },
  {
   "label": "tree 32: a person's replay of uncommitted work passes for one of the commit",
@@ -2504,8 +2504,8 @@
  {
   "label": "tree 35: one lucky run says the fix is committed",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "                   for _ in range(3))\n",
-  "new": "                   for _ in range(1))\n"
+  "old": "            return all(ask(tree, paths) == \"pass\" for _ in range(3))\n",
+  "new": "            return all(ask(tree, paths) == \"pass\" for _ in range(1))\n"
  },
  {
   "label": "red before 20: another word in the same error is the same failure",
@@ -2578,5 +2578,35 @@
   "path": "src/verdict_mcp/finalize_blockers.py",
   "old": "    unread = _UNREAD in why.values()\n",
   "new": "    unread = True\n"
+ },
+ {
+  "label": "fresh head 1: a file git does not hold reads as a fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "                               or _shown_on_a_fresh_head(repo, head_sha, work, test_id, ask))\n",
+  "new": "                               or {})\n"
+ },
+ {
+  "label": "fresh head 2: a fix nobody has committed reads as a missing file",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if tree_state.dirty(work) and not tree_state.lay(repo, work, fresh) and green():\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "fresh head 3: a cached module decides what a fresh HEAD says",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "            _drop_bytecode(tree)                      # as at",
+  "new": "            pass                                      # as at"
+ },
+ {
+  "label": "fresh head 4: the uncommitted work is not handed over",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "                                          work=tree)\n",
+  "new": "                                          work=None)\n"
+ },
+ {
+  "label": "fresh head 5: a HEAD nobody could check out afresh vouches for the fix",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        return {\"unsettled\": \"it could not be asked on a fresh checkout of HEAD, as it was at the previous commit\"}\n",
+  "new": "        return {}\n"
  }
 ]

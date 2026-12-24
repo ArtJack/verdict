@@ -11,7 +11,7 @@ import pytest
 
 from conftest import git, judgment
 from test_replay_earned import BUG, BY_CODE, BY_TEST, FIX, PY, TEST, commit, finding, run, sha
-from verdict_mcp import replay
+from verdict_mcp import replay, tree_state
 from verdict_mcp.anchors import line_sha
 from verdict_mcp.facts_verify import verify_findings
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
@@ -178,14 +178,17 @@ def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_r
     assert state["findings"][0]["resolved_by"] == "measurement (verification_test)"
 
 
-def test_one_lucky_run_does_not_say_a_fix_is_committed(shop):
+@pytest.mark.parametrize("laid, mark", [("pass pass pass", "uncommitted"), ("pass fail", "unsettled")])
+def test_one_lucky_run_does_not_say_a_fix_is_committed(laid, mark, shop):
     before = sha(shop, "HEAD~1")
-    # HEAD, the commit before it, two more a side, and then the bare commit: green, green, red
-    answers = iter(["pass", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail"])
+    write(shop, {"loose.py": "x = 1\n"})
+    # HEAD, the commit before it, two more a side, then the bare commit: green, green, red. And then the
+    # commit with the uncommitted work over it, which has to be green as often.
+    answers = iter(["pass", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail", *laid.split()])
     seen, _ = verify_findings(shop, {"findings": [{"id": "W-F-1", "status": "open", "verification_test": GUARD}]},
-                              "x {id}", before, uncommitted=True,
+                              "x {id}", before, work=tree_state.read(shop, sha(shop)),
                               run=lambda *_, pythonpath=None: {"result": next(answers), "summary": ""})
-    assert seen["W-F-1"]["uncommitted"] is True and not list(answers)
+    assert {"uncommitted", "unsettled"} & set(seen["W-F-1"]) == {mark} and not list(answers)
 
 
 def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
