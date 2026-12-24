@@ -67,19 +67,23 @@ def named_tests(repo: Path, words) -> list[str]:
             and of_the_tests(path)]
 
 
+def of_the_product(path: str) -> bool:
+    """Whether a file is program source of the product's own: no test, and nothing that stands in for it."""
+    return bool(language_of(path)) and not of_the_tests(path) and ".." not in path.split("/") \
+        and not any(_STAND_INS.fullmatch(word.lower()) for word in _WORDS.findall(path))
+
+
 def cited_first(evidence) -> str:
     """The first file of the product's own that a finding cites by a line of it, or "". A tester points at the
     defect first, and at the double or the settings it was seen with after that."""
-    for path, _ in refs_in(evidence or []):
-        words = [word.lower() for word in _WORDS.findall(path)]
-        if language_of(path) and not of_the_tests(path) and ".." not in path.split("/") \
-                and not any(_STAND_INS.fullmatch(word) for word in words):
-            return path
-    return ""
+    return next((path for path, _ in refs_in(evidence or []) if of_the_product(path)), "")
 
 
-def _held(repo: Path, sha: str, path: str) -> bytes | None:
-    """What a checkout of `sha` holds at `path`, or None unless that is a plain file."""
+def held_at(repo: Path, sha: str, path: str, work: dict | None = None) -> bytes | None:
+    """What a checkout of `sha` holds at `path`, or None unless that is a plain file. `work` is what is not
+    committed yet and was measured with it (`tree_state.read`)."""
+    if path in ((work or {}).get("changed") or {}):
+        return content(repo, work, path)
     row = _git(repo, "ls-tree", sha, "--", path) or b""
     return _git(repo, "cat-file", "--filters", f"{sha}:./{path}") if row.startswith(b"100") else None
 
@@ -92,9 +96,7 @@ def own_file(repo: Path, evidence, before: str, after: str, tests: list | None,
     path = cited_first(evidence)
     if not path:
         return "", b"", "it cites no code that is surely the product's own, so nothing says which change mends it"
-    was, now = _held(repo, before, path), _held(repo, after, path)
-    if path in ((work or {}).get("changed") or {}):
-        now = content(repo, work, path)
+    was, now = held_at(repo, before, path), held_at(repo, after, path, work)
     if was is None or now is None:
         return path, b"", (f"the code it cites ({path}) is no plain file of this project at "
                            f"{'the previous commit' if was is None else 'HEAD'}")

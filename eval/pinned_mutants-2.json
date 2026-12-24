@@ -3284,32 +3284,32 @@
  {
   "label": "own file 1: a test that a finding cites is the product's code",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
-  "new": "        if language_of(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+  "old": "bool(language_of(path)) and not of_the_tests(path) and ",
+  "new": "bool(language_of(path)) and "
  },
  {
   "label": "own file 2: a golden file that a finding cites is its code",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
-  "new": "        if not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+  "old": "    return bool(language_of(path)) and ",
+  "new": "    return True and "
  },
  {
   "label": "own file 3: a double that a finding cites is the product's code",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
-  "new": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\"):\n"
+  "old": " \\\n        and not any(_STAND_INS.fullmatch(word.lower()) for word in _WORDS.findall(path))\n",
+  "new": "\n"
  },
  {
   "label": "own file 4: a file outside the project is a finding's own",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "        if language_of(path) and not of_the_tests(path) and \"..\" not in path.split(\"/\") \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n",
-  "new": "        if language_of(path) and not of_the_tests(path) \\\n                and not any(_STAND_INS.fullmatch(word) for word in words):\n"
+  "old": " and \"..\" not in path.split(\"/\") \\\n",
+  "new": " \\\n"
  },
  {
   "label": "own file 5: the last file a finding cites is its own",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "    for path, _ in refs_in(evidence or []):\n",
-  "new": "    for path, _ in reversed(list(refs_in(evidence or []))):\n"
+  "old": "path for path, _ in refs_in(evidence or []) if",
+  "new": "path for path, _ in reversed(list(refs_in(evidence or []))) if"
  },
  {
   "label": "own file 6: `FakeGateway` is one word, and no double",
