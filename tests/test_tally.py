@@ -48,12 +48,13 @@ def test_a_tally_of_tests(line):
     # titles, as each runner prints them
     TITLE, f"✔ {TITLE}", "✔ 3 failed logins lock the account", f"✓  2 tests/a.spec.ts:9:1 › {TITLE} (1.4s)",
     f"00:01 +0: {TITLE}", f"* test {TITLE} (0.1ms) [L#4]", f"LoginTest > {TITLE} PASSED", f"{TITLE} ... ok",
-    f"ok 1 {TITLE}", "✓ 1 failed (2 ms)", "✓ prints 1 failed, 2 passed", "ok 4 1 failed", "PASS 1 failed, 2 passed",
+    f"ok 1 {TITLE}", "✓ 1 failed (2 ms)", "✓ prints 1 failed, 2 passed", "ok 4 1 failed",
+    "✓ report: 1 failed, 2 passed", "PASS 1 failed, 2 passed",
     "prints 1 failed, 2 passed", "tests/test_x.py::test_a[1 failed, 4 passed in 0.1s] PASSED",
     "retries 2 failed, keeps 3 passed",
     # what the code under test logs
     LOGGED, "sync: 2 failed, 8 sent", "10:01:02.000 [warning] batch 7: 2 failed, 8 sent",
-    "import: 5 skipped, 2 failed",
+    "import: 5 skipped, 2 failed", "import: 8 loaded, 2 passed, 1 failed", "session: 5 passed, 3 failed logins",
     "sync: 3 failed, 10 synced in 2.5s", "3 failed, 10 synced in 2.5s", "upload: 2 failed",
     "uploads: 2 failed, 8 total",
     "warning: 3 failed logins", "note: 1 failed download", "  1 failed upload", "health: 5 checks, 1 failed",
@@ -139,6 +140,8 @@ def test_a_cited_test_is_read_by_its_own_tally(code, output, result):
 
 def test_a_repro_that_runs_tests_is_read_by_their_tally():
     assert reading_of(["pytest", "-q"], 0, f"1 passed in 0.10s\n{LOGGED}\n", "") == ("pytest", {"passed": 1})
+    # `-qq` prints no tally, and what the code logged is none after a 0
+    assert reading_of(["pytest", "-qq"], 0, f"{LOGGED}\n.   [100%]\n", "") == ("pytest", {})
 
 
 # ── a red one behind a label is read ─────────────────────────────────────────
