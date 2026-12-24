@@ -474,6 +474,9 @@ in a shell with your rights); `--keep` leaves the worktree for a look; `--timeou
 (600 s). Inside the sandbox a paid run gives its tester, git may not write the repository's own
 directory, so no worktree can be added there; the tree is then a clone that borrows the
 repository's objects and writes only itself (2026-12-22).
+Files kept in Git LFS are filled in from this machine's own store, and nothing is downloaded. A commit
+whose large files are not here, while the project's own folder has them, gets no tree, and the note says
+which are missing.
 
 One JSON line per replayed finding, appended, outside the signed row — a replay is evidence
 about a finding, not a run, and does not touch `state.json`:

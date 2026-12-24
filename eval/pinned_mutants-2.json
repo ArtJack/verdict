@@ -1802,14 +1802,14 @@
  {
   "label": "fresh tree 1: no proof runs where git may not add a worktree",
   "path": "src/verdict_mcp/fresh_tree.py",
-  "old": "    if ok:\n        return \"\"\n    shutil.rmtree(dest, ignore_errors=True)\n    # `reset --hard`",
-  "new": "    if ok:\n        return \"\"\n    return refused\n    # `reset --hard`"
+  "old": "    if not ok:\n        shutil.rmtree(dest, ignore_errors=True)\n        # A repository",
+  "new": "    if not ok:\n        return refused\n        # A repository"
  },
  {
   "label": "fresh tree 2: a proof is handed half a tree",
   "path": "src/verdict_mcp/fresh_tree.py",
-  "old": "                 [\"-C\", dest, \"reset\", \"-q\", \"--hard\"]):\n",
-  "new": "                 [\"-C\", dest, \"checkout\", \"-q\", \"--detach\", sha]):\n"
+  "old": "                     [\"-C\", dest, \"reset\", \"-q\", \"--hard\"]):\n",
+  "new": "                     [\"-C\", dest, \"checkout\", \"-q\", \"--detach\", sha]):\n"
  },
  {
   "label": "fresh tree 3: a replay that had no tree says it measured",
@@ -2662,5 +2662,35 @@
   "path": "src/verdict_mcp/replay_measure.py",
   "old": "                              bool(before[0].get(\"tests\") or after[0].get(\"tests\"))))\n",
   "new": "                              False))\n"
+ },
+ {
+  "label": "fresh tree 4: a project in a folder of its repository has no clone",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "\"--shared\", \"--no-checkout\", top, dest],\n",
+  "new": "\"--shared\", \"--no-checkout\", repo, dest],\n"
+ },
+ {
+  "label": "fresh tree 5: a large file is a pointer to what is on this machine",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "    _git(\"-C\", dest, \"lfs\", \"checkout\")\n",
+  "new": ""
+ },
+ {
+  "label": "fresh tree 6: a clone does not know its large files",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "        _git(\"-C\", dest, \"lfs\", \"install\", \"--local\", \"--skip-repo\")\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "fresh tree 7: a tree that lacks its large files is taken for the commit",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "    if lost := _fill_large_files(repo, dest):\n        drop(repo, dest)\n    return lost\n",
+  "new": "    _fill_large_files(repo, dest)\n    return \"\"\n"
+ },
+ {
+  "label": "fresh tree 8: no proof runs where nobody fetched the large files",
+  "path": "src/verdict_mcp/fresh_tree.py",
+  "old": "    lost = sorted(_large_files(dest, \"-\") & _large_files(repo, \"*\"))\n",
+  "new": "    lost = sorted(_large_files(dest, \"-\"))\n"
  }
 ]
