@@ -119,8 +119,10 @@ NODE = "# tests {}\n# suites 0\n# pass {}\n# fail {}\n# cancelled 0\n# skipped 0
     (NODE.format(2, 1, 1), NODE.format(2, 2, 0)),
     ("Ran 2 tests in 0.001s\n\nFAILED (failures=1)\n", "Ran 2 tests in 0.000s\n\nOK\n"),
     ("Tests: 5, Assertions: 10, Failures: 1.\n", "OK (1 test, 2 assertions)\n"),
+    ("Test Suites: 1 failed, 2 passed, 3 total\nTests:       5 passed, 5 total\nTime: 2 s\n",
+     "Test Suites: 1 passed, 1 total\nTests:       3 passed, 3 total\nTime: 1 s\n"),
     ("==== 1 failed, 1 passed in 0.01s ====\n", "==== 1 passed, 1 deselected in 0.00s ====\n"),
-], ids=["rspec", "jest", "vitest", "node", "unittest", "phpunit", "pytest"])
+], ids=["rspec", "jest", "vitest", "node", "unittest", "phpunit", "a file that did not load", "pytest"])
 def test_a_suite_that_passed_when_it_ran_again_is_green_and_says_so(first, again):
     """`jest || jest --onlyFailures` ends 0 honestly, and it was recorded as red (VERDICT-F-100)."""
     assert behind(first + again) == ["failed_first"]
@@ -142,6 +144,10 @@ def test_a_suite_that_passed_when_it_ran_again_is_green_and_says_so(first, again
     "test result: ok. 3 passed; 0 failed; 0 ignored\ntest result: FAILED. 4 passed; 1 failed; 0 ignored",
     "test result: FAILED. 4 passed; 1 failed; 0 ignored\ntest result: ok. 9 passed; 0 failed; 0 ignored",
     "Failed!  - Failed: 1, Passed: 4, Skipped: 0, Total: 5\nPassed!  - Failed: 0, Passed: 9, Skipped: 0, Total: 9",
+    # a test file that could not be loaded: every test that ran passed
+    "Test Suites: 1 failed, 2 passed, 3 total\nTests:       5 passed, 5 total\nTime: 1 s",
+    " Test Files  1 failed | 2 passed (3)\n      Tests  5 passed (5)\n   Start at  10:00:00",
+    "7 examples, 0 failures, 1 error occurred outside of examples",
     # another tool closes the command, in words no pattern here takes for pytest's own
     "8 passed in 0.1s\n1 failed, 30 passed",
     "1 failed, 8 passed in 0.1s\n9 passed in 0.1s\ne2e: 2 failed, 30 passed",

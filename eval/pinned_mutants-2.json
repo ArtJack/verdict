@@ -2794,5 +2794,17 @@
   "path": "src/verdict_mcp/replay_measure.py",
   "old": "now.get(\"not_imported\") and rec[\"at_previous\"] == SHOWN:\n",
   "new": "now.get(\"not_imported\"):\n"
+ },
+ {
+  "label": "exit 0 12: a test file that did not load is no failure behind a pipe",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        if dialect in _UNLOADED and not _bad(row) and (m :=",
+  "new": "        if False and (m :="
+ },
+ {
+  "label": "exit 0 13: a failed test is counted again with its file",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "dialect in _UNLOADED and not _bad(row) and (m :=",
+  "new": "dialect in _UNLOADED and (m :="
  }
 ]

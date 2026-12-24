@@ -31,6 +31,11 @@ _OVER_LINES = ("node", "unittest")
 _SUMMARY = {"vitest": re.compile(r"(?m)^[ \t]*Tests\s+.*\(\d+\)"),
             "rspec": re.compile(r"(?m)^\d+ examples?, \d+ failures?\b"),
             "pytest": re.compile(r"(?m)^[= ]*\d+ [a-z]+(?:, \d+ [a-z]+)* in \d+(?:\.\d+)?s\b")}
+# A test file that could not be loaded, which these three count beside their tests: jest and vitest on
+# the line above. The other runners count it as a test in error.
+_UNLOADED = {"jest": re.compile(r"(?m)^Test Suites:.*?(\d+) failed"),
+             "vitest": re.compile(r"(?m)^[ \t]*Test Files\s+.*?(\d+) failed"),
+             "rspec": re.compile(r"(\d+) errors? occurred outside of examples")}
 
 
 def _bad(row: dict) -> int:
@@ -52,8 +57,13 @@ def summaries(output: str, dialect: str | None) -> list[dict]:
     starts, rows = sorted(found), []
     for start, following in zip(starts, [*starts[1:], len(text)]):
         said = text[start:following if dialect in _OVER_LINES else text.index("\n", start)]
-        rows.append({field: int(m.group(1)) for field, pattern in found[start].items()
-                     if (m := pattern.search(said))})
+        row = {field: int(m.group(1)) for field, pattern in found[start].items()
+               if (m := pattern.search(said))}
+        above = text[text.rfind("\n", 0, max(start - 1, 0)) + 1:start]
+        # A file with a failed test in it is counted as failed too, and the test says it already.
+        if dialect in _UNLOADED and not _bad(row) and (m := _UNLOADED[dialect].search(above + said)):
+            row["errors"] = int(m.group(1))
+        rows.append(row)
     return rows
 
 
