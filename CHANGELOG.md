@@ -15,7 +15,8 @@ An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding
 run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
 put first. Each was shown by a script on 0.96.5 before it was fixed. Five rounds of independent review
 and a paid gate over the whole release then attacked the fixes. What they broke is fixed here too, but
-for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,784 rules).
+for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,784 rules),
+and the list goes on in a third file, `eval/pinned_mutants-3.json`, as the second one passed 240 KiB.
 
 **The record keeps its findings (#242)**
 
