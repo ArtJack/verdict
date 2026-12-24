@@ -13,9 +13,9 @@ validator couldn't inspect". The limit is most likely 256 KiB.
 
 An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding, and for ways a
 run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
-put first. Each was shown by a script on 0.96.5 before it was fixed. Three rounds of independent
-review then attacked the fixes, and a paid gate over the whole release found eight more problems, which
-are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1,228 rules).
+put first. Each was shown by a script on 0.96.5 before it was fixed. Four rounds of independent review
+and a paid gate over the whole release then attacked the fixes. What they broke is fixed here too, but
+for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,310 rules).
 
 **The record keeps its findings (#242)**
 
@@ -26,7 +26,8 @@ are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1
     measurement closes it, or a run that names it in `resolved`.
   - Its release blocker is held with it, and so is the `fail` it stood behind, also across a
     `blocked` run, and also when a run calls the defect gone and the harness still sees it. A gate
-    over a README change used to turn exit 1 into exit 0.
+    over a README change used to turn exit 1 into exit 0. A blocker that names two findings stands
+    until both are settled.
   - `full_sweep` has left the template and is read as nothing. One paragraph of the tester's
     contract says the new rule.
 - **A repro or a test that stops for another reason closes nothing.** "Not reproduced" meant that
@@ -35,7 +36,12 @@ are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1
   - The command has to end on its own, with a test passed when it runs tests: under pytest, under
     `manage.py test`, or in any program that ends on a runner's own summary. A change is asked
     three times on each side of two commits. A proof that ever answered both ways at one commit is
-    never proof again. The test, and what stands beside it, must not have changed with the code.
+    never proof again.
+  - The tests must not be what changed. The earlier commit is asked with today's tests, helpers and data
+    in place, whatever command starts them. A test skipped or bent to the wrong value, a golden file
+    rewritten, a settings file that came into git that day: each had read as a verified fix.
+  - The expected text has to be what the program said. A traceback repeats source lines, since Python
+    3.13 all of a `python -c`, so the message of an assertion that was never reached had counted.
   - A cited test has to pass on a fresh checkout as well. One that needs a file git does not hold,
     such as an ignored settings file, failed on the earlier commit for that reason alone.
   - A fix nobody has committed closes nothing by itself.
@@ -71,9 +77,9 @@ are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1
   and beside a release blocker. A command that ends 0 while its own runner counted failures
   (`pytest | tee log`) is a red gate. A sweep or a local night, which nobody can send back, is
   lowered to `pass with risks`.
-  - A suite that passed when it was tried again (`jest || jest --onlyFailures`) is green and marked
-    `failed_first`: a flaky test, or a second suite after a red one. No unqualified `pass` stands
-    over it.
+  - Only `first || again`, one runner twice on the same tests (`jest || jest --onlyFailures`), is a
+    retry. It is green and marked `failed_first`, and no unqualified `pass` stands over it. A red suite
+    with a green one after it is a red gate.
   - A local night whose suite ran no test is `blocked`, and the night after it starts from what the
     run would have said (`last_run.local.verdict_if_measured`).
 - **The money rule reads a cited line where it is now,** and whole ids. It asked blame about the line
@@ -82,7 +88,8 @@ are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1
 - **A range nobody can read stops the run:** a commit that does not exist, a base missing from a
   shallow clone, a range that ends outside the checkout, one typed the wrong way round. `verdict-facts`,
   `verdict-local` and `verdict-run` exit 2 before anything is measured or paid for. `main..HEAD` on a
-  branch that main has already taken in holds nothing to judge: the gates run, and the console says so.
+  branch that main has already taken in holds nothing to judge: the gates run, the console says so, and
+  main's later work is not read as the branch's change.
 - **Proofs are replayed inside a paid run's sandbox.** `git worktree add` writes into the repository,
   which that sandbox forbids, so no proof was replayed there. The tree is a clone that borrows the
   repository's objects when git may not add a worktree. Files in Git LFS are filled in from this
@@ -97,6 +104,14 @@ are fixed here too, all but one sentence (below). Every rule is pinned (953 to 1
 
 - More findings stay open than before. A record that relied on silence to close them will grow until
   a run names them.
+- Some honest fixes wait for a tester to name them in `resolved`. Measurement closes nothing when the
+  test or the repro needs a file git does not hold (ignored settings, `node_modules`, a submodule), when
+  what was mended is no code and the finding does not cite that file, when the earlier code cannot run
+  today's tests, when a probe prints a red test run on purpose, and for `python -m doctest`, which says
+  nothing when it passes.
+- A retry in a loop or inside a script (`npm test` that tries twice) is a red gate until the profile
+  writes it as `first || again`. Behind a pipe a gate is read by its runner's summary, and those of
+  Playwright and gotestsum are not read.
 - A script that passed a range git cannot read used to go on; it now exits 2.
 - 0.96.5's `verdict-gate --require-harness` still accepts a record this version writes, and records of
   six older versions (0.46.0 to 0.93.1) were read without losing a finding.
