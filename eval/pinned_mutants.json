@@ -1049,7 +1049,7 @@
  {
   "label": "0.80.2 G3 ofetch: the vitest count is read off the `Test Files` line (collected 1 of 28)",
   "path": "src/verdict_mcp/facts_suite.py",
-  "old": "        \"collected\": r\"(?m)^\\s*Tests\\s+.*\\((\\d+)\\)\",\n",
+  "old": "        \"collected\": r\"(?m)^[ \\t]*Tests\\s+.*\\((\\d+)\\)\",\n",
   "new": "        \"collected\": r\"\\((\\d+)\\)\",\n"
  },
  {

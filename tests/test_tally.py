@@ -72,6 +72,15 @@ def test_a_very_long_line_is_read_at_once(line):
     assert time.monotonic() - began < 5
 
 
+@pytest.mark.parametrize("much", ["7" * 60_000, "\n" * 150_000], ids=["digits", "empty lines"])
+def test_a_gate_that_prints_much_is_read_at_once(much):
+    """A search that begins again at each of them takes the square of their number."""
+    began = time.monotonic()
+    assert _counts(f"{much}\n3 passed in 0.10s\n", 0) == ({"passed": 3}, "pytest")
+    assert _counts(f"{much}\n3 examples, 1 failure\n")[0] == {"collected": 3, "failed": 1, "passed": 2}
+    assert time.monotonic() - began < 2
+
+
 # ── a green suite stays green ────────────────────────────────────────────────
 
 MOCHA = f"  login\n    ✔ {TITLE}\n\n\n  2 passing (4ms)\n"

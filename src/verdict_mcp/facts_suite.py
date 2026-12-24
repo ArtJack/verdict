@@ -152,7 +152,7 @@ _DIALECTS = (
         "incomplete": r"Incomplete:\s*(\d+)"}),
     (r"OK \(\d+ tests?", "phpunit", {                    # OK (5 tests, 5 assertions)
         "passed": r"OK \((\d+) tests?", "failed": r"^(?!)"}),
-    (r"\d+ examples?\b", "rspec", {                     # 5 examples, 1 failure, 2 pending
+    (r"(?<!\d)\d+ examples?\b", "rspec", {              # 5 examples, 1 failure, 2 pending
         "collected": r"(\d+) examples?", "failed": r"(\d+) failures?",
         "skipped": r"(\d+) pending"}),
     (r"test result:", "cargo", {                        # test result: ok. 5 passed; 1 ignored
@@ -166,11 +166,11 @@ _DIALECTS = (
     # been written to state as a measurement. Every field is anchored to the
     # `Tests` line, and the signature no longer needs a `passed` on it: a suite
     # with nothing passing is still a vitest suite.
-    (r"(?m)^\s*Tests\s+.*\(\d+\)\s*$", "vitest", {         # Tests  2 failed | 5 passed (7)
-        "collected": r"(?m)^\s*Tests\s+.*\((\d+)\)",
-        "passed": r"(?m)^\s*Tests\s+.*?(\d+) passed",
-        "failed": r"(?m)^\s*Tests\s+.*?(\d+) failed",
-        "skipped": r"(?m)^\s*Tests\s+.*?(\d+) skipped"}),
+    (r"(?m)^[ \t]*Tests\s+.*\(\d+\)\s*$", "vitest", {     # Tests  2 failed | 5 passed (7)
+        "collected": r"(?m)^[ \t]*Tests\s+.*\((\d+)\)",
+        "passed": r"(?m)^[ \t]*Tests\s+.*?(\d+) passed",
+        "failed": r"(?m)^[ \t]*Tests\s+.*?(\d+) failed",
+        "skipped": r"(?m)^[ \t]*Tests\s+.*?(\d+) skipped"}),
     (r"(?m)^Tests:\s.*\b\d+ total\b", "jest", {           # Tests: 1 failed, 4 passed, 5 total
         "collected": r"(?m)^Tests:.*?(\d+) total",
         "passed": r"(?m)^Tests:.*?(\d+) passed",
@@ -195,8 +195,10 @@ _DIALECTS = (
 )
 
 
+# A number is read from its first digit on. A search that begins again at every digit of a long one takes the
+# square of its length: a test that printed 40,000 digits held its gate for more than a second (2026-12-23).
 _DIALECTS = tuple((re.compile(sig), name,
-                   {f: re.compile(pat) for f, pat in fields.items()})
+                   {f: re.compile(pat.replace(r"(\d+)", r"(?<!\d)(\d+)")) for f, pat in fields.items()})
                   for sig, name, fields in _DIALECTS)
 
 

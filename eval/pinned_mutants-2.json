@@ -3712,5 +3712,23 @@
   "path": "src/verdict_mcp/finalize_blockers.py",
   "old": "r\"(\\d{1,9})(?![\\w-])\")\n",
   "new": "r\"(\\d{1,9})\")\n"
+ },
+ {
+  "label": "tally 17: a long number holds the run up",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "re.compile(pat.replace(r\"(\\d+)\", r\"(?<!\\d)(\\d+)\"))",
+  "new": "re.compile(pat)"
+ },
+ {
+  "label": "tally 18: a long number is looked through for RSpec's words",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "(r\"(?<!\\d)\\d+ examples?\\b\", \"rspec\"",
+  "new": "(r\"\\d+ examples?\\b\", \"rspec\""
+ },
+ {
+  "label": "tally 19: many empty lines hold the run up",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "(r\"(?m)^[ \\t]*Tests\\s+.*\\(\\d+\\)\\s*$\", \"vitest\"",
+  "new": "(r\"(?m)^\\s*Tests\\s+.*\\(\\d+\\)\\s*$\", \"vitest\""
  }
 ]
