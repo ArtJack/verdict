@@ -3296,7 +3296,7 @@
  {
   "label": "own file 3: a double that a finding cites is the product's code",
   "path": "src/verdict_mcp/own_file.py",
-  "old": " \\\n        and not any(_STAND_INS.fullmatch(word.lower()) for word in _WORDS.findall(path))\n",
+  "old": " \\\n        and not _STAND_INS.search(\" \".join(_WORDS.findall(path)).lower())\n",
   "new": "\n"
  },
  {
@@ -3308,8 +3308,8 @@
  {
   "label": "own file 5: the last file a finding cites is its own",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "path for path, _ in refs_in(evidence or []) if",
-  "new": "path for path, _ in reversed(list(refs_in(evidence or []))) if"
+  "old": "cited[0] if cited else \"\")",
+  "new": "cited[-1] if cited else \"\")"
  },
  {
   "label": "own file 6: `FakeGateway` is one word, and no double",
@@ -3386,8 +3386,8 @@
  {
   "label": "first word 3: a test over uncommitted work had the first word on the commit",
   "path": "src/verdict_mcp/own_file.py",
-  "old": "                and not (rec is was and rec.get(\"uncommitted\")):\n",
-  "new": "                and True:\n"
+  "old": "                and not (rec is was and rec.get(\"uncommitted\")) \\\n",
+  "new": "                and True \\\n"
  },
  {
   "label": "first word 4: a run that was not kept to the checkout has the first word",
@@ -3422,8 +3422,8 @@
  {
   "label": "first word 9: a new repro inherits the word of the one before it",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "        rec.update(first_word(last if same_repro(f.get(\"repro\"), last) else {}, rec, SHOWN, GONE))\n",
-  "new": "        rec.update(first_word(last or {}, rec, SHOWN, GONE))\n"
+  "old": "first_word(last if same_repro(f.get(\"repro\"), last) else {}, rec",
+  "new": "first_word(last or {}, rec"
  },
  {
   "label": "mended by 1: a test that never failed there shows a fix",
@@ -4342,5 +4342,47 @@
   "path": "src/verdict_mcp/suite_closes.py",
   "old": "|Error importing plugin ",
   "new": "|No such error importing plugin "
+ },
+ {
+  "label": "over work 1: a repro quiet under uncommitted work never saw the defect",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "over_work=tree_state.stood_on_work(previous))",
+  "new": "over_work=False)"
+ },
+ {
+  "label": "over work 2: a cited test quiet under uncommitted work never saw the defect",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "tree_state.stood_on_work(previous))\n",
+  "new": "False)\n"
+ },
+ {
+  "label": "over work 3: a defect that the commit under the work did show was not seen",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "(rec is now and over_work and rec[side] == quiet)",
+  "new": "(rec is now and over_work)"
+ },
+ {
+  "label": "over work 4: what the last run saw at its own commit is no word either",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "(rec is now and over_work and rec[side] == quiet)",
+  "new": "(over_work and rec[side] == quiet)"
+ },
+ {
+  "label": "stand-in 1: a ledger's double entry is a test double",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "double(?! entry\\b)",
+  "new": "double"
+ },
+ {
+  "label": "stand-in 2: whatever begins with entry makes a double the product's",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "double(?! entry\\b)",
+  "new": "double(?! entry)"
+ },
+ {
+  "label": "stand-in 3: an installed package that it cites first is its code",
+  "path": "src/verdict_mcp/own_file.py",
+  "old": "next((path for path in cited if there and there(path)), cited[0] if cited else \"\")",
+  "new": "(cited[0] if cited else \"\")"
  }
 ]

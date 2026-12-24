@@ -173,7 +173,8 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
                      measured_at: str, timeout: int = MEASURE_TIMEOUT_S,
                      cap: int = MEASURE_MAX_FINDINGS, source: str = "facts",
                      refs: tuple = ("HEAD", "previous"), budget: int = MEASURE_BUDGET_S,
-                     head: str = "HEAD", run=replay_one, tree=None) -> tuple[dict, list[str]]:
+                     head: str = "HEAD", run=replay_one, tree=None,
+                     over_work: bool = False) -> tuple[dict, list[str]]:
     """Run each open finding's `repro` (Major+ first, 0.93.0) on a fresh worktree at HEAD and,
     when the record names another commit, at the previous one → ({finding id: record}, notes).
 
@@ -235,7 +236,7 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
         if trees.tree and fid not in mended:
             rec["uncommitted"] = True
         last = f.get("replay")
-        rec.update(first_word(last if same_repro(f.get("repro"), last) else {}, rec, SHOWN, GONE))
+        rec.update(first_word(last if same_repro(f.get("repro"), last) else {}, rec, SHOWN, GONE, over_work))
         if (rec["at_previous"], rec["at_head"]) == (SHOWN, GONE):
             why = _unsettled(f, before[fid], after[fid], ledger)
             rec.update({"unsettled": why} if why else trees.by_its_own_file(f, before[fid], after[fid], rec))

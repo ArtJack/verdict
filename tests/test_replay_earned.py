@@ -26,6 +26,9 @@ TEST = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) 
 BY_TEST = {"command": f"{PY} -m pytest -q tests/test_total.py::test_total", "expect": {"exit": 1}}
 BY_CODE = {"command": f"{PY} -c \"import shop; print('TOTAL', shop.total([2, 3]))\"",
            "expect": {"stdout_contains": "TOTAL 4"}}
+# The right answer is what it asks for, so it has a word on both sides of a fix.
+BY_VALUE = {"command": f"{PY} -c \"import shop; assert shop.total([2, 3]) == 5\"",
+            "expect": {"exit": 1, "stderr_contains": "AssertionError"}}
 BY_IMPORT = {"command": f"{PY} -c \"from shop import total; print('TOTAL', total([2, 3]))\"",
              "expect": {"stdout_contains": "TOTAL 4"}}
 

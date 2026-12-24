@@ -314,7 +314,7 @@ def _ask_again(ask, tree: Path, repo: Path) -> dict:
     return {}
 
 
-def _remember(rec: dict, was) -> None:
+def _remember(rec: dict, was, over_work: bool = False) -> None:
     """What a finding's last record says of the same test, which carried from night to night is the memory.
     A test that has answered both ways on one commit is never proof again, as a repro is not
     (`replay_measure._answered_both_ways`): three runs a side agree by chance too, one night in
@@ -328,7 +328,7 @@ def _remember(rec: dict, was) -> None:
                                          "by chance")
     # Today's test over the older code has no word on what that commit's own test said there.
     todays = {"test_copied_from_head", "support_copied_from_head"} & set(rec)
-    rec.update(first_word(was, {} if todays else rec, "fail", "pass"))
+    rec.update(first_word(was, {} if todays else rec, "fail", "pass", over_work))
 
 
 def _bring_test(repo: Path, tree: Path, test_file: str) -> dict:
@@ -580,7 +580,7 @@ def verify_findings(repo: Path, previous: dict | None, test_one_cmd: str | None,
                 said = run(test_one_cmd, test_id, tree, repo, VERIFY_TIMEOUT_S, pythonpath=rec["pythonpath"])
                 rec["at_previous"] = said["result"]
             rec["summary"] = " → ".join(p for p in (said.get("summary"), head.get("summary")) if p)
-            _remember(rec, finding.get("verification"))
+            _remember(rec, finding.get("verification"), tree_state.stood_on_work(previous))
             results[str(finding.get("id"))] = rec
             if (rec["at_previous"], rec["at_head"]) == ("fail", "pass") and "unsettled" not in rec:
                 turned.append((finding, rec))

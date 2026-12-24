@@ -581,7 +581,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # any resolution. Silence changes nothing; measurement does.
     replays, rnotes = measure_findings(repo, [f for f in prev_findings if is_open(f)], prev_sha,
                                        qa_root, str(facts.get("measured_at") or ""),
-                                       head=sha or "HEAD", tree=tree)
+                                       head=sha or "HEAD", tree=tree,
+                                       over_work=tree_state.stood_on_work(previous))
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)

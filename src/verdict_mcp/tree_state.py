@@ -167,6 +167,11 @@ def _block(paths, known) -> dict | None:
             "new_count": len(paths) - len(named)} if paths else None
 
 
+def stood_on_work(previous: dict | None) -> bool:
+    """Whether the last run measured work that the commit in its record does not hold."""
+    return bool(((previous or {}).get("last_run") or {}).get("uncommitted"))
+
+
 def uncommitted(tree: dict | None) -> dict | None:
     """`last_run.uncommitted`: what the measured checkout held that its commit does not."""
     if not dirty(tree):

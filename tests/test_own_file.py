@@ -59,8 +59,10 @@ def test_the_test_files_that_a_command_names(tree):
     (["src/FakeGateway.java:3", "src/Pay.java:9"], "src/Pay.java"),
     (["src/mockGateway.ts:3 x", "src/pay.ts:1"], "src/pay.ts"),
     (["src/HTTPDummy.go:1", "src/HTTPClient.go:2"], "src/HTTPClient.go"),
-    (["ledger/double_entry.py:4", "ledger/post.py:2"], "ledger/post.py"),
-    (["src/GatewayStub.cs:3"], ""), (["golden/want.sql:1"], ""), (["src/snapshots.py:4"], ""),
+    (["ledger/double_entry.py:4", "ledger/post.py:2"], "ledger/double_entry.py"),
+    (["src/DoubleEntry.java:4"], "src/DoubleEntry.java"), (["src/snapshots.py:4"], "src/snapshots.py"),
+    (["src/GatewayDouble.java:4", "src/Pay.java:9"], "src/Pay.java"), (["doubles/entry.py:1"], ""),
+    (["src/double_entryway.py:1"], ""), (["src/GatewayStub.cs:3"], ""), (["golden/want.sql:1"], ""),
     (["src/pay_expected.js:1"], ""), (["src/speedy.py:2"], "src/speedy.py"),
     (["stubborn/pay.py:1"], "stubborn/pay.py"), (["src\\pay.py:3"], "src/pay.py"), (["../shop.py:3"], ""),
     (["tests/test_shop.py:3", "shop/tests.py:2", "conftest.py:1"], ""),
@@ -68,6 +70,16 @@ def test_the_test_files_that_a_command_names(tree):
     (["shop.py is one short"], ""), ([], ""), (None, "")])
 def test_the_first_file_of_the_products_own_that_a_finding_cites(evidence, path):
     assert cited_first(evidence) == path
+
+
+def test_an_installed_package_is_not_the_code_under_test(repo):
+    """The contract asks for what the library does to be cited, and there it stands first (2026-12-24)."""
+    cites = [".venv/lib/stripe/charge.py:33 takes both", "./shop.py:2", "cart.py:1"]
+    before, after = commit(repo, {"shop.py": BUG}), commit(repo, {"shop.py": FIX, "cart.py": BUG})
+    assert own_file(repo, cites, before, after, None) == ("shop.py", FIX.encode(), "")
+    assert own_file(repo, cites[:1], before, after, None)[2] == (
+        "the code it cites (.venv/lib/stripe/charge.py) is no plain file of this project at the previous commit")
+    assert own_file(repo, ["cart.py:1", "shop.py:2"], before, after, None)[0] == "shop.py", "not there at that commit"
 
 
 SAME, HOLDS = "is the same at both commits", "holds examples a test can run"
@@ -168,3 +180,20 @@ P, H = "a" * 40, "b" * 40
     ({"quiet_at": P, "head_sha": H, "at_head": "fail"}, {"previous_sha": H, "at_previous": "fail"}, {"quiet_at": P})])
 def test_the_first_word_on_an_open_finding_is_kept(was, now, said):
     assert first_word(was, now, "fail", "pass") == said
+
+
+@pytest.mark.parametrize("was, at_previous, said", [
+    ({}, "pass", {}), ({}, "fail", {"showed_at": P}), ({"head_sha": P, "at_head": "pass"}, "pass", {"quiet_at": P}),
+    ({"head_sha": P, "at_head": "fail", "uncommitted": True}, "pass", {}), ({"quiet_at": H}, "pass", {"quiet_at": H}),
+    ({"showed_at": H}, "pass", {"showed_at": H})])
+def test_a_commit_that_never_held_the_defect_is_no_word_on_it(was, at_previous, said):
+    """The finding stood open over work that was not committed yet, and this is the commit under that work."""
+    now = {"previous_sha": P, "at_previous": at_previous}
+    assert first_word(was, now, "fail", "pass", over_work=True) == said
+
+
+@pytest.mark.parametrize("last, stood", [
+    (None, False), ({}, False), ({"last_run": None}, False), ({"last_run": {"git_sha": P}}, False),
+    ({"last_run": {"uncommitted": {"files": 1}}}, True)])
+def test_whether_the_last_run_stood_on_work(last, stood):
+    assert tree_state.stood_on_work(last) is stood

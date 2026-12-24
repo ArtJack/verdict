@@ -13,6 +13,7 @@ reason (`waits`): a fix in another file or in several, and a test that came with
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import sys
 from pathlib import Path
@@ -30,8 +31,9 @@ except ImportError:  # executed as a bare script
 _DJANGOS = re.compile(r"(?:^|/)tests?\.py$")                       # `shop/tests.py`, as startapp writes it
 _DOTTED = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*")
 _WORDS = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])")
-# What stands in for the product under a test, by a word of its path: `FakeGateway.java`, `golden/want.sql`.
-_STAND_INS = re.compile(r"(?:fake|mock|stub|spy|double|dummy|golden|expected|snapshot|fixture)s?")
+# What stands in for the product under a test, by a word of its path: `FakeGateway.java`, `golden/want.sql`. Not
+# `snapshot.py`, which is as often the product's, nor the double entry of a ledger.
+_STAND_INS = re.compile(r"\b(?:fake|mock|stub|spy|double(?! entry\b)|dummy|golden|expected|fixture)s?\b")
 # Examples in the code's own comments, which a test elsewhere can run: `doctest.testmod(shop)`.
 _EXAMPLES = re.compile(r"(?m)^[\s#*/;-]*(?:>>>|iex(?:\(\d+\))?>|julia>)")
 # Code that holds no test whatever it says: Go runs those of `_test.go` alone, Maven and Gradle of `src/test/`.
@@ -70,13 +72,16 @@ def named_tests(repo: Path, words) -> list[str]:
 def of_the_product(path: str) -> bool:
     """Whether a file is program source of the product's own: no test, and nothing that stands in for it."""
     return bool(language_of(path)) and not of_the_tests(path) and ".." not in path.split("/") \
-        and not any(_STAND_INS.fullmatch(word.lower()) for word in _WORDS.findall(path))
+        and not _STAND_INS.search(" ".join(_WORDS.findall(path)).lower())
 
 
-def cited_first(evidence) -> str:
+def cited_first(evidence, there=None) -> str:
     """The first file of the product's own that a finding cites by a line of it, or "". A tester points at the
-    defect first, and at the double or the settings it was seen with after that."""
-    return next((path for path, _ in refs_in(evidence or []) if of_the_product(path)), "")
+    defect first, and at the double or the settings it was seen with after that. `there` says whether the
+    project has a file: an installed package is cited too, and is not the code under test."""
+    cited = [path for path in dict.fromkeys(posixpath.normpath(path) for path, _ in refs_in(evidence or []))
+             if of_the_product(path)]
+    return next((path for path in cited if there and there(path)), cited[0] if cited else "")
 
 
 def held_at(repo: Path, sha: str, path: str, work: dict | None = None) -> bytes | None:
@@ -93,7 +98,7 @@ def own_file(repo: Path, evidence, before: str, after: str, tests: list | None,
     """The file a finding is about, what it holds at commit `after`, and why its change shows nothing, or "".
     `tests` are the files of the tests that will be asked: none when nobody can say, None when no test is.
     `work` is what is not committed yet and was measured with `after` (`tree_state.read`)."""
-    path = cited_first(evidence)
+    path = cited_first(evidence, lambda name: _git(repo, "cat-file", "-e", f"{before}:./{name}") is not None)
     if not path:
         return "", b"", "it cites no code that is surely the product's own, so nothing says which change mends it"
     was, now = held_at(repo, before, path), held_at(repo, after, path, work)
@@ -109,16 +114,19 @@ def own_file(repo: Path, evidence, before: str, after: str, tests: list | None,
     return path, now, ""
 
 
-def first_word(was: dict, now: dict, shown: str, quiet: str) -> dict:
+def first_word(was: dict, now: dict, shown: str, quiet: str, over_work: bool = False) -> dict:
     """The commit where a test or a repro first had a word on its finding, which stood open there: it
     `showed_at` it, or was `quiet_at` it. Kept from record to record (`was` is the last, `now` this run's).
     One that was quiet before it had ever shown the defect may look at something else: that broke later, was
-    mended, and closed the finding."""
+    mended, and closed the finding. But where it stood open `over_work` that was not committed yet, the commit
+    under that work never held the defect, and being quiet there is no word on it: a review before the commit
+    filed findings that no later fix could close (2026-12-24)."""
     for mark in ("showed_at", "quiet_at"):
         if was.get(mark):
             return {mark: was[mark]}
     for rec, sha, side in ((was, "head_sha", "at_head"), (now, "previous_sha", "at_previous")):
         if rec.get(sha) and rec.get(side) in (shown, quiet) and rec.get("isolated") is not False \
-                and not (rec is was and rec.get("uncommitted")):
+                and not (rec is was and rec.get("uncommitted")) \
+                and not (rec is now and over_work and rec[side] == quiet):
             return {"showed_at" if rec[side] == shown else "quiet_at": str(rec[sha])}
     return {}

@@ -10,7 +10,7 @@ import json
 import pytest
 
 from conftest import git, judgment
-from test_replay_earned import BUG, BY_CODE, BY_TEST, FIX, PY, TEST, commit, finding, run, sha
+from test_replay_earned import BUG, BY_CODE, BY_TEST, BY_VALUE, FIX, PY, TEST, commit, finding, run, sha
 from verdict_mcp import replay, tree_state
 from verdict_mcp.anchors import line_sha
 from verdict_mcp.facts_verify import verify_findings
@@ -154,7 +154,7 @@ def test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix(bent, why, sho
     assert f["replay"]["unsettled"] == why and "fix_verified" not in f and f["outcome"] == "unknown"
 
 
-@pytest.mark.parametrize("proof", [{"repro": BY_CODE}, {"repro": None, "verification_test": GUARD}],
+@pytest.mark.parametrize("proof", [{"repro": BY_VALUE}, {"repro": None, "verification_test": GUARD}],
                          ids=["its repro", "its cited test"])
 def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, shop, qa_root):
     """A README in progress kept every fixed finding open: "what mends it is not committed yet"."""
@@ -167,6 +167,24 @@ def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, sho
     (f,) = state["findings"]
     assert f["status"] == "resolved" and "fix_suspected" not in f, f
     assert state["last_run"]["uncommitted"]["changed"] == ["README.md"]
+
+
+@pytest.mark.parametrize("proof", [{"repro": BY_VALUE}, {"repro": None, "verification_test": GUARD}],
+                         ids=["repro", "cited test"])
+def test_a_defect_found_before_its_commit_closes_when_it_is_mended(proof, shop, qa_root):
+    """The commit under that work never held it. Quiet there, its witness was taken for one that never saw the
+    defect, and no later fix could close it: "no earlier run saw it do so", and one had (2026-12-24)."""
+    write(shop, {"shop.py": BUG})
+    measure(shop, qa_root, *ONE)
+    code, state = judge(qa_root, findings=[finding(**proof)])
+    assert code == 0 and state["last_run"]["uncommitted"]
+    opened = commit(shop, {}, "as it was reviewed")
+    _, state = run(shop, qa_root, *ONE, still_open=["W-F-1"])
+    asked = "replay" if proof["repro"] else "verification"
+    assert not {"quiet_at", "showed_at"} & set(state["findings"][0][asked])
+    commit(shop, {"shop.py": FIX})
+    (f,) = run(shop, qa_root, *ONE)[1]["findings"]
+    assert (f["status"], f["fix_verified"], f[asked]["showed_at"]) == ("resolved", True, opened), f
 
 
 def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_root):
@@ -205,7 +223,7 @@ def test_one_lucky_run_does_not_say_a_fix_is_committed(bare, laid, mark, shop):
 def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
     commit(shop, {"shop.py": BUG, "app.db": "0", "touch.py": "open('app.db', 'a').write('x')\nprint('3 passed in 0.1s')\n"})
     gate = ("--gate", f"suite={PY} touch.py")
-    assert run(shop, qa_root, *gate, findings=[finding(BY_CODE)])[0] == 0
+    assert run(shop, qa_root, *gate, findings=[finding(BY_VALUE)])[0] == 0
     commit(shop, {"shop.py": FIX})
     _, state = run(shop, qa_root, *gate)
     assert state["findings"][0]["resolved_by"] == "measurement (repro)"
@@ -214,7 +232,7 @@ def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
 
 def test_a_committed_fix_closes_it_as_ever(shop, qa_root):
     commit(shop, {"shop.py": BUG})
-    run(shop, qa_root, findings=[finding(BY_CODE)])
+    run(shop, qa_root, findings=[finding(BY_VALUE)])
     write(shop, {"shop.py": FIX})
     run(shop, qa_root)
     commit(shop, {})
