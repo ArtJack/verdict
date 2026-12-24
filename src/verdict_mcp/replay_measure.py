@@ -16,6 +16,7 @@ wrong value, goes quiet too, and nothing was mended (2026-12-23).
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -24,6 +25,8 @@ from pathlib import Path
 
 try:
     from . import tree_state
+    from .changed_places import unmended
+    from .gate_failures import _clean
     from .gitenv import git_env
     from .harness_common import in_checkout
     from .own_file import first_word, named_tests, own_file
@@ -34,6 +37,8 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
+    from changed_places import unmended
+    from gate_failures import _clean
     from gitenv import git_env
     from harness_common import in_checkout
     from own_file import first_word, named_tests, own_file
@@ -110,13 +115,17 @@ class _Trees:
             asked, said = repro_of(finding), "unsettled"          # its own script may print a line after the summary
             words = [word.replace("{repo}", str(self.repo)) for word in _WORD.findall(str(asked["command"]))]
             tests = named_tests(self.repo, [*words, *(f"{asked.get('cwd')}/{word}" for word in words)])
-        path, held, why = own_file(self.repo, finding.get("evidence"), was, now, tests,
-                                   self.tree if rec.get("uncommitted") else None)
+        work = self.tree if rec.get("uncommitted") else None
+        path, held, why = own_file(self.repo, finding.get("evidence"), was, now, tests, work)
         if quiet_at := rec.get("quiet_at"):
             why = (f"it did not show the defect at {quiet_at[:7]}, where this finding stood open, and no earlier run "
                    "saw it do so, so it may show something else")
         if why:
             return {said: why}
+        alone = _no_word_on_right(before[0], after[0], self.repo) \
+            or unmended(self.repo, finding, path, was, now, work)
+        if alone and said == "waits":
+            return {said: alone}
         rows = self.look(was, "previous", [finding], SAMPLES, with_file=(path, held)).get(fid, [])
         if len(rows) < SAMPLES:
             return {said: _OUT_OF_TIME if fid in self.over else "the previous commit could not be checked out again"}
@@ -124,7 +133,25 @@ class _Trees:
             return {said: f"with only {path} as at HEAD, the previous commit "
                           f"{'still shows it' if odd == SHOWN else 'cannot run it'}, so something else changed too"}
         fewer = fewer_tests(ran, rows[0].get("tests") or {})
-        return {said: f"with only {path} as at HEAD, {fewer}"} if fewer else {"mended_by": path}
+        if fewer:
+            return {said: f"with only {path} as at HEAD, {fewer}"}
+        return {"waits": alone} if alone else {"mended_by": path}
+
+
+def _no_word_on_right(was: dict, now: dict, repo: Path) -> str:
+    """Why a repro that went quiet says only that the wrong answer it knows is gone, or "". One that prints a
+    total and ends 0 whatever it is waits for `TOTAL 14`: a fee that is still charged twice was raised from
+    2 to 3, the total was 16, and a live Critical closed (2026-12-24). A repro that ends in an error where
+    the defect is, and in none at HEAD, has a word on both."""
+    if now.get("exit") == 0 and (was.get("exit") or (was.get("tests") or {}).get("failed")):
+        return ""
+    last = next((line for line in reversed((now.get("output_tail") or "").splitlines()) if line.strip()), "")
+    fresh = str(now.get("scratch") or repo)
+    for place in (os.path.realpath(fresh), fresh, str(repo)):       # the record may be public
+        last = last.replace(f"{place}/", "").replace(place, ".")
+    last = _clean(last.strip(), None, None)                         # once, for it alters the names of folders
+    return ("it tells what is wrong and not what is right: at HEAD it ended "
+            f"{now.get('exit')}{f' and said {last[:80]!r}' if last else ''}")
 
 
 def _reading(rows: list) -> dict | None:

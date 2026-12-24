@@ -23,7 +23,7 @@ try:
                                next_finding_id, returning)
     from .finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                  _stamp_outcome, hold_unmentioned, read_first_accounting,
-                                 run_date)
+                                 run_date, with_judgment)
     from .finalize_write import _ignored_hygiene_ids
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -39,7 +39,7 @@ except ImportError:  # executed as a bare script
                               next_finding_id, returning)
     from finalize_carry import (NOT_REREAD, READ_FIRST_ACCOUNTED, _apply_replay, _fold_accepted,
                                 _stamp_outcome, hold_unmentioned, read_first_accounting,
-                                run_date)
+                                run_date, with_judgment)
     from finalize_write import _ignored_hygiene_ids
 
 
@@ -173,7 +173,7 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
             entry["confidence"] = prior["confidence"]
         _fold_accepted(entry, accepted)
         _apply_verification(entry, prior, facts.get("verification") or {}, measured_at)
-        _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
+        _apply_replay(entry, prior, facts.get("replay") or {}, measured_at, with_judgment(facts))
         if "resolution_refused" in entry:
             # It is there after all, so whoever took it on as a risk still does. Left open, it brought
             # back the `fail` the maintainer had decided about.

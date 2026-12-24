@@ -18,6 +18,7 @@ from pathlib import Path
 
 try:
     from . import sandbox, tree_state
+    from .changed_places import unmended
     from .state import is_open
     from .harness_common import _chosen, _run, in_checkout
     from .replay import _rewrite_paths, guard_env
@@ -34,6 +35,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import sandbox
     import tree_state
+    from changed_places import unmended
     from state import is_open
     from harness_common import _chosen, _run, in_checkout
     from replay import _rewrite_paths, guard_env
@@ -417,7 +419,7 @@ def _by_its_own_file(repo: Path, finding: dict, rec: dict, sha: str, ask) -> dic
     before, stands_in = str(rec["previous_sha"]), file_of(repo, rec["test"])
     path, held, why = own_file(repo, finding.get("evidence"), before, sha,
                                [stands_in] if stands_in and (repo / stands_in).is_file() else [])
-    if why:
+    if why := why or unmended(repo, finding, path, before, sha):
         return {"waits": why}
 
     def with_it(fresh) -> None:

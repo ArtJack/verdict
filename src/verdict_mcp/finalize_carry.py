@@ -103,7 +103,14 @@ def replay_shows_fix(finding: dict) -> bool:
             and same_repro(repro, rec) and not model_written(repro))
 
 
-def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
+def with_judgment(facts: dict) -> bool:
+    """Whether a tester read the code on this run. A sweep reads none, and the engine of a local night names
+    every open finding by rule."""
+    return facts.get("run_type") != "sweep" \
+        and str((facts.get("last_run") or {}).get("engine") or "") != "verdict-local"
+
+
+def _why_not_settled(entry: dict, rec: dict, prior: dict | None, called_open: bool) -> str:
     """Why a repro that showed the defect at the previous commit and not at HEAD settles nothing."""
     if rec.get("uncommitted") and entry.get("delta") != "RESOLVED":
         return "what mends it is not committed yet"
@@ -118,9 +125,11 @@ def _why_not_settled(entry: dict, rec: dict, prior: dict | None) -> str:
         return f"its cited test still fails at HEAD ({v.get('test')})"
     if not rec.get("shows_fix"):
         return "the two readings do not show a fix"
-    # A tester's word and the two readings settle it. With no such word, one file's change has to.
-    return "" if entry.get("delta") == "RESOLVED" or rec.get("mended_by") else str(
-        rec.get("waits") or "nothing says which change mends it")
+    if entry.get("delta") == "RESOLVED":
+        return ""                       # a tester's word and the two readings settle it
+    if not rec.get("mended_by"):        # with no such word, one file's change has to
+        return str(rec.get("waits") or "nothing says which change mends it")
+    return "this run's judgment says it is still there" if called_open else ""
 
 
 def _asks_the_same(entry: dict, prior: dict | None) -> bool:
@@ -144,7 +153,7 @@ def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
 
 
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,
-                  measured_at: str | None = None) -> None:
+                  measured_at: str | None = None, called_open: bool = False) -> None:
     """Stamp the repro measurement on a finding, and let it decide what prose cannot.
 
     `at_head: reproduced` refuses a claimed resolution the way a cited test that
@@ -153,8 +162,9 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
     claimed resolution becomes `fix_verified`. A finding held open is resolved by
     measurement when the change in its own file alone does that (`mended_by`), which is
     what a record that carried thirteen fixed findings open was missing (trace
-    2026-10-15). A change that falls short of the rules is said on the finding
-    (`fix_suspected`, `repro_stopped`) and settles nothing.
+    2026-10-15). But not over a tester who `called_open` what it read on this run: that
+    closed a live Critical (2026-12-24). A change that falls short of the rules is said on
+    the finding (`fix_suspected`, `repro_stopped`) and settles nothing.
     """
     key = str(entry.get("id") or (prior or {}).get("id") or "")
     rec = replays.get(key) if replays else None
@@ -192,7 +202,7 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                                       f"check at HEAD: {rec['stopped_early']}. Write it again for "
                                       "today's code, or resolve the finding")
         return
-    if why := _why_not_settled(entry, rec, prior):
+    if why := _why_not_settled(entry, rec, prior, called_open):
         if not resolving:
             entry["fix_suspected"] = (f"its repro shows the defect at {sha7} and not at HEAD, and "
                                       f"that settles nothing: {why} — read it, then resolve or keep it")

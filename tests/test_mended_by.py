@@ -14,7 +14,7 @@ import time
 import pytest
 
 from conftest import git, judgment
-from test_replay_earned import BUG, BY_CODE, FIX, PY, TEST, commit, finding, run, sha
+from test_replay_earned import BUG, BY_CODE, BY_VALUE, FIX, PY, TEST, commit, finding, run, sha
 from verdict_mcp import tree_state
 from verdict_mcp.facts_verify import verify_findings
 from verdict_mcp.harness import facts_main, finalize_main
@@ -83,10 +83,11 @@ CHARGED = ("from shop import pay\nfrom shop_testkit import FakeGateway\n\n\ndef 
 SAME = "the code it cites (shop.py) is the same at both commits"
 CAME_WITH_IT = "there, so what shows the defect came with the change"
 STILL = "with only shop.py as at HEAD, the previous commit still fails it, so something else changed too"
+UNTOUCHED = "no line it cites in shop.py changed, so what made it quiet may be something else there"
 GREEN, SHOWS, BROKE = ("pass", "pass"), ("fail", "pass"), ("error", "pass")
 
 
-def cited(repo, before, change, evidence=("shop.py:2",), test=CITED, one=ONE, **kw):
+def cited(repo, before, change, evidence=("shop.py:1-2",), test=CITED, one=ONE, **kw):
     """The defect at one commit and `change` at the next → what the harness makes of the cited test."""
     commit(repo, {"shop.py": BUG, "one_test.py": ONE_TEST, "tests/__init__.py": "", **before})
     was = sha(repo)
@@ -99,8 +100,11 @@ NOTHING_MENDED = [
     pytest.param({"tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN}, {"tests/cases.json": BENT},
                  SHOWS, SAME, id="its golden file says what the defect says"),
     pytest.param({"tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN},
-                 {"tests/cases.json": BENT, "shop.py": "# one short\n" + BUG}, SHOWS, STILL,
-                 id="its golden file is bent, and the code is touched"),
+                 {"tests/cases.json": BENT, "shop.py": BUG.replace("- 1", "+ -1")}, SHOWS, STILL,
+                 id="its golden file is bent, and the code is written another way"),
+    pytest.param({"tests/test_total.py": READS, "tests/cases.json": AS_WRITTEN},
+                 {"tests/cases.json": BENT, "shop.py": "# one short\n" + BUG}, SHOWS, UNTOUCHED,
+                 id="its golden file is bent, and the code has a comment"),
     pytest.param({}, {"tests/test_total.py": READS, "tests/cases.json": BENT}, BROKE, "",
                  id="a new test, with the defect's own value in a new data file"),
     pytest.param({"tests/test_total.py": HELPED, "tests/helper.py": "WANT = 5\n"}, {"tests/helper.py": "WANT = 4\n"},
@@ -277,7 +281,7 @@ def test_one_that_never_saw_the_defect_is_no_witness(witness, shop, qa_root):
 
 def test_an_older_measurement_closes_nothing(shop, qa_root):
     """Facts written before the experiment say nothing of it, and neither do they close by it."""
-    night(shop, qa_root, {}, findings=[finding(BY_CODE, verification_test=CITED)])
+    night(shop, qa_root, {}, findings=[finding(BY_VALUE, verification_test=CITED)])
     commit(shop, {"shop.py": FIX})
     assert facts_main(["--repo", str(shop), "--qa-root", str(qa_root), "--test-one-cmd", ONE]) == 0
     facts = json.loads((qa_root / "facts.json").read_text(encoding="utf-8"))
@@ -380,10 +384,10 @@ def test_a_repro_names_its_test_from_where_it_starts(command, cwd, tmp_path, qa_
 
 def test_a_probe_of_the_code_confirms_a_tester_and_closes_by_its_own_file_alone(repo, qa_root):
     """The wrong rate stands in rates.json: a tester who says so is right, and nobody's silence is."""
-    ask = BY_CODE["command"].split(" ", 1)[1]
-    rec = asked(repo, qa_root, ask, {"shop.py": RATES, "rates.json": "1"}, {"rates.json": "0"}, BY_CODE["expect"])
+    ask = BY_VALUE["command"].split(" ", 1)[1]
+    rec = asked(repo, qa_root, ask, {"shop.py": RATES, "rates.json": "1"}, {"rates.json": "0"}, BY_VALUE["expect"])
     assert rec["shows_fix"] is True and rec["waits"] == SAME and "mended_by" not in rec
-    rec = asked(repo, qa_root, ask, {}, {"shop.py": FIX}, BY_CODE["expect"])
+    rec = asked(repo, qa_root, ask, {}, {"shop.py": FIX}, BY_VALUE["expect"])
     assert rec["shows_fix"] is True and rec["mended_by"] == "shop.py" and "waits" not in rec
 
 
@@ -419,6 +423,7 @@ class Answers:
             said = self.mended.pop(0)
         self.then()
         return {"id": "W-F-1", "repro": "x", "command": "x", "checks": [], "output_tail": "",
+                "exit": {"R": 1, "N": 0}.get(said),
                 "result": {"R": "reproduced", "N": "not reproduced", "?": "could not run"}[said]}
 
 
@@ -473,20 +478,20 @@ def test_a_repro_that_could_not_be_asked_again_closes_nothing(repo, qa_root, mon
 
 
 CARD = "QUJD" * 90
-SHOWS_IT = "import shop\nimport sys\nCARD = '{}'\nsys.exit(0 if shop.total([2, 3]) == 4 else 3)\n"
+SHOWS_IT = "import shop\nimport sys\nCARD = '{}'\nsys.exit(shop.total([2, 3]) != 5)\n"
 
 
 @pytest.mark.parametrize("command, probe", [
     (f"{{qa_root}}/long.py {CARD}", SHOWS_IT), (f"{{qa_root}}/long.py {{repo}}/{CARD}", SHOWS_IT),
     ("{qa_root}/long.py", SHOWS_IT.format(CARD)),
-    (f"-c \"import shop; card = '{CARD}'; assert shop.total([2, 3]) == 4\"", ""),
+    (f"-c \"import shop; card = '{CARD}'; assert shop.total([2, 3]) == 5\"", ""),
     (f"{BY_PYTEST} -k total --deselect {CARD}", "")],
     ids=["an argument", "a path nobody has", "a token in the probe", "a one-liner", "a test run"])
 def test_a_long_word_in_a_repro_stops_no_run(command, probe, repo, qa_root):
     """verdict-facts died over such a repro, and every run after it did too (review of 0.97.0, 2026-12-23)."""
     qa_root.mkdir(parents=True, exist_ok=True)
     (qa_root / "long.py").write_text(probe, encoding="utf-8")
-    rec = asked(repo, qa_root, command, {}, {"shop.py": FIX}, RED if BY_PYTEST in command else {"exit": 0})
+    rec = asked(repo, qa_root, command, {}, {"shop.py": FIX}, BY_VALUE["expect"] if "assert" in command else RED)
     assert rec["mended_by"] == "shop.py"
 
 

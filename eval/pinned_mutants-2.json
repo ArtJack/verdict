@@ -1754,8 +1754,8 @@
  {
   "label": "tree 18: an uncommitted fix is asked for in the commit, which has none",
   "path": "src/verdict_mcp/replay_measure.py",
-  "old": "                                   self.tree if rec.get(\"uncommitted\") else None)\n",
-  "new": "                                   None)\n"
+  "old": "        work = self.tree if rec.get(\"uncommitted\") else None\n",
+  "new": "        work = None\n"
  },
  {
   "label": "tree 19: reading a checkout refreshes its index",
@@ -3494,14 +3494,14 @@
  {
   "label": "mended by 12: a repro that nobody named an own file for closes its finding",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    return \"\" if entry.get(\"delta\") == \"RESOLVED\" or rec.get(\"mended_by\") else str(\n        rec.get(\"waits\") or \"nothing says which change mends it\")\n",
-  "new": "    return \"\"\n"
+  "old": "    if not rec.get(\"mended_by\"):        # with no such word, one file's change has to\n",
+  "new": "    if False:\n"
  },
  {
   "label": "mended by 13: a tester's word waits for the experiment",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "    return \"\" if entry.get(\"delta\") == \"RESOLVED\" or rec.get(\"mended_by\") else str(\n",
-  "new": "    return \"\" if rec.get(\"mended_by\") else str(\n"
+  "old": "    if entry.get(\"delta\") == \"RESOLVED\":\n        return \"\"                       # a tester's word and the two readings settle it\n",
+  "new": ""
  },
  {
   "label": "mended by 14: the previous commit is asked again as it was",
@@ -4384,5 +4384,299 @@
   "path": "src/verdict_mcp/own_file.py",
   "old": "next((path for path in cited if there and there(path)), cited[0] if cited else \"\")",
   "new": "(cited[0] if cited else \"\")"
+ },
+ {
+  "label": "places 1: a night on another branch closes what this one has",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    if _git(repo, \"merge-base\", \"--is-ancestor\", before, after) is None:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "places 2: any change of the file it cites is the mending of what it cites there",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    if all(own):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "places 3: every line it cites in its own file has to change",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    if all(own):\n",
+  "new": "    if any(own):\n"
+ },
+ {
+  "label": "places 4: the places it lists for its defect are not asked about",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    if sites:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "places 5: the first of the places it lists is enough",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "for place in sites if change.left(place)",
+  "new": "for place in sites[:1] if change.left(place)"
+ },
+ {
+  "label": "places 6: the other files it cites are not asked about",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        if place[0] != path and place[0] in change.names and of_the_product(place[0]):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "places 7: a test that it cites has to change with the code",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": " and of_the_product(place[0]):\n",
+  "new": ":\n"
+ },
+ {
+  "label": "places 8: a file it cites that is nowhere holds it open",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "place[0] != path and place[0] in change.names and ",
+  "new": "place[0] != path and "
+ },
+ {
+  "label": "places 9: every line it cites in another file has to change",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "if all(change.left(place) for place in places)",
+  "new": "if any(change.left(place) for place in places)"
+ },
+ {
+  "label": "places 10: a comment is a change of the code beside it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "(_uncomment(lines, tokens) if tokens else lines)",
+  "new": "lines"
+ },
+ {
+  "label": "places 11: a docstring is code",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    if language == \"python\":\n        text = _DOCSTRING",
+  "new": "    if False:\n        text = _DOCSTRING"
+ },
+ {
+  "label": "places 12: a formatter mends what it lays out anew",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": " if not _same_code(*s[1:], by_indent)]",
+  "new": "]"
+ },
+ {
+  "label": "places 13: the indent of Python is layout",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    return not by_indent or (",
+  "new": "    return True or ("
+ },
+ {
+  "label": "places 14: the indent is code everywhere",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "    return not by_indent or (",
+  "new": "    return ("
+ },
+ {
+  "label": "places 15: a line that only moved in its file was changed",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "                if line in here or line not in self.put:           # in a guard now, or gone; else it only moved\n",
+  "new": "                if True:\n"
+ },
+ {
+  "label": "places 16: a line that stands in a guard now is as it was",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "                if line in here or line not in self.put: ",
+  "new": "                if line not in self.put: "
+ },
+ {
+  "label": "places 17: a line put anywhere in the file is put at the place",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "                changed |= after <= last and after + len(gone) + 1 >= first\n",
+  "new": "                changed = True\n"
+ },
+ {
+  "label": "places 18: a guard put before the place is no change of it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": " and after + len(gone) + 1 >= first\n",
+  "new": " and after + len(gone) >= first\n"
+ },
+ {
+  "label": "places 19: a guard put after the place is no change of it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "changed |= after <= last and",
+  "new": "changed |= after < last and"
+ },
+ {
+  "label": "places 20: a comment stands between the place and the guard put before it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        while first > 1 and not self.lines[first - 2]: ",
+  "new": "        while False: "
+ },
+ {
+  "label": "places 21: a comment stands between the place and the guard put after it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        while last < len(self.lines) and not self.lines[last]:\n",
+  "new": "        while False:\n"
+ },
+ {
+  "label": "places 22: a line that moved to another file is gone",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "                    away += [] if line in here else [line]\n",
+  "new": ""
+ },
+ {
+  "label": "places 23: a line as short as `pass` says where the code went",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        if len(line) <= _SAYS_LITTLE:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "places 24: a line that a test quotes now has moved there",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "min(filter(of_the_product, now - was), default",
+  "new": "min(now - was, default"
+ },
+ {
+  "label": "places 25: a line that stood in another file before has moved there",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "filter(of_the_product, now - was)",
+  "new": "filter(of_the_product, now)"
+ },
+ {
+  "label": "places 26: a person's coloured git hides where a line went",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "\"grep\", \"--no-color\", \"-lzIF\"",
+  "new": "\"grep\", \"-lzIF\""
+ },
+ {
+  "label": "places 27: a place is looked for by the number it had when it was cited",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "hits = [line for line, sha in enumerate(self.shas, 1) if sha == cited[by]] if by else [0]",
+  "new": "hits = [by]"
+ },
+ {
+  "label": "places 28: a place that held something else then was changed since",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        if not hits:\n            return None\n",
+  "new": "        if not hits:\n            return first, last\n"
+ },
+ {
+  "label": "places 29: of two lines alike the first in the file is the cited one",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "min(hits, key=lambda line: abs(line - by)) - by",
+  "new": "hits[0] - by"
+ },
+ {
+  "label": "places 30: a path said from another folder names no file",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        return ends[0] if len(ends) == 1 else path\n",
+  "new": "        return path\n"
+ },
+ {
+  "label": "places 31: a place said by its file's name alone is not read",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "                out += [(known[said], *span)",
+  "new": "                out += [] and [(known[said], *span)"
+ },
+ {
+  "label": "places 32: a file named with no line of it counts as changed",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "            return \"\" if file.stretches else \"did not change\"\n",
+  "new": "            return \"\"\n"
+ },
+ {
+  "label": "places 33: one of two files of a name is taken for the other",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "known[base] = base if base in known else name ",
+  "new": "known[base] = name "
+ },
+ {
+  "label": "places 34: what is not committed yet is read from the commit",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "held_at(self.repo, self.after, path, self.work)",
+  "new": "held_at(self.repo, self.after, path)"
+ },
+ {
+  "label": "places 35: a range is its first line",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "        out.append((first, max(first, last)))\n",
+  "new": "        out.append((first, first))\n"
+ },
+ {
+  "label": "places 36: of the lines listed after a file the first is read",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "            for span in spans(m[2])]\n",
+  "new": "            for span in spans(m[2])[:1]]\n"
+ },
+ {
+  "label": "places 37: a path written the Windows way is another file",
+  "path": "src/verdict_mcp/anchors.py",
+  "old": "(m[1].replace(\"\\\\\", \"/\"), *span)",
+  "new": "(m[1], *span)"
+ },
+ {
+  "label": "places 38: a cited test closes a finding whose places are as they were",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if why := why or unmended(repo, finding, path, before, sha):\n",
+  "new": "    if why:\n"
+ },
+ {
+  "label": "places 39: a repro closes a finding whose places are as they were",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "            or unmended(self.repo, finding, path, was, now, work)\n",
+  "new": "            or \"\"\n"
+ },
+ {
+  "label": "places 40: a repro that runs a test closes one whose places are as they were",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        return {\"waits\": alone} if alone else {\"mended_by\": path}\n",
+  "new": "        return {\"mended_by\": path}\n"
+ },
+ {
+  "label": "one word 1: a repro that knows one wrong value closes over another one",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        alone = _no_word_on_right(before[0], after[0], self.repo) \\\n            or ",
+  "new": "        alone = "
+ },
+ {
+  "label": "one word 2: a repro that ended 0 on both sides has a word on what is right",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    if now.get(\"exit\") == 0 and (was.get(\"exit\") or (was.get(\"tests\") or {}).get(\"failed\")):\n",
+  "new": "    if now.get(\"exit\") == 0:\n"
+ },
+ {
+  "label": "one word 3: a repro that ends in an error at HEAD has a word on what is right",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    if now.get(\"exit\") == 0 and (was.get(\"exit\")",
+  "new": "    if (was.get(\"exit\")"
+ },
+ {
+  "label": "one word 4: the record names the folder of a scratch checkout",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    for place in (os.path.realpath(fresh), fresh, str(repo)): ",
+  "new": "    for place in (str(repo),): "
+ },
+ {
+  "label": "one word 5: a repro overrules the tester who read the code and says it is still there",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return \"this run's judgment says it is still there\" if called_open else \"\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "one word 6: nobody asks whether a tester filed it again",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "measured_at, with_judgment(facts))",
+  "new": "measured_at, False)"
+ },
+ {
+  "label": "replay cap 5: the places of a defect do not count",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "places_in([*(finding.get(\"evidence\") or []), *_sites(finding)])}",
+  "new": "places_in(finding.get(\"evidence\"))}"
+ },
+ {
+  "label": "one word 7: the record names a scratch checkout by its other name",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    for place in (os.path.realpath(fresh), fresh, str(repo)): ",
+  "new": "    for place in (os.path.realpath(fresh), str(repo)): "
+ },
+ {
+  "label": "one word 8: a name of this machine's owner is in the record",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    last = _clean(last.strip(), None, None) ",
+  "new": "    last = last.strip() "
  }
 ]

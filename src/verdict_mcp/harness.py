@@ -127,7 +127,7 @@ try:
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                  _stamp_outcome as _stamp_outcome, measured_commit,
                                  read_first_accounting as read_first_accounting, run_date,
-                                 survivor_accounting, unmentioned_line)
+                                 survivor_accounting, unmentioned_line, with_judgment)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                  index_row as index_row)
     from .finalize_merge import merge
@@ -157,7 +157,7 @@ except ImportError:  # executed as a bare script
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
                                 _stamp_outcome as _stamp_outcome, measured_commit,
                                 read_first_accounting as read_first_accounting, run_date,
-                                survivor_accounting, unmentioned_line)
+                                survivor_accounting, unmentioned_line, with_judgment)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                 index_row as index_row)
     from finalize_merge import merge
@@ -1050,8 +1050,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # never writes a repro, and runs unattended: a rule it cannot satisfy would cost a night's
     # state, not improve a judgment. A model-free sweep is no one's run at all: it carries the
     # record forward because nothing it rested on moved.
-    strict = repro_rule_from(profile_config, profile_notes) and facts.get("run_type") != "sweep" and \
-        str((facts.get("last_run") or {}).get("engine") or "") != "verdict-local"
+    strict = repro_rule_from(profile_config, profile_notes) and with_judgment(facts)
     gap_acc = survivor_accounting(facts, state)
     if gap_acc and gap_acc["unaccounted"]:
         shown = ", ".join(gap_acc["unaccounted"][:5]) + (" ..." if len(gap_acc["unaccounted"]) > 5 else "")

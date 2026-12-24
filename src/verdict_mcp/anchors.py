@@ -41,7 +41,13 @@ except ImportError:  # executed as a bare script
 # lookbehind refuses a reference that starts right after `/`, `.` or `:`,
 # which is where `//host:8080/x.py` would otherwise match), not a time of
 # day; `path:line:col` reads as `path:line`.
-_REF = re.compile(r"(?<![\w/.\\:-])((?:[\w.-]+[/\\])*[\w.-]+\.[A-Za-z0-9_]+):(\d+)(?!\d)")
+_FILE = r"(?<![\w/.\\:-])((?:[\w.-]+[/\\])*[\w.-]+\.[A-Za-z0-9_]+)"
+_REF = re.compile(_FILE + r":(\d+)(?!\d)")
+# The lines after a file's name, as people write them: `:10-20`, `:10,20`, `:10, :20`, `:10 and :20`, `:10/20`,
+# and `:10, 20, 30`, where a number ends the list or another follows it (`:2, 3 of them` is one line).
+_SPAN = r"\d+(?:[-–—]\d+)?"
+LINES = rf":({_SPAN}(?:(?:(?:,| and|/)\s?:|,|/|,\s(?={_SPAN}(?:[,;)\]]|\s[-–—]|\s*$))){_SPAN})*)"
+_PLACES = re.compile(_FILE + LINES)
 MAX_REFS = 20          # per finding: evidence is prose and can run long
 DRIFTED = ("moved", "changed", "missing")
 # What a `still_open` may name: the cited code is where the evidence says, or the same code a
@@ -63,6 +69,22 @@ def refs_in(texts) -> list[tuple[str, int]]:
             if len(out) >= MAX_REFS:
                 return out
     return out
+
+
+def spans(lines: str) -> list[tuple[int, int]]:
+    """`10-20, :30` → the first and the last line of each place it names."""
+    out = []
+    for span in re.findall(_SPAN, lines):
+        first, last = (int(n) for n in (re.split("[-–—]", span) * 2)[:2])
+        out.append((first, max(first, last)))
+    return out
+
+
+def places_in(texts) -> list[tuple[str, int, int]]:
+    """Every place in a file the given strings name → (path, first line, last line): all the lines of
+    `a.py:10-20, :30`, where `refs_in` reads the first alone."""
+    return [(m[1].replace("\\", "/"), *span) for text in texts or [] for m in _PLACES.finditer(str(text))
+            for span in spans(m[2])]
 
 
 def blob_sha(data: bytes) -> str:
