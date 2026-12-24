@@ -19,8 +19,8 @@ try:
                               start_failure)
     from .gate_command import marked, tries, worth
     from .gate_failures import failing_ids, failures
+    from .gate_reports import counted, own_files, read_tries
     from .profile import sandbox_from
-    from .reports import read_report
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
@@ -30,8 +30,8 @@ except ImportError:  # executed as a bare script
                              start_failure)
     from gate_command import marked, tries, worth
     from gate_failures import failing_ids, failures
+    from gate_reports import counted, own_files, read_tries
     from profile import sandbox_from
-    from reports import read_report
 
 
 def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = None) -> tuple[dict, list]:
@@ -47,12 +47,8 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
     reports_dir = (Path(tempfile.mkdtemp(prefix="verdict-reports-"))
                    if any("{report}" in c for _, c in gates) else None)
     for name, command in gates:
-        report_path = None
-        rendered = command
-        if reports_dir is not None and "{report}" in command:
-            report_path = reports_dir / f"{name}.report"
-            rendered = command.replace("{report}", str(report_path))
-        said = worth(rendered, repo)                   # before the run, which may change the scripts it names
+        said = worth(command, repo)                    # before the run, which may change the scripts it names
+        rendered, files = own_files(command, said[1], reports_dir, name)
         started = time.monotonic()
         # A gate is the project's own command: target code, run in the box (`sandbox.py`).
         # A gate the profile names under `sandbox_network:` keeps the network, nothing else.
@@ -62,14 +58,9 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         duration = round(time.monotonic() - started, 2)
         printed = tries(said[1], proc.stdout, proc.stderr)
         output = "".join(printed)
-        counts, dialect = _counts(output, proc.returncode)
-        report = None
-        if report_path is not None:
-            report, ids = read_report(report_path)
-            if report.get("status") == "measured":
-                counts, dialect = dict(report["counts"]), f"report/{report['format']}"
-                if ids and not report_ids:
-                    report_ids = ids
+        report, first_report, ids = read_tries(files, len(printed), said[1])
+        report_ids = report_ids or ids
+        counts, dialect = counted(report) or _counts(output, proc.returncode)
         not_run = start_failure(proc.returncode, output, counted=bool(counts))
         unparsed = bool(not_run) and not_run.startswith(UNPARSEABLE)
         if unparsed:    # any count is the shell quoting the line it could not parse
@@ -77,7 +68,9 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         zero = behind_zero(proc.returncode, counts, dialect, printed, said, repo)
         green = proc.returncode == 0 and "exit_hidden" not in zero
         if green:
-            counts, dialect = green_counts(printed, said[1], counts, dialect)
+            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report))
+        elif report is None:                           # of a red one the first try's file says more than none
+            report, (counts, dialect) = first_report, counted(first_report) or (counts, dialect)
         gate_results[name] = {
             "command": command,
             "exit_code": proc.returncode,

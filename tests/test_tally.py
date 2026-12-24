@@ -98,10 +98,19 @@ def test_a_title_or_a_log_line_makes_no_green_suite_red(output, repo):
     """`npm test` over a green Mocha suite was a red gate: "1 failed" stood in a title."""
     for command in ("npm test", "npm test 2>&1 | tee out.txt", "npm test; echo done"):
         assert behind(output, command) == []
+    got = gate_that_prints(output, repo)
+    assert got["result"] == "pass" and "failures" not in got and not (got.get("counts") or {}).get("failed")
+
+
+def gate_that_prints(output, repo):
     (repo / "out.txt").write_text(output, encoding="utf-8")
     show = f"\"{sys.executable}\" -c \"import sys; sys.stdout.buffer.write(open('out.txt', 'rb').read())\""
-    got = run_gates(repo, [("suite", show)])[0]["suite"]
-    assert got["result"] == "pass" and "failures" not in got and not (got.get("counts") or {}).get("failed")
+    return run_gates(repo, [("suite", show)])[0]["suite"]
+
+
+def test_a_title_is_no_count_of_a_red_suite_behind_a_0(repo):
+    got = gate_that_prints(MOCHA.replace("  2 passing (4ms)\n", "  1 passing (4ms)\n  1 failing\n"), repo)
+    assert got["result"] == "fail" and "exit_hidden" in got and "counts" not in got
 
 
 @pytest.mark.parametrize("output, counted", [

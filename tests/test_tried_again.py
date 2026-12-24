@@ -240,8 +240,13 @@ def test_the_counts_of_a_command_that_ran_again():
     # A gate that ran once keeps what was counted, and a green one no failed test.
     once = {"passed": 3, "failed": 1, "errors": 0}
     assert green_counts([first], "", once, "pytest") == ({"passed": 3, "errors": 0}, "pytest")
-    for dialect in ("report/junit", "checker"):
-        assert green_counts([first, again], "failed", {"errors": 36}, dialect) == ({"errors": 36}, dialect)
+    assert green_counts([first, again], "failed", {"errors": 36}, "checker") == ({"errors": 36}, "checker")
+    # A report file outranks what was printed: the last try's, or the first one's where the next ran less.
+    file = {"passed": 7, "failed": 2, "errors": 1, "skipped": 0, "collected": 10}
+    assert green_counts([first, again], "again", {"passed": 9}, "report/junit") == ({"passed": 9}, "report/junit")
+    assert green_counts([first, again], "failed", {"passed": 3}, "report/junit", (file, "report/junit")) == \
+        ({"passed": 10, "skipped": 0, "collected": 10}, "report/junit")
+    assert green_counts([first, again], "failed", {"passed": 3}, "report/junit")[0] == {"passed": 9, "skipped": 1}
 
 
 def test_what_each_try_printed():

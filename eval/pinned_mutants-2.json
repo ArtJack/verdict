@@ -3194,8 +3194,8 @@
  {
   "label": "tally 9: a gate reads a title as if its exit code were red",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        counts, dialect = _counts(output, proc.returncode)\n",
-  "new": "        counts, dialect = _counts(output)\n"
+  "old": "counted(report) or _counts(output, proc.returncode)\n",
+  "new": "counted(report) or _counts(output)\n"
  },
  {
   "label": "tally 10: a cited test is read as if its exit code were red",
@@ -3212,8 +3212,8 @@
  {
   "label": "two tries 1: nothing is said between two tries of a command",
   "path": "src/verdict_mcp/gate_command.py",
-  "old": "    if not again:\n        return command\n",
-  "new": "    if True:\n        return command\n"
+  "old": "    first, *others = each_try(command, again)\n",
+  "new": "    first, *others = [command]\n"
  },
  {
   "label": "two tries 2: only one of the streams says where the second try began",
@@ -4052,20 +4052,20 @@
  {
   "label": "doubt 19: a green gate loses the errors its checker counts",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if dialect == CHECKER or str(dialect)",
-  "new": "    if str(dialect)"
+  "old": "    elif dialect == CHECKER or str(dialect)",
+  "new": "    elif str(dialect)"
  },
  {
   "label": "two tries 20: the counts of a retried suite are of the failed tests alone",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "printed[0] if again == \"failed\" else printed[-1]",
-  "new": "printed[-1]"
+  "old": "first or _counts(printed[0], None)",
+  "new": "first or _counts(printed[-1], None)"
  },
  {
   "label": "two tries 21: the counts of a suite that ran again are the first try's",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "printed[0] if again == \"failed\" else printed[-1]",
-  "new": "printed[0]"
+  "old": "counts, dialect = _counts(printed[-1], 0)",
+  "new": "counts, dialect = _counts(printed[0], 0)"
  },
  {
   "label": "two tries 22: a test that passed when it ran again is not among the passed",
@@ -4076,7 +4076,7 @@
  {
   "label": "doubt 20: a green gate's counts are not asked",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "            counts, dialect = green_counts(printed, said[1], counts, dialect)\n",
+  "old": "            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report))\n",
   "new": "            pass\n"
  },
  {
@@ -4155,7 +4155,7 @@
   "label": "script 7: a script is read after it ran",
   "path": "src/verdict_mcp/gates_run.py",
   "old": "printed = tries(said[1], proc.stdout, proc.stderr)",
-  "new": "printed = tries(worth(rendered, repo)[1], proc.stdout, proc.stderr)"
+  "new": "printed = tries(worth(command, repo)[1], proc.stdout, proc.stderr)"
  },
  {
   "label": "script 8: what runs before a script and after it is not read",
@@ -5638,5 +5638,53 @@
   "path": "src/verdict_mcp/gate_command.py",
   "old": "[\"sh\", \"-c\", step[1:-1]] if step.startswith(\"(\") else _split(step)",
   "new": "_split(step)"
+ },
+ {
+  "label": "own report 1: every try writes the same file",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "f\"{name}.{n}.report\"",
+  "new": "f\"{name}.report\""
+ },
+ {
+  "label": "own report 2: the tests of a second try of what failed are all there are",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "return last, first, every_id if again == \"failed\" else ids or every_id\n",
+  "new": "return last, first, ids or every_id\n"
+ },
+ {
+  "label": "own report 3: a second try that names no test hides the first one's",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "every_id if again == \"failed\" else ids or every_id\n",
+  "new": "every_id if again == \"failed\" else ids\n"
+ },
+ {
+  "label": "own report 4: a green gate counts what its last try ran",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        counts, dialect = first or _counts(printed[0], None)\n",
+  "new": "        counts, dialect = (counts, dialect) if first else _counts(printed[0], None)\n"
+ },
+ {
+  "label": "own report 5: a red gate forgets the only file it wrote",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "            report, (counts, dialect) = first_report, counted(first_report) or (counts, dialect)\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "own report 6: a try that was given no file has lost one",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "read_report(file) if file else (None, [])",
+  "new": "read_report(file or 'none')"
+ },
+ {
+  "label": "own report 7: a green gate shows the failures of the try before",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "        report, first_report, ids = read_tries(",
+  "new": "        first_report, report, ids = read_tries("
+ },
+ {
+  "label": "own report 8: the errors a checker counts were tests that failed first",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": " and again == \"failed\" and dialect != CHECKER:",
+  "new": " and again == \"failed\":"
  }
 ]

@@ -141,11 +141,14 @@ def ends_on_its_word(command: str, folder=None) -> bool:
     return bool(runners) and BUILD_TOOL not in runners
 
 
+def each_try(command: str, again: str) -> list[str]:
+    """The tries of a command that `worth` says tries `again`, or the whole of any other."""
+    return _cut(command, re.finditer(r"\|\|", _outside_quotes(command))) if again else [command]
+
+
 def marked(command: str, again: str) -> str:
     """The command as a gate runs it. Before each try after the first it says so, on both streams."""
-    if not again:
-        return command
-    first, *others = _cut(command, re.finditer(r"\|\|", _outside_quotes(command)))
+    first, *others = each_try(command, again)
     start, then, end = ("(", "& ", ")") if os.name == "nt" else ("{ ", "; ", "; }")
     says = [f">&2 echo {_NEXT_TRY}", f"echo {_NEXT_TRY}"]
     return " || ".join([first, *(start + then.join([*says, step]) + end for step in others)])

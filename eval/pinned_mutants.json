@@ -1331,8 +1331,8 @@
  {
   "label": "0.86.0 N7 facts: a gate's report is read but its counts are ignored",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "            if report.get(\"status\") == \"measured\":\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n",
-  "new": "            if False:\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n"
+  "old": "counted(report) or _counts(output, proc.returncode)",
+  "new": "_counts(output, proc.returncode)"
  },
  {
   "label": "0.86.0 N8 reports: JUnit failures are dropped from the report",
@@ -1342,9 +1342,9 @@
  },
  {
   "label": "0.86.0 N9 facts: {report} is not rendered, so the gate never writes the file",
-  "path": "src/verdict_mcp/gates_run.py",
-  "old": "            rendered = command.replace(\"{report}\", str(report_path))\n",
-  "new": "            rendered = command\n"
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "step.replace(\"{report}\", str(file)) if file else step for",
+  "new": "step for"
  },
  {
   "label": "0.86.0 N10 facts: the id ledger ignores the report's ids",

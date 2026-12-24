@@ -93,13 +93,17 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
     return said
 
 
-def green_counts(printed: list[str], again: str, counts: dict, dialect: str | None) -> tuple[dict, str | None]:
+def green_counts(printed: list[str], again: str, counts: dict, dialect: str | None,
+                 first: tuple[dict, str] | None = None) -> tuple[dict, str | None]:
     """The counts of a gate that ended 0 and stays green, which hold no failed test. A command that tried its tests
-    again has the last try's, or, where that one ran only what had failed, the first one's: those passed since."""
-    if dialect == CHECKER or str(dialect).startswith("report/"):
-        return counts, dialect
-    if len(printed) > 1:
-        counts, dialect = _counts(printed[0] if again == "failed" else printed[-1], None if again == "failed" else 0)
-        if again == "failed" and counts:
+    again has the last try's, or, where that one ran only what had failed, the first one's, from its report file
+    (`first`) if it wrote one: those passed since."""
+    if len(printed) > 1 and again == "failed" and dialect != CHECKER:
+        counts, dialect = first or _counts(printed[0], None)
+        if counts:
             counts["passed"] = sum(counts.pop(what, 0) for what in ("passed", *_TESTS))
+    elif dialect == CHECKER or str(dialect).startswith("report/"):
+        return counts, dialect
+    elif len(printed) > 1:
+        counts, dialect = _counts(printed[-1], 0)
     return {what: n for what, n in counts.items() if not n or what not in _TESTS}, dialect
