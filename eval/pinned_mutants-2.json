@@ -1286,8 +1286,8 @@
  {
   "label": "earned 14: a carried repro past the cap refuses the run",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "                and not same_repro(f[\"repro\"], held.get(str(f.get(\"id\")))):\n",
-  "new": "                and True:\n"
+  "old": "            and not same_repro(f[\"repro\"], held.get(fid))\n        asked",
+  "new": "            and True\n        asked"
  },
  {
   "label": "earned 15: a replay copied out of state.json is read as this run's",
@@ -4688,8 +4688,8 @@
  {
   "label": "refiled 3: a new repro is asked where the old one is quiet",
   "path": "src/verdict_mcp/refiled.py",
-  "old": "old.get(\"at_head\") != SHOWN or ",
-  "new": ""
+  "old": "!= \"resolved\" or old.get(\"at_head\") != SHOWN or",
+  "new": "!= \"resolved\" or"
  },
  {
   "label": "refiled 4: a new repro is asked over a reading that says nothing",
@@ -4736,8 +4736,8 @@
  {
   "label": "refiled 11: the gate shows the reading of a repro that was not taken",
   "path": "src/verdict_mcp/refiled.py",
-  "old": "its_own = f\"{fid} (refiled)\"",
-  "new": "its_own = fid"
+  "old": "its_own, rows = f\"{fid} (refiled)\", []",
+  "new": "its_own, rows = fid, []"
  },
  {
   "label": "refiled 12: a repro that asserts the fix settles it",
@@ -4760,8 +4760,8 @@
  {
   "label": "refiled 15: a repro that is quiet by chance settles it",
   "path": "src/verdict_mcp/refiled.py",
-  "old": "    return \"\" if rec.get(\"shows_fix\") else f\"settles nothing: {rec.get('unsettled')}\"\n",
-  "new": "    return \"\"\n"
+  "old": "    if not rec.get(\"shows_fix\"):\n        return f\"settles nothing: {rec.get('unsettled')}\"\n",
+  "new": ""
  },
  {
   "label": "refiled 16: a repro that did not earn it stays on the finding",
@@ -4796,7 +4796,7 @@
  {
   "label": "refiled 21: a finding filed again as probable is refused as proven",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "        claimed = claims.get(str(f.get(\"id\"))) or f.get(\"confidence\")\n",
+  "old": "        claimed = claims.get(fid) or f.get(\"confidence\")\n",
   "new": "        claimed = f.get(\"confidence\")\n"
  },
  {
@@ -5698,5 +5698,65 @@
   "path": "src/verdict_mcp/exit_zero.py",
   "old": "if dialect in _TOTAL_ONLY and \"collected\" in green:",
   "new": "if dialect in _TOTAL_ONLY:"
+ },
+ {
+  "label": "refiled 22: a new repro that waits for the wrong answer alone closes a finding",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    return only_wrong and f\"{only_wrong}. Write",
+  "new": "    return only_wrong and \"\" and f\"{only_wrong}. Write"
+ },
+ {
+  "label": "refiled 23: what the new repro did at HEAD is read for what it did before the fix",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "for side in (\"previous\", \"HEAD\"))\n",
+  "new": "for side in (\"HEAD\", \"previous\"))\n"
+ },
+ {
+  "label": "refiled 24: the last run of a new repro is read for its first",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "next((row for row in rows if row.get(\"ref\") == side), {})",
+  "new": "next((row for row in reversed(rows) if row.get(\"ref\") == side), {})"
+ },
+ {
+  "label": "refiled 25: a repro filed again takes the place of the one that shows the defect",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        if not (unproven and asked) and (kept := keep_what_shows_it(f, rec, held.get(fid), measured.get(fid))):\n",
+  "new": "        if kept := \"\":\n"
+ },
+ {
+  "label": "refiled 26: a Major filed as proven on a repro that shows nothing is not refused",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        if not (unproven and asked) and (kept :=",
+  "new": "        if (kept :="
+ },
+ {
+  "label": "refiled 27: the old repro is kept though the new one shows the defect",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    if new.get(\"at_head\") == SHOWN or old.get(\"at_head\") != SHOWN or",
+  "new": "    if old.get(\"at_head\") != SHOWN or"
+ },
+ {
+  "label": "refiled 28: an old repro that shows nothing is kept",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "new.get(\"at_head\") == SHOWN or old.get(\"at_head\") != SHOWN or old",
+  "new": "new.get(\"at_head\") == SHOWN or old"
+ },
+ {
+  "label": "refiled 29: a repro is put back beside the reading of another",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": " or old.get(\"isolated\") is False \\\n            or not same_repro(held, old):\n",
+  "new": " or old.get(\"isolated\") is False:\n"
+ },
+ {
+  "label": "refiled 30: a reading of the checkout itself keeps an old repro",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": " or old.get(\"isolated\") is False \\\n            or not same_repro(held, old):\n",
+  "new": " \\\n            or not same_repro(held, old):\n"
+ },
+ {
+  "label": "refiled 31: the repro that is put back loses its reading",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    finding.update(repro=held, replay=old)\n",
+  "new": "    finding.update(repro=held)\n"
  }
 ]

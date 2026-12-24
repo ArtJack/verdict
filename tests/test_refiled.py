@@ -8,7 +8,7 @@ import pytest
 
 from test_replay_earned import PY, commit, finding, run, sha
 from verdict_mcp.gate import evaluate
-from verdict_mcp.refiled import measure_refiled
+from verdict_mcp.refiled import keep_what_shows_it, measure_refiled
 
 SHOP = "def total(items):\n    return sum(items)\n"
 OPEN = "from shop import total\n\n\ndef order(items):\n    return {'status': 200, 'total': total(items)}\n"
@@ -20,7 +20,8 @@ def asks(code, **expect):
     return {"command": f"{PY} -c \"import api; {code}\"", "expect": expect or {"stdout_contains": "200"}}
 
 
-ENTRANCE = asks("print(api.order([-5])['status'])")
+ENTRANCE = asks("s = api.order([-5])['status']; assert s != 200, s", exit=1, stderr_contains="AssertionError: 200")
+PRINTS = asks("print(api.order([-5])['status'])")           # and ends 0 whatever it is
 LINE = "W-F-1: a negative order is accepted"
 
 
@@ -64,7 +65,7 @@ def test_a_refusal_says_the_way_out_and_it_works_days_later(mended, qa_root):
         assert code == 0 and (f["status"], f["repro"], state["verdict"]) == ("open", INNER, "fail")
         assert f["resolution_refused"].endswith(
             "so the resolution is not accepted. If it is out of date, file the finding as `resolved` with a repro "
-            f"that shows the defect at {opened[:7]} and not at HEAD")
+            f"that fails at {opened[:7]}, where the defect is, and ends 0 at HEAD")
         commit(mended, {"n.md": str(day)})
     _, state = run(mended, qa_root, verdict="pass with risks", findings=[says()])
     assert state["findings"][0]["fix_verified"] is True and state["findings"][0]["replay"]["previous_sha"] == opened
@@ -78,7 +79,9 @@ EARNS_NOTHING = [
                  id="it needs what came later"),
     pytest.param(asks("print(api.order([5])['status'])"), "shows the defect at HEAD too", id="it shows something else"),
     pytest.param(asks("print(api.order([-5])['total'])", stdout_contains="-5"), "could not run at HEAD",
-                 id="it stops before its check")]
+                 id="it stops before its check"),
+    pytest.param(PRINTS, "tells what is wrong and not what is right: at HEAD it ended 0 and said '400'. Write one that "
+                 "fails where the defect is and ends 0 where it is not", id="it knows the wrong answer alone")]
 
 
 @pytest.mark.parametrize("repro, why", EARNS_NOTHING)
@@ -102,13 +105,15 @@ FIXED = {"command": "new", "at_previous": "reproduced", "at_head": "not reproduc
 
 @pytest.fixture()
 def weigh(repo, qa_root):
-    """What becomes of a resolution whose new repro reads as `new` → (what is said, whose reading is kept, the
-    repro left on the finding, what was asked)."""
-    def weigh(f=None, rec=None, previous=True, new=FIXED, **facts):
+    """What becomes of a resolution whose new repro reads as `new`, and ended with those exit codes at the two
+    commits → (what is said, whose reading is kept, the repro left on the finding, what was asked)."""
+    def weigh(f=None, rec=None, previous=True, new=FIXED, exits=(1, 0), **facts):
         asked = []
 
-        def measure(*args, **kwargs):
+        def measure(*args, run, **kwargs):
             asked.append((args[1][0], args[2], kwargs))
+            for side, code in zip(("previous", "HEAD", "previous"), (*exits, 0)):   # the last is of one file's change
+                run(side, code)
             return {args[1][0]["id"]: dict(new)}, []
         old = {"command": INNER["command"], "expect": INNER["expect"], "at_head": "reproduced",
                "previous_sha": "b" * 40, **(rec or {})}
@@ -116,7 +121,7 @@ def weigh(repo, qa_root):
                  "last_run": {"git_sha": "c" * 40}, **facts}
         judged = {"findings": [f or says()]}
         held = {"findings": [{"id": "W-F-1", "status": "open", "repro": INNER}]} if previous is True else previous
-        said = measure_refiled(facts, judged, held, qa_root, measure)
+        said = measure_refiled(facts, judged, held, qa_root, measure, lambda side, code: {"ref": side, "exit": code})
         kept = ((facts["replay"] or {}).get("W-F-1") or {}).get("command")
         return said, kept, judged["findings"][0].get("repro"), asked
     return weigh
@@ -161,18 +166,84 @@ def test_what_is_said_of_one_that_does_not_earn_it(new, why, weigh):
                     "so the finding stays open"]
 
 
+@pytest.mark.parametrize("exits, right", [((1, 0), True), ((0, 0), False), ((1, 1), False), ((0, 1), False)])
+def test_it_has_to_have_a_word_on_what_is_right(exits, right, weigh):
+    said, kept, repro, _ = weigh(exits=exits)
+    assert (kept, repro) == (("new", ENTRANCE) if right else (INNER["command"], INNER))
+    assert "tells what is wrong and not what is right" in "".join(said) if not right else said == []
+
+
+def test_another_wrong_answer_is_no_fix(repo, qa_root):
+    """The fee is charged twice, and what was called the fix raised it. The recorded repro still says so at HEAD."""
+    fee = "def total(price, fee={}):\n    return price + fee + fee\n".format
+    ask = "from shop import total; assert total(10) == 10 + total.__defaults__[0], total(10)"
+    right = {"command": f"{PY} -c \"{ask}\"",
+             "expect": {"exit": 1, "stderr_contains": "AssertionError"}}
+    commit(repo, {"shop.py": fee(2)})
+    run(repo, qa_root, verdict="fail", release_blockers=["W-F-1: a fee is charged twice"],
+        findings=[finding(right, title="a fee is charged twice")])
+    commit(repo, {"shop.py": fee(3)})
+    prints = {"command": f"{PY} -c \"from shop import total; print('charged', total(10))\"",
+              "expect": {"stdout_contains": "charged 14"}}
+    code, state = run(repo, qa_root, verdict="pass with risks",
+                      findings=[finding(prints, title="a fee is charged twice", status="resolved")])
+    (f,) = state["findings"]
+    assert code == 0 and (f["status"], f["repro"], state["verdict"]) == ("open", right, "fail") and gate(qa_root) == 1
+    assert "at HEAD it ended 0 and said 'charged 16'" in f["resolution_refused"]
+
+
 def test_with_no_commit_before_this_one_there_is_nothing_to_ask(weigh):
     said, kept, repro, _ = weigh(rec={"previous_sha": None})
     assert (kept, repro) == (INNER["command"], INNER) and "has no earlier commit to be asked at" in said[0]
 
 
+# ── filed again as open ──────────────────────────────────────────────────────
+
+def again(repo, qa_root, repro, **over):
+    """The finding filed again as open with another repro → (the exit code, the finding, or None when refused)."""
+    code, state = run(repo, qa_root, findings=[says(repro, **{"status": "open", **over})], verdict="fail",
+                      release_blockers=[LINE])
+    return code, state["findings"][0] if code == 0 else None
+
+
 def test_a_finding_filed_again_as_probable_is_what_the_refusal_asked_for(mended, qa_root, capsys):
     """The confidence stays the one it was first filed with, and `probable` was refused like `proven`."""
-    quiet = asks("print(api.order([-5])['status'])")
-    code, _ = run(mended, qa_root, findings=[{**says(quiet), "status": "open"}], verdict="fail", release_blockers=[LINE])
-    assert code == 2 and "or file the finding as `probable`" in capsys.readouterr().err
-    code, state = run(mended, qa_root, findings=[{**says(quiet, confidence="probable"), "status": "open"}],
-                      verdict="fail", release_blockers=[LINE])
-    (f,) = state["findings"]
+    assert again(mended, qa_root, PRINTS)[0] == 2
+    assert "or file the finding as `probable`" in capsys.readouterr().err
+    code, f = again(mended, qa_root, PRINTS, confidence="probable")
     assert code == 0 and f["status"] == "open" and f["confidence"] == "proven", capsys.readouterr().err
-    assert f["replay"]["at_head"] == "not reproduced"
+
+
+KEPT = ("verdict-finalize: W-F-1: the repro it was filed again with does not show the defect at HEAD, and its old one "
+        "does, so the old one is kept\n")
+
+
+@pytest.mark.parametrize("repro, over", [
+    (PRINTS, {"confidence": "probable"}), (asks("import nothing_here"), {"confidence": "probable"}),
+    (PRINTS, {"severity": "Minor"}), (PRINTS, {"severity": "Minor", "confidence": "probable"})])
+def test_a_repro_that_shows_nothing_does_not_replace_one_that_shows_the_defect(repro, over, mended, qa_root, capsys):
+    """Nothing was mended for that repro. The run after it called the finding resolved, and the gate opened."""
+    code, f = again(mended, qa_root, repro, **over)
+    assert code == 0 and KEPT in (said := capsys.readouterr().err) and "did not reproduce" not in said, said
+    assert (f["status"], f["repro"], f["replay"]["at_head"]) == ("open", INNER, "reproduced")
+    code, state = run(mended, qa_root, verdict="pass with risks", resolved=["W-F-1"])
+    assert state["findings"][0]["status"] == "open" and gate(qa_root) == 1
+
+
+def test_one_that_shows_the_defect_takes_its_place(mended, qa_root, capsys):
+    other = {**INNER, "command": INNER["command"].replace("[-5]", "[-6, 1]")}
+    code, f = again(mended, qa_root, other)
+    assert code == 0 and (f["repro"], f["replay"]["command"]) == (other, other["command"])
+    assert "is kept" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("why, old, held", [
+    ("the old one shows nothing either", {"at_head": "not reproduced"}, INNER), ("the record holds none", {}, None),
+    ("it ran the checkout it was taken from", {"isolated": False}, INNER), ("the record holds another", {}, PRINTS),
+    ("it was not asked tonight", None, INNER)])
+def test_the_old_one_is_kept_for_what_it_shows_at_head(why, old, held):
+    f = {"id": "W-F-1", "repro": PRINTS, "replay": "new"}
+    shown = {"command": INNER["command"], "expect": INNER["expect"], "at_head": "reproduced"}
+    old = None if old is None else {**shown, **old}
+    assert keep_what_shows_it(f, {"at_head": "not reproduced"}, held, old) == "" and f["repro"] == PRINTS, why
+    assert f["replay"] == "new"

@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 try:
+    from .refiled import keep_what_shows_it
     from .replay import major_first, model_written, same_repro
     from .replay_measure import measure_findings
     from .state import accepted_block, covers, is_open, norm_status, outgrown
@@ -21,6 +22,7 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import tree_state
+    from refiled import keep_what_shows_it
     from replay import major_first, model_written, same_repro
     from replay_measure import measure_findings
     from state import accepted_block, covers, is_open, norm_status, outgrown
@@ -69,18 +71,22 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
               for f in (judgment or {}).get("findings") or [] if isinstance(f, dict)}
     problems, minor = [], []
     for f in fresh:
-        rec = records.get(str(f.get("id")))
+        fid = str(f.get("id"))
+        rec = records.get(fid)
         if not rec:
             continue
         f["replay"] = rec
         # Stopped before its check, or ran and did not show the defect: either way this command
         # does not prove the finding, and its author is still here to mend it.
         missed = rec.get("at_head") == "not reproduced" or rec.get("stopped_early")
-        claimed = claims.get(str(f.get("id"))) or f.get("confidence")
-        if missed and claimed == "proven" and rec.get("isolated") is not False \
-                and not same_repro(f["repro"], held.get(str(f.get("id")))):
-            (problems if f.get("severity") in SEVERITIES_ASKED else minor).append(
-                f"{f.get('id')}: {'; '.join(rec.get('checks_head') or [])}")
+        claimed = claims.get(fid) or f.get("confidence")
+        unproven = missed and claimed == "proven" and rec.get("isolated") is not False \
+            and not same_repro(f["repro"], held.get(fid))
+        asked = f.get("severity") in SEVERITIES_ASKED
+        if not (unproven and asked) and (kept := keep_what_shows_it(f, rec, held.get(fid), measured.get(fid))):
+            print(f"verdict-finalize: {kept}", file=sys.stderr)
+        elif unproven:
+            (problems if asked else minor).append(f"{fid}: {'; '.join(rec.get('checks_head') or [])}")
     if minor:
         print(f"verdict-finalize: {len(minor)} Minor-or-lower finding(s) filed `proven` did not reproduce "
               "on a fresh worktree at HEAD; the reading is on each, the run stands:\n  " + "\n  ".join(minor),
@@ -166,8 +172,8 @@ def _way_out(rec: dict) -> str:
     """What a tester who is right that the defect is gone can do about a repro that still shows it."""
     at = str(rec.get("showed_at") or rec.get("previous_sha") or "")[:7]
     return f". The one filed with it {rec['refiled']}" if rec.get("refiled") else (
-        f". If it is out of date, file the finding as `resolved` with a repro that shows the defect at {at} "
-        "and not at HEAD") if at else ""
+        f". If it is out of date, file the finding as `resolved` with a repro that fails at {at}, where the defect "
+        "is, and ends 0 at HEAD") if at else ""
 
 
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,

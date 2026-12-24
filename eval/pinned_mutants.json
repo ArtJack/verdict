@@ -3017,8 +3017,8 @@
  {
   "label": "replay 0.93.0 3: a Minor's failed proof refuses the run",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "            (problems if f.get(\"severity\") in SEVERITIES_ASKED else minor).append(\n",
-  "new": "            problems.append(\n"
+  "old": "            (problems if asked else minor).append(",
+  "new": "            problems.append("
  },
  {
   "label": "0.93.1 stop hook: a continuation another hook asked for silences every check again",
