@@ -5,10 +5,11 @@ or a file Vitest could not load is red too, and says nothing of the code under t
 """
 
 import subprocess
+import sys
 
 import pytest
 
-from verdict_mcp.facts_verify import _classify
+from verdict_mcp.facts_verify import _classify, _run_test
 
 RUNS = {
     "fail": {
@@ -71,3 +72,14 @@ RUNS = {
 def test_a_run_of_one_test_is_read_as_its_runner_ends_it(says, name):
     code, output = RUNS[says][name]
     assert _classify(subprocess.CompletedProcess([], code, output, ""), output) == says
+
+
+def test_a_run_behind_a_pipe_is_read_by_what_it_printed(tmp_path):
+    """`npx mocha -g … | tail -5` ends 0 whatever the test said. What a test printed is no word against the
+    runner that ended 0 itself."""
+    (tmp_path / "test_says.py").write_text(
+        "def test_a():\n    print('\\n  0 passing (4ms)\\n  1 failing\\n')\n", encoding="utf-8")
+    ask = f'"{sys.executable}" -m pytest -q -s -p no:cacheprovider {{id}}'
+    piped = f'{ask} | "{sys.executable}" -c "import sys; print(sys.stdin.read())"'
+    for command, says in ((ask, "pass"), (piped, "fail")):
+        assert _run_test(command, "test_says.py::test_a", tmp_path, tmp_path, 60)["result"] == says

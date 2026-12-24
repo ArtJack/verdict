@@ -236,7 +236,7 @@ def test_a_command_that_names_the_checkout_runs_in_the_one_it_was_given(repo, tm
     """`cd /full/path && pytest {id}` ran today's tests, whichever commit was asked about."""
     earlier = tmp_path / "earlier"
     earlier.mkdir()
-    for tree, said in ((repo, "1 passed in 0.1s"), (earlier, "1 failed in 0.1s")):
+    for tree, said in ((repo, "1 passed in 0.10s"), (earlier, "1 failed in 0.10s")):
         (tree / "suite.py").write_text(f"print('{said}')\n", encoding="utf-8")
     ask = f'cd "{repo}" && "{sys.executable}" suite.py {{id}}'
     assert _run_test(ask, "t", repo, repo, 60)["result"] == "pass"

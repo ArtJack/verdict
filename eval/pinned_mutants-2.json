@@ -3548,7 +3548,7 @@
  {
   "label": "in one of several 1: a test still red in one browser of three passes",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "    if red := [row for _, row in said_of_tests(output)[0] if _bad(row)] if code != 0 else []:\n",
+  "old": "    if red := [row for _, row in said_of_tests(output)[0] if _bad(row)] if code != 0 or not its_own else []:\n",
   "new": "    if red := []:\n"
  },
  {
@@ -4276,5 +4276,23 @@
   "path": "src/verdict_mcp/suite_summary.py",
   "old": "({\"failed\": failed} if failed and row.get(\"errors\") else row), 0",
   "new": "({\"failed\": failed} if failed else row), 0"
+ },
+ {
+  "label": "in one of several 6: a red test behind a pipe has passed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "if code != 0 or not its_own else []",
+  "new": "if code != 0 else []"
+ },
+ {
+  "label": "in one of several 7: a line that a green test printed fails it",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "if code != 0 or not its_own else []",
+  "new": "if True else []"
+ },
+ {
+  "label": "in one of several 8: nobody asks whose exit code a cited test's is",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "_classify(proc, output, bool(worth(cmd, cwd)[0]))",
+  "new": "_classify(proc, output)"
  }
 ]
