@@ -131,6 +131,7 @@ try:
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                  index_row as index_row)
     from .finalize_merge import merge
+    from .refiled import measure_refiled
     from .report_names import _lift_narratives, _re_report, _report_name, _safe_topic as _safe_topic
     from .finalize_policy import change_lines, gate_policy
     from .finalize_bill import _gateway_host, _measure_bill, _record_bill
@@ -161,6 +162,7 @@ except ImportError:  # executed as a bare script
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                 index_row as index_row)
     from finalize_merge import merge
+    from refiled import measure_refiled
     from report_names import _lift_narratives, _re_report, _report_name, _safe_topic as _safe_topic
     from finalize_policy import change_lines, gate_policy
     from finalize_bill import _gateway_host, _measure_bill, _record_bill
@@ -995,6 +997,8 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               f"{f' and {len(edited) - 5} more' if len(edited) > 5 else ''}. The gates ran before that, "
               "and what you read may be either version: run verdict-facts again if it matters to the "
               "verdict", file=sys.stderr)
+    for line in measure_refiled(facts, judgment, previous, qa_root):
+        print(f"verdict-finalize: {line}", file=sys.stderr)
     state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
                   accepted=load_accepted(qa_root), qa_root=qa_root)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
@@ -1029,7 +1033,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # anything is written (0.91.0): `proven` with a reproduction that fails on a tree the
     # tester never touched is not proven, and the run is refused with the check that failed.
     # Findings the previous record already carried were measured by verdict-facts.
-    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous)
+    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous, judgment)
     if repro_problems:
         print(f"verdict-finalize: {len(repro_problems)} finding(s) claim `proven` on a repro that "
               "did not reproduce on a fresh worktree at HEAD - fix the repro, or file the "

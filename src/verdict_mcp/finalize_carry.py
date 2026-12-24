@@ -34,14 +34,16 @@ SEVERITIES_ASKED = ("Blocker", "Critical", "Major")
 
 
 def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
-                           previous: dict | None = None) -> list[str]:
+                           previous: dict | None = None, judgment: dict | None = None) -> list[str]:
     """Run the repro of every open finding this run filed - new, regressed, or carrying a repro
     the previous record lacked - on a fresh worktree at HEAD, Major+ first, stamp the reading,
     and name the Major+ ones filed `proven` that did not reproduce. A Minor's repro runs too
     (0.93.0) and its reading is stamped, but only a Major+ claim refuses the run: a capped run
     refused over a Minor near its cap would write no state at all. A repro the record already
     held, that verdict-facts did not reach under its cap, is stamped and refuses nothing: it is
-    not this run's claim, and a night with no judge could not mend it."""
+    not this run's claim, and a night with no judge could not mend it. What this run claims is in
+    `judgment`: a finding keeps the confidence it was first filed with, so one filed again as
+    `probable`, as the refusal says to, was refused again."""
     repo_dir = facts.get("repo")
     repo = Path(repo_dir) if repo_dir and Path(repo_dir).is_dir() else None
     if repo is None:
@@ -63,6 +65,8 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
         print(f"verdict-finalize: {note}", file=sys.stderr)
     held = {str(f.get("id")): f.get("repro")
             for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
+    claims = {str(f.get("id")): f.get("confidence")
+              for f in (judgment or {}).get("findings") or [] if isinstance(f, dict)}
     problems, minor = [], []
     for f in fresh:
         rec = records.get(str(f.get("id")))
@@ -72,7 +76,8 @@ def _replay_fresh_findings(state: dict, facts: dict, qa_root: Path,
         # Stopped before its check, or ran and did not show the defect: either way this command
         # does not prove the finding, and its author is still here to mend it.
         missed = rec.get("at_head") == "not reproduced" or rec.get("stopped_early")
-        if missed and f.get("confidence") == "proven" and rec.get("isolated") is not False \
+        claimed = claims.get(str(f.get("id"))) or f.get("confidence")
+        if missed and claimed == "proven" and rec.get("isolated") is not False \
                 and not same_repro(f["repro"], held.get(str(f.get("id")))):
             (problems if f.get("severity") in SEVERITIES_ASKED else minor).append(
                 f"{f.get('id')}: {'; '.join(rec.get('checks_head') or [])}")
@@ -152,6 +157,14 @@ def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
             entry[hint] = said
 
 
+def _way_out(rec: dict) -> str:
+    """What a tester who is right that the defect is gone can do about a repro that still shows it."""
+    at = str(rec.get("showed_at") or rec.get("previous_sha") or "")[:7]
+    return f". The one filed with it {rec['refiled']}" if rec.get("refiled") else (
+        f". If it is out of date, file the finding as `resolved` with a repro that shows the defect at {at} "
+        "and not at HEAD") if at else ""
+
+
 def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                   measured_at: str | None = None, called_open: bool = False) -> None:
     """Stamp the repro measurement on a finding, and let it decide what prose cannot.
@@ -188,7 +201,7 @@ def _apply_replay(entry: dict, prior: dict | None, replays: dict,
                 entry.pop(settled, None)
             entry["resolution_refused"] = ("its repro still reproduces on a fresh worktree at "
                                            "HEAD — measured by verdict-facts, so the resolution "
-                                           "is not accepted")
+                                           f"is not accepted{_way_out(rec)}")
         if "carried_forward" in entry:
             entry["carried_forward"] = ("not named in this run's judgment, and its repro still "
                                         "reproduces at HEAD — held open by measurement")

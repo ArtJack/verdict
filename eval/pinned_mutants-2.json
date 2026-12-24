@@ -4678,5 +4678,131 @@
   "path": "src/verdict_mcp/replay_measure.py",
   "old": "    last = _clean(last.strip(), None, None) ",
   "new": "    last = last.strip() "
+ },
+ {
+  "label": "refiled 1: a resolution is measured by its old repro alone",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    for line in measure_refiled(facts, judgment, previous, qa_root):\n",
+  "new": "    for line in []:\n"
+ },
+ {
+  "label": "refiled 2: a repro of a finding filed again as open is asked as if it were resolved",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "if norm_status(f.get(\"status\")) != \"resolved\" or ",
+  "new": "if "
+ },
+ {
+  "label": "refiled 3: a new repro is asked where the old one is quiet",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "old.get(\"at_head\") != SHOWN or ",
+  "new": ""
+ },
+ {
+  "label": "refiled 4: a new repro is asked over a reading that says nothing",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "old.get(\"isolated\") is False \\\n                or ",
+  "new": ""
+ },
+ {
+  "label": "refiled 5: a resolution with no repro stops the run",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "or not repro_of(f) or ",
+  "new": "or "
+ },
+ {
+  "label": "refiled 6: the same repro is asked twice",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "or same_repro(f[\"repro\"], old) or ",
+  "new": "or "
+ },
+ {
+  "label": "refiled 7: the old reading is of another repro than the record's",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": " or not same_repro(prior.get(\"repro\"), old):\n",
+  "new": ":\n"
+ },
+ {
+  "label": "refiled 8: a new repro is asked at the last commit, which may hold the fix",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "str(old.get(\"showed_at\") or old.get(\"previous_sha\") or \"\")",
+  "new": "str(old.get(\"previous_sha\") or \"\")"
+ },
+ {
+  "label": "refiled 9: a repro filed as resolved is not run",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "\"status\": \"open\", \"replay\": None",
+  "new": "\"replay\": None"
+ },
+ {
+  "label": "refiled 10: a new repro inherits the word of the one before it",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "\"status\": \"open\", \"replay\": None",
+  "new": "\"status\": \"open\""
+ },
+ {
+  "label": "refiled 11: the gate shows the reading of a repro that was not taken",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "its_own = f\"{fid} (refiled)\"",
+  "new": "its_own = fid"
+ },
+ {
+  "label": "refiled 12: a repro that asserts the fix settles it",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    if then != SHOWN:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "refiled 13: a repro that shows the defect at HEAD settles it",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    if now != GONE:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "refiled 14: a repro that ran the checkout settles it",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    if rec.get(\"isolated\") is False:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "refiled 15: a repro that is quiet by chance settles it",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "    return \"\" if rec.get(\"shows_fix\") else f\"settles nothing: {rec.get('unsettled')}\"\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "refiled 16: a repro that did not earn it stays on the finding",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "            f[\"repro\"], old[\"refiled\"] = prior[\"repro\"], why\n",
+  "new": "            old[\"refiled\"] = why\n"
+ },
+ {
+  "label": "refiled 17: a repro that earned it is not weighed",
+  "path": "src/verdict_mcp/refiled.py",
+  "old": "            measured[fid] = new\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "refiled 18: a refusal does not say what was wrong with the new repro",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "if rec.get(\"refiled\") else (",
+  "new": "if False else ("
+ },
+ {
+  "label": "refiled 19: a refusal names no way out",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "f\"is not accepted{_way_out(rec)}\")",
+  "new": "f\"is not accepted\")"
+ },
+ {
+  "label": "refiled 20: the way out names the last commit, which may hold the fix",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    at = str(rec.get(\"showed_at\") or rec.get(\"previous_sha\") or \"\")[:7]\n",
+  "new": "    at = str(rec.get(\"previous_sha\") or \"\")[:7]\n"
+ },
+ {
+  "label": "refiled 21: a finding filed again as probable is refused as proven",
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "        claimed = claims.get(str(f.get(\"id\"))) or f.get(\"confidence\")\n",
+  "new": "        claimed = f.get(\"confidence\")\n"
  }
 ]
