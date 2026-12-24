@@ -117,6 +117,12 @@ def test_finalize_refuses_a_relative_climb(checkout):
     assert rc == 1 and not (checkout / "escaped.md").exists()
 
 
+def test_a_refused_report_leaves_no_folder_behind(checkout):
+    """The check at the moment of writing refuses this path as well, but by then the way there is built."""
+    rc = _finalize(checkout, {**JUDGMENT, "report": str(checkout / "docs" / "qa" / "report.md")})
+    assert rc == 1 and not (checkout / "docs").exists()
+
+
 def test_a_topic_cannot_climb_either(checkout):
     rc = _finalize(checkout, {**JUDGMENT, "topic": "../../escaped topic"})
     assert rc == 0
