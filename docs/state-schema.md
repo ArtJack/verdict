@@ -525,7 +525,9 @@ close a finding:
   answered both ways at one commit. A defect that shows in one run of three is there;
 - as many tests ran, and neither the test file the command names nor what stands beside it changed
   with the code: every `conftest.py` above it, the helpers and data of its folder. A test file run as
-  a script counts as one;
+  a script counts as one. So does `manage.py test`, and any program that ends on a test runner's own
+  summary with the exit code that goes with it; where the command names no test file, nothing says the
+  same tests ran, and the fix is left to a tester;
 - the finding still carries that repro (the command, its `cwd` and its `expect`), no model wrote it,
   and the finding's `verification_test` does not still fail;
 - what mends it is committed. A tester who names the finding in `resolved` closes it over uncommitted

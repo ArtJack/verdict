@@ -69,7 +69,7 @@ SCRIPT = {"command": f"{PY} tests/test_total.py", "expect": {"stderr_contains": 
     pytest.param(BY_TEST, {"tests/test_total.py": READS_DATA, "tests/want.txt": "5"},
                  {"tests/want.txt": "4"}, "stands on changed too (tests/want.txt)", id="its data"),
     pytest.param(SCRIPT, {"tests/test_total.py": AS_A_SCRIPT},
-                 {"tests/test_total.py": AS_A_SCRIPT.replace("    def test", "    @unittest.skip('x')\n    def test")},
+                 {"tests/test_total.py": AS_A_SCRIPT.replace(", 5)", ", 4)")},
                  "the test it runs changed too (tests/test_total.py)", id="a test file run as a script"),
 ])
 def test_a_test_bent_beside_its_own_file_is_left_to_the_tester(repro, before, bent, named, shop, qa_root):

@@ -2608,5 +2608,59 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "        return {\"unsettled\": \"it could not be asked on a fresh checkout of HEAD, as it was at the previous commit\"}\n",
   "new": "        return {}\n"
+ },
+ {
+  "label": "own runner 1: `manage.py test` over a skipped test says the defect is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        return DJANGO if words[words.index(value) + 1:][:1] == [\"test\"] else \"\"\n",
+  "new": "        return \"\"\n"
+ },
+ {
+  "label": "own runner 2: every manage.py command is a test run",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        return DJANGO if words[words.index(value) + 1:][:1] == [\"test\"] else \"\"\n",
+  "new": "        return DJANGO\n"
+ },
+ {
+  "label": "own runner 3: a program that ends on a runner's summary is read as a plain one",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    if _LAST_WORDS.search(out) or _LAST_WORDS.search(err):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "own runner 4: a probe that prints its own conclusion is not heard",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "\\b.*) in [\\d.]+s.*)\\s*\\Z\",\n",
+  "new": "\\b.*) in [\\d.]+s.*)\\s*\",\n"
+ },
+ {
+  "label": "own runner 5: a probe's own exit code is not heard",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        if returncode == 0 or (bad and returncode in (1, 2)) or (returncode == 5 and not counts.get(\"passed\")):\n",
+  "new": "        if True:\n"
+ },
+ {
+  "label": "own runner 6: manage.py is compared as if it were the test",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    if not runner or runner == DJANGO:                   #",
+  "new": "    if not runner:                                       #"
+ },
+ {
+  "label": "own runner 7: tests that name no file are the same tests",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        if not named and not runner and not counted:\n",
+  "new": "        if not named:\n"
+ },
+ {
+  "label": "own runner 8: a silent doctest says the defect is gone",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "TEST_RUNNERS = (\"pytest\", \"unittest\", \"doctest\")\n",
+  "new": "TEST_RUNNERS = (\"pytest\", \"unittest\")\n"
+ },
+ {
+  "label": "own runner 9: how many tests a project's own runner ran is not kept",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "                              bool(before[0].get(\"tests\") or after[0].get(\"tests\"))))\n",
+  "new": "                              False))\n"
  }
 ]

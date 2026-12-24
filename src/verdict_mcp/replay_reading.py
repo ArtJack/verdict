@@ -7,6 +7,10 @@ parameter: seven probes of seven findings stopped on the same `TypeError`, and t
 all seven were fixed and measured. A skipped test, a renamed file and a missing fixture read the
 same way (2026-12-22). So the reading is earned: the command ran to its own end, and the defect
 was not there. Anything else is `could not run`, which closes nothing and verifies nothing.
+
+For a test runner its own end is a test that passed, and a runner is not always called one: Django's
+`manage.py test` over a test somebody had skipped closed a live Critical as a verified fix
+(VERDICT-F-98). So a run is also known by its last words.
 """
 from __future__ import annotations
 
@@ -25,10 +29,16 @@ except ImportError:  # executed as a bare script
     from repro_shape import _program
 
 TRACEBACK = "Traceback (most recent call last)"
-TEST_RUNNERS = ("pytest", "unittest")
+TEST_RUNNERS = ("pytest", "unittest", "doctest")
+DJANGO = "manage.py test"
 _ASSIGNS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _FRAME = re.compile(r'^  File "([^"]+)", line \d+', re.M)
-_IN_A_SHELL = re.compile(r"(?:^|[\s;&|/])(pytest)(?=\s|$)|-m\s*(pytest|unittest)\b")
+_IN_A_SHELL = re.compile(r"(?:^|[\s;&|/])(pytest)(?=\s|$)|-m\s*(pytest|unittest|doctest)\b|\b(manage\.py test)\b")
+# How unittest, with Django's line after it, and pytest end what they print.
+_LAST_WORDS = re.compile(
+    r"^(?:Ran \d+ tests? in [\d.]+s\s+(?:OK|FAILED|NO TESTS RAN)\b.*(?:\nDestroying test database.*)*"
+    r"|=* ?(?:no tests ran|\d+ (?:passed|failed|errors?|skipped|deselected|xfailed|xpassed)\b.*) in [\d.]+s.*)\s*\Z",
+    re.M)
 
 
 def test_runner(argv) -> str:
@@ -36,7 +46,7 @@ def test_runner(argv) -> str:
     a string is a person's command, which a shell reads."""
     if isinstance(argv, str):
         m = _IN_A_SHELL.search(argv)
-        return (m.group(1) or m.group(2)) if m else ""
+        return m.group(m.lastindex) if m else ""
     words = [str(w) for w in argv]
     while words and (_ASSIGNS.match(words[0]) or Path(words[0]).name == "env"):
         words = words[1:]                                  # `env A=1 pytest …` starts pytest
@@ -47,24 +57,37 @@ def test_runner(argv) -> str:
     if name == "pytest":
         return name
     kind, value = _program(words)
+    if kind == "script" and Path(value).name == "manage.py":
+        return DJANGO if words[words.index(value) + 1:][:1] == ["test"] else ""
     return value if kind == "-m" and value in TEST_RUNNERS else ""
 
 
-def test_counts(argv, out: str, err: str) -> dict:
-    """How many tests a repro's own runner passed, failed and skipped; {} for a plain program."""
-    return _counts(out + "\n" + err)[0] if test_runner(argv) else {}
+def test_run(argv, returncode: int, out: str, err: str) -> tuple[str, dict]:
+    """The test runner a repro ran, and how many tests passed, failed and were skipped; ("", {}) for a
+    plain program. `python tests/test_a.py` and a project's own `runtests.py` run tests as well, and
+    say so in their last words, with the exit code that goes with them. A probe that runs some tests
+    and then prints or returns what it makes of them speaks for itself."""
+    counts = _counts(out + "\n" + err)[0]
+    if named := test_runner(argv):
+        return named, counts
+    if _LAST_WORDS.search(out) or _LAST_WORDS.search(err):
+        bad = counts.get("failed") or counts.get("errors")
+        if returncode == 0 or (bad and returncode in (1, 2)) or (returncode == 5 and not counts.get("passed")):
+            return "its test run", counts
+    return "", {}
 
 
 def unfinished(argv, expect: dict, returncode: int, out: str, err: str) -> str:
     """Why a run that did not show the defect says nothing about it, or "" when it does."""
-    runner = test_runner(argv)
+    runner, counts = test_run(argv, returncode, out, err)
     if runner:
-        counts = test_counts(argv, out, err)
         if returncode == 0 and counts.get("passed") \
                 and not (counts.get("failed") or counts.get("errors")):
             return ""
-        return (f"{runner} did not end with a passing test (exit {returncode}: "
-                f"{_summary_line(out + chr(10) + err)[:100] or 'it printed nothing'})")
+        said = _summary_line(out + "\n" + err)[:100] or "it printed nothing"
+        if counts.get("skipped") and "skipped" not in said:      # unittest says it a line further down
+            said += f", {counts['skipped']} skipped"
+        return f"{runner} did not end with a passing test (exit {returncode}: {said})"
     said = next((line.strip() for line in reversed(err.splitlines()) if line.strip()), "")
     if TRACEBACK in err:
         return "" if _own_check_failed(argv, expect, said, err) else f"it stopped on another error ({said[:140]})"

@@ -23,7 +23,7 @@ try:
     from .gitenv import git_env
     from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                          replay_rows, replayable, repro_of, same_repro)
-    from .replay_reading import fewer_tests, test_runner
+    from .replay_reading import DJANGO, fewer_tests, test_runner
     from .repro_shape import _split
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,7 +32,7 @@ except ImportError:  # executed as a bare script
     from gitenv import git_env
     from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
                         replay_rows, replayable, repro_of, same_repro)
-    from replay_reading import fewer_tests, test_runner
+    from replay_reading import DJANGO, fewer_tests, test_runner
     from repro_shape import _split
 
 MEASURE_MAX_FINDINGS = 12
@@ -142,10 +142,10 @@ def _beside(repo: Path, tests: list, before: str, after: str, tree=None) -> list
                                *(p for p in held if not _TEST_MODULE.match(Path(p).name))]))
 
 
-def _changed_tests(finding: dict, repo: Path, before: str, after: str, tree=None) -> str:
+def _changed_tests(finding: dict, repo: Path, before: str, after: str, tree=None, counted=False) -> str:
     """Why the test a repro runs is not the same test at both commits, or "". A test that was
     skipped, or made to expect the wrong value, goes quiet with the defect still there; so does
-    one whose fixture was."""
+    one whose fixture was. `counted` says that a runner's summary was read, whatever ran it."""
     repro = repro_of(finding)
     words = _split(repro["command"].replace("{repo}", str(repo)))
     where = str(repro.get("cwd") or "repo")
@@ -160,9 +160,10 @@ def _changed_tests(finding: dict, repo: Path, before: str, after: str, tree=None
             named.append(path.relative_to(repo).as_posix())
         else:
             own = True            # a probe of the tester's own: both commits ran the same file
-    if not test_runner(words):
+    runner = test_runner(words)
+    if not runner or runner == DJANGO:                   # `manage.py` is the runner, not the test
         named = [n for n in named if is_test_file(n)]    # `python tests/test_a.py` runs tests too
-        if not named:
+        if not named and not runner and not counted:
             return ""
     if not named:
         return "" if own else ("its command names no test file, so nothing says the same tests "
@@ -188,7 +189,8 @@ def _unsettled(finding: dict, repo: Path, before: list, after: list, ledger: lis
     if {r["result"] for r in before} != {SHOWN} or {r["result"] for r in after} != {GONE}:
         return "its runs did not all end the same way"
     return (fewer_tests(before[0].get("tests") or {}, after[0].get("tests") or {})
-            or _changed_tests(finding, repo, before[0]["checkout"], after[0]["checkout"], tree))
+            or _changed_tests(finding, repo, before[0]["checkout"], after[0]["checkout"], tree,
+                              bool(before[0].get("tests") or after[0].get("tests"))))
 
 
 def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Path,

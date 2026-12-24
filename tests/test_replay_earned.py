@@ -114,6 +114,29 @@ def test_a_repro_that_stops_for_another_reason_closes_nothing(repro, change, why
     assert "W-F-1" in _fmt_text(r, 10) and r["replays"]["could_not_run"] == ["W-F-1"]
 
 
+@pytest.mark.parametrize("command", ["manage.py test billing.tests", "runtests.py billing.tests"])
+def test_a_projects_own_test_command_is_a_test_run(command, repo, qa_root):
+    """`python manage.py test billing` over a test that had been skipped: exit 0, "OK (skipped=1)", and a
+    live Critical was closed as a verified fix (VERDICT-F-98)."""
+    own = "import sys\nimport unittest\n\nunittest.main(module=None, argv=[sys.argv[0], sys.argv[-1]])\n"
+    case = ("import unittest\n\nfrom shop import total\n\n\nclass Total(unittest.TestCase):\n"
+            "    def test_total(self):\n        self.assertEqual(total([2, 3]), 5)\n")
+    commit(repo, {"shop.py": BUG, "manage.py": own, "runtests.py": own, "billing/__init__.py": "",
+                  "billing/tests.py": case})
+    filed(repo, qa_root, {"command": f"{PY} {command}", "expect": {"exit": 1, "stderr_contains": "FAILED (failures=1)"}})
+    commit(repo, {"billing/tests.py": case.replace("    def", "    @unittest.skip('later')\n    def")})
+    _, state = run(repo, qa_root)
+    (f,) = state["findings"]
+    assert f["status"] == "open" and "did not end with a passing test" in f["repro_stopped"], f
+    # The test is back and the defect is mended. It names no file, so nothing says it is the same test.
+    commit(repo, {"billing/tests.py": case})
+    assert run(repo, qa_root)[1]["findings"][0]["replay"]["at_head"] == "reproduced"
+    commit(repo, {"shop.py": FIX})
+    (f,) = run(repo, qa_root)[1]["findings"]
+    assert f["replay"]["at_head"] == "not reproduced" and f["status"] == "open"
+    assert "its command names no test file" in f["fix_suspected"]
+
+
 def test_a_tester_who_says_resolved_over_a_stopped_repro_is_not_called_measured(shop, qa_root):
     """The seven of 2026-11-01: named `resolved` by the tester, and graded `measured` on a crash."""
     filed(shop, qa_root, BY_CODE)
@@ -294,6 +317,8 @@ def test_a_change_the_budget_could_not_confirm_closes_nothing(two, qa_root, monk
 
 # ── the rule itself, on what real probes printed ─────────────────────────────
 
+UNITTEST = "s\n------\nRan 1 test in 0.001s\n\n"
+DROPPED = "Destroying test database for alias 'default'...\n"
 CRASH = "Traceback (most recent call last):\n  File \"p.py\", line 9, in <module>\nTypeError: no 'relink'\n"
 
 
@@ -319,6 +344,24 @@ CRASH = "Traceback (most recent call last):\n  File \"p.py\", line 9, in <module
     (["python", "-m", "unittest", "t"], {"exit": 1}, 0, "", "Ran 1 test in 0.000s\n\nOK", ""),
     (["python", "-m", "unittest", "t"], {"exit": 1}, 0, "", "Ran 1 test in 0.000s\n\nOK (skipped=1)", "unittest"),
     ("cd core && pytest -q t.py", {"exit": 1}, 0, "1 skipped in 0.1s", "", "1 skipped"),
+    # Django's runner, which closes on a line of its own
+    (["python", "manage.py", "test", "billing"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n" + DROPPED,
+     "manage.py test did not end with a passing test (exit 0"),
+    (["python", "manage.py", "test", "billing"], {"exit": 1}, 0, "", UNITTEST + "OK\n" + DROPPED, ""),
+    ("cd web && python manage.py test billing", {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)", "in 0.001s, 1 skipped)"),
+    (["python", "manage.py", "check"], {"exit": 1}, 0, "no issues", "", ""),
+    (["python", "-m", "doctest", "shop.py"], {"exit": 1}, 0, "", "", "doctest did not end with a passing test"),
+    # a program known for a test run by its last words
+    (["python", "tests/test_a.py"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n", "its test run did not end"),
+    (["python", "tests/test_a.py"], {"exit": 1}, 0, "", UNITTEST + "OK\n", ""),
+    (["python", "runtests.py"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n" + DROPPED, "1 skipped"),
+    (["python", "runtests.py"], {"exit": 1}, 0, "==== 1 skipped in 0.1s ====\n", "", "1 skipped"),
+    (["python", "p.py"], {"exit": 0}, 5, "no tests ran in 0.1s\n", "", "no tests ran"),
+    (["python", "p.py"], {"exit": 0}, 1, "1 failed in 0.1s\n", "", "1 failed"),
+    # and a probe that says what it makes of the tests it ran
+    (["python", "p.py"], {"exit": 1}, 0, "1 skipped in 0.1s\nNOT SHOWN\n", "", ""),
+    (["python", "p.py"], {"exit": 0}, 1, "1 passed in 0.1s\n", "", ""),
+    (["python", "p.py"], {"exit": 0}, 3, "", UNITTEST + "OK (skipped=1)\n", ""),
 ])
 def test_only_a_run_that_got_to_its_check_says_the_defect_is_gone(argv, expect, code, out, err, why):
     said = unfinished(argv, expect, code, out, err)
@@ -331,6 +374,8 @@ def test_which_commands_start_a_test_runner():
     assert runner_of(["python", "probe.py", "pytest"]) == runner_of(["python", "-c", "import pytest"]) == ""
     assert runner_of("cd x; python -m pytest -q") == runner_of("/v/bin/pytest t.py") == "pytest"
     assert runner_of("node probe.mjs") == runner_of([]) == ""
+    assert runner_of(["python", "web/manage.py", "test", "a"]) == runner_of("python manage.py test a") == "manage.py test"
+    assert runner_of(["python", "manage.py", "shell", "test"]) == runner_of(["python", "manage.py"]) == ""
 
 
 def test_the_same_number_of_tests_must_have_run():

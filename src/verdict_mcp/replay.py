@@ -40,7 +40,7 @@ try:
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
-    from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
+    from .replay_reading import TRACEBACK, errors_alone, test_run, unfinished
     from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,7 +51,7 @@ except ImportError:  # executed as a bare script
     from fresh_tree import check_out, drop
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
-    from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
+    from replay_reading import TRACEBACK, errors_alone, test_run, unfinished
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
@@ -501,7 +501,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     result, checks = _verdict(row["expect"], proc.returncode, proc.stdout, proc.stderr)
-    if counts := test_counts(argv, proc.stdout, proc.stderr):
+    if counts := test_run(argv, proc.returncode, proc.stdout, proc.stderr)[1]:
         row["tests"] = counts
     if result == "reproduced" and errors_alone(row["expect"], counts):
         result = "could not run"
