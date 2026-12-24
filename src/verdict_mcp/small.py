@@ -60,7 +60,7 @@ try:
     from .profile import load as load_profile
     from .project_key import derive_key
     from .state import home as state_home
-    from .state import norm_status, resolve_root, root_refusal
+    from .state import load_accepted, norm_status, resolve_root, root_refusal
     from .validate import known_tests, validate_finding
     from . import browser, clock, known_failures, languages
 except ImportError:  # bare-script execution
@@ -77,7 +77,7 @@ except ImportError:  # bare-script execution
     from profile import load as load_profile
     from project_key import derive_key
     from state import home as state_home
-    from state import norm_status, resolve_root, root_refusal
+    from state import load_accepted, norm_status, resolve_root, root_refusal
     from validate import known_tests, validate_finding
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from small.
@@ -608,7 +608,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     owed = needs_claude(facts, filed, refiled, touched, len(asked_questions),
                         over_limit and ranged, non_python)
 
-    blockers = _unique(blockers_left(previous, resolved_ids)
+    blockers = _unique(blockers_left(previous, resolved_ids, load_accepted(qa_root))
                        + [f["id"] for f in filed if f.get("severity") == "Blocker"]
                        + list((lifted or {}).get("held") or []))
     # Deduplicated, and this run's lines first: a nightly that appends its own

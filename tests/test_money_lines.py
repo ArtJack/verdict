@@ -204,6 +204,8 @@ def test_a_local_night_that_resolves_f_1_keeps_the_blocker_for_f_12():
     assert blockers_left(previous, ["S-F-1"]) == ["S-F-12", "S-F-3: waits, see S-F-1",
                                                   "S-F-1 and S-F-12: charged twice"]
     assert blockers_left(previous, []) == previous["release_blockers"] and blockers_left(None, ["S-F-1"]) == []
+    taken = {"S-F-1": {"by": "Art", "on": "2026-12-23"}}                 # somebody has taken that risk on
+    assert blockers_left(previous, [], taken) == blockers_left(previous, ["S-F-1"])
 
 
 def test_a_blocker_for_f_12_does_not_hide_that_f_1_blocks_too():

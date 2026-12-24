@@ -12,11 +12,11 @@ from pathlib import Path
 
 try:
     from .finalize_blockers import still_blocking
-    from .state import norm_status
+    from .state import fold_accepted, is_open, norm_status
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from finalize_blockers import still_blocking
-    from state import norm_status
+    from state import fold_accepted, is_open, norm_status
 
 
 # ── every prior finding is mentioned ──────────────────────────────────────────
@@ -101,12 +101,15 @@ def partition_prior(previous: dict | None, facts: dict) -> tuple:
     return resolved, still_open, refile
 
 
-def blockers_left(previous: dict | None, resolved_ids) -> list:
-    """The previous run's release blockers, without the ones whose findings this run resolved. Whole
-    ids, and all of them: resolving F-1 took F-12 off the list too, and `F-1 and F-12: …` whole."""
+def blockers_left(previous: dict | None, resolved_ids, accepted: dict | None = None) -> list:
+    """The previous run's release blockers, without the ones whose findings this run resolved, or
+    somebody has taken on since (`accepted` is `load_accepted`). Whole ids, and all of them: resolving
+    F-1 took F-12 off the list too, and `F-1 and F-12: …` whole."""
     prior = previous or {}
-    return still_blocking(prior.get("release_blockers"), [
-        f for f in prior.get("findings") or [] if isinstance(f, dict) and f.get("id")], resolved_ids)
+    findings = fold_accepted([f for f in prior.get("findings") or [] if isinstance(f, dict) and f.get("id")],
+                             accepted or {})
+    return still_blocking(prior.get("release_blockers"), findings,
+                          [*resolved_ids, *(f["id"] for f in findings if not is_open(f))])
 
 
 _REFILE_NARRATIVE = (
