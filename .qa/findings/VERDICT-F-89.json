@@ -1,0 +1,25 @@
+{
+ "id": "VERDICT-F-89",
+ "title": "Function _qa_root_for ignores 'repo' argument, producing identical QA roots for different repos",
+ "severity": "Major",
+ "priority": "P1",
+ "status": "withdrawn",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/runner.py:204 - `_qa_root_for(project, repo)` returns `state_home() / project`; `project` comes from `derive_key(repo)` a few lines above, so the repository already decides the root",
+  "the docstring of run_marker.py states the rule: 'Every worktree of a repository shares one solo root'",
+  "src/verdict_mcp/local_oracle.py:5 - the project's own account of this finding: a line that matters is not a line that is wrong"
+ ],
+ "root_cause": {
+  "mechanism": "No defect: an unused parameter. The value a counterfactual moved was never shown to be the wrong one.",
+  "origin": "filed by the local engine on run 24 from a counterfactual alone",
+  "class": {
+   "pattern": "a value that moves taken for a value that is wrong",
+   "sites": [
+    "local_oracle.py has asked for a stated rule since 0.96.3"
+   ]
+  }
+ },
+ "narrative": "Withdrawn. Two repositories get one root only when they share a key, and the key is derived from the repository. What remains is a parameter nobody reads, which is not worth a finding."
+}

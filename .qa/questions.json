@@ -39,6 +39,30 @@
    "by": "ArtJack",
    "on": "2026-12-02",
    "acknowledged_at_run": 23
+  },
+  "VERDICT-Q-4": {
+   "question": "VERDICT-F-96, F-97 and F-98 let a live defect, or the red verdict over it, go without evidence. All three do the same in 0.96.5. Publish 0.97.0 now and name them under 'Not solved', or fix them first?",
+   "status": "parked",
+   "asked_on": "2026-12-23",
+   "asked_at_run": 28,
+   "context": "None is worse than in 0.96.5. But the release's title is 'silence closes nothing, and a pass has nothing against it', and a reader will take these three cases as covered.",
+   "finding": "VERDICT-F-96",
+   "options": [
+    "publish now, with the three named under 'Not solved'",
+    "fix the three first"
+   ]
+  },
+  "VERDICT-Q-5": {
+   "question": "Which number does the next finding of this record take? The docs, the CHANGELOG and the lessons use VERDICT-F-91, F-93, F-94, F-95 and F-115 for defects filed in other roots, while this record offered F-90.",
+   "status": "parked",
+   "asked_on": "2026-12-23",
+   "asked_at_run": 28,
+   "context": "Run 28 started at F-96, so that no number the docs already use gets a second meaning. The next offer will be F-104, and F-115 is still ahead.",
+   "options": [
+    "go on from F-104 and skip the numbers the docs use",
+    "start above F-115",
+    "give gates in their own root a prefix of their own"
+   ]
   }
  }
 }

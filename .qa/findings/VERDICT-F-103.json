@@ -1,0 +1,25 @@
+{
+ "id": "VERDICT-F-103",
+ "title": "The tester's contract and two reference rows do not say what the harness now refuses and records",
+ "severity": "Minor",
+ "priority": "P2",
+ "status": "open",
+ "failure_classification": null,
+ "confidence": "proven",
+ "evidence": [
+  "agents/verdict.md:820 - `pass` 'requires zero open Critical findings and a stated list of what was not covered', and no word on a red gate, a suite that ran no test or a listed blocker. A judgment that follows it over a red suite: 'refusing to write an invalid state ... verdict is `pass`, but gate suite went red: fail (1 failed)'",
+  "docs/state-schema.md:129 - `resolved_by` is given one value, `measurement (repro)`; the code also writes `measurement (verification_test)`",
+  "docs/state-schema.md:535 - says a repro that no longer runs to its end is named in `repro_stopped`. For the commonest case it is not: with `from pay import refund` and refund renamed, the finding stays open with at_head 'could not run' and no `repro_stopped`, because the import failure is read before `stopped_early` is set"
+ ],
+ "root_cause": {
+  "mechanism": "The rules moved in the code and in most of the docs; these places were left as they were.",
+  "origin": "agents/verdict.md:820 was not touched in this range; the refusal is green_pass.py (#243)",
+  "class": {
+   "pattern": "a rule changed in one place and stated in another",
+   "sites": [
+    "searched full_sweep, silence and unmentioned in the prompt, commands, skills, docs and README: every other place agrees with the code"
+   ]
+  }
+ },
+ "narrative": "The refusal says plainly what to change, so a tester loses one call, not the run. The missing `repro_stopped` costs more: a renamed function is the ordinary way a fixed finding stays open, and the record does not say why it does."
+}

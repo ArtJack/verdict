@@ -3,11 +3,11 @@ tests/test_accept.py::test_accept_refuses_a_duplicate_and_revoke_reverses_it
 tests/test_accept.py::test_accept_refuses_an_unknown_or_closed_finding
 tests/test_accept.py::test_accept_refuses_without_a_real_citation_or_reason
 tests/test_accept.py::test_accept_writes_the_ledger_and_the_finding_leaves_the_open_counts
-tests/test_accept.py::test_accepted_findings_do_not_count_toward_the_silence_guardrail
 tests/test_accept.py::test_an_accepted_critical_does_not_block_a_pass
 tests/test_accept.py::test_finalize_folds_the_ledger_whatever_the_tester_says
 tests/test_accept.py::test_list_prints_the_ledger
 tests/test_accept.py::test_no_state_is_exit_4
+tests/test_accept.py::test_silence_leaves_an_accepted_finding_accepted_and_an_open_one_open
 tests/test_accept.py::test_state_requires_a_citation_on_an_accepted_finding
 tests/test_accept.py::test_the_banner_counts_accepted_risks_apart
 tests/test_accept.py::test_the_gate_keeps_an_accepted_finding_out_of_the_open_list
@@ -522,6 +522,20 @@ tests/test_corpus.py::test_corpus_is_not_empty
 tests/test_coverage_render.py::test_a_slow_full_render_retries_on_production_files
 tests/test_coverage_render.py::test_a_test_file_absent_from_a_production_render_is_not_called_unexercised
 tests/test_coverage_render.py::test_the_fallback_render_runs_on_real_coverage
+tests/test_damaged_record.py::test_a_missing_record_is_still_a_first_run
+tests/test_damaged_record.py::test_a_state_that_holds_no_object_is_damaged_too[[]]
+tests/test_damaged_record.py::test_a_state_that_holds_no_object_is_damaged_too[]
+tests/test_damaged_record.py::test_a_state_that_holds_no_object_is_damaged_too[null]
+tests/test_damaged_record.py::test_a_state_that_holds_no_object_is_damaged_too[{]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[facts-outcomes.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[facts-questions.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[facts-state.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[finalize-outcomes.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[finalize-questions.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[finalize-state.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[local-outcomes.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[local-questions.json]
+tests/test_damaged_record.py::test_no_writer_takes_a_damaged_record_for_a_missing_one[local-state.json]
 tests/test_diff_coverage.py::test_a_baseline_has_no_range_to_measure
 tests/test_diff_coverage.py::test_a_file_the_render_cannot_read_does_not_lose_the_measurement
 tests/test_diff_coverage.py::test_a_line_only_a_child_process_executed_is_measured
@@ -592,6 +606,11 @@ tests/test_escalate.py::test_lite_and_calls_shape_an_asked_run_and_a_local_night
 tests/test_escalate.py::test_named_slots_go_round_the_files_skip_stubs_and_match_name_variants
 tests/test_escalate.py::test_no_tester_is_started_when_the_breadth_pass_fails
 tests/test_escalate.py::test_no_tester_is_started_when_the_gateway_is_down
+tests/test_escalate.py::test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds[None-False]
+tests/test_escalate.py::test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds[claude-opus-5-5-True]
+tests/test_escalate.py::test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds[claude-opus-5-6-True]
+tests/test_escalate.py::test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds[claude-opus-5-False]
+tests/test_escalate.py::test_the_bill_is_priced_only_for_a_model_whose_rates_it_holds[claude-sonnet-5-6-False]
 tests/test_escalate.py::test_the_bill_sums_every_run_the_invocation_wrote
 tests/test_escalate.py::test_the_default_prompt_stays_one_line_with_its_budget
 tests/test_escalate.py::test_the_local_tier_writes_its_leads_as_data
@@ -651,6 +670,21 @@ tests/test_filed.py::test_still_open_is_refused_where_the_cited_code_changed_and
 tests/test_filed.py::test_the_class_rule_reaches_a_finding_carried_by_id
 tests/test_filed.py::test_the_verbs_carry_a_finding_by_id_with_its_evidence_as_filed
 tests/test_filed.py::test_the_verbs_refuse_what_they_cannot_carry
+tests/test_finalize_blockers.py::test_a_blocked_run_in_between_lifts_nothing[1]
+tests/test_finalize_blockers.py::test_a_blocked_run_in_between_lifts_nothing[3]
+tests/test_finalize_blockers.py::test_a_blocker_is_about_the_first_finding_it_names
+tests/test_finalize_blockers.py::test_a_judgment_that_speaks_of_the_blocker_itself_is_not_corrected
+tests/test_finalize_blockers.py::test_a_pass_the_tester_gives_over_its_own_critical_is_still_refused
+tests/test_finalize_blockers.py::test_a_run_nobody_signs_still_carries_what_blocked_the_last_one
+tests/test_finalize_blockers.py::test_a_run_that_looked_has_the_last_word[filed again, less severe]
+tests/test_finalize_blockers.py::test_a_run_that_looked_has_the_last_word[gone]
+tests/test_finalize_blockers.py::test_a_run_that_looked_has_the_last_word[re-read, blocks no longer]
+tests/test_finalize_blockers.py::test_a_run_that_never_looked_does_not_open_the_gate
+tests/test_finalize_blockers.py::test_an_old_record_with_an_outgrown_acceptance_loses_no_night
+tests/test_finalize_blockers.py::test_taking_an_acceptance_back_loses_no_night
+tests/test_finalize_blockers.py::test_what_the_blockers_stand_behind
+tests/test_finalize_blockers.py::test_what_the_cap_is_for
+tests/test_finalize_blockers.py::test_what_the_rule_holds_and_what_it_leaves
 tests/test_fixture_freshness.py::test_a_green_pair_stays_green
 tests/test_fixture_freshness.py::test_a_mode_change_is_no_longer_invisible
 tests/test_fixture_freshness.py::test_a_symlink_swapped_for_a_regular_file_is_no_longer_invisible
@@ -669,6 +703,12 @@ tests/test_focus.py::test_facts_record_the_scope_the_profile_names
 tests/test_focus.py::test_files_that_define_named_code_come_first_then_named_paths_then_named_words
 tests/test_focus.py::test_the_breadth_pass_reads_survivors_then_the_named_scope_then_the_coverage_order
 tests/test_focus.py::test_the_risk_section_gives_paths_names_and_words_and_nothing_out_of_scope
+tests/test_fresh_tree.py::test_a_borrowed_clone_where_it_may_not[a linked worktree]
+tests/test_fresh_tree.py::test_a_borrowed_clone_where_it_may_not[the main checkout]
+tests/test_fresh_tree.py::test_a_commit_nobody_can_check_out_leaves_nothing_behind
+tests/test_fresh_tree.py::test_a_replay_that_had_no_tree_says_nothing_was_measured
+tests/test_fresh_tree.py::test_a_worktree_where_git_may_write
+tests/test_fresh_tree.py::test_the_proofs_run_inside_the_sandbox_a_paid_run_gives_its_tester
 tests/test_gaps.py::test_a_call_made_for_its_effect_an_attribute_set_and_a_raise_become_pass
 tests/test_gaps.py::test_a_function_whose_tests_fail_on_the_clean_tree_is_skipped_and_says_why
 tests/test_gaps.py::test_a_line_the_tests_run_without_checking_survives_and_a_checked_one_is_killed
@@ -734,6 +774,20 @@ tests/test_gate_failures.py::test_go_failures_are_read_and_an_unknown_runner_giv
 tests/test_gate_failures.py::test_the_report_and_the_sentence_name_the_error
 tests/test_gate_failures.py::test_the_tests_and_the_errors_of_a_red_night_are_read_and_cleaned
 tests/test_gate_failures.py::test_unittest_names_its_failing_tests_and_its_last_line_names_none
+tests/test_gate_news.py::test_a_first_run_has_nothing_to_compare
+tests/test_gate_news.py::test_a_night_says_it_end_to_end
+tests/test_gate_news.py::test_a_suite_that_is_green_again_is_news_too
+tests/test_gate_news.py::test_a_suite_that_turns_red_under_a_standing_fail_is_news
+tests/test_gate_news.py::test_many_failing_tests_are_named_three_at_a_time
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now0-was0-False]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now1-was1-True]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now2-was2-False]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now3-was3-False]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now4-was4-True]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now5-was5-False]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now6-None-False]
+tests/test_gate_news.py::test_only_a_gate_that_ended_otherwise_is_news[now7-None-True]
+tests/test_gate_news.py::test_the_signed_line_of_history_gains_no_key
 tests/test_gate_outcome.py::test_a_count_that_is_not_a_number_is_left_out_and_the_others_still_compared
 tests/test_gate_outcome.py::test_a_fresh_entry_that_is_not_a_gate_is_passed_over_and_the_rest_still_compared
 tests/test_gate_outcome.py::test_a_gate_that_turned_red_or_green_is_a_change
@@ -796,19 +850,63 @@ tests/test_gitenv.py::test_the_sweep_sees_the_calls_it_is_meant_to_see
 tests/test_gitenv.py::test_under_another_repositorys_git_dir_every_reader_answers_for_the_one_asked
 tests/test_golden_anchors.py::test_every_open_finding_is_anchored_as_a_finalize_on_rev_a_would_anchor_it
 tests/test_golden_anchors.py::test_rev_b_keeps_the_floor_line_moves_two_test_lines_and_changes_one
+tests/test_green_pass.py::test_a_local_night_over_a_suite_that_ran_nothing_is_blocked
+tests/test_green_pass.py::test_a_night_nobody_judges_is_lowered_not_lost
+tests/test_green_pass.py::test_a_pass_is_refused_and_says_what_stands_against_it[a pipe that hid the exit code]
+tests/test_green_pass.py::test_a_pass_is_refused_and_says_what_stands_against_it[a red suite]
+tests/test_green_pass.py::test_a_pass_is_refused_and_says_what_stands_against_it[a release blocker]
+tests/test_green_pass.py::test_a_pass_is_refused_and_says_what_stands_against_it[all skipped]
+tests/test_green_pass.py::test_a_pass_is_refused_and_says_what_stands_against_it[no test found]
+tests/test_green_pass.py::test_a_piped_suite_is_recorded_as_the_failure_it_is
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[# tests 0\n# pass 0\n# fail 0-True]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[# tests 3\n# pass 3-False]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[0 examples, 0 failures-True]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[Found 0 errors in 3 files-False]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[all good-False]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[test result: ok. 0 passed; 0 failed; 0 ignored-True]
+tests/test_green_pass.py::test_a_runner_that_found_no_test_says_so[test result: ok. 0 passed; 0 failed; 0 ignored\ntest result: ok. 7 passed; 0 failed; 0 ignored-False]
+tests/test_green_pass.py::test_an_honest_pass_is_still_a_pass[gate0-more0-judged0]
+tests/test_green_pass.py::test_an_honest_pass_is_still_a_pass[gate1-more1-judged1]
+tests/test_green_pass.py::test_an_honest_pass_is_still_a_pass[gate2-more2-judged2]
+tests/test_green_pass.py::test_an_honest_pass_is_still_a_pass[gate3-more3-judged3]
+tests/test_green_pass.py::test_an_honest_pass_is_still_a_pass[gate4-more4-judged4]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[1 failed, 4 passed in 0.1s-True]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[4 passed, 1 xfailed in 0.1s-False]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[5 examples, 1 failure-True]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[5 passed in 0.1s-False]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[DONE 13 tests, 1 failure in 2.1s-False]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[Found 36 errors in 27 files (checked 90 source files)-False]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[Ran 5 tests in 0.1s\n\nFAILED (failures=1)-True]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[Tests run: 3, Failures: 1, Errors: 0, Skipped: 0\nTests run: 3, Failures: 0, Errors: 0, Skipped: 0-False]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[Tests: 1 failed, 4 passed, 5 total-True]
+tests/test_green_pass.py::test_which_summaries_say_that_a_green_exit_is_not_one[test result: FAILED. 4 passed; 1 failed; 0 ignored-True]
 tests/test_harness.py::test_a_correction_appended_after_a_rollback_outranks_the_row_it_corrects
+tests/test_harness.py::test_a_finding_leaves_the_open_set_when_a_run_names_it
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-0-1]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-0-4]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-0-62]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-5-5]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-60-20]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over0-8-2]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-0-1]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-0-4]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-0-62]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-5-5]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-60-20]
+tests/test_harness.py::test_a_finding_the_judgment_does_not_name_stays_open[over1-8-2]
 tests/test_harness.py::test_a_garbled_revision_never_outranks_a_real_one
 tests/test_harness.py::test_a_gate_that_cannot_start_is_unavailable_not_a_failing_test
+tests/test_harness.py::test_a_hand_written_finding_without_a_hash_is_kept_too
 tests/test_harness.py::test_a_healthy_run_does_not_report_itself_as_abandoned
 tests/test_harness.py::test_a_held_backlog_is_a_state_the_pipeline_will_write
 tests/test_harness.py::test_a_higher_revision_wins_even_when_it_is_not_the_last_line
+tests/test_harness.py::test_a_pass_cannot_stand_over_a_critical_nobody_named
 tests/test_harness.py::test_a_previous_states_key_beats_the_directory_name
 tests/test_harness.py::test_a_profiles_project_key_beats_the_directory_name
 tests/test_harness.py::test_a_retry_at_the_same_commit_is_not_a_lost_run
 tests/test_harness.py::test_a_reworded_re_report_is_the_same_finding_not_a_new_one
 tests/test_harness.py::test_a_rewritten_run_keeps_the_last_line_not_both
 tests/test_harness.py::test_a_runner_reported_total_beats_our_arithmetic
-tests/test_harness.py::test_a_scoped_run_does_not_resolve_the_backlog_it_never_looked_at
 tests/test_harness.py::test_a_stale_bytecode_cache_can_hide_a_change_and_the_sweep_removes_it
 tests/test_harness.py::test_a_state_whose_hashes_predate_the_harness_still_merges
 tests/test_harness.py::test_a_torn_trailing_line_is_skipped_and_counted_never_fatal
@@ -866,10 +964,10 @@ tests/test_harness.py::test_facts_name_the_harness_that_measured_them
 tests/test_harness.py::test_facts_report_a_skip_all_suite
 tests/test_harness.py::test_facts_reuse_skips_the_gates_only_for_the_same_head
 tests/test_harness.py::test_finalize_clears_the_marker
+tests/test_harness.py::test_finalize_names_the_open_findings_the_judgment_left_out
 tests/test_harness.py::test_finalize_rejects_a_bad_judgment_in_the_author_s_own_terms
 tests/test_harness.py::test_finalize_writes_the_report_so_it_cannot_go_missing
 tests/test_harness.py::test_fix_verification_runs_with_bytecode_writing_off
-tests/test_harness.py::test_full_sweep_licenses_silence_to_resolve_the_whole_backlog
 tests/test_harness.py::test_gate_durations_do_not_disturb_the_chain
 tests/test_harness.py::test_hash_is_stable_across_moving_line_numbers
 tests/test_harness.py::test_history_rows_carry_gate_durations
@@ -877,7 +975,6 @@ tests/test_harness.py::test_index_row_counts_open_findings_by_severity
 tests/test_harness.py::test_index_row_dates_from_the_measured_stamp_not_the_local_clock
 tests/test_harness.py::test_merge_ages_from_first_seen
 tests/test_harness.py::test_merge_assigns_deltas_the_model_used_to_guess
-tests/test_harness.py::test_merge_carries_forward_a_finding_this_run_did_not_mention
 tests/test_harness.py::test_merge_preserves_unknown_keys_from_the_previous_state
 tests/test_harness.py::test_one_minute_is_a_minute_not_seconds
 tests/test_harness.py::test_out_is_a_second_copy_never_the_only_one
@@ -885,10 +982,8 @@ tests/test_harness.py::test_overlapping_vocabularies_do_not_steal_each_others_ou
 tests/test_harness.py::test_parametrised_ids_with_spaces_survive_the_ledger_round_trip
 tests/test_harness.py::test_plain_go_test_is_counted_from_its_per_test_lines
 tests/test_harness.py::test_report_is_rendered_from_state_and_cannot_contradict_it
-tests/test_harness.py::test_silence_still_resolves_when_the_run_reported_most_of_the_backlog
 tests/test_harness.py::test_test_id_set_diff_not_summary_arithmetic
 tests/test_harness.py::test_the_harness_path_does_not_name_the_home_directory
-tests/test_harness.py::test_the_hold_has_a_floor_and_a_share_and_both_edges_are_exact
 tests/test_harness.py::test_the_model_that_signed_the_verdict_is_measured_not_remembered
 tests/test_harness.py::test_the_retry_marker_says_the_age_it_recorded[0.0-seconds ago-minute]
 tests/test_harness.py::test_the_retry_marker_says_the_age_it_recorded[0.05-3 minutes ago-hour]
@@ -2593,6 +2688,31 @@ tests/test_hygiene_tables.py::test_temporary_tables_and_other_schemas_are_never_
 tests/test_hygiene_tables.py::test_the_inventory_counts_every_table_and_caps_its_rows
 tests/test_hygiene_tables.py::test_without_a_sign_a_table_skipped_among_switched_ones_is_a_lead
 tests/test_hygiene_tables.py::test_words_inside_a_quoted_string_create_nothing_and_sign_nothing
+tests/test_identity.py::test_a_copy_of_an_accepted_finding_is_sent_back_too
+tests/test_identity.py::test_a_defect_back_the_next_night_under_a_new_id_says_which_one_it_was_too
+tests/test_identity.py::test_a_defect_resolved_last_run_may_come_back_under_a_new_id
+tests/test_identity.py::test_a_defect_that_comes_back_is_regressed_however_long_it_was_gone[0]
+tests/test_identity.py::test_a_defect_that_comes_back_is_regressed_however_long_it_was_gone[1]
+tests/test_identity.py::test_a_defect_that_comes_back_is_regressed_however_long_it_was_gone[4]
+tests/test_identity.py::test_a_defect_that_comes_back_under_a_new_id_says_which_one_it_was
+tests/test_identity.py::test_a_finding_grows_older_whether_or_not_a_run_names_it
+tests/test_identity.py::test_a_finding_reworded_like_another_open_one_does_not_take_its_place
+tests/test_identity.py::test_a_finding_that_was_never_fixed_does_not_come_back
+tests/test_identity.py::test_a_finding_withdrawn_as_never_real_does_not_come_back_as_a_regression[a row that does not say how it stood]
+tests/test_identity.py::test_a_finding_withdrawn_as_never_real_does_not_come_back_as_a_regression[now]
+tests/test_identity.py::test_a_first_run_reports_no_regressions
+tests/test_identity.py::test_a_new_defect_is_new
+tests/test_identity.py::test_a_new_finding_in_a_reworded_ones_words_stops_no_later_night
+tests/test_identity.py::test_a_record_with_no_fingerprints_keeps_its_findings_too
+tests/test_identity.py::test_a_row_written_before_rows_said_how_a_finding_stood_is_a_resolved_one
+tests/test_identity.py::test_a_second_defect_with_the_first_ones_title_is_sent_back
+tests/test_identity.py::test_an_acceptance_ends_when_the_finding_gets_worse
+tests/test_identity.py::test_what_an_acceptance_covers[Critical-Blocker-False]
+tests/test_identity.py::test_what_an_acceptance_covers[Critical-Minor-True]
+tests/test_identity.py::test_what_an_acceptance_covers[Major-Critical-False]
+tests/test_identity.py::test_what_an_acceptance_covers[Minor-Major-False]
+tests/test_identity.py::test_what_an_acceptance_covers[Minor-Minor-True]
+tests/test_identity.py::test_what_an_acceptance_covers[None-Critical-True]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[__init__.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[accept.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[anchors.py]
@@ -2638,6 +2758,7 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[facts_suite.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[facts_verify.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[filed.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_bill.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_blockers.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_carry.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_ids.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_if_green.py]
@@ -2647,12 +2768,14 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_unstart
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[finalize_write.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[fixture_freshness.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[focus.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[fresh_tree.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gaps.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gate.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gate_failures.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gate_outcome.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gates_run.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[gitenv.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[green_pass.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[harness.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[harness_common.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[hygiene.py]
@@ -2672,6 +2795,7 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[hygiene_secrets.
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[hygiene_tables.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[issues.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[judgment_lists.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[known_failures.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[languages.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[local_browser.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[local_budget.py]
@@ -2712,6 +2836,8 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[readfirst.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[readings.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[regions.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[replay.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[replay_measure.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[replay_reading.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[report_names.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[report_open_findings.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[report_render.py]
@@ -2721,6 +2847,7 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[report_summary.p
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[reports.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[repro_shape.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[run_eval.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[run_marker.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[run_mutation.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[runner.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[runner_agent.py]
@@ -2744,6 +2871,7 @@ tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[swebench.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[sweep.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[testmarks.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[tmp_scratch.py]
+tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[tree_state.py]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[usage.py0]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[usage.py1]
 tests/test_interpreter_floor.py::test_new_style_unions_are_lazy[usage_census.py]
@@ -2793,6 +2921,7 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[facts_sui
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[facts_verify.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[filed.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_bill.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_blockers.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_carry.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_ids.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_if_green.py]
@@ -2802,12 +2931,14 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[finalize_write.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[fixture_freshness.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[focus.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[fresh_tree.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gaps.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gate.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gate_failures.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gate_outcome.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gates_run.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[gitenv.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[green_pass.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[harness.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[harness_common.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[hygiene.py]
@@ -2827,6 +2958,7 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[hygiene_s
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[hygiene_tables.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[issues.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[judgment_lists.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[known_failures.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[languages.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[local_browser.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[local_budget.py]
@@ -2867,6 +2999,8 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[readfirst
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[readings.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[regions.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[replay.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[replay_measure.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[replay_reading.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[report_names.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[report_open_findings.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[report_render.py]
@@ -2876,6 +3010,7 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[report_su
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[reports.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[repro_shape.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[run_eval.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[run_marker.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[run_mutation.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[runner.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[runner_agent.py]
@@ -2899,6 +3034,7 @@ tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[swebench.
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[sweep.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[testmarks.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[tmp_scratch.py]
+tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[tree_state.py]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[usage.py0]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[usage.py1]
 tests/test_interpreter_floor.py::test_no_syntax_the_floor_cannot_parse[usage_census.py]
@@ -2934,6 +3070,38 @@ tests/test_judgment_lists.py::test_both_lists_reach_the_state_and_never_carry_in
 tests/test_judgment_lists.py::test_finalize_refuses_a_malformed_attacks_list_at_the_judgment
 tests/test_judgment_lists.py::test_the_basis_renders_one_row_per_rule_with_its_counts
 tests/test_judgment_lists.py::test_the_statuses_are_the_ones_the_prompt_teaches
+tests/test_known_failures.py::test_a_change_starts_where_its_branch_left
+tests/test_known_failures.py::test_a_commit_nobody_can_check_out_asks_nothing
+tests/test_known_failures.py::test_a_failure_over_another_word_is_not_only_old
+tests/test_known_failures.py::test_a_name_no_runner_finds_is_not_called_a_new_test
+tests/test_known_failures.py::test_a_parameter_with_a_space_in_it_is_part_of_the_name
+tests/test_known_failures.py::test_a_profile_that_cannot_run_one_test_is_told
+tests/test_known_failures.py::test_a_project_in_a_folder_of_its_repository_is_asked_in_that_folder
+tests/test_known_failures.py::test_a_suite_whose_only_failure_is_old_says_so_everywhere[a commit]
+tests/test_known_failures.py::test_a_suite_whose_only_failure_is_old_says_so_everywhere[uncommitted]
+tests/test_known_failures.py::test_an_old_failure_is_told_from_the_changes_own
+tests/test_known_failures.py::test_an_old_failure_that_got_worse_is_not_only_old
+tests/test_known_failures.py::test_every_red_gate_is_asked_inside_one_limit_of_time
+tests/test_known_failures.py::test_one_test_under_two_spellings
+tests/test_known_failures.py::test_the_free_checker_says_it_on_the_finding_it_files
+tests/test_known_failures.py::test_the_names_are_run_as_the_runner_printed_them
+tests/test_known_failures.py::test_the_words
+tests/test_known_failures.py::test_there_is_no_before_without_a_change
+tests/test_known_failures.py::test_what_one_test_failed_with
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here0-there0-failing already]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here1-there1-failing already, with other values (AssertionError: assert 1766448007.5 < 17)]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here10-there10-unclear: it fails the same way there, with an error that a fresh checkout gives]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here11-there11-unclear]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here12-there12-unclear: it did not pass there]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here13-there13-unclear: it did not pass there]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here2-there2-failing already, with other values (KeyError: '\u2026')]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here3-there3-failing already]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here4-there4-failing already]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here5-there5-passed there]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here6-there6-passes here when it runs alone]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here7-there7-not there yet]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here8-there8-unclear: it fails there with another error]
+tests/test_known_failures.py::test_what_two_runs_say_about_one_test[here9-there9-unclear: it fails there with another error (TypeError: x)]
 tests/test_languages.py::test_a_generated_file_or_a_bundle_is_known_by_its_content
 tests/test_languages.py::test_a_name_that_only_contains_test_is_code[app/AbstractTestable.java]
 tests/test_languages.py::test_a_name_that_only_contains_test_is_code[app/models/contest_entry.rb]
@@ -3352,6 +3520,38 @@ tests/test_mcp_tools.py::test_severity_rank_case_insensitive
 tests/test_mcp_tools.py::test_solo_key_lowercase_fallback
 tests/test_mcp_tools.py::test_team_mode_path_resolution
 tests/test_mcp_tools.py::test_unknown_project_error
+tests/test_money_lines.py::test_a_blocker_for_f_12_does_not_hide_that_f_1_blocks_too
+tests/test_money_lines.py::test_a_cited_line_that_is_gone_is_said_not_guessed
+tests/test_money_lines.py::test_a_contract_dispute_takes_only_its_own_blocker_off_the_list
+tests/test_money_lines.py::test_a_defect_beside_uncommitted_work_is_not_the_changes
+tests/test_money_lines.py::test_a_defect_in_uncommitted_work_is_the_changes[committed while the tester reads]
+tests/test_money_lines.py::test_a_defect_in_uncommitted_work_is_the_changes[still uncommitted]
+tests/test_money_lines.py::test_a_defect_the_change_made_still_blocks_after_it_moved
+tests/test_money_lines.py::test_a_helper_added_above_an_old_defect_does_not_make_it_the_changes
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[--False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[F-096 (Critical/P1) \u2014 waits on a decision-F-096-True]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[F-096 (Critical/P1) \u2014 waits on a decision-SALES-F-96-True]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[HF-1 is a part number-F-1-False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[R-F-1-R-F-12-False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[R-F-12: total() is short-R-F-1-False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[R-F-1: total() is short-R-F-1-True]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[TRADE-USA-STORE-F-10 and F-3-TRADE-USA-STORE-F-1-False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[TRADE-USA-STORE-F-10 and F-3-TRADE-USA-STORE-F-3-True]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[nothing here-R-F-1-False]
+tests/test_money_lines.py::test_a_line_names_a_finding_by_its_whole_id[see VERDICT-F-115-SALES-F-115-False]
+tests/test_money_lines.py::test_a_line_rewritten_long_ago_is_not_the_changes_for_a_loose_comment
+tests/test_money_lines.py::test_a_local_night_that_resolves_f_1_keeps_the_blocker_for_f_12
+tests/test_money_lines.py::test_an_old_defect_in_a_file_with_uncommitted_work_is_not_the_changes
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a line that reads like an old one-HEAD has moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a line that reads like an old one-HEAD has not moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a line that reads like an old one-a first run]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new file-HEAD has moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new file-HEAD has not moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new file-a first run]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new line-HEAD has moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new line-HEAD has not moved]
+tests/test_money_lines.py::test_uncommitted_work_is_a_change_with_or_without_a_range[a new line-a first run]
+tests/test_money_lines.py::test_where_a_cited_line_is_now
 tests/test_money_severity.py::test_section_10_rates_wrong_money_critical_and_sends_reach_to_priority
 tests/test_money_severity.py::test_the_standard_the_catalogue_and_the_skill_say_the_same
 tests/test_money_severity.py::test_the_worked_example_never_lowers_wrong_money_on_where_it_goes
@@ -3435,6 +3635,9 @@ tests/test_project_key.py::test_non_git_directory_falls_back_to_basename
 tests/test_project_key.py::test_normal_repo_uses_lowercased_basename
 tests/test_project_key.py::test_sanitize
 tests/test_project_key.py::test_subdirectory_of_repo_resolves_to_repo_key
+tests/test_protections.py::test_every_mcp_tool_says_that_it_only_reads
+tests/test_protections.py::test_every_tool_that_writes_goes_through_its_guard
+tests/test_protections.py::test_the_tester_is_given_no_tool_that_edits_code
 tests/test_qa_root_links.py::test_a_junction_is_a_link_on_windows
 tests/test_qa_root_links.py::test_a_qa_directory_that_is_a_link_into_the_code
 tests/test_qa_root_links.py::test_a_qa_link_that_leaves_the_checkout_is_the_callers_business
@@ -3468,6 +3671,61 @@ tests/test_questions.py::test_the_guards_refuse_the_answers_ledger_to_the_tester
 tests/test_questions.py::test_the_next_run_reads_the_answer_and_nobody_asks_again
 tests/test_questions.py::test_the_same_question_asked_again_is_not_minted_twice
 tests/test_questions.py::test_verdict_answer_writes_its_own_ledger_and_refuses_what_it_should
+tests/test_racing_guard.py::test_a_command_that_names_the_checkout_runs_in_the_one_it_was_given
+tests/test_racing_guard.py::test_a_commit_is_never_the_previous_one_to_itself
+tests/test_racing_guard.py::test_a_package_beside_the_project_is_the_earlier_commits_too
+tests/test_racing_guard.py::test_a_package_that_setuptools_installed_editable_is_the_earlier_commits
+tests/test_racing_guard.py::test_a_project_in_a_folder_of_its_repository_is_run_in_that_folder
+tests/test_racing_guard.py::test_a_race_seen_once_is_remembered_until_another_test_is_cited
+tests/test_racing_guard.py::test_a_reading_that_did_not_change_is_asked_once
+tests/test_racing_guard.py::test_a_repro_imports_the_package_of_its_own_tree
+tests/test_racing_guard.py::test_a_repro_of_a_project_in_a_folder_runs_in_that_folder[None]
+tests/test_racing_guard.py::test_a_repro_of_a_project_in_a_folder_runs_in_that_folder[services/billing/tests]
+tests/test_racing_guard.py::test_a_repro_of_a_project_in_a_folder_runs_in_that_folder[tests]
+tests/test_racing_guard.py::test_a_run_that_broke_once_is_no_race
+tests/test_racing_guard.py::test_a_test_that_answers_both_ways_closes_nothing[answers0-the previous commit]
+tests/test_racing_guard.py::test_a_test_that_answers_both_ways_closes_nothing[answers1-the previous commit]
+tests/test_racing_guard.py::test_a_test_that_answers_both_ways_closes_nothing[answers2-HEAD]
+tests/test_racing_guard.py::test_a_test_that_answers_both_ways_closes_nothing[answers3-HEAD]
+tests/test_racing_guard.py::test_a_test_that_answers_both_ways_closes_nothing[answers4-HEAD]
+tests/test_racing_guard.py::test_a_venvs_python_is_run_by_its_own_name
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget-True]
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget-venv/bin/python-False]
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget.bak/x-False]
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget/.venv/bin/python-False]
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget/a.py-True]
+tests/test_racing_guard.py::test_only_a_whole_path_into_the_checkout_is_rewritten[Widget2/x-False]
+tests/test_racing_guard.py::test_the_earlier_commits_run_imports_the_earlier_commits_code
+tests/test_racing_guard.py::test_the_free_checker_closes_nothing_its_own_record_calls_open[uncommitted]
+tests/test_racing_guard.py::test_the_free_checker_closes_nothing_its_own_record_calls_open[unsettled]
+tests/test_racing_guard.py::test_the_top_of_a_repository_is_counted_from_the_real_folder
+tests/test_racing_guard.py::test_three_answers_a_side_close_a_finding_nobody_named
+tests/test_racing_guard.py::test_two_nights_on_one_commit_are_a_memory_too
+tests/test_range_problem.py::test_a_base_missing_from_a_shallow_clone_is_said
+tests/test_range_problem.py::test_a_change_the_local_model_was_asked_nothing_about_is_never_a_clean_pass
+tests/test_range_problem.py::test_a_paid_run_over_a_damaged_record_never_starts
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-HEAD-is not BASE..HEAD]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-HEAD..HEAD~1-names no commit: HEAD already holds HEAD~1]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-HEAD..deadbeefdeadbeefdeadbeefdeadbeefdeadbeef-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-deadbeefdeadbeefdeadbeefdeadbeefdeadbeef..HEAD-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-main...main~1-the other way round it is main~1..main]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-main..feature-which is not in the code checked out here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[facts-origin/main..HEAD-no commit origin/main here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-HEAD-is not BASE..HEAD]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-HEAD..HEAD~1-names no commit: HEAD already holds HEAD~1]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-HEAD..deadbeefdeadbeefdeadbeefdeadbeefdeadbeef-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-deadbeefdeadbeefdeadbeefdeadbeefdeadbeef..HEAD-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-main...main~1-the other way round it is main~1..main]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-main..feature-which is not in the code checked out here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[local-origin/main..HEAD-no commit origin/main here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-HEAD-is not BASE..HEAD]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-HEAD..HEAD~1-names no commit: HEAD already holds HEAD~1]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-HEAD..deadbeefdeadbeefdeadbeefdeadbeefdeadbeef-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-deadbeefdeadbeefdeadbeefdeadbeefdeadbeef..HEAD-no commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-main...main~1-the other way round it is main~1..main]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-main..feature-which is not in the code checked out here]
+tests/test_range_problem.py::test_every_entry_refuses_before_it_measures[run-origin/main..HEAD-no commit origin/main here]
+tests/test_range_problem.py::test_what_a_readable_range_is
 tests/test_reach.py::test_a_file_defines_its_functions_state_and_shapes
 tests/test_reach.py::test_a_function_reaches_its_callee_its_state_and_its_imports
 tests/test_reach.py::test_a_long_definition_is_shown_by_its_head_and_the_budget_holds
@@ -3552,6 +3810,7 @@ tests/test_replay.py::test_a_testers_repro_runs_without_the_callers_secret
 tests/test_replay.py::test_a_well_formed_or_absent_repro_passes_and_the_template_is_one
 tests/test_replay.py::test_a_withdrawn_finding_stays_withdrawn_whatever_its_repro_says
 tests/test_replay.py::test_a_wrong_exit_code_is_not_reproduced_and_no_expect_means_exit_0
+tests/test_replay.py::test_an_editable_finder_is_pointed_at_the_fresh_tree
 tests/test_replay.py::test_an_editable_install_of_the_original_checkout_is_disarmed_at_startup
 tests/test_replay.py::test_an_unattended_repro_whose_python_is_not_on_path_could_not_run
 tests/test_replay.py::test_an_unreadable_ledger_line_is_skipped
@@ -3603,6 +3862,71 @@ tests/test_replay.py::test_the_gate_marks_each_open_finding_with_its_latest_repl
 tests/test_replay.py::test_the_replay_cap_cuts_minors_first
 tests/test_replay.py::test_tmp_is_an_empty_folder_of_each_repros_own_that_goes_with_the_checkout
 tests/test_replay.py::test_without_repro_names_the_open_proven_major_plus_findings_only
+tests/test_replay_earned.py::test_a_carried_repro_beyond_the_facts_cap_never_refuses_the_run
+tests/test_replay_earned.py::test_a_change_of_reading_is_asked_three_times_on_each_side
+tests/test_replay_earned.py::test_a_change_the_budget_could_not_confirm_closes_nothing
+tests/test_replay_earned.py::test_a_commit_is_never_compared_with_itself
+tests/test_replay_earned.py::test_a_finding_filed_again_open_without_a_repro_is_not_closed_by_the_old_one
+tests/test_replay_earned.py::test_a_finding_filed_again_with_a_new_repro_is_measured_by_the_new_one
+tests/test_replay_earned.py::test_a_judged_commit_that_is_not_here_is_never_replaced_by_head
+tests/test_replay_earned.py::test_a_proven_claim_whose_repro_stops_early_is_sent_back
+tests/test_replay_earned.py::test_a_race_seen_once_is_remembered_from_the_ledger
+tests/test_replay_earned.py::test_a_reading_of_another_commit_is_said_and_counted_nowhere
+tests/test_replay_earned.py::test_a_real_fix_is_still_closed_by_measurement_on_three_runs_a_side
+tests/test_replay_earned.py::test_a_replay_copied_out_of_the_record_is_not_a_measurement
+tests/test_replay_earned.py::test_a_repro_gone_quiet_does_not_outvote_a_cited_test_that_still_fails
+tests/test_replay_earned.py::test_a_repro_that_answers_both_ways_settles_nothing[RNR-NNN-not reproduced-may be quiet by chance]
+tests/test_replay_earned.py::test_a_repro_that_answers_both_ways_settles_nothing[RRR-N?N-not reproduced-did not all end the same way]
+tests/test_replay_earned.py::test_a_repro_that_answers_both_ways_settles_nothing[RRR-NRN-reproduced-None]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[carried-the failing test is skipped]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[carried-the function is renamed]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[carried-the function takes one more argument]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[carried-the test file is renamed]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[not named-the failing test is skipped]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[not named-the function is renamed]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[not named-the function takes one more argument]
+tests/test_replay_earned.py::test_a_repro_that_stops_for_another_reason_closes_nothing[not named-the test file is renamed]
+tests/test_replay_earned.py::test_a_repro_whose_fixture_broke_did_not_show_the_defect
+tests/test_replay_earned.py::test_a_run_of_fewer_tests_is_left_to_the_tester
+tests/test_replay_earned.py::test_a_test_that_changed_with_the_code_is_left_to_the_tester[the fix came with a second test]
+tests/test_replay_earned.py::test_a_test_that_changed_with_the_code_is_left_to_the_tester[the test now expects the wrong value]
+tests/test_replay_earned.py::test_a_tester_who_says_resolved_over_a_stopped_repro_is_not_called_measured
+tests/test_replay_earned.py::test_an_error_is_not_a_failing_test
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv0-expect0-0---]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv1-expect1-0-ok--]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv10-expect10-2--usage: p.py-exit 2 (usage: p.py)]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv11-expect11--11---exit -11]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv12-expect12-0-1 passed in 0.1s--]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv13-expect13-0-1 skipped in 0.1s--exit 0: 1 skipped]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv14-expect14-4-no tests ran in 0.1s-ERROR: not found: t.py::gone-exit 4]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv15-expect15-1-1 failed, 1 passed in 0.7s--exit 1: 1 failed, 1 passed]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv16-expect16-0---it printed nothing]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv17-expect17-0--Ran 1 test in 0.000s\n\nOK-]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv18-expect18-0--Ran 1 test in 0.000s\n\nOK (skipped=1)-unittest]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv2-expect2-3-NOT SHOWN--]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv3-expect3-1---]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv4-expect4-3--a warning-]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv5-expect5-1--Traceback (most recent call last):\n  File "p.py", line 9, in <module>\nTypeError: no 'relink'\n-TypeError: no 'relink']
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv6-expect6-0-5-err6-TypeError]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv7-expect7-1--Traceback (most recent call last):\n  File "p.py", line 9, in <module>\nTypeError: no 'relink'\n-TypeError]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv8-expect8-2--python: can't open file 'p.py'-can't open file]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[argv9-expect9-1---exit 1, which does not say]
+tests/test_replay_earned.py::test_only_a_run_that_got_to_its_check_says_the_defect_is_gone[cd core && pytest -q t.py-expect19-0-1 skipped in 0.1s--1 skipped]
+tests/test_replay_earned.py::test_the_same_number_of_tests_must_have_run
+tests/test_replay_earned.py::test_verdict_replay_checks_out_the_commit_the_run_judged
+tests/test_replay_earned.py::test_which_commands_start_a_test_runner
+tests/test_replay_same_question.py::test_a_cited_test_that_turned_green_does_not_outvote_a_repro_that_still_shows_it
+tests/test_replay_same_question.py::test_a_fix_nobody_confirmed_is_said_until_somebody_does
+tests/test_replay_same_question.py::test_a_fix_that_changes_another_test_module_still_closes
+tests/test_replay_same_question.py::test_a_new_expectation_is_a_new_repro
+tests/test_replay_same_question.py::test_a_new_expectation_that_does_not_hold_is_sent_back
+tests/test_replay_same_question.py::test_a_stopped_repro_is_said_until_it_runs_or_is_replaced
+tests/test_replay_same_question.py::test_a_test_bent_beside_its_own_file_is_left_to_the_tester[a test file run as a script]
+tests/test_replay_same_question.py::test_a_test_bent_beside_its_own_file_is_left_to_the_tester[its data]
+tests/test_replay_same_question.py::test_a_test_bent_beside_its_own_file_is_left_to_the_tester[its fixture]
+tests/test_replay_same_question.py::test_the_first_repro_a_tester_is_taught_closes_when_the_defect_is_gone
+tests/test_replay_same_question.py::test_what_makes_two_repros_the_same
+tests/test_replay_same_question.py::test_which_assertion_is_the_probes_own
 tests/test_report_containment.py::test_a_report_directly_under_reports_is_fine
 tests/test_report_containment.py::test_a_report_outside_reports_is_named[../README.md]
 tests/test_report_containment.py::test_a_report_outside_reports_is_named[/etc/motd.md]
@@ -4194,6 +4518,75 @@ tests/test_tmp_scratch.py::test_verdict_run_clears_the_testers_own_scratch_once_
 tests/test_total_counts.py::test_one_gate_keeps_the_runners_own_total_over_the_sum_of_its_parts
 tests/test_total_counts.py::test_the_facts_of_a_run_with_two_counting_gates_hold_both
 tests/test_total_counts.py::test_two_counting_gates_are_added_up_and_a_gate_without_counts_is_left_out
+tests/test_tree_state.py::test_a_checkout_full_of_copies_is_cut_and_the_cut_is_no_edit
+tests/test_tree_state.py::test_a_checkout_with_line_ends_of_its_own_is_no_other_version
+tests/test_tree_state.py::test_a_clean_checkout_holds_nothing_its_commit_does_not
+tests/test_tree_state.py::test_a_folder_of_a_bigger_repository_is_read_as_its_own
+tests/test_tree_state.py::test_a_linked_worktree_is_read_by_its_own_index
+tests/test_tree_state.py::test_a_note_is_no_work_under_test
+tests/test_tree_state.py::test_a_persons_git_settings_change_nothing
+tests/test_tree_state.py::test_a_tree_that_was_cut_is_not_passed_off_as_the_measured_one
+tests/test_tree_state.py::test_an_edit_in_the_second_of_the_last_commit_is_seen
+tests/test_tree_state.py::test_committing_the_work_is_no_change_and_editing_it_is
+tests/test_tree_state.py::test_nothing_is_written_outside_the_fresh_checkout
+tests/test_tree_state.py::test_reading_writes_nothing
+tests/test_tree_state.py::test_the_cut_falls_on_a_strangers_folder_first
+tests/test_tree_state.py::test_the_measured_work_is_laid_over_its_commit
+tests/test_tree_state.py::test_the_work_of_a_project_in_a_folder_goes_to_its_folder
+tests/test_tree_state.py::test_what_a_reader_is_told
+tests/test_tree_state.py::test_what_a_suite_writes_is_nobodys_work
+tests/test_tree_state.py::test_where_a_cited_file_is_read
+tests/test_tree_state.py::test_which_files_count
+tests/test_tree_state.py::test_work_that_changed_since_is_taken_from_the_commit_that_got_it
+tests/test_two_runs.py::test_a_run_that_is_still_measuring_already_holds_the_root
+tests/test_two_runs.py::test_an_ordinary_finalize_is_never_refused[another repository]
+tests/test_two_runs.py::test_an_ordinary_finalize_is_never_refused[another worktree, same session]
+tests/test_two_runs.py::test_an_ordinary_finalize_is_never_refused[measured by verdict-run first]
+tests/test_two_runs.py::test_an_ordinary_finalize_is_never_refused[outside any checkout]
+tests/test_two_runs.py::test_an_uncommitted_file_is_anchored_as_the_tester_read_it
+tests/test_two_runs.py::test_reusing_a_measurement_takes_the_root_over
+tests/test_two_runs.py::test_the_files_of_every_unfinished_run_are_kept
+tests/test_two_runs.py::test_the_first_run_is_told_and_its_finding_is_kept
+tests/test_two_runs.py::test_the_local_checker_and_a_tester_are_two_runs
+tests/test_two_runs.py::test_the_record_describes_the_commit_that_was_measured
+tests/test_two_runs.py::test_two_sessions_on_one_commit_are_two_runs
+tests/test_uncommitted_work.py::test_a_clean_run_says_nothing
+tests/test_uncommitted_work.py::test_a_committed_fix_closes_it_as_ever
+tests/test_uncommitted_work.py::test_a_database_the_suite_rewrites_is_no_uncommitted_work
+tests/test_uncommitted_work.py::test_a_false_proof_is_still_sent_back
+tests/test_uncommitted_work.py::test_a_file_edited_while_the_tester_reads_is_noticed
+tests/test_uncommitted_work.py::test_a_folder_of_a_bigger_repository_is_not_its_root
+tests/test_uncommitted_work.py::test_a_measurement_a_run_was_written_from_is_used_up
+tests/test_uncommitted_work.py::test_a_pass_that_needs_uncommitted_work_says_so
+tests/test_uncommitted_work.py::test_a_person_replays_the_work_that_was_judged[committed]
+tests/test_uncommitted_work.py::test_a_person_replays_the_work_that_was_judged[mended]
+tests/test_uncommitted_work.py::test_a_person_replays_the_work_that_was_judged[still uncommitted]
+tests/test_uncommitted_work.py::test_a_proof_whose_code_is_nowhere_any_more_is_not_called_wrong
+tests/test_uncommitted_work.py::test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix[a new conftest.py]
+tests/test_uncommitted_work.py::test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix[the test itself]
+tests/test_uncommitted_work.py::test_a_true_proof_about_uncommitted_work_holds[and then edited again]
+tests/test_uncommitted_work.py::test_a_true_proof_about_uncommitted_work_holds[nothing]
+tests/test_uncommitted_work.py::test_a_true_proof_about_uncommitted_work_holds[the work is committed]
+tests/test_uncommitted_work.py::test_a_true_proof_that_needs_a_new_migration_holds
+tests/test_uncommitted_work.py::test_an_older_test_of_that_name_does_not_say_the_fix_is_committed
+tests/test_uncommitted_work.py::test_an_uncommitted_edit_makes_an_old_measurement_old
+tests/test_uncommitted_work.py::test_an_uncommitted_fix_closes_only_what_the_tester_closes[proof0-repro]
+tests/test_uncommitted_work.py::test_an_uncommitted_fix_closes_only_what_the_tester_closes[proof1-repro]
+tests/test_uncommitted_work.py::test_an_uncommitted_fix_closes_only_what_the_tester_closes[proof2-cited test]
+tests/test_uncommitted_work.py::test_another_branch_checked_out_meanwhile_is_a_change_and_a_new_note_is_not
+tests/test_uncommitted_work.py::test_one_lucky_run_does_not_say_a_fix_is_committed
+tests/test_uncommitted_work.py::test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix[its cited test]
+tests/test_uncommitted_work.py::test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix[its repro]
+tests/test_unmeasured_night.py::test_a_night_nobody_could_count_is_not_repeated_over_tests_that_were_counted
+tests/test_unmeasured_night.py::test_a_night_that_ran_nothing_is_blocked_and_the_next_one_is_not[fail]
+tests/test_unmeasured_night.py::test_a_night_that_ran_nothing_is_blocked_and_the_next_one_is_not[pass with risks]
+tests/test_unmeasured_night.py::test_a_night_that_ran_nothing_keeps_a_fail_the_gates_alone_had_made
+tests/test_unmeasured_night.py::test_a_suite_that_ran_nothing_did_not_end_as_one_that_ran
+tests/test_unmeasured_night.py::test_a_testers_fail_outlives_nothing_red_and_green[1]
+tests/test_unmeasured_night.py::test_a_testers_fail_outlives_nothing_red_and_green[2]
+tests/test_unmeasured_night.py::test_the_money_rule_reads_the_verdict_beneath_a_block
+tests/test_unmeasured_night.py::test_what_a_run_keeps_beneath_its_verdict
+tests/test_unmeasured_night.py::test_what_a_tester_blocked_stays_blocked
 tests/test_unparseable_gate.py::test_a_gate_the_shell_could_not_parse_is_unavailable_and_blames_the_profile
 tests/test_unparseable_gate.py::test_a_line_the_shell_could_not_parse_never_started[/bin/sh: 1: Syntax error: word unexpected (expecting ")")\n]
 tests/test_unparseable_gate.py::test_a_line_the_shell_could_not_parse_never_started[output0]
@@ -4237,6 +4630,7 @@ tests/test_validate.py::test_a_clean_judgment_passes
 tests/test_validate.py::test_a_failing_run_may_leave_not_tested_empty
 tests/test_validate.py::test_a_finding_that_will_be_new_is_told_so_before_the_merge
 tests/test_validate.py::test_a_finding_with_no_status_at_all_is_rejected
+tests/test_validate.py::test_a_full_sweep_from_an_older_prompt_is_read_as_nothing
 tests/test_validate.py::test_a_future_timestamp_is_broken_at_rest_too
 tests/test_validate.py::test_a_malformed_judgment_does_not_raise
 tests/test_validate.py::test_a_newly_filed_finding_must_state_its_confidence
@@ -4262,7 +4656,6 @@ tests/test_validate.py::test_evidence_must_be_a_list_not_a_bare_string
 tests/test_validate.py::test_findings_inherited_from_older_runs_stay_legal_without_one
 tests/test_validate.py::test_findings_need_identity_enums_and_evidence
 tests/test_validate.py::test_fix_verified_must_be_a_boolean_and_must_cite_the_guard
-tests/test_validate.py::test_full_sweep_must_be_a_real_boolean
 tests/test_validate.py::test_good_state_passes
 tests/test_validate.py::test_hook_blocks_a_bad_write_and_ignores_other_files
 tests/test_validate.py::test_hook_mode_ignores_writes_to_anything_else
@@ -4314,6 +4707,7 @@ tests/test_validate_hook_scope.py::test_a_foreign_state_json_is_none_of_the_hook
 tests/test_validate_hook_scope.py::test_a_solo_roots_state_is_still_checked
 tests/test_validate_hook_scope.py::test_a_team_roots_state_is_still_checked
 tests/test_verification.py::test_a_clean_verification_writes_no_notes_and_leaves_no_scratch
+tests/test_verification.py::test_a_commit_git_would_not_check_out_is_said_as_that_not_as_a_missing_commit
 tests/test_verification.py::test_a_conftest_the_commit_did_not_touch_is_not_reported_as_copied
 tests/test_verification.py::test_a_failing_test_refuses_only_a_resolution
 tests/test_verification.py::test_a_finding_that_cites_nothing_is_counted_once_and_said_once
@@ -4333,12 +4727,11 @@ tests/test_verification.py::test_a_stale_cache_planted_in_the_scratch_does_not_s
 tests/test_verification.py::test_a_test_file_the_fix_did_not_touch_is_not_reported_as_copied
 tests/test_verification.py::test_a_test_the_fix_added_is_carried_back_to_the_old_commit
 tests/test_verification.py::test_a_test_the_fix_added_is_preferred_over_one_merely_mentioned
-tests/test_verification.py::test_a_worktree_git_would_not_add_is_said_as_that_not_as_a_missing_commit
+tests/test_verification.py::test_a_worktree_git_would_not_add_does_not_cost_the_earlier_commit
 tests/test_verification.py::test_an_error_beside_a_failure_is_still_an_error
 tests/test_verification.py::test_an_explicit_citation_counts_when_it_resolves_to_the_collected_form
 tests/test_verification.py::test_an_explicit_citation_leads_whatever_the_prose_says
 tests/test_verification.py::test_cited_tests_reads_ids_not_line_references
-tests/test_verification.py::test_in_a_box_that_denies_the_git_directory_the_note_says_the_box_refused
 tests/test_verification.py::test_pass_at_both_commits_verifies_nothing
 tests/test_verification.py::test_resolve_test_id_matches_the_collected_form_not_the_prose
 tests/test_verification.py::test_select_test_labels_how_it_chose
@@ -4354,3 +4747,34 @@ tests/test_verification.py::test_without_test_one_cmd_nothing_runs_and_the_note_
 tests/test_versions.py::test_the_check_can_fail
 tests/test_versions.py::test_the_three_manifests_carry_one_version
 tests/test_versions.py::test_the_version_is_a_release_number
+tests/test_whose_measurement.py::test_a_finalize_from_a_folder_that_is_gone
+tests/test_whose_measurement.py::test_a_job_started_nowhere_near_a_checkout_is_another_run
+tests/test_whose_measurement.py::test_a_measurement_of_ones_own_from_a_terminal_is_taken_over
+tests/test_whose_measurement.py::test_a_night_that_measured_and_left_without_a_judge_is_not_signed_for
+tests/test_whose_measurement.py::test_a_night_that_was_overtaken_writes_nothing_over_the_testers_files[measured again]
+tests/test_whose_measurement.py::test_a_night_that_was_overtaken_writes_nothing_over_the_testers_files[took its measurement over]
+tests/test_whose_measurement.py::test_a_record_from_before_measurements_were_signed_is_read_as_before
+tests/test_whose_measurement.py::test_a_session_may_take_over_what_a_dead_paid_run_measured
+tests/test_whose_measurement.py::test_a_sweep_that_was_refused_is_the_same_verdict_run
+tests/test_whose_measurement.py::test_a_tester_may_take_over_what_a_dead_local_run_measured[None]
+tests/test_whose_measurement.py::test_a_tester_may_take_over_what_a_dead_local_run_measured[a tester's]
+tests/test_whose_measurement.py::test_a_tester_who_finished_leaves_the_one_at_work_remembered
+tests/test_whose_measurement.py::test_a_tester_who_has_finished_does_not_sign_the_next_ones_run
+tests/test_whose_measurement.py::test_a_tester_who_has_gone_somewhere_else_has_to_show_it
+tests/test_whose_measurement.py::test_a_tester_who_is_alone_may_finalize_from_where_it_likes[another session's, yesterday]
+tests/test_whose_measurement.py::test_a_tester_who_is_alone_may_finalize_from_where_it_likes[its own, a day ago]
+tests/test_whose_measurement.py::test_a_tester_who_is_alone_may_finalize_from_where_it_likes[its own, over the same checkout]
+tests/test_whose_measurement.py::test_a_tester_who_looks_at_its_facts_again_is_no_other_one
+tests/test_whose_measurement.py::test_however_many_testers_one_session_started[2]
+tests/test_whose_measurement.py::test_however_many_testers_one_session_started[3]
+tests/test_whose_measurement.py::test_one_tester_checks_two_checkouts_in_turn_from_one_folder
+tests/test_whose_measurement.py::test_taking_over_leaves_a_run_that_is_measuring_now_alone
+tests/test_whose_measurement.py::test_the_free_checker_knows_its_own_retry_from_inside_a_session
+tests/test_whose_measurement.py::test_the_free_checker_signs_only_what_it_measured
+tests/test_whose_measurement.py::test_the_record_does_not_say_which_file_an_engine_wrote
+tests/test_whose_measurement.py::test_the_second_attempt_of_a_paid_run_keeps_what_the_first_one_filed
+tests/test_whose_measurement.py::test_two_paid_runs_on_one_commit_are_two_runs
+tests/test_whose_measurement.py::test_two_testers_of_one_session_are_two_runs
+tests/test_whose_measurement.py::test_two_testers_typed_in_one_folder_are_told_apart_in_the_checkouts
+tests/test_whose_measurement.py::test_verdict_run_names_its_run_in_every_session_it_starts
+tests/test_whose_measurement.py::test_what_a_dead_local_run_had_filed_is_not_the_testers_word

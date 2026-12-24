@@ -1,0 +1,36 @@
+{
+ "id": "VERDICT-F-96",
+ "title": "A cited test that needs a file git does not hold closes a live finding as a verified fix",
+ "severity": "Major",
+ "priority": "P1",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/facts_verify.py:456 - at HEAD the cited test runs in the checkout itself, with every ignored and generated file there",
+  "src/verdict_mcp/facts_verify.py:465 - at the previous commit it runs in a fresh checkout, which has none of them; :467 then reads fail there and pass here as a fix",
+  "Scratch repository, 0.97.0: finding L-F-1 (Critical, blocker, `verification_test` tests/test_pay.py::test_refund, green at HEAD; the test reads settings.local.json, which .gitignore names). Run 2 changed README.md only and did not name the finding -> facts.verification {'at_previous': 'fail', 'at_head': 'pass', 'summary': '1 failed in 0.02s -> 1 passed in 0.00s'}; state: L-F-1 resolved, fix_verified True, resolved_by 'measurement (verification_test)'; verdict fail -> pass with risks; gate exit 1 -> 0",
+  "Control, the same project with the file committed: at_previous pass, at_head pass; L-F-1 stays open, verdict held at fail, gate exit 1",
+  "0.96.5 (e53949c) on the same script: the same reading and the same closure, so this is not new in the range"
+ ],
+ "root_cause": {
+  "mechanism": "The two sides of the before/after test run are different kinds of tree. HEAD is the working checkout, the previous commit is a bare one. A test that fails only because a file is missing there fails three times out of three, so `_ask_again` agrees, and `_apply_verification` closes the finding and stamps the fix as verified.",
+  "origin": "Present in 0.96.5. known_failures.py, new in this range, names the same hazard in its docstring ('a fresh checkout has nothing that is not committed, and a test can fail there for that alone') and refuses such an error; verify_findings got no such check",
+  "class": {
+   "pattern": "a result in the working checkout compared with a result in a bare checkout",
+   "sites": [
+    "src/verdict_mcp/known_failures.py:73 - the same comparison, guarded by the kind of error",
+    "the repro path is not a site: replay_measure.py runs both sides on fresh checkouts"
+   ]
+  }
+ },
+ "narrative": "It needs a finding whose cited test is green at HEAD while the defect stands. That is the natural shape for a finding about a weak or brittle test, and for one that cites the test which should have caught the defect. The test must also read something git does not hold: a local settings file, a generated file, a local database. Then any commit closes the finding, with nobody's word needed. 0.97.0 makes a measurement one of only two ways a finding closes, so this one now carries more weight than it did. Where the fix belongs: the reading of the previous commit's failure in facts_verify.py.",
+ "repro": {
+  "command": "python -c 'import pathlib, subprocess; from verdict_mcp.facts_verify import verify_findings; r = pathlib.Path(\"{tmp}\"); g = lambda *a: subprocess.run([\"git\", \"-C\", str(r), \"-c\", \"user.name=t\", \"-c\", \"user.email=t@t\", *a], check=True, capture_output=True, text=True).stdout.strip(); g(\"init\", \"-q\"); (r / \".gitignore\").write_text(\"local.json\"); (r / \"local.json\").write_text(\"1\"); (r / \"test_a.py\").write_text(\"x\"); g(\"add\", \"-A\"); g(\"commit\", \"-qm\", \"one\"); one = g(\"rev-parse\", \"HEAD\"); g(\"commit\", \"-q\", \"--allow-empty\", \"-m\", \"two\"); run = lambda t, i, cwd, repo, s, pythonpath=None: {\"result\": \"pass\" if (pathlib.Path(cwd) / \"local.json\").exists() else \"fail\", \"summary\": \"\"}; rec = verify_findings(r, {\"findings\": [{\"id\": \"X-F-1\", \"status\": \"open\", \"verification_test\": \"test_a.py::test_a\"}]}, \"t {id}\", one, [\"test_a.py::test_a\"], run=run)[0][\"X-F-1\"]; assert (rec[\"at_previous\"], rec[\"at_head\"]) != (\"fail\", \"pass\") or rec.get(\"unsettled\"), \"a missing uncommitted file reads as a verified fix\"'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "a missing uncommitted file reads as a verified fix"
+  }
+ }
+}
