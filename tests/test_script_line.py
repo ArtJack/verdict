@@ -141,11 +141,12 @@ def test_a_script_is_read_before_it_runs(repo):
 
 
 def test_what_a_script_s_tests_logged_is_no_word_against_it(repo):
-    """The code under test says how many links are broken, and `npm test` over it was a red gate."""
+    """The code under test says how many links are broken, and `npm test` over it was a red gate. The reporter is
+    named, because an older Node writes TAP into a pipe, where what a test printed is a comment (`# health …`)."""
     if not any(os.access(os.path.join(folder, "npm"), os.X_OK) for folder in os.get_exec_path()):
         pytest.skip("no npm here")
-    (repo / "package.json").write_text(json.dumps({"type": "module", "scripts": {"test": "node --test"}}),
-                                       encoding="utf-8")
+    (repo / "package.json").write_text(json.dumps(
+        {"type": "module", "scripts": {"test": "node --test --test-reporter=spec"}}), encoding="utf-8")
     (repo / "a.test.js").write_text("import test from 'node:test';\ntest('counts', () => {\n"
                                     "  console.log('health check: 1 passed, 2 failed');\n});\n", encoding="utf-8")
     gate = run_gates(repo, [("suite", "npm test")])[0]["suite"]

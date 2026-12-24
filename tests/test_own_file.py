@@ -9,10 +9,17 @@ import os
 import pytest
 
 from test_replay_earned import BUG, FIX, TEST, commit, sha
-from verdict_mcp import tree_state
-from verdict_mcp.own_file import cited_first, file_of, first_word, named_tests, of_the_tests, own_file
+from verdict_mcp import own_file as module, tree_state
+from verdict_mcp.own_file import cited_first, file_of, first_word, named_tests, of_the_tests
 
 LONG = "QUJD" * 90             # a file name holds 255 characters, and asking for a longer one is an error, not a no
+
+
+def own_file(*asked):
+    """Its answer, whatever the line ends of this machine: git gives a checkout on Windows `\r\n`, and the file
+    that is put in another tree has them too."""
+    path, held, why = module.own_file(*asked)
+    return path, held.replace(b"\r\n", b"\n"), why
 
 
 @pytest.fixture()
