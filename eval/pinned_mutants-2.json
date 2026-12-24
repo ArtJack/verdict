@@ -3392,8 +3392,8 @@
  {
   "label": "both ways 9: a runner that found no such test says that it passed",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "        return \"error\" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else \"pass\"\n",
-  "new": "        return \"pass\"\n"
+  "old": "    return \"error\" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else \"pass\"\n",
+  "new": "    return \"pass\"\n"
  },
  {
   "label": "both ways 10: one Go package without that test hides the one that has it",
@@ -3506,8 +3506,8 @@
  {
   "label": "tally 10: a cited test is read as if its exit code were red",
   "path": "src/verdict_mcp/facts_verify.py",
-  "old": "_counts(output, proc.returncode if proc is not None else None)",
-  "new": "_counts(output)"
+  "old": "    counts, _ = _counts(output, code)\n",
+  "new": "    counts, _ = _counts(output)\n"
  },
  {
   "label": "tally 11: a repro's tests are read as if their exit code were red",
@@ -3586,5 +3586,23 @@
   "path": "src/verdict_mcp/tally.py",
   "old": "|\\s*(?=\\d.* passed\\b)",
   "new": "|\\s*(?=.* passed\\b)"
+ },
+ {
+  "label": "in one of several 1: a test still red in one browser of three passes",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        if any(row.get(\"failed\") for _, row in _said(output, set())):\n            return \"fail\"\n",
+  "new": ""
+ },
+ {
+  "label": "in one of several 2: a run that passed and ended red is a pass",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "    if code != 0:\n",
+  "new": "    if code != 0 and not counts:\n"
+ },
+ {
+  "label": "in one of several 3: a threshold of coverage keeps every fix unconfirmed",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "        return \"pass\" if counts.get(\"passed\") and _ONLY_COVERAGE.search(output) else \"error\"\n",
+  "new": "        return \"error\"\n"
  }
 ]

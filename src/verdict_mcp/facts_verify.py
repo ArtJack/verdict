@@ -20,6 +20,7 @@ try:
     from .state import is_open
     from .harness_common import _chosen, _run, in_checkout
     from .replay import _rewrite_paths, guard_env
+    from .exit_zero import _said
     from .facts_suite import _counts, _summary_line
     from .fresh_tree import check_out, drop
     from .gate_failures import why_it_failed
@@ -32,6 +33,7 @@ except ImportError:  # executed as a bare script
     from state import is_open
     from harness_common import _chosen, _run, in_checkout
     from replay import _rewrite_paths, guard_env
+    from exit_zero import _said
     from facts_suite import _counts, _summary_line
     from fresh_tree import check_out, drop
     from gate_failures import why_it_failed
@@ -72,6 +74,8 @@ _NO_SUCH_NAME = re.compile(r"(?:\w+\.)*(?:(?:Attribute|Name|Import|ModuleNotFoun
 _RAN_NOTHING = re.compile(r"\[no tests to run\]|\[no test files\]|^No tests executed!|^No test matches|"
                           r"^\s*0 passing\b", re.M)
 _GO_RAN = re.compile(r"^ok\s+\S+\s(?!.*\[no tests to run\])", re.M)
+# A runner whose tests all passed ends on another code when a threshold of its coverage is not met.
+_ONLY_COVERAGE = re.compile(r"(?im)^.*\bcoverage\b.*\b(?:threshold|not reached|below|less than|under)\b")
 
 VERIFY_CANDIDATES_SHOWN = 5
 
@@ -193,19 +197,24 @@ def _classify(proc, output: str) -> str:
     the exit code alone. A setup error exits 1 exactly like a failing assertion
     does, and reading it as `fail` at the old commit would mint a verification
     the code never earned. `fail` is only ever a parsed failure count with no
-    errors beside it; an unparsed non-zero exit is `error`."""
-    counts, _ = _counts(output, proc.returncode if proc is not None else None)
-    if counts:
-        if counts.get("errors"):
-            return "error"
-        if counts.get("failed"):
+    errors beside it; an unparsed non-zero exit is `error`.
+
+    A run that passed also ended 0. One summary of several can be green: a test that
+    still failed in one browser, one binary or one assembly read as passing, and its
+    live Critical was closed as a verified fix (2026-12-23)."""
+    code = proc.returncode if proc is not None else None
+    counts, _ = _counts(output, code)
+    if counts.get("errors"):
+        return "error"
+    if counts.get("failed"):
+        return "fail"
+    if code != 0:
+        if any(row.get("failed") for _, row in _said(output, set())):
             return "fail"
-        if counts.get("passed"):
-            return "pass"
-        return "error"  # collected but ran nothing — skipped is not a pass
-    if proc is not None and proc.returncode == 0:
-        return "error" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else "pass"
-    return "error"
+        return "pass" if counts.get("passed") and _ONLY_COVERAGE.search(output) else "error"
+    if counts:
+        return "pass" if counts.get("passed") else "error"  # collected but ran nothing — skipped is not a pass
+    return "error" if _RAN_NOTHING.search(output) and not _GO_RAN.search(output) else "pass"
 
 
 def _run_test(template: str, test_id: str, cwd, repo: Path, timeout: float,
