@@ -39,6 +39,7 @@ try:
     from .anchors import refs_in
     from .facts_suite import runner_counts
     from .filed import FINDINGS_DIR, finding_file
+    from .green_pass import refused_pass
     from .judgment_lists import attacks_shape, basis_shape
     from .report_summary import summary_problems
     from .repro_shape import shape_note
@@ -48,6 +49,7 @@ except ImportError:  # bare-script execution
     from anchors import refs_in
     from facts_suite import runner_counts
     from filed import FINDINGS_DIR, finding_file
+    from green_pass import refused_pass
     from judgment_lists import attacks_shape, basis_shape
     from report_summary import summary_problems
     from repro_shape import shape_note
@@ -243,6 +245,17 @@ def _not_tested_shape(carrier) -> list:
     return []
 
 
+def _blockers_shape(judgment, previous) -> list:
+    """A release blocker is a sentence that names its finding. One written as an object was taken, and the
+    gate that had to print it stopped on it (2026-12-24). What the record already holds is let through: the
+    run that carries it did not write it."""
+    lines, held = judgment.get("release_blockers") or [], (previous or {}).get("release_blockers") or []
+    if isinstance(lines, list) and all(isinstance(line, str) or line in held for line in lines):
+        return []
+    return ["release_blockers must be a list of sentences, each with the finding it is about: "
+            "`W-F-1: the fee is charged twice`"]
+
+
 def validate_judgment(judgment, previous=None, known_tests=None):
     """Check `judgment.json` at the boundary where its author still stands.
 
@@ -266,6 +279,7 @@ def validate_judgment(judgment, previous=None, known_tests=None):
         bad.append("verified_intact must be a list of checked-and-held invariants, "
                    "each carrying its evidence like any finding would")
     bad.extend(_not_tested_shape(judgment))
+    bad.extend(_blockers_shape(judgment, previous))
     bad.extend(basis_shape(judgment))     # the test basis: a row left open is refused here
     bad.extend(attacks_shape(judgment))
     # A hygiene finding is the scan's, filed and resolved by verdict-finalize alone: a
@@ -280,9 +294,6 @@ def validate_judgment(judgment, previous=None, known_tests=None):
                        "It must not be copied or re-filed — leave it out of the judgment")
     if not isinstance(judgment.get("isolation_check"), dict):
         bad.append("isolation_check must be an object recording the §0 check you ran")
-    if "full_sweep" in judgment and not isinstance(judgment["full_sweep"], bool):
-        bad.append("full_sweep must be true or false — it licenses silence to resolve "
-                   "findings wholesale, and a truthy string would grant that by accident")
 
     prose = judgment.get("prose")
     if prose is not None and not isinstance(prose, dict):
@@ -596,7 +607,7 @@ def _unmeasured_suite(state) -> list:
     if not isinstance(gates, dict) or not gates:
         return []
     if any(runner_counts(g) for g in gates.values()):     # a checker's errors are not tests
-        return []
+        return []                        # (a suite that counted and ran none: `green_pass.py`)
     unreadable = sorted(name for name, g in gates.items()
                         if isinstance(g, dict) and g.get("counts_unparsed"))
     return ["verdict is `pass`, but no gate in this run produced test counts "
@@ -811,6 +822,7 @@ def validate(state, root: Path, previous=None, now=None, at_rest=False):
     bad.extend(_list_shape(state))
     bad.extend(_unmeasured_suite(state))
     bad.extend(_unexercised_diff(state))
+    bad.extend(refused_pass(state))
 
     quarantine = state.get("flaky_quarantine")
     if quarantine is not None and not isinstance(quarantine, list):

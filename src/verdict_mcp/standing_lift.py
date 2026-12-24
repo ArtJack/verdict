@@ -2,7 +2,7 @@
 
 Since 2026-12-09 a local run whose `fail` red gates alone made records what it would have said
 with green gates (`last_run.local.verdict_if_green`), and the next run starts from that verdict
-once the gates pass again (`local_verdict.standing_verdict`). A record written before then
+once the gates pass again (`standing.standing_verdict`). A record written before then
 carries no such marker, and its `fail` stayed for good: a local run keeps a standing `fail`, a
 sweep carries it, and a night on an unchanged head repeats it. Measured on a nightly record: a
 paid run said `pass with risks`, the next local night went red on a suite an environment limit
@@ -16,7 +16,8 @@ The run history (`runs.jsonl`) says what the marker would have, and this reads i
 - the history ends at this record, in a run of `fail` rows that local runs wrote, or sweeps
   carried; a run a model judged in it, or an open Blocker on any of its rows, ends the search;
 - the row that turned the record red is a local run that counted failing tests;
-- the row before it said `pass`, `pass with risks` or `blocked`.
+- the row before it said `pass`, `pass with risks` or `blocked`, and no `fail` stood behind the
+  `blocked`.
 
 The standing verdict is then that one, never above `pass with risks`, because what the local
 tier would have added to a `pass` cannot be read back. Under `risk_class: money` or `security`
@@ -30,19 +31,23 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_blockers import stood
     from .finalize_policy import _money_rule, change_lines
     from .hygiene import is_hygiene
-    from .local_verdict import LIFTABLE
+    from .local_verdict import counts_measured
     from .profile import ProfileError, risk_class_from
     from .profile import load as load_profile
+    from .standing import LIFTABLE
     from .state import is_open, load_runs
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_blockers import stood
     from finalize_policy import _money_rule, change_lines
     from hygiene import is_hygiene
-    from local_verdict import LIFTABLE
+    from local_verdict import counts_measured
     from profile import ProfileError, risk_class_from
     from profile import load as load_profile
+    from standing import LIFTABLE
     from state import is_open, load_runs
 
 LOCAL = "local:"            # a local run's `model` in its history row
@@ -77,6 +82,8 @@ def gates_only_fail(state: dict | None, rows: list[dict]) -> dict | None:
     if not streak or len(streak) == len(ordered):
         return None             # never anything but `fail`: no verdict to go back to
     before, first = ordered[-len(streak) - 1], streak[0]
+    if stood(before, ordered[:-len(streak) - 1]) == "fail":
+        return None             # a run that measured nothing stood between two that are one `fail`
     local_rows = all(str(r.get("model") or "").startswith(LOCAL) or r.get("run_type") == "sweep"
                      for r in streak[1:])
     failed = (first.get("tests") or {}).get("failed") if isinstance(first.get("tests"), dict) else 0
@@ -93,11 +100,18 @@ def gates_only_fail(state: dict | None, rows: list[dict]) -> dict | None:
 
 
 def lift_due(state: dict | None, qa_root, repo, gates: dict) -> str | None:
-    """Why a night may not repeat, or a sweep carry, the standing `fail`: red gates alone made
-    it, every gate passes now, and the local run would lift it (`lift_standing`, the money rule
-    included, so a `fail` it holds is not news every night). None when that is not so."""
-    if not isinstance(state, dict) or state.get("verdict") != "fail" or not gates \
+    """Why a night may not repeat, or a sweep carry, the standing verdict. A `fail`: red gates alone
+    made it, every gate passes now, and the local run would lift it (`lift_standing`, the money rule
+    included, so a `fail` it holds is not news every night). A `blocked`: a local run counted no
+    test, and tests were counted now. None when neither is so."""
+    if not isinstance(state, dict) or not gates \
             or any(not isinstance(g, dict) or g.get("result") != "pass" for g in gates.values()):
+        return None
+    local = (state.get("last_run") or {}).get("local") or {}
+    if state.get("verdict") == "blocked" and "verdict_if_measured" in local and counts_measured({"gates": gates}):
+        return (f"run {state.get('run_number')} was `blocked` because no test was counted, and tests were "
+                "counted now")
+    if state.get("verdict") != "fail":
         return None
     try:
         config, _notes = load_profile(qa_root)

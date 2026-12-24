@@ -12,11 +12,30 @@ unknown keys on update**; bump `schema_version` only on structural change, and s
 the report; every timestamp is measured with `date -u +%Y-%m-%dT%H:%M:%SZ` at write time,
 never composed from memory.
 
+A record file that is there and cannot be read is a damaged record, never a missing one
+(2026-12-22). `verdict-facts`, `verdict-finalize` and `verdict-local` stop, with nothing written,
+when `state.json`, `outcomes.json` or `questions.json` does not parse. A merge conflict in a
+committed `.qa/` is the ordinary way that happens; read as "no previous state", it made the next
+run a first baseline, and every open finding left the record with exit 0.
+
 Concurrency is last-writer-wins **with collision detection**: the agent re-reads
 `state.json` immediately before its final write and aborts the write when `run_number`
 moved, recording the collision in its report. Deliberately no lock file — nightly + manual
 overlap is rare, and a stale lock would block every future run; detection beats prevention
-here.
+here. Two runs that meet before either has finished are detected by the run marker: the second
+`verdict-facts` is let in, and the first `verdict-finalize` is refused, because `facts.json` and
+the finding files in the root are no longer its own. `facts.json` carries the marker of the run
+that measured it (`staked`), so this holds after that run has taken its marker away. What tells
+two runs apart is the marker's `run_id`, then who staked it: a `verdict-run` (`$VERDICT_LAUNCH`,
+one run however many sessions it starts), a Claude Code session, or outside both the worktree the
+commands were typed in. Testers that one session started share its id, so the marker lists the
+ones that measured another checkout in the day before it (`over`). While one of them has not
+finished, `verdict-finalize` has to be typed in the checkout that was measured, or in the folder it
+was measured from when no other of them was typed there. The refusal names the folder the
+first run's finding files went to. A measurement that is yours after all, taken in a terminal for
+instance, is taken over with `verdict-facts --reuse-if-fresh`; what `verdict-local` had filed over it
+moves to `findings.prev/`, because no tester has read it. Not solved: two testers at work at the same
+time still write into one `findings/` folder and one `judgment.json`.
 
 ## Example
 
@@ -92,7 +111,7 @@ here.
 | `run_type` | yes | `baseline` · `delta` · `re-baseline` — a strict enum, because consumers switch on it |
 | `run_label` | no | Free text describing *this* run when the type alone is too coarse ("merge gate re-gate", "claim verification"). Introduced when a production run smuggled the description into `run_type` and broke every consumer that read it. A run's own: never carried into the next run (0.90.7). A gate in a root of its own (a range given, no previous state) is labelled by `verdict-facts` — "Gate over BASE..HEAD, in a root of its own: …" — so it does not read as a baseline of the repository; a judgment's own label wins (0.90.8) |
 | `run_number` | yes | Monotonic counter |
-| `last_run` | yes | `timestamp_utc`, `git_sha`, `sha_range`, `report` at minimum. `model` appears when the launcher exported `VERDICT_MODEL` (verdict-run does): the model that signed the verdict, measured rather than remembered. `engine` and `local` appear when a second engine answered — see "A second engine" below |
+| `last_run` | yes | `timestamp_utc`, `git_sha`, `sha_range`, `report` at minimum. `model` appears when the launcher exported `VERDICT_MODEL` (verdict-run does): the model that signed the verdict, measured rather than remembered. `uncommitted` and `changed_during_run` appear when the code behind the verdict is not simply that commit — see "The code behind a verdict". `engine` and `local` appear when a second engine answered — see "A second engine" below |
 | `isolation_check` | yes | Result of the profile's isolation check (§0) |
 | `gates` | yes | One entry per gate actually run: command, summary line, exit code, and `duration_s` (optional but required to make the week-over-week duration gate measurable). `result` is `pass` (exit 0), `fail`, or `unavailable` when the command could not start (exit 126, 127 or 9009), or stopped before it ran anything because a resolver or installer could not reach the network (a non-zero exit with no runner summary and the resolver's own "no network" words): the environment lacked something, nothing the gate checks was measured, and an `unavailable` field says so. It is never read as a failing test, and a `pass` or `pass with risks` over it is `blocked`, with `verdict_rule.rule: a gate that never started`. The next local run starts from the verdict it blocked, and its own gates decide again |
 | `tests` | yes | Collected/passed/skipped/failed counts (plus optional `duration_s`) — a silent drop in `collected` is a finding |
@@ -106,8 +125,8 @@ here.
 | `calibration` | computed | The track record block: `by_confidence` and `by_proof_method` counts over every finding the project ever filed, with `precision` present only once a bucket reaches `min_sample` (30) settled outcomes. Rendered into the report as **Track record** |
 | `findings[].fix_breaks_tests` | no | How many tests that pass at HEAD fail under the counterfactual fix (0.90.11). Above 0, finalize marks the finding `contract_dispute: true`, caps Blocker/Critical at Major (`severity_was` keeps the filed level), drops it from the release blockers and parks a question for the maintainer; a `fail` that rested on it alone becomes `pass with risks` with `verdict_rule.rule: contract dispute`, unless a gate went red: that is a cause of its own, and the `fail` stays (VERDICT-F-95). Inside a money or security gate's own range the money rule keeps precedence. `contract_rule: off` in the profile disables it |
 | `findings[].repro` | no | `{command, cwd?, expect?}` — the finding as a command a stranger can run (0.90.12). `verdict-replay <key>` runs it on a detached worktree at HEAD with the fresh tree first on `PYTHONPATH`, `cwd` is `repo` (default), `qa_root` or a relative path inside the checkout, and `expect` is any of `exit` (int), `stdout_contains`, `stderr_contains` — what the defect produces; absent, exit 0 is the bar. Malformed is refused by the validator; absent on a proven Major+ finding is said once by finalize. Results live in `replays.jsonl`, never in this file |
-| `findings[].replay` | computed | The harness's own run of the finding's `repro` (0.91.0): `{command, previous_sha, at_head, at_previous, checks_head, checks_previous, isolated?}`, each reading `reproduced` · `not reproduced` · `could not run` · `unavailable` (`at_previous` is `null` for a finding first filed this run). `verdict-facts` measures every open finding the previous record carried that has a `repro`, Major+ first (0.93.0; before, Major+ only), at HEAD and at the previous commit; `verdict-finalize` measures the ones filed this run, at HEAD. `at_head: reproduced` refuses a resolution, claimed or by silence; `at_previous: reproduced` with `at_head: not reproduced` verifies a claimed fix and resolves a finding nobody re-reported (`resolved_by: measurement (repro)`, `fix_verified`, `fixed_at`, an evidence line, outcome `confirmed`/`measured`). A new Major+ finding filed `proven` whose repro did not reproduce is refused with the check that failed; a Minor-or-lower one is stamped and named, and the run stands (a capped run refused near its cap writes no state); `isolated: false` or `could not run` is silence |
-| `findings[].resolved_by` | computed | `measurement (repro)` when the harness, not the tester, resolved it |
+| `findings[].replay` | computed | The harness's own run of the finding's `repro` (0.91.0): `{command, previous_sha, head_sha, at_head, at_previous, checks_head, checks_previous, shows_fix?, mended_by?, waits?, unsettled?, showed_at?, quiet_at?, uncommitted?, refiled?, stopped_early?, isolated?}`, each reading `reproduced` · `not reproduced` · `could not run` · `unavailable` (`at_previous` is `null` for a finding first filed this run, and while HEAD has not moved). `verdict-facts` measures every open finding the previous record carried that has a `repro`, Major+ first (0.93.0; before, Major+ only), at the measured commit and at the previous one; `verdict-finalize` measures the ones filed this run, at the measured commit. `at_head: reproduced` refuses a claimed resolution; `shows_fix` ([below](#when-two-readings-show-a-fix)) verifies a claimed fix, and `mended_by` resolves a finding nobody named (`resolved_by: measurement (repro)`, `fix_verified`, `fixed_at`, an evidence line, outcome `confirmed`/`measured`). A new Major+ finding filed `proven` whose repro did not reproduce, or stopped before its check, is refused with what it printed; a Minor-or-lower one is stamped and named, and the run stands (a capped run refused near its cap writes no state); `isolated: false` or `could not run` settles nothing |
+| `findings[].resolved_by` | computed | `measurement (repro)` or `measurement (verification_test)` when the harness, not the tester, resolved it: the finding's repro or its cited test turned by the change of [one file](#what-closes-a-finding-that-nobody-named) |
 | `read_first` | computed | facts' ranking (top 10) and how the run accounted for it (0.91.0): `{basis, items, cited, declared_untested, unaccounted}` — a ranked function is `cited` when an open or resolved finding names its file (anchors or evidence) and its function name, `declared_untested` when `not_tested` names it, else `unaccounted`. finalize prints the unaccounted ones; the report renders **Read first**. The third question of the Opus check, answered without a model |
 | `assertion_gaps_accounting` | computed | When the census found survivors (0.91.1): `{functions, cited, declared_untested, unaccounted}` over the survivor functions, accounted like `read_first`. finalize prints the unaccounted ones, and under `repro_rule: on` refuses an agent's run until each is cited by a finding or named in `not_tested` (the local engine's runs are told, never refused) |
 | `findings[].root_cause` | no | The §3.5 chain when one was established: `{mechanism, origin, class{pattern, sites[]}, trigger, latent_condition, fix_location, proof{method, evidence}, confidence}`. `proof.method` is `counterfactual` · `differential` · `archaeology` · `reading`; `fix_location` is `code` · `test` · `spec` · `environment` · `process`; `confidence` is `proven` · `hypothesis`. Carrying it forward means the next run inherits the diagnosis instead of re-deriving it |
@@ -126,7 +145,7 @@ here.
 | `verified_intact_anchors` | computed | One anchor list per `verified_intact` item, aligned by index — the strings stay strings |
 | `evidence_anchors` | computed | `{status: measured, refs, unresolvable}`, or `{status: unavailable, reason}` when facts.json named no `repo` and nothing could be anchored |
 | `evidence_drift` | measured | Copied from facts: where the previous state's anchors are now — per open finding, per accepted finding, per verified-intact item — `unchanged` · `moved` (with `now_line`) · `changed` · `missing` · `unresolvable`, with `summary.drifted_findings` / `drifted_accepted` / `drifted_intact`, and `summary.carryable`: the open findings whose cited code is `unchanged` or only `moved`, the ids `still_open` may carry, which `verdict-facts` also names on stderr as it ends. `status: unavailable` when the previous state carried no anchors |
-| `release_blockers` | yes | Concrete blockers, or empty |
+| `release_blockers` | yes | Concrete blockers, or empty. Each is a sentence with the finding it is about, `W-F-1: the fee is charged twice`; a judgment that lists anything else is refused (0.97.0) |
 | `not_tested` | yes | What was consciously not covered — a silent skip is a reporting failure. Must be **non-empty on `pass` and `pass with risks`**: an empty list claims total coverage, which almost no run can say honestly |
 | `basis[]` | no | The test basis (0.96.0): one row per stated rule the run tested against — `{id?, source, requirement, status, finding \| how}`, `status` one of `finding` (names its finding id) · `intact` · `not_tested` · `question` (each of the last three says `how`: how it was checked, why not, or what was asked). Taken from the README, the docs, the profile or a spec; a delta lists the rules its range can touch. A row with no status, or any other, is **refused at finalize**: an open row is a rule nobody tested and nobody said so. `[]` says the run found no stated rule. Run-scoped: never carried into the next run. The report renders **Test basis**; absent, it says "not recorded" — never a clean empty list |
 | `attacks[]` | no | The failure patterns the run looked for (0.96.0): `{attack, status, how, finding?}`, `status` one of `probed` (tried it; names the finding when it found one) · `ruled_out` (not in play here, and why) · `not_reached` (in play, never tried). On an app that signs people in or stores their data, the agent's §4.7 opens the list with six classes: access, data rules, payments, client trust, secrets, abuse limits. Run-scoped. The report renders **Attacks tried** beside Not tested; absent, it says "not recorded", so an unchecked pattern cannot read as checked |
@@ -180,9 +199,14 @@ cap had already made a judged `pass` into `pass with risks`, `judgment_said` kee
 judgment's own word, which the report quotes (0.96.3). When the contract dispute rule had
 lowered a judged `fail` first, the money rule keeps that rule's record under `after`, and the
 report names both: until 2026-12-12 it said the hygiene scan had capped the verdict, which it
-had not (VERDICT-F-91). Without a range there is no
-rule, because a defect the change made cannot be told from one the tester found. Any other
-value is reported in the profile notes and applies nothing.
+had not (VERDICT-F-91). A cited line is looked up where it is now: by the number it was filed
+with while the same text stands there, else at the nearest line that has it, and a line that is
+gone is said to be, not guessed (2026-12-22; on one real record 47 of 71 cited lines had moved, so
+the rule could blame a change for a defect a year older than it). Work that nobody has committed,
+measured with the run, is the change's as well, and a file that held some is blamed as it stands in
+the checkout. With neither a range nor such work there is no rule, because a defect the change made
+cannot be told from one the tester found. Any other value is reported in the profile notes and
+applies nothing.
 
 Measured on an external key of real, already-fixed defects in public money and security code,
 each gated at the commit that introduced it (`eval/external.py`). Without the rule the tester
@@ -439,14 +463,20 @@ claim about third-party behaviour is filed.
 ## A finding replayed on a fresh checkout — `<qa-root>/replays.jsonl`
 
 `verdict-replay <key> [ID …]` takes every open finding with a `repro` block, Major+ first (0.93.0; or the
-ids named), checks the repository out again as a detached git worktree at HEAD — the same tree the
-run saw, in a place the run's scratch never touched — runs each `repro.command` there with
+ids named), checks the repository out again as a detached git worktree at the commit the last run
+judged (`last_run.git_sha`; `--at REF` for another, and a commit that is not here is refused, never
+replaced by HEAD) — the same tree the run saw, in a place the run's scratch never touched — runs each `repro.command` there with
 `PYTHONPATH` pointing at the fresh tree, `PYTHONDONTWRITEBYTECODE=1` and `GIT_NO_LAZY_FETCH=1`,
 and compares what happened with `repro.expect`. Any spelling of the original checkout's path in
 the command is rewritten to the fresh tree: an editable install's `.pth` names the original
 checkout and would quietly test it. `--show` prints the commands without running one (they run
 in a shell with your rights); `--keep` leaves the worktree for a look; `--timeout` is per command
-(600 s).
+(600 s). Inside the sandbox a paid run gives its tester, git may not write the repository's own
+directory, so no worktree can be added there; the tree is then a clone that borrows the
+repository's objects and writes only itself (2026-12-22).
+Files kept in Git LFS are filled in from this machine's own store, and nothing is downloaded. A commit
+whose large files are not here, while the project's own folder has them, gets no tree, and the note says
+which are missing.
 
 One JSON line per replayed finding, appended, outside the signed row — a replay is evidence
 about a finding, not a run, and does not touch `state.json`:
@@ -458,12 +488,17 @@ about a finding, not a run, and does not touch `state.json`:
  "exit": 1, "checks": ["exit 1", "stderr_contains found: 'AssertionError: 100'"], "output_tail": "…"}
 ```
 
-**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured.
+**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured. `verdict-facts` replays at most twelve open findings, Major+ first and, among equals, those that name a file which changed (0.97.0). The ids it did not get to are printed, and the report's `not_tested` names them.
 
-Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither.
+Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither. A row whose `id` ends in ` (refiled)` is of a [new repro](#a-repro-that-is-out-of-date) that came with a resolution.
 
-`result` is `reproduced` (every expectation met), `not reproduced` (one was not — the finding
-does not hold on a fresh checkout at this HEAD, or its `expect` describes the author's tree) or
+`stderr_contains` is looked for in what the program said (0.97.0). A traceback repeats the source line it
+stopped on, and since Python 3.13 all of a `python -c`, so the message of an assertion that was never
+reached stood on stderr too. Such a line counts only when it is the assertion that failed.
+
+`result` is `reproduced` (every expectation met), `not reproduced` (one was not, and the
+command ran to its own end: the finding does not hold on a fresh checkout of this commit, or its
+`expect` describes the author's tree) or
 `could not run` (the command never started: exit 126/127 or `cmd.exe`'s "is not recognized", a
 program that could not be found or executed — in the box, sandbox-exec's own exit 71 and its
 `execvp() … failed` line, never read as the command's exit — a timeout, a `cwd` outside the
@@ -473,13 +508,132 @@ and a traceback ending in `ImportError`/`ModuleNotFoundError`, which on a fresh 
 compiled package with no build: numpy-financial's `_cfinancial`, 2026-10-17; such a package
 needs its build step in `repro.command`, e.g. `uv pip install --no-build-isolation --no-deps
 --target {qa_root}/scratch/site {repo} && PYTHONPATH={qa_root}/scratch/site:$PYTHONPATH …`).
+
+**A quiet repro has to earn its reading** (2026-12-22). A command that missed `expect` says the
+defect is gone only when it got to its check: a test runner ended 0 with a test passed and none
+failed, broken or missing; a program ended 0, or where `expect` wants 0 with a code of its own (3 for
+"not shown"; 1 or 2 only when stderr is empty, because an interpreter ends on those too). A
+traceback, a skipped test, a script that is not there and an exit code nobody named are `could not
+run`, with the reason in `stopped_early`. One traceback is a check that failed: the `AssertionError`
+of a probe whose one `assert` states the defect and whose `expect` asks for exit 0 alone. An import that
+fails is `could not run` too. It is `stopped_early` where the same repro ran on the commit before, so
+that a function somebody renamed is said (`repro_stopped`), and not on a new finding, whose package may
+only lack its build. Seven findings of a real branch were recorded as fixed
+and measured on 2026-11-01 because one changed signature stopped seven probes with a `TypeError`.
+
+`verdict-gate` counts a reading only when it was taken on the commit the verdict is about; any
+other reads "replayed at `<sha7>`, not the gated commit".
+
+### When two readings show a fix
+
+`verdict-facts` sets `replay.shows_fix` when all of this holds. It turns a tester's `resolved` into a
+`fix_verified`:
+
+- the repro showed the defect at the previous commit and not at the measured one, and they are two
+  commits;
+- three runs on each side said the same, and `replays.jsonl` holds no night on which this repro
+  answered both ways at one commit. A defect that shows in one run of three is there;
+- a repro that runs tests also passes the experiment below. A test that somebody skipped, or bent to the
+  wrong value, goes quiet too, and had closed a live Critical as a verified fix.
+
+It counts for the finding only while the finding still carries that repro (the command, its `cwd` and its
+`expect`), when no model wrote it, and when the finding's `verification_test` does not still fail.
+
+### What closes a finding that nobody named
+
+A tester who names a finding in `resolved` closes it, committed or not, unless a measurement on today's code
+still shows it. With no such word the harness closes one only when two things hold (0.97.0). First, it knows
+which change made the proof quiet (`own_file.py`):
+
+> On the previous commit, with that commit's own tests, helpers and data, the finding's repro or its cited
+> test shows the defect. On the same commit with **one file** as HEAD has it, it does not, three times over
+> and with as many tests run.
+
+That file is the first of the product's own that the finding's evidence cites by a line, and `mended_by` names
+it. Nothing else differs between the two, so it is that change. Rules about which of the changed files matter
+came first, and each round of review found another way round them: a golden file rewritten to the defect's own
+value, a test double that learned to look away, settings for the tests, a function renamed with its test.
+
+Second, that change is a change of what the finding names (`changed_places.py`). A quiet proof is no word on the
+rest of a finding: a fee that was still charged twice went from 2 to 3, so the wrong total was another one, and
+a live Critical closed. So all of this holds too:
+
+- **A line it cites in that file was changed.** A line is changed when it is gone from there, or when code was
+  put directly before, in or after it. One that only moved is as it was, and comments, blank lines and layout
+  are no code. A new function beside the line is no change of it, nor is code outside the function that the line
+  stands in (`definitions.py`).
+- **Every place its `root_cause.class.sites` lists was changed.** Where it lists none, so was a line it cites in
+  each other file of the product. A site may be `path:line`, or name a file (`invoice.py has it too`), which
+  then has to have changed by more than a new function. One word that names no file (`invoice_total`) is a place
+  nobody here can look at, and the finding waits.
+- **The line that is gone does not stand in another file of the product now.**
+- **HEAD came from the commit where the finding stood open.** A night on main, which never had the defect, used
+  to close what a feature branch had.
+- **A repro has a word on both sides:** it ends in an error where the defect is, and ends 0 at HEAD. One that
+  prints a total, ends 0 whatever it is and waits for `TOTAL 14` knows the wrong answer and not the right one.
+
+Held for nothing, a finding costs one word in the next judgment; let go for nothing, it opens the gate. So what
+falls short is left to a tester. The finding stays open, `fix_suspected` says why, and the record of the
+measurement says it in `waits`, or in `unsettled` for a repro that runs tests. Besides the five above:
+
+- the fix is in another file than the first one cited, in several, or in a line that is not beside a cited one,
+  such as an early return further up;
+- the file was renamed or deleted, or its path holds a space;
+- it cites no program source, or only files whose path says that they stand in for the product (`fake`,
+  `golden`, `fixture`) or that they are tests;
+- the test may stand in the file it cites: Rust's `mod tests`, examples in comments (`>>> `), or a test whose
+  file nobody can name because the command names a folder, `discover` or a script. In Go, and under
+  `src/main/`, no test can stand there;
+- the test came with the fix or was marked to fail until it, so the previous commit's own version of it never
+  showed the defect;
+- the proof was quiet (`quiet_at`) on a commit where the finding stood open, before any run had seen it show
+  the defect (`showed_at`): it may look at something else;
+- what mends it is not committed yet (`uncommitted`). A file the uncommitted work holds is taken as it is there.
+
+A review before the commit is no such case. Its findings are about work that the commit in its record does not
+hold (`last_run.uncommitted`), so a proof that is quiet on the commit under that work says nothing about them,
+and they close like any other once a commit has held the defect and a later one mended it.
+
+What this lets through: any change of a cited line counts, whatever it is, and so does code put beside it in the
+same function, or a new function in a form that is not known here. A repro that ends in an error only at the one
+wrong value it knows (`sys.exit(total == 14)`) goes quiet when the value is wrong in another way. A site in prose
+that names no file (`the invoice has it too`) is not asked about.
+
+`fix_suspected`, and `repro_stopped` when the repro no longer runs to its end on today's code, stay on the
+finding until a reading says otherwise or its proof is replaced. A cited `verification_test` is also asked
+three times a side, and has to pass on a fresh checkout of HEAD: the previous commit is always a fresh one, and
+a test that needs a file git does not hold (an ignored settings file, an installed package) fails there and
+passes in the project's own folder with nothing mended. `races` says that the test itself has answered both
+ways on one commit: the next run's record of the same test keeps that, and it is never proof again.
+
+### A repro that is out of date
+
+A fix can go in at the entrance: the API refuses a negative line now, and a repro that calls the function behind
+it shows the defect for ever. A tester who is right that the defect is gone files the finding as `resolved` with
+a new `repro` of what a caller meets (0.97.0, `refiled.py`). It takes the old one's place when it ends in an
+error at the commit where the old one first showed the defect (`showed_at`) and in 0 at HEAD, three times out of
+three on each. One that only waits for the wrong answer does not: the answer may be wrong in another way by now.
+Otherwise the resolution is refused, the finding keeps the repro that has shown it, and `replay.refiled` says what
+the new one did instead. A `resolved` that comes with no repro is refused as before, and `resolution_refused`
+says at which commit a new one has to fail.
+
+A finding filed again as open keeps the old repro too, when the new one does not show the defect at HEAD and the
+old one still does. `verdict-finalize` says so.
+
+### Whose code a replay ran
+
 `isolated` is false when the output cites a path into the original checkout other than its
 hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
 comes first on `PYTHONPATH`, and a `sitecustomize` the command inherits disarms, after
 site-packages and before the command, an editable install of the original checkout — a `.pth`
 line naming it, or a meta-path finder carrying its build directory (meson-python) — keeping
-everything under the interpreter's own prefix, where the dependencies live. `{repo}` and
+everything under the interpreter's own prefix, where the dependencies live. A folder of the
+original that was on the path becomes the same folder of the fresh tree, so a package in
+`backend/` is imported from there, and so does one that the finder of an editable install names
+(setuptools, editables). A project may be a folder of its repository: commands run in that folder,
+and what it imports from beside it comes from the fresh tree too. A cited test at the previous
+commit runs the same way (2026-12-22). `{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
 directory of the repro's own, made beside the fresh tree and removed with it: what a repro
 needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run
@@ -756,9 +910,67 @@ removed only by `verdict-finalize` — now also carries `session_id` and `entryp
 the CLI exports `CLAUDE_CODE_SESSION_ID` / `CLAUDE_CODE_ENTRYPOINT`. That is what lets the
 stop hook tell *the run this agent started and never finalized* from a marker another
 night left behind (see the README's hook table), and what lets finalize find this run's
-transcript without guessing from the working directory. Absent outside Claude Code;
-nothing depends on it. Recording a bill can never fail a run: every error path prints one
+transcript without guessing from the working directory. Absent outside Claude Code, where
+`started_in`, the worktree the command was typed in, stands in for it when two runs meet;
+`launch` names the `verdict-run` that started the session, `checkout` the one that was measured, and
+`over` the unfinished runs over other checkouts that came before. `facts.json` carries the same
+`run_id`, and the whole marker as `staked`. Recording a bill can never fail a run: every error path prints one
 line and leaves the exit code alone.
+
+## Red before the change
+
+A red gate names its failing tests in `gates.<name>.failures.tests` (at most ten). When the run has a
+change to look at, `verdict-facts` asks each of them whether it is that change's failure: it runs the
+test alone on this checkout and on a fresh checkout of the commit the change started from, which is
+where the branch left the other end of the range, or the commit itself under work nobody has
+committed. The answers are in `failures.before`: `{commit, tests: {<test>: <answer>}}`.
+
+| Answer | What happened |
+|---|---|
+| `failing already` | it fails there with the same error, and not one that a missing file or service gives |
+| `failing already, with other values (…)` | the same, but a number or a quoted word in the error differs: a clock, or a defect that got worse |
+| `passed there` | it is this change's, or something around it |
+| `not there yet` | that commit has no such test |
+| `passes here when it runs alone` | it needs the rest of the suite to fail: order, or a flake |
+| `unclear: …` | it fails there too, with another error, or with one a fresh checkout gives for whatever is not committed |
+| `not asked: …` | no tree, or the 120 seconds for all of them ran out |
+
+It needs `test_one_cmd` in the profile, and says so in `failures.before.not_asked` when there is none.
+`verdict-facts`, the report, the gate's news line and the local tier's findings say which failures
+are old. It changes no verdict: a red gate is a red gate, and `verdict-local` still answers `fail`.
+
+## The code behind a verdict
+
+What a run measures is the checkout, and the record names a commit (2026-12-22). `verdict-facts`
+keeps in `facts.json` which files were not as that commit holds them, each with a fingerprint
+(`tree`: `changed` files the commit has, `new` ones it has not; not printed, not in the record).
+From that:
+
+- `last_run.uncommitted`: `{changed, changed_count, new_count}` when the checkout held work the commit
+  does not. The gates ran on it, so a `pass` is a `pass` of the commit *and* that work.
+- `last_run.changed_during_run`: the same shape, for files whose content changed between the
+  measurement and `verdict-finalize`. The gates, the findings and the verdict may then be about
+  different versions. Committing the measured work, unchanged, is no change.
+- A finding's `repro` runs on a fresh checkout of the commit with the measured work laid over it, so a
+  true proof about code nobody has committed holds. When that version is nowhere any more, the
+  reading is `unavailable` and says why.
+- A cited line is anchored as the tester read it: from the commit when its file was edited since.
+- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when a
+  run has already been written from the measurement.
+- Uncommitted work beside a fix is not the fix. What mends a finding is asked of the bare commit too,
+  three times, by the test as the checkout has it: an older test of that name may ask less. A fix that
+  is in the commit counts whatever else the checkout holds.
+- What the gates write themselves is nobody's work: a file that is no program source and changed while
+  they ran (a database, a snapshot) is left out and named under `tree.written`. Source that changed
+  meanwhile is somebody at work.
+- At most 10,000 changed files and 2,000 new ones are kept, folders git knows first. `and_more` in the
+  record says new ones were left out. Past the first number a repro cannot be given the measured code,
+  and its reading is `unavailable` and says so.
+
+The report, `verdict-gate` and its PR comment say both. Files the commit has are named, at most ten;
+new ones are counted, because a team commits its record and a file nobody committed can be called
+anything. Notes, images and other files that are not program source count only when the commit has
+them.
 
 ## A clean `pass` needs a suite somebody could read
 
@@ -782,6 +994,99 @@ earning the strongest verdict (VERDICT-F-17 — the first version of this rule l
 alone). `pass with risks` stays available — the rule refuses the unqualified verdict, not
 the run. A state with `gates: {}` and no `no_gates` predates the fact travelling and is
 left alone.
+
+An unqualified `pass` also has nothing measured or written against it (2026-12-22). `validate`
+refuses it over a gate that went red, over one that was red at first or may hide failed tests, over a
+run whose every counting suite ran no test, and beside a `release_blockers` entry, and names each. A
+local night or a sweep has no author to mend its judgment, so its `pass` is lowered to `pass with
+risks`, with the reasons in `verdict_rule`. A runner that found no test at all (`# tests 0`, `0
+examples`) is `executed_nothing`. And a gate that ended 0 can carry one of these keys:
+
+| Key | The gate | When |
+|---|---|---|
+| `exit_hidden` | `fail` | its runner counted failed tests and the exit code was lost: `pytest -q \| tail -5` ends with tail's |
+| `failed_first` | `pass` | its tests failed, and passed when the command ran them again |
+| `exit_unsure` | `pass` | a line of its output may count tests that failed, and nobody can tell: whose exit code this is, or what the tool made of them |
+
+What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`, `gate_command.py`,
+`gate_tools.py`), before it runs:
+
+- **A runner the command starts itself** ended 0 on its own word, and what a test printed is not held against
+  it. Its own last summary is: one told to end 0 over failed tests (`--testFailureExitCode=0`) is red. The
+  command is read step by step along its `&&`, past steps that only build, install or check: `cd web && npx
+  jest`, `(cd web && npm test)`, `npm ci && npm run build && npm test`, `uv run python -m pytest`, `timeout 300
+  pytest -q`, `pytest || exit 1`. A package's script is read where it stands (`npm test`, `npm test -w web`,
+  `script_line.py`), and so is what `sh -c '…'` is given.
+- **A build tool** (`mvn test`, `./gradlew test`, `sbt test`, `lein test`, `rake test`, `rails test`, `tox`,
+  `nox`, `xcodebuild test`, `bazel test`) starts runners nobody named, and ends red when one of them does. A line
+  set as a runner closes its tests with counts there, below. A line in other words is what the tests printed.
+- **`first || again`** is a second try when it runs the same tests, or only the ones that had failed
+  (`second_try.py`): any command twice in the same words (`npm test || npm test`, `tox || tox`), or one runner by
+  its name. Its two tries may differ in how the run looks, where its report goes and how it is spread (`-q`,
+  `--tb=short`, `-n 4`), in the runner's own words for "only what failed" (`pytest --lf`, `jest --onlyFailures`,
+  `ctest --rerun-failed`, `rspec --only-failures`, `robot --rerunfailed output.xml`, `cucumber @rerun.txt`, `sbt
+  testQuick`), and in an option that stops at a failure. Any other word may pick other tests or test them
+  otherwise: `go test -race ./... || go test ./...` is two runs. The harness says a line of its own between the
+  two, on both streams, so that each try is read alone and none is guessed at; the record shows neither the line
+  nor the command with it. When the last try holds no red summary, the gate carries `failed_first`: how many tests
+  had failed, their names under `failures`, or, where nothing read here counted them, that the first try did not
+  end 0.
+  - After a first try that stopped early, a second one of only the failed tests leaves out tests that never
+    ran, and is no retry. An option says so (`-x`), or the runner does: pytest's `stopping after 1 failures`
+    and a file it could not load, Jest's `1 of 9 total`, Playwright's `4 did not run`. Nor is a second try of
+    the failed tests in which none was counted. One that ran fewer than had failed is a second try, and
+    `failed_first` says how many ran: pytest counts a test that fails in its body and again when it is taken
+    down twice, and each subtest that failed by itself.
+  - A comment after the command and a closing `;` are no part of it.
+- **Anywhere else** (a pipe, a `;`, `|| true`, `make`, a script nobody here can read) nobody can tell whose
+  exit code it is, so the output is read:
+  - **A line set as a runner sets the one it closes its tests with** counts. The forms of more than sixty
+    runners stand in one table (`suite_closes.py`), from their source and documents. All of a line has to
+    match: the two spaces before Mocha's `  1 failing`, the names under Playwright's `  1 failed`, the
+    two decimals of pytest's time. With failed tests in it the gate is red, also with a green one after it:
+    a second suite looks there just like a second try. The same behind the name that docker, foreman,
+    `concurrently` or a workspace's tool puts before each line (`@shop/api:test: …`), when two lines have
+    that name.
+  - **A line that may count failed tests in words of its own** (`suite_doubt.py`) is the last word of a
+    suite, or what the code under test logged, and nobody can tell: `health check: 1 passed, 2 failed`. The gate
+    stays green and carries `exit_unsure`, which quotes the line and says how to settle it: a command that
+    starts the runner itself, or a report file (`{report}`). So does a line without a number that says the
+    tests failed (`npm ERR! Test failed.`, `make: *** [test] Error 1`), and what a suite written by hand ends
+    with (`suite_column.py`): `Passed: 8` over `Failed: 2`, `Total: 3, Passed: 2, Failed: 1`, `8/10 tests
+    passed`.
+  - Anything else is no word about tests: a title ("locks the account after 3 failed logins"), a count of
+    something else ("8 loaded, 2 failed"), one number alone, a build step that failed (`BUILD FAILED`).
+
+**A tool that runs its failed tests again itself** closes its first run red and ends well over it: Gradle's retry
+plugin, `gotestsum --rerun-fails`, `xcodebuild -retry-tests-on-failure`, `dotnet test --retry-failed-tests`. The same
+lines stand there when it was told to go on over failed tests, as tox is by `ignore_outcome`, so the gate carries
+`exit_unsure`. A report file that holds the last run of each test settles it.
+
+**What is not read as failed tests.** Let such a gate end with the runner's own exit code, or write a report file:
+
+- what the pipe cut away: of a red Playwright run `| tail -1` leaves `2 passed`;
+- one count alone in the output (`2 failures`), a verdict for each test and no count (`[FAIL] adds`, `✗ adds`),
+  and a total that says it only by leaving it out over several lines (uvu, k6);
+- JSON on the output (`jest --json`), and CUnit, munit, yath, buck2, Pants, Please, Maestro, Molecule, gotestfmt;
+- a coverage threshold that failed, and a runner that broke before it ran a test, but for pytest: a `conftest.py`
+  that does not load, an option or a plugin it does not know;
+- most lines behind a time without brackets (`10:11:12 …`) or a system's journal;
+- a second try that asks its runner for something else than tests (`jest || jest -v` prints the version): the gate
+  carries `failed_first`, and no unqualified `pass` stands over it.
+
+**What is red until the profile says it another way:** behind a pipe, a suite that prints another runner's own
+summary, such as the tests of a test tool; and a second try inside `{ …; }`, a loop or a script, which has to be
+written as `first || again`.
+
+**What nobody here can see into,** so its output is read: `make test`, `just`, `task`, `ant`, `composer test`, turbo,
+nx, lerna, `npm test --workspaces`, `pnpm --filter`, a workspace named by its package's name, a runner started inside a
+container, `python run.py`, `node build.js && …`.
+
+A gate that stays green counts no failed test, whatever its output said, and one whose tests ran again
+counts the whole suite: after `pytest || pytest --lf` the ones that had failed are among the passed, as many as
+ran again. So are the ones that a runner like `gotestsum --rerun-fails` ran again itself. A test that may have
+failed (`exit_unsure`) is not. A gate that is still red after two tries holds the counts of its last `{report}` file,
+and after `--lf` that is the failed tests alone.
 
 ## Diff coverage — which changed lines any test executed
 
@@ -915,12 +1220,14 @@ just like a failure would, and reading it as "fail" would mint a false verificat
 
 **What `merge` does with it.** Three outcomes, all mechanical:
 
-- `at_previous: fail` and `at_head: pass` on a finding that resolves this run — explicitly
-  or by silence — stamps `fix_verified: true`, appends the measurement to the finding's
-  evidence, and the outcome is `confirmed`. That is the loop closing: a decided outcome
-  the tester never had to assert.
+- `at_previous: fail` and `at_head: pass` on a finding the run resolves stamps `fix_verified:
+  true`, appends the measurement to the finding's evidence, and the outcome is `confirmed`. A finding the
+  run does not name at all is resolved the same way when the change of its own file alone turns the test
+  (`mended_by`, [what closes a finding that nobody named](#what-closes-a-finding-that-nobody-named)). That is
+  the loop closing: a decided outcome the tester never had to assert.
 - `at_head: fail` — the cited test **still fails** — refuses the resolution. The finding
-  stays `open`, `STILL_OPEN`, with `resolution_refused` naming the test. Neither a claim
+  stays `open`, `STILL_OPEN` (or `accepted`, when somebody has taken its risk on), with
+  `resolution_refused` naming the test. Neither a claim
   nor silence can close a finding whose demonstrating test fails on the code being judged.
 - Anything else (`error`, `unavailable`, pass/pass, no cited test, no `test_one_cmd`) is
   *not verifiable*, said so in the record, and changes nothing. A test that passes at both
@@ -942,13 +1249,20 @@ the old source — and is marked `test_copied_from_head` when the old commit's c
 or was absent. Copying only when the file was *absent* read presence of the file as
 presence of the test, so the commonest real shape, a regression test appended to a test
 file that already existed, could never verify (VERDICT-F-25). Every `conftest.py` from the
-repository root down to the test's own directory travels with it too, listed in
-`support_copied_from_head`: a test is not only its file, and a regression test that lands
-with the fixture it needs met an old commit that had never seen that fixture and errored
-there, which is not a measurement (VERDICT-F-33). The previous commit missing from this clone (a squash-merged
-branch head) leaves `at_previous: unavailable`; the HEAD half still runs, so a still-
-failing test still refuses resolution. Bounded: at most 25 findings per run, 120 s per
-test run, so verification cannot become the suite.
+repository root down to the test's own directory travels with it when it cannot run there without:
+a test is not only its file, and a regression test that lands with the fixture it needs met an old
+commit that had never seen that fixture and errored there, which is not a measurement (VERDICT-F-33).
+
+**Today's test over yesterday's code confirms a tester, and closes nothing by itself** (0.97.0). The test
+that came with the fix is the one that shows it, so `at_previous` is asked with the cited test's file, and
+every `conftest.py` above it, as they are today; `support_copied_from_head` names those that differed. But a
+test is also the easiest thing to change. For a finding nobody named, the previous commit is asked again with
+its own test and data, as it was and with only the finding's own file as HEAD has it. `waits` says why that
+did not show the fix.
+
+The previous commit missing from this clone (a squash-merged branch head) leaves `at_previous:
+unavailable`; the HEAD half still runs, so a still-failing test still refuses resolution. Bounded: at most
+25 findings per run, 120 s per test run, so verification cannot become the suite.
 
 A ledger row carries `verification` too — the test, both results and how it was chosen,
 four fields and no more. A row outlives its finding, so without the measurement a
@@ -960,6 +1274,16 @@ forward on every run after. `delta` describes only the transition one run comput
 regression was visible for exactly one run and anything that did not look on that run —
 `verdict-issues` filing a recurrence, for one — could never learn it happened
 (VERDICT-F-34).
+
+A finding is recognised for as long as the outcome ledger remembers it, not only while the state
+holds it (2026-12-22). state.json drops a resolved finding after one run, and a defect that came
+back after a single quiet run was `NEW`, first seen that day. It is `REGRESSED` now, with the
+`first_seen` it had, and `earlier_id` when it was filed under another id. A first run over an old
+ledger still reports no deltas.
+
+A new id that carries the title and the file of a finding the record still holds is refused, with
+both ways out named: the harness knows a finding by those two, and the second one used to take the
+first one's place.
 
 `findings[].verification` is written by `verdict-finalize` only. A judgment carrying it is
 rejected — the field is a measurement, and measurements are not claimed. The report's
@@ -1003,7 +1327,8 @@ own once a fix lands with its test (`added_this_run`).
 `verdict-facts` reads the summary of pytest, `unittest`, Node's own runner (`node --test`,
 in its TAP or spec reporter), vitest, jest, cargo, `go test -v`, gotestsum, Maven surefire,
 .NET, PHPUnit and RSpec, and names the one it read in `counts_dialect`. Output it cannot read
-records `counts_unparsed`, never empty counts. surefire, gotestsum, PHPUnit, RSpec and
+records `counts_unparsed`, never empty counts. Whether a gate that ended 0 hides failed tests is asked of
+many more runners ([above](#a-clean-pass-needs-a-suite-somebody-could-read)). surefire, gotestsum, PHPUnit, RSpec and
 `unittest` print a total and what did not pass, but no pass count: `passed` there is the total
 less failures, errors, skips, expected failures and PHPUnit's incomplete tests (0.94.0).
 Before, a suite of twelve with two skipped read as one that executed nothing, and a passing
@@ -1034,6 +1359,11 @@ and `test_ids.ids_from` says so — a pytest node id needs `test_ids_cmd`, and s
 verification. A gate given a path that writes nothing reads `report.status: missing` and
 falls back to the dialect. The scratch directory is removed when the measurement ends;
 nothing is written into the checkout.
+
+Each try of a command that runs its tests again writes a file of its own (0.97.0, `gate_reports.py`):
+`pytest --junitxml={report} || pytest --lf --junitxml={report}`. One file for both held only the last try, one test
+of five, and the other four looked taken out of the suite. `report` is the last try's. After a try of only what had
+failed, the gate's `counts` and the id ledger are the first try's, with the tests that passed since among the passed.
 
 ## The model-free night — `verdict-run --skip-unless-drift`
 
@@ -1074,7 +1404,7 @@ Claude session. The state says so rather than leaving a reader to infer it:
 |---|---|---|
 | `last_run.engine` | `state.json` | `verdict-local` when the harness drove the run and a small model answered its questions. Absent for an agent run, so an older state is unchanged |
 | `last_run.model` | `state.json` | `local:<name>` — `verdict-local` exports `VERDICT_MODEL` before `collect()`, so the model that signed the verdict is measured here exactly as it is for an agent run |
-| `last_run.local` | `state.json` | that engine's own counters: `model`, `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds`. When red gates alone made the run's `fail`, `verdict_if_green` is the verdict it would have had with green gates, and the next local run starts from it if its own gates pass. Under `risk_class: money` or `security`, finalize first runs the money rule on it: if a proven defect the change made would fail it, `verdict_if_green` goes, `held_if_green` records `{was, rule, raised_by}`, and the defect joins the release blockers, so a red night cannot carry a money defect past the rule (VERDICT-F-94). A record written before `verdict_if_green` existed carries no marker, and its history (`runs.jsonl`) is read instead: when a local run that counted failing tests turned the record red after a `pass`, `pass with risks` or `blocked`, only local runs and sweeps followed, and no release blocker or open Blocker stands, the next local run starts from that verdict (never above `pass with risks`; the money rule reads the runs it steps over first), says so in its notes, and records `lifted: {from_run, after_run, to}`. A night on an unchanged head does not repeat such a `fail` over gates that all pass, and a sweep does not carry it, unless the money rule would hold it (`standing_lift.py`, SB-F1). Not the gateway: `last_run.model` names the judge, and the gateway's host goes to the bill alone (below). Through 0.90.10 a `host` key sat here, which in team mode committed the gateway's network address with the code; `verdict-finalize` now takes it out of a `facts.json` that still carries one |
+| `last_run.local` | `state.json` | that engine's own counters: `model`, `calls`, `tokens`, `input_tokens`, `output_tokens`, `answered`, `unanswered`, `retries`, `errors` (transport failures, counted apart from a reply the parser refused), `functions_read`, `functions_skipped`, `seconds`. When red gates alone made the run's `fail`, `verdict_if_green` is the verdict it would have had with green gates, and the next local run starts from it if its own gates pass. When no suite ran a test and the run is `blocked`, `verdict_if_measured` is the same (2026-12-22): one night of skipped tests used to keep every later one `blocked`. Under `risk_class: money` or `security`, finalize first runs the money rule on either: if a proven defect the change made would fail it, `verdict_if_green` goes (`verdict_if_measured` becomes `fail`), `held_if_green` records `{was, rule, raised_by}`, and the defect joins the release blockers, so a red night cannot carry a money defect past the rule (VERDICT-F-94). A record written before `verdict_if_green` existed carries no marker, and its history (`runs.jsonl`) is read instead: when a local run that counted failing tests turned the record red after a `pass`, `pass with risks` or `blocked`, only local runs and sweeps followed, and no release blocker or open Blocker stands, the next local run starts from that verdict (never above `pass with risks`; the money rule reads the runs it steps over first), says so in its notes, and records `lifted: {from_run, after_run, to}`. A night on an unchanged head does not repeat such a `fail` over gates that all pass, and a sweep does not carry it, unless the money rule would hold it (`standing_lift.py`, SB-F1). Not the gateway: `last_run.model` names the judge, and the gateway's host goes to the bill alone (below). Through 0.90.10 a `host` key sat here, which in team mode committed the gateway's network address with the code; `verdict-finalize` now takes it out of a `facts.json` that still carries one |
 | `facts.needs_claude` | `facts.json` | the measured reasons a real model run is still owed — `unexercised_changed_lines: N`, `touches_open_finding: [ids]`, `unprovable_high_severity: [ids]`, `drift_unsettled: [ids]`, `non_python_diff` (the name predates reading other languages: the range holds no source the engine reads in any language, only configuration, data, styles, documentation, tests or generated files), `questions_parked: N`, `diff_over_limit`. Each entry is something the harness counted, and each one also becomes a `next_run_focus` line, which does reach the state |
 | `facts.set_aside` | `facts.json` | the claims a fact of this run already answers, set aside before they are filed (`local_refuted.py`): `path`, `line`, `function`, `title`, `severity`, `rule` and `why`. `rule` is `compiled` (a compile error in code that a gate compiled and passed this run) or `declared-non-null` (a null dereference of a C# member that the project declares non-null with nullable reference types on). `why` names the gate, or cites the declaration as `path:line`. A set-aside claim is neither filed nor a lead; the report lists them under **Set aside** |
 | `facts.related` | `facts.json` | one row per question `verdict-local` asked about a function beside the range's change (0.96.4, `local_related_ask.py`): `kind` (`sibling`: it checks a rule a changed check names; `caller`: it calls a function the range gave a new way out), `path` and `function` (the one asked about), `beside` (`path:function` of the changed one), `why` (the shared identifiers, or the new outcome, such as `return None`), `answer` (the question's own verdict: `same`, `first_misses`, `second_misses` or `different_rules` for a sibling, `handles` or `mishandles` for a caller, `None` when the model gave none) and `claim` (whether a defect was claimed: a `mishandles` or `…_misses` the claim's question then found real). Absent before 0.96.4; `[]` when the range raised no such question |
@@ -1140,8 +1470,10 @@ per-finding prose the report renders under it (what `prose.findings[id]` used to
 and may still carry `findings[]` inline — but files **and** inline findings in one run is
 refused, never merged. `verdict-facts` moves the previous run's `findings/` to
 `findings.prev/` before the run starts (`findings_archived` says so); a retry of the same
-run — a marker at this commit, minutes old — keeps the files, because they are this
-attempt's own. Nothing is deleted. `findings.prev/` is scratch, and a team-mode
+run — this session's own marker at this commit, minutes old — keeps the files, because they are
+this attempt's own. The files of a run that never finished go to
+`findings.prev/unfinished-<started>-<commit>/` and stay there: no state holds them.
+`findings.prev/` is scratch, and a team-mode
 `.qa/.gitignore` lists it: a finalized run's findings are in its `state.json`, and an
 abandoned run's never became the record.
 
@@ -1150,7 +1482,7 @@ finalize copies the finding from the previous state (title, severity, evidence, 
 cause, declared test; never the computed fields, never a fix claim) and it reads
 `STILL_OPEN` with `re_reported: still_open`; its anchors carry, because the evidence text
 is unchanged. `resolved: [ids]` — looked at, gone, not fix-verified: an explicit
-resolution, outside the silence guardrail, `outcome: unknown` unless the harness measured
+resolution, `outcome: unknown` unless the harness measured
 the fix. Both take only ids that are open in the previous state; an accepted risk is the
 maintainer's and is refused; an id in a list and in a file is refused. And the word
 "still there" is not available where the harness knows better: a `still_open` id whose
@@ -1262,31 +1594,48 @@ minted for the project, the outcome ledger included, so a finding resolved runs
 ago cannot have its number reused and two findings can no longer share an id by
 accident.
 
-## Silence, resolution, and `full_sweep`
+## Silence closes nothing
 
-A finding the previous run had and this run does not mention is normally resolved: the
-tester looked and it was gone, and that is how a backlog drains without ceremony. A
-*scoped* run breaks that inference. A merge gate over three files, or a charter aimed at
-one subsystem, says nothing about the rest of the backlog, and reading its silence as
-"fixed" closes findings nobody looked at.
+A finding the previous run had and this run's judgment does not name stays open:
+`status: open`, `delta: STILL_OPEN`, with `carried_forward` saying nobody re-read it, and
+`verdict-finalize` prints the ids. A finding leaves the open set in three ways only: a
+measurement settles it (its `verification_test` or its `repro`, run at both commits), a run
+names it (`resolved`, or a file with `status: resolved` or `withdrawn`), or a person accepts
+its risk.
 
-So silence resolves only at a scale a fix explains better than a narrow run does. When more
-than half the incoming open backlog goes unmentioned (and at least five findings do — below
-that, proportion is noise), those findings are held `STILL_OPEN` with the reason on each
-`carried_forward`, rather than resolved. Holding open is the recoverable error: a stale open
-finding costs a re-read, a wrongly-closed Critical costs the gate.
+A release blocker is held the same way. When its finding is open and this run never named it, the
+blocker is carried and the `fail` it stood behind stands (`verdict_rule.rule: a release blocker nobody
+re-read`), also when a run that could judge nothing came between; over a verdict that was no `fail` it caps a
+`pass` at `pass with risks`. A run that names the finding, in `still_open`, in `resolved`, in a file of its own
+or in a blocker line, has the last word on what blocks. Not when it said `resolved` and a measurement refused
+that (`resolution_refused`): the finding is there, and so are its blocker and the `fail` (`a release blocker
+called gone that is still there`), unless the maintainer has accepted its risk: then it goes back to
+`accepted`.
 
-A run that really did sweep everything sets `"full_sweep": true` on the judgment and gets
-silence-as-resolution back unconditionally. It must be a real boolean — a truthy string
-would grant the licence by accident, so `validate_judgment` rejects one. Resolving a finding
-explicitly, by re-reporting it with `status: "resolved"`, always works and is never subject
-to the guardrail.
+**A line leaves with the last finding it may rest on,** however its sentence comes to name it: `W-F-1 and
+W-F-2: charged twice`, `W-F-1: charged twice, like W-F-2`, `see W-F-1..W-F-3`, `W-F-1, 2 and 3`. Held for
+nothing, a line costs one word in the next judgment; let go for nothing, it opens the gate. Only a Minor that a
+line comes to after another finding is a mention and holds nothing (`W-F-1: charged twice (same function as
+W-F-7)`). One that does block, under `risk_class: money`, has a line of its own. On a night without a tester a
+line also goes with a finding that a measurement closed; the verdict stays until a tester has read the change.
 
-This guardrail is a floor, not a plan, and `verdict-local --delta` does not rely on it at
-all: it mentions every prior open finding by name (resolved by measurement, carried by id, or
-re-filed with the drift that moved it) and asserts that before it finalizes. It has to. A key
-with four open findings is below the floor, so silence there resolves all four — which is what
-0.88.0's local mode did, writing `still_open: []` on a project that already had a backlog.
+**A `fail` rests on a Critical or a Blocker.** When its list is empty, or a line of it names nothing, every one
+that was open under it and has no line stands behind it too, and the next run lists those that nobody settled by
+id. Not under a `fail` that red gates alone made (`verdict_if_green`), also when a night that ran no test came
+after it. A line that names no finding of the record that was open is not held, because no later run could settle
+it; finalize prints the line it dropped.
+
+Until 2026-12-22 silence resolved a finding, unless at least five went unmentioned and they
+were more than half of the open backlog. No count tells a run that looked from one that never
+did. A merge gate over three files closed 62 open findings, 14 of them Critical; the count was
+the answer to that, and a charter about typing then passed under it and closed 20, 4 of them
+Critical. Holding open is the recoverable error: a stale open finding costs a re-read, a
+wrongly closed Critical costs the gate. A `full_sweep` on a judgment used to switch silence
+back on, and is read as nothing now.
+
+`verdict-local --delta` does not lean on this: it names every prior open finding (resolved by
+measurement, carried by id, or re-filed with the drift that moved it) and asserts that before
+it finalizes.
 
 Each row also carries **`chain`** — `sha256(previous chain + this row, canonical JSON)` —
 and `state.json` records the same value in `last_run.chain`. This is what makes
@@ -1376,6 +1725,14 @@ refuses `status: accepted` in a judgment — a finding cannot accept its own ris
 }
 ```
 
+An acceptance covers the severity it was given for (2026-12-22). A finding filed again under its
+id at a higher one is open again, with `accepted_outgrown` saying what was accepted, by whom and
+when, and `verdict-accept` takes the larger risk without a `--revoke` first. The ledger is keyed
+by id alone, so a Minor accepted as cosmetic used to stay accepted when it turned out Critical. A
+record written before that may still hold one: the next run opens it, and caps its own `pass` at
+`pass with risks` (`verdict_rule.rule: an acceptance that no longer holds`) instead of refusing every
+night. Taking back the acceptance of a Critical under a `pass` works the same way.
+
 Keyed by finding id; `revoked` is present once an acceptance has been reversed, and the
 entry stays so the record shows both decisions. Readers between runs (`verdict-gate`, the
 session banner, the MCP server, `verdict-issues`) apply it to a *copy* of the findings —
@@ -1400,13 +1757,17 @@ instead of double-counting them).
   "findings": {
     "7a3f1c02": {
       "hash": "7a3f1c02", "id": "PRICER-F-003", "severity": "Major",
-      "confidence": "probable", "proof_method": "differential",
+      "status": "resolved", "confidence": "probable", "proof_method": "differential",
       "outcome": "confirmed", "outcome_reason": "regressed: it was fixed and came back, so it was real",
       "first_seen": "2026-08-22", "decided_on": "2026-09-04"
     }
   }
 }
 ```
+
+`status` is how the finding stood when its row was last written. Only a `resolved` one that comes back
+is `REGRESSED`: a record restored from `state.json.prev` has rows of findings its state never held,
+and those were never fixed. A row from before 2026-12-22 has none and is taken for resolved.
 
 **Measurement outranks the claim; silence does not.** `fix_verified` reaches a finding
 from two places: the harness sets it when its own re-injection measured fail→pass, and a

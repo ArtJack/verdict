@@ -13,12 +13,12 @@ from pathlib import Path
 
 try:
     from .anchors import anchors_for
-    from .state import is_open
+    from .state import is_open, norm_status
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from anchors import anchors_for
-    from state import is_open
+    from state import is_open, norm_status
     from harness_common import _git
 
 
@@ -83,6 +83,50 @@ def _earlier_hygiene(ledger, taken: set) -> list:
             and str(row["id"]) not in taken]
 
 
+def taken_places(findings, previous: dict | None) -> list[str]:
+    """What is wrong with each new finding that carries the title and the file of one the record
+    holds under another id. The harness knows a finding by those two, so the new one took the
+    old one's place: a Critical left the record without a word when a second division by zero
+    was filed in the same file (2026-12-22)."""
+    held = {finding_hash(f): f for f in (previous or {}).get("findings") or []
+            if isinstance(f, dict) and f.get("id")
+            and norm_status(f.get("status")) != "resolved"}
+    ids = {str(f.get("id")) for f in (previous or {}).get("findings") or [] if isinstance(f, dict)}
+    bad = []
+    for f in findings or []:
+        if not isinstance(f, dict) or str(f.get("id")) in ids:
+            continue
+        twin = held.get(finding_hash(f))
+        if twin is not None:
+            state = norm_status(twin.get("status"))
+            bad.append(f"{f.get('id')} has the title and the file of {twin['id']}, which is {state} "
+                       f"in the record. If it is the same defect, "
+                       + (f"name {twin['id']} in `still_open` or file it again under that id"
+                          if state == "open" else f"leave it out: {twin['id']} is already decided")
+                       + "; if it is another one, say in the title what tells them apart (the "
+                         "function, the input)")
+    return bad
+
+
+def returning(ledger, h: str, fid: str) -> dict | None:
+    """The finding the outcome ledger remembers under this identity or id, as the resolved
+    finding it was when it left the state, or None.
+
+    state.json keeps a resolved finding for one run. `REGRESSED` was read off that state alone,
+    so a defect that came back after a single quiet run was NEW, first seen today: the label the
+    README ranks first was on none of the 148 runs in the author's records (2026-12-22). A row
+    says how its finding stood when it was written, and only a resolved one was ever fixed: a
+    record restored from state.json.prev has rows of findings its state never held, still open. A
+    row written before rows said so is taken for resolved. One the tester withdrew was never
+    real, and one the hygiene scan filed is the scan's to bring back (`_earlier_hygiene`)."""
+    rows = ledger if isinstance(ledger, dict) else {}
+    known = [r for r in rows.values() if isinstance(r, dict) and r.get("source") != "hygiene"
+             and r.get("outcome") != "refuted" and r.get("status") in (None, "resolved")]
+    row = next((r for r in known if str(r.get("hash") or "") == h), None) \
+        or next((r for r in known if fid and str(r.get("id") or "") == fid), None)
+    return {**row, "status": "resolved"} if row else None
+
+
 def _anchor_texts(finding: dict) -> list[str]:
     """The strings whose `path:line` references get anchored: the evidence and
     the class's sites — the places the finding says the defect lives."""
@@ -92,7 +136,7 @@ def _anchor_texts(finding: dict) -> list[str]:
     return [str(e) for e in (finding.get("evidence") or [])] + [str(x) for x in sites]
 
 
-def _anchor(entry: dict, prior: dict | None, repo: Path, run_number) -> None:
+def _anchor(entry: dict, prior: dict | None, repo: Path, run_number, at=None) -> None:
     """Anchor the finding's cited lines — fresh when its evidence is new,
     carried when the evidence is the text the anchors were taken from.
     Carrying is what lets drift accumulate: an anchor dates from when the
@@ -104,7 +148,7 @@ def _anchor(entry: dict, prior: dict | None, repo: Path, run_number) -> None:
         if prior.get("anchored_at_run") is not None:
             entry["anchored_at_run"] = prior["anchored_at_run"]
         return
-    entry["anchors"] = anchors_for(repo, texts)
+    entry["anchors"] = anchors_for(repo, texts, at)
     entry["anchored_at_run"] = run_number
 
 

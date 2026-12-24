@@ -53,11 +53,14 @@ try:
                     norm_status, order_findings,
                     parse_timestamp, repo_for_root, resolve_root,
                     verify_chain)
-    from . import clock
+    from .tree_state import notes as tree_notes
+    from . import clock, gate_outcome
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import gate_outcome
     from project_key import derive_key
+    from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
     from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
@@ -101,9 +104,9 @@ def _finding_no(text):
 
 def news_of(state, findings, rows, parked, claims=None) -> dict:
     """What the last run changed: the verdict against the run before it, findings at Major or
-    worse that are new, came back, or were resolved — and the release blockers split into the
-    ones a parked question has handed to a person and the rest. `any` is the one bit a
-    scheduler pages on."""
+    worse that are new, came back, or were resolved, the gates that ended otherwise than in the
+    run before — and the release blockers split into the ones a parked question has handed to a
+    person and the rest. `any` is the one bit a scheduler pages on."""
     run = state.get("run_number") or 0
     prev = next((r for r in reversed(rows) if (r.get("run_number") or 0) < run), None)
     was = prev.get("verdict") if prev else None
@@ -112,8 +115,12 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         return {"id": f.get("id"), "severity": f.get("severity"), "delta": f.get("delta"),
                 "title": f.get("title")}
 
+    def came_back(f):           # new, back, or worse than the risk somebody accepted
+        return f.get("delta") in ("NEW", "REGRESSED") \
+            or (f.get("accepted_outgrown") or {}).get("at_run") == run
+
     serious = [f for f in findings if f.get("severity") in NEWS_SEVERITIES]
-    new = [brief(f) for f in serious if is_open(f) and f.get("delta") in ("NEW", "REGRESSED")]
+    new = [brief(f) for f in serious if is_open(f) and came_back(f)]
     resolved = [brief(f) for f in serious if f.get("delta") == "RESOLVED"]
     asked = {}
     for q in parked or []:
@@ -127,7 +134,9 @@ def news_of(state, findings, rows, parked, claims=None) -> dict:
         else:
             blockers.append({"blocker": head})
     changed = was is not None and was != state.get("verdict")
-    return {"any": bool(new or resolved or changed), "verdict_was": was, "new": new,
+    gates = gate_outcome.news((state.get("last_run") or {}).get("gates_before"), state.get("gates"))
+    return {"any": bool(new or resolved or changed or gates), "verdict_was": was, "new": new,
+            "gates": gates, "gates_not_green": gate_outcome.failing(state.get("gates") or {}),
             "resolved": resolved, "blockers_waiting_on_a_person": waiting, "blockers": blockers,
             "fix_claimed": list(claims or [])}
 
@@ -141,6 +150,7 @@ def news_line(r) -> str:
         parts = []
         if news.get("verdict_was") is not None and news["verdict_was"] != r.get("verdict"):
             parts.append(f"verdict {news['verdict_was']!r} → {r.get('verdict')!r}")
+        parts += news.get("gates") or []
         if news["new"]:
             parts.append(f"{len(news['new'])} new at Major or worse: " + ", ".join(
                 f"{f['id']} ({f['severity']}, {f['delta']})" for f in news["new"][:4])
@@ -150,6 +160,8 @@ def news_line(r) -> str:
                 str(f["id"]) for f in news["resolved"][:4]) + (" …" if len(news["resolved"]) > 4 else ""))
         return "news — " + "; ".join(parts)
     held = []
+    if news.get("gates_not_green"):
+        held.append("still not green: " + "; ".join(news["gates_not_green"][:3]))
     if news["blockers_waiting_on_a_person"]:
         held.append("waiting on a person: " + ", ".join(
             f"{b['blocker']} ({', '.join(map(str, b['questions']))})"
@@ -185,6 +197,9 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
         "run_type": state.get("run_type"),
         "last_run_utc": last.get("timestamp_utc"),
         "sha_range": last.get("sha_range"),
+        "git_sha": last.get("git_sha"),
+        # What the commit alone does not say about the code behind the verdict (`tree_state.py`).
+        **{key: last[key] for key in ("uncommitted", "changed_during_run") if last.get(key)},
         "report": last.get("report"),
         "release_blockers": state.get("release_blockers", []),
         "not_tested": state.get("not_tested", []),
@@ -203,7 +218,7 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
     out["fix_claims"] = fix_claims(repo_for_root(resolve_root(project)), last.get("git_sha"),
                                    folded)
     out["news"] = news_of(state, folded, rows, (qv or {}).get("parked"), out["fix_claims"])
-    _replay_overlay(out, state.get("_qa_root") or ".")
+    _replay_overlay(out, state.get("_qa_root") or ".", str(last.get("git_sha") or ""))
     _tracker_overlay(out, state.get("_qa_root") or ".")
     _backfill_overlay(out, state.get("_qa_root") or ".")
     if verdict not in ("pass", "pass with risks", "blocked", "fail"):
@@ -338,10 +353,18 @@ _REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT repro
                 "could not run": "? could not run"}
 
 
-def _replay_overlay(out, qa_root) -> None:
+def _elsewhere(replay, gated: str) -> bool:
+    """Whether this reading was taken on a commit other than the one the verdict is about."""
+    sha = (replay.get("checkout") or replay.get("head_sha")) if isinstance(replay, dict) else None
+    return bool(sha and gated and sha != gated)
+
+
+def _replay_overlay(out, qa_root, gated: str = "") -> None:
     """The latest `verdict-replay` result per open finding, from the sidecar ledger: a mark on
     the row and a tally for the reader. A record nobody replayed shows nothing — the nag for a
-    missing `repro` block is finalize's, said once, at the run."""
+    missing `repro` block is finalize's, said once, at the run. A reading of another commit
+    than the `gated` one is marked as that and counted nowhere: run from main, the replay of a
+    branch's finding said "NOT reproduced" about code the verdict never saw."""
     latest = load_replays(qa_root)
     if not latest:
         return
@@ -349,7 +372,10 @@ def _replay_overlay(out, qa_root) -> None:
     rows = []
     for f in out["findings_open"]:
         r = latest.get(str(f.get("id")))
-        if r and r.get("result") in tally:
+        if r and _elsewhere(r, gated):
+            f = dict(f, replay={"result": None, "at": r.get("at"), "checkout": r["checkout"],
+                                "elsewhere": True})
+        elif r and r.get("result") in tally:
             f = dict(f, replay={"result": r["result"], "at": r.get("at"),
                                 "checkout": r.get("checkout"), "isolated": r.get("isolated", True)})
             tally[r["result"]].append(str(f.get("id")))
@@ -381,6 +407,8 @@ def _replay_mark(replay: dict) -> str:
     """The mark on a finding's row. Read `result` alone, a stamp with no sidecar row behind it
     took the text output down with `KeyError: 'result'` (second-brain run 16, 2026-11-21, sb 261):
     the record was there, `--format json` read it, the default format could not."""
+    if replay.get("elsewhere"):
+        return f"? replayed at {str(replay.get('checkout'))[:7]}, not the gated commit"
     result = _replay_result(replay)
     mark = _REPLAY_MARK.get(result) or ("? not measured" if result in (None, "unavailable")
                                         else f"? {result}")
@@ -477,10 +505,11 @@ def _fmt_text(r, n):
         lines.append(f"run {r['run_number']} ({r.get('run_type')}) · {r.get('last_run_utc')} · {r.get('sha_range')}")
     if note := _drift_note(r):
         lines.append(note)
+    lines += tree_notes(r)
     if line := news_line(r):
         lines.append(line)
     if r.get("release_blockers"):
-        lines.append("release blockers: " + ", ".join(r["release_blockers"]))
+        lines.append("release blockers: " + ", ".join(map(str, r["release_blockers"])))
     if r.get("accepted_risks"):
         lines.append(f"accepted risks: {r['accepted_risks']} (the maintainer's decision, "
                      "recorded with verdict-accept — out of the open list; out of the verdict "
@@ -525,8 +554,10 @@ def _fmt_comment(r, n):
     # a note under the table arrives after the reader has already believed it.
     if note := _drift_note(r):
         head += ["> [!WARNING]", f"> Stale: {note}.", ""]
+    for note in tree_notes(r):
+        head += [f"> {note[0].upper()}{note[1:]}.", ""]
     if r.get("release_blockers"):
-        head.append("**Release blockers:** " + ", ".join(r["release_blockers"]))
+        head.append("**Release blockers:** " + ", ".join(map(str, r["release_blockers"])))
         head.append("")
     if r.get("accepted_risks"):
         head.append(f"**Accepted risks:** {r['accepted_risks']} — the maintainer's decision, "

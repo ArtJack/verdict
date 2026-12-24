@@ -17,21 +17,37 @@ is recorded `unresolvable` and costs nothing; the rule that will read drift
 
 Stdlib only, like the rest of the harness. git's blob id is computed here —
 `sha1("blob <size>\\0" + bytes)` — so an uncommitted file anchors the same way
-a committed one does and no subprocess runs per reference.
+a committed one does and no subprocess runs per reference, unless somebody
+committed while the tester worked: then the lines are read at the commit the
+run measured (`at`), because the ones on disk are another commit's.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+import subprocess
+import sys
 from pathlib import Path
+
+try:
+    from .gitenv import git_env
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gitenv import git_env
 
 # `src/pricer/money.py:14` — a path with an extension, a colon, a line number.
 # Not a pytest node id (`::` — a colon is not a digit), not a URL (the
 # lookbehind refuses a reference that starts right after `/`, `.` or `:`,
 # which is where `//host:8080/x.py` would otherwise match), not a time of
 # day; `path:line:col` reads as `path:line`.
-_REF = re.compile(r"(?<![\w/.\\:-])((?:[\w.-]+[/\\])*[\w.-]+\.[A-Za-z0-9_]+):(\d+)(?!\d)")
+_FILE = r"(?<![\w/.\\:-])((?:[\w.-]+[/\\])*[\w.-]+\.[A-Za-z0-9_]+)"
+_REF = re.compile(_FILE + r":(\d+)(?!\d)")
+# The lines after a file's name, as people write them: `:10-20`, `:10,20`, `:10, :20`, `:10 and :20`, `:10/20`,
+# and `:10, 20, 30`, where a number ends the list or another follows it (`:2, 3 of them` is one line).
+_SPAN = r"\d+(?:[-–—]\d+)?"
+LINES = rf":({_SPAN}(?:(?:(?:,| and|/)\s?:|,|/|,\s(?={_SPAN}(?:[,;)\]]|\s[-–—]|\s*$))){_SPAN})*)"
+_PLACES = re.compile(_FILE + LINES)
 MAX_REFS = 20          # per finding: evidence is prose and can run long
 DRIFTED = ("moved", "changed", "missing")
 # What a `still_open` may name: the cited code is where the evidence says, or the same code a
@@ -53,6 +69,22 @@ def refs_in(texts) -> list[tuple[str, int]]:
             if len(out) >= MAX_REFS:
                 return out
     return out
+
+
+def spans(lines: str) -> list[tuple[int, int]]:
+    """`10-20, :30` → the first and the last line of each place it names."""
+    out = []
+    for span in re.findall(_SPAN, lines):
+        first, last = (int(n) for n in (re.split("[-–—]", span) * 2)[:2])
+        out.append((first, max(first, last)))
+    return out
+
+
+def places_in(texts) -> list[tuple[str, int, int]]:
+    """Every place in a file the given strings name → (path, first line, last line): all the lines of
+    `a.py:10-20, :30`, where `refs_in` reads the first alone."""
+    return [(m[1].replace("\\", "/"), *span) for text in texts or [] for m in _PLACES.finditer(str(text))
+            for span in spans(m[2])]
 
 
 def blob_sha(data: bytes) -> str:
@@ -79,13 +111,26 @@ def _file(repo: Path, path: str) -> Path | None:
     return p if p.is_file() else None
 
 
-def anchor(repo: Path, path: str, line: int) -> dict:
+def file_bytes(repo: Path, path: str, at) -> bytes | None:
+    """What a referenced file holds: on disk, or at the commit `at`. `at` may say which per path
+    (`tree_state.reader`)."""
+    at = at(path) if callable(at) else at
+    if at is None:
+        p = _file(repo, path)
+        return p.read_bytes() if p else None
+    # `./`: from this folder. The repository under test may be a folder of a bigger one, and
+    # `src/x.py` there is not the `src/x.py` at its root.
+    proc = subprocess.run(["git", "-C", str(repo), "show", f"{at}:./{path}"], capture_output=True,
+                          env=git_env())
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def anchor(repo: Path, path: str, line: int, at=None) -> dict:
     ref = f"{path}:{line}"
-    p = _file(repo, path)
-    if p is None:
+    data = file_bytes(repo, path, at)
+    if data is None:
         return {"ref": ref, "status": "unresolvable",
                 "reason": "no such file in the repository"}
-    data = p.read_bytes()
     lines = data.splitlines()
     if line < 1 or line > len(lines):
         return {"ref": ref, "status": "unresolvable",
@@ -94,8 +139,8 @@ def anchor(repo: Path, path: str, line: int) -> dict:
             "blob": blob_sha(data)[:12], "line_sha": line_sha(lines[line - 1])}
 
 
-def anchors_for(repo: Path, texts) -> list[dict]:
-    return [anchor(repo, path, line) for path, line in refs_in(texts)]
+def anchors_for(repo: Path, texts, at=None) -> list[dict]:
+    return [anchor(repo, path, line, at) for path, line in refs_in(texts)]
 
 
 def drift_of(repo: Path, anchors) -> dict:

@@ -6,21 +6,28 @@ is byte-identical to what it was there, and harness.py imports back what its cal
 """
 from __future__ import annotations
 
+import posixpath
 import sys
 from pathlib import Path
 
 try:
+    from .finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking
     from .finalize_if_green import hold_if_green
     from .finalize_unstarted import after, block_unstarted
+    from .green_pass import cap_unjudged
     from .hygiene import is_hygiene
+    from .anchors import file_bytes, line_sha
     from .profile import RISK_CLASSES
     from .state import is_open
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking
     from finalize_if_green import hold_if_green
     from finalize_unstarted import after, block_unstarted
+    from green_pass import cap_unjudged
     from hygiene import is_hygiene
+    from anchors import file_bytes, line_sha
     from profile import RISK_CLASSES
     from state import is_open
     from harness_common import _git
@@ -29,33 +36,91 @@ except ImportError:  # executed as a bare script
 _MINOR_OR_WORSE = ("Blocker", "Critical", "Major", "Minor")
 
 
-def change_lines(repo, sha_range):
-    """`(path, line) -> bool`: whether `git blame` at HEAD attributes the line to a commit
-    in `sha_range` — the change under review, told from the tree. None when the range is
-    unknown or names no commit, because then nothing can be told apart."""
-    if not repo or not sha_range:
+def change_lines(repo, sha_range, at: str = "HEAD", work: dict | None = None):
+    """`(path, line) -> bool`: whether `git blame` at `at`, the commit that was measured,
+    attributes the line to a commit in `sha_range` — the change under review, told from the
+    tree. `work` is the uncommitted work that was measured with it (`tree_state.work`): it is the
+    change's too, and so is a commit that has got it since. None when there is neither a commit in
+    the range nor such work, because then nothing can be told apart."""
+    if not repo:
         return None
-    listed = _git(["rev-list", str(sha_range)], repo)
-    commits = set((listed or "").split())
-    if not commits:
+    commits = set((_git(["rev-list", str(sha_range)], repo) or "").split()) if sha_range else set()
+    if not commits and not work:
         return None
-    owners: dict = {}
+    if work:
+        commits |= {_NOBODYS, *(_git(["rev-list", f"{work['since']}..HEAD"], repo) or "").split()}
+    return _ChangeLines(Path(repo), at, commits, set(work["files"] if work else ()))
 
-    def in_change(path, line) -> bool:
-        key = str(path)
-        if key not in owners:
-            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", "HEAD", "--", key], repo)
+
+_NOBODYS = "0" * 40             # the commit `git blame` gives a line nobody has committed
+
+
+def _name(path) -> str:
+    """A path as git spells it: evidence may say `./src/pay.py`."""
+    return posixpath.normpath(str(path).replace("\\", "/"))
+
+
+class _ChangeLines:
+    """Which lines the change under review wrote, and where a line a finding cited earlier is now.
+
+    A file that held uncommitted work is read as it stands in the checkout, every other one at the
+    commit that was measured. Asked of the commit, a new line that reads like an old one,
+    `    return n`, was the old one; and an old finding whose line was rewritten long ago counted
+    as the change's, for a comment somebody had not committed (2026-12-22)."""
+
+    def __init__(self, repo: Path, at: str, commits: set, loose: set):
+        self.repo, self.at, self.commits, self.loose = repo, at, commits, loose
+        self.owners: dict = {}
+        self.texts: dict = {}
+
+    def __call__(self, path, line) -> bool:
+        key = _name(path)
+        if key not in self.owners:
+            out = _git(["blame", "-w", "-M", "-C", "--line-porcelain", *([] if key in self.loose else [self.at]),
+                        "--", key], self.repo)
             lines = {}
             for row in (out or "").splitlines():
                 parts = row.split(" ")
                 if len(parts) >= 3 and len(parts[0]) == 40 and parts[2].isdigit():
                     lines[int(parts[2])] = parts[0]
-            owners[key] = lines
+            self.owners[key] = lines
+        # No commit knows a new file, so blame says nothing of it: all of it is the change's.
+        unknown = _NOBODYS if key in self.loose and not self.owners[key] else None
         try:
-            return owners[key].get(int(line)) in commits
+            return self.owners[key].get(int(line), unknown) in self.commits
         except (TypeError, ValueError):
             return False
-    return in_change
+
+    def now(self, anchor: dict):
+        """The line an anchor stands on now: the number it was filed with while the same text is
+        still there, else the nearest line that has it, else None."""
+        path, want = _name(anchor["path"]), anchor.get("line_sha")
+        if path not in self.texts:
+            data = file_bytes(self.repo, path, None if path in self.loose else self.at)
+            self.texts[path] = [line_sha(t) for t in (data or b"").splitlines()]
+        try:
+            n = int(anchor["line"])
+        except (TypeError, ValueError):
+            return None
+        have = self.texts[path]
+        if not want or (1 <= n <= len(have) and have[n - 1] == want):
+            return n
+        return min((i + 1 for i, sha in enumerate(have) if sha == want), key=lambda i: abs(i - n),
+                   default=None)
+
+
+def _cited_lines(finding: dict, in_change) -> list[tuple]:
+    """`(path, line)` for every line a finding cites that is still there, as it is numbered
+    now. The rules below asked blame about the number the finding was *filed* with: a helper
+    added at the top of a file made a year-old defect "proven in the change" (2026-12-22; on one
+    real record 47 of 71 cited lines had moved)."""
+    out = []
+    for a in finding.get("anchors") or []:
+        if isinstance(a, dict) and a.get("path") and a.get("line"):
+            line = in_change.now(a) if hasattr(in_change, "now") else a["line"]
+            if line is not None:
+                out.append((a["path"], line))
+    return out
 
 
 def _overruled(state: dict, judgment: dict | None) -> dict:
@@ -70,7 +135,8 @@ def _overruled(state: dict, judgment: dict | None) -> dict:
 
 def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
                 in_change=None, judgment: dict | None = None,
-                contract_rule: bool = True) -> list[str]:
+                contract_rule: bool = True, previous: dict | None = None,
+                rows: list | None = None) -> list[str]:
     """The verdict rules a judgment cannot talk its way past → what each did, for the run.
 
     1. **One model.** A tester whose own transcript answers on more than one model did not
@@ -81,12 +147,13 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
     2. **A proven defect the change made blocks a money or security gate.** Under
        `risk_class: money` or `security`, an open, tester-filed finding that is `proven`, a
        `REAL_DEFECT`, Minor or worse, *and* cites a line `git blame` attributes to the gate's
-       range (`in_change`) makes the verdict `fail` and joins the release blockers. Measured
+       range (`in_change`), or uncommitted work measured with it, makes the verdict `fail` and
+       joins the release blockers. Measured
        on the 2026-10 money key: the tester located the right defect, proved it and returned
        `pass with risks` five times in nineteen, and three times in six on fresh positives.
        Unscoped, the rule also blocked three of eight clean changes for defects that were
-       already there; scoped to the change it is what Phase 2b measures. No range, no rule:
-       a defect the change made cannot be told from one it found.
+       already there; scoped to the change it is what Phase 2b measures. No range and no
+       uncommitted work, no rule: a defect the change made cannot be told from one it found.
         3. **A fix that fails the project's own green tests is a contract dispute, not a
        blocker.** A finding whose counterfactual broke tests that pass at HEAD
        (`fix_breaks_tests` > 0) is marked `contract_dispute`, capped at Major, taken out of
@@ -101,27 +168,39 @@ def gate_policy(state: dict, bill: dict | None, risk_class: str | None = None,
        off with `contract_rule: off`.
     4. **A gate that never started blocks a green verdict** (`finalize_unstarted.py`): a
        `pass` or `pass with risks` over a gate the environment kept from running is
-       `blocked`. Last, so a `fail` the money rule raised stands.
+       `blocked`. After the money rule, so a `fail` it raised stands.
+    5. **A `pass` nobody judged has nothing against it** (`green_pass.py`): over a red gate, a
+       suite that ran no test or a release blocker, a local night's `pass` or a sweep's is
+       `pass with risks`. A tester's is refused by the validator instead: it can mend its own.
+
+    6. **A release blocker nobody re-read still blocks** (`finalize_blockers.py`): the last run's
+       blocker, when its finding is open and this run never named it, is carried with the
+       `fail` it stood behind, also when a `blocked` run came between. And a `pass` over a
+       Critical whose acceptance no longer holds is `pass with risks`. Read before the others,
+       so they see it.
 
     Between rules 2 and 4 the money rule also reads the verdict a red-gates `fail` recorded for
     green gates (`finalize_if_green.py`, VERDICT-F-94). A rule that sets the verdict over one
     that set it first keeps that one's record under `after` (VERDICT-F-91).
     """
+    # Before the rule that returns: a run nobody signs still carries what blocked the last one.
+    notes = hold_blockers(state, previous, _overruled(state, judgment), rows)
     models = {str(m): int(n) for m, n in ((bill or {}).get("models") or {}).items() if m}
     if len(models) > 1:
         reason = ("the tester answered on more than one model ("
                   + ", ".join(f"{m} ×{n}" for m, n in sorted(models.items())) + ")")
         state["verdict_rule"] = {"rule": "one model", **_overruled(state, judgment),
-                                 "reason": reason}
+                                 "reason": reason, **after(state)}
         state["verdict"] = "blocked"
-        return [f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
-    notes: list[str] = []
+        return [*notes, f"verdict blocked: {reason} — no verdict is signed by a model nobody chose"]
+    notes += cap_outgrown(state, _overruled(state, judgment))
     if contract_rule:
         notes.extend(_contract_dispute(state, in_change, judgment))
     notes.extend(_money_rule(state, risk_class, in_change, judgment))
     notes.extend(hold_if_green(state, lambda green: _money_rule(green, risk_class, in_change,
                                                                 None)))
     notes.extend(block_unstarted(state, _overruled(state, judgment)))
+    notes.extend(cap_unjudged(state, _overruled(state, judgment)))
     return notes
 
 
@@ -132,25 +211,29 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
     if in_change is None:
         return [f"risk_class {risk_class}: no gate range, so a defect the change made "
                 "cannot be told from one it found — the judgment's verdict stands"]
-    proven = []
+    proven, gone = [], []
     for f in state.get("findings") or []:
         if not (is_open(f) and not is_hygiene(f)
                 and str(f.get("confidence") or "") == "proven"
                 and str(f.get("failure_classification") or "") == "REAL_DEFECT"
                 and str(f.get("severity") or "") in _MINOR_OR_WORSE):
             continue
-        if any(isinstance(a, dict) and a.get("path") and a.get("line")
-               and in_change(a["path"], a["line"]) for a in f.get("anchors") or []):
+        cited = _cited_lines(f, in_change)
+        if any(in_change(path, line) for path, line in cited):
             proven.append(f)
+        elif not cited and any(isinstance(a, dict) and a.get("line") for a in f.get("anchors") or []):
+            gone.append(str(f.get("id")))
+    unplaced = [f"risk_class {risk_class}: the code {', '.join(gone)} cite{'s' if len(gone) == 1 else ''} "
+                "is not in this commit any more, so the rule cannot say whether the change made "
+                "it"] if gone else []
     if not proven:
-        return []
+        return unplaced
     overruled = _overruled(state, judgment)
     was = overruled["was"]
     blockers = list(state.get("release_blockers") or [])
-    named = " ".join(str(b) for b in blockers)
     for f in proven:
         fid = str(f.get("id"))
-        if fid not in named:
+        if not any(f in about(b, state.get("findings") or []) for b in blockers):
             blockers.append(f"{fid}: {f.get('title') or ''} ({f.get('severity')}, proven, in "
                             f"the change; risk_class {risk_class}: a proven defect blocks)")
     state["release_blockers"] = blockers
@@ -160,7 +243,7 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
                              **overruled, "raised_by": [str(f.get("id")) for f in proven],
                              **after(state)}
     return [f"verdict raised from '{was}' to 'fail': risk_class {risk_class}, and "
-            f"{', '.join(str(f.get('id')) for f in proven)} proven in the change"]
+            f"{', '.join(str(f.get('id')) for f in proven)} proven in the change", *unplaced]
 
 
 _SEVERITY_CAP = "Major"
@@ -174,9 +257,8 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
         if not (is_open(f) and not is_hygiene(f) and isinstance(n, int)
                 and not isinstance(n, bool) and n > 0):
             continue
-        if in_change is not None and any(
-                isinstance(a, dict) and a.get("path") and a.get("line")
-                and in_change(a["path"], a["line"]) for a in f.get("anchors") or []):
+        if in_change is not None and any(in_change(path, line)
+                                         for path, line in _cited_lines(f, in_change)):
             continue            # the change's own defect: the money rule judges it
         f["contract_dispute"] = True
         if str(f.get("severity") or "") in ("Blocker", "Critical"):
@@ -186,8 +268,7 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
     if not capped:
         return []
     ids = [str(f.get("id")) for f in capped]
-    blockers = [b for b in (state.get("release_blockers") or [])
-                if not any(fid in str(b) for fid in ids)]
+    blockers = still_blocking(state.get("release_blockers"), state.get("findings") or [], ids)
     state["release_blockers"] = blockers
     if judgment is not None:
         for f in capped:

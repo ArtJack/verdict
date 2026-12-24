@@ -9,6 +9,168 @@ They moved there on 2026-10-03, when this file outgrew what the Claude directory
 will read: at 250 KB it was read, at 267 KB it held 0.90.3 for "Files or downloads the
 validator couldn't inspect". The limit is most likely 256 KiB.
 
+## 0.97.0 — 2026-12-24 · "silence closes nothing, and a pass has nothing against it"
+
+An audit of 0.96.5 on 2026-12-22 looked for ways the record could lose a finding, and for ways a
+run could say `pass`, or say nothing, when it should not have. This release closes the thirteen it
+put first. Each was shown by a script on 0.96.5 before it was fixed. Five rounds of independent review
+and a paid gate over the whole release then attacked the fixes. What they broke is fixed here too, but
+for one sentence and the limits under "Before you upgrade". Every rule is pinned (953 to 1,785 rules),
+and the list goes on in a third file, `eval/pinned_mutants-3.json`, as the second one passed 240 KiB.
+
+**The record keeps its findings (#242)**
+
+- **Silence closes nothing.** A finding the judgment did not name was resolved, unless five or
+  more went unnamed and they were more than half of the backlog. A charter about typing closed 20
+  open findings of one project that way on 2026-10-29, four of them Critical.
+  - A finding nobody names stays open, marked not re-read, and `verdict-finalize` lists the ids. A
+    measurement closes it, or a run that names it in `resolved`.
+  - Its release blocker is held with it, and so is the `fail` it stood behind, also across a run that
+    could judge nothing, and also when a run calls the defect gone and the harness still sees it. A gate
+    over a README change used to turn exit 1 into exit 0.
+  - A blocker line stands until the last finding it may rest on is settled, however it names them (`see
+    W-F-1 and W-F-2`, `W-F-1..W-F-3`). A Minor it only mentions holds nothing. A `fail` that names no
+    finding rests on every Critical that was open under it. A blocker is a sentence: a judgment that lists
+    objects is refused, because the gate that had to print one stopped on it.
+  - `full_sweep` has left the template and is read as nothing. One paragraph of the tester's
+    contract says the new rule.
+- **A repro or a test that stops for another reason closes nothing.** "Not reproduced" meant that
+  the exit code or the text did not match, whatever the reason: a skipped test, a renamed file or
+  function closed a live Critical as a verified fix.
+  - The command has to end on its own, with a test passed when it runs tests: under pytest, under
+    `manage.py test`, or in any program that ends on a runner's own summary. A change is asked
+    three times on each side of two commits. A proof that ever answered both ways at one commit is
+    never proof again.
+  - With nobody's word for it, one changed file has to be what mends it. The earlier commit, with its own
+    tests and data, shows the defect. With one file of today's over it, the first of the product's own that
+    the finding cites, it does not (`mended_by`). A test skipped or bent to the wrong value, a golden file
+    rewritten, a test double that learned to look away, a settings file that came into git that day, a
+    function renamed in the code and its test: each had read as a verified fix.
+  - And what changed there has to be what the finding names: a line it cites, and every place it lists for the
+    defect. A fee that was still charged twice went from 2 to 3, its repro waited for the old wrong total, and a
+    live Critical closed. So did one whose first place of two was mended, and one that a feature branch had and
+    main never did. A function added beside the second place is no change of it.
+  - The expected text has to be what the program said. A traceback repeats source lines, since Python
+    3.13 all of a `python -c`, so the message of an assertion that was never reached had counted.
+  - A cited test has to pass on a fresh checkout as well. One that needs a file git does not hold,
+    such as an ignored settings file, failed on the earlier commit for that reason alone.
+  - A fix nobody has committed closes nothing by itself.
+  - What falls short stays open and says why, in `fix_suspected` or `repro_stopped`. A tester who names
+    the finding in `resolved` still closes it, unless today's code still shows the defect. When the repro is
+    what is out of date, a new one filed with the resolution takes its place, if it fails where the old one
+    showed the defect and ends 0 today. One that shows nothing never replaces one that still shows the defect.
+  - A night replays twelve repros at most. The ones whose code changed go first now, and the report names the
+    rest.
+- **An earlier commit's run imports that commit's code.** A package installed editable (a folder
+  on the path, or the finder that setuptools and editables leave), a project that is a folder of a
+  bigger repository, and a command that names the checkout by its full path ran today's code, so a
+  test that had been red read as green before the fix.
+- **The code behind a verdict is the checkout, not only its commit.** `verdict-facts` keeps a
+  fingerprint of every file that is not as the commit holds it.
+  - A true proof about work nobody has committed was refused, since 0.91.0. It now runs on a fresh
+    checkout with that work laid over it.
+  - The report, the gate and its comment say what was not committed (`last_run.uncommitted`) and
+    what changed during the run (`changed_during_run`). `--reuse-if-fresh` measures again after an
+    uncommitted edit.
+- **A damaged record stops the run.** A merge conflict in `state.json` read as "no previous state":
+  run 1, no findings, exit 0.
+- **Two runs in one QA root are told apart.** The second `verdict-facts` took the first one's finding
+  files away, and the first `verdict-finalize` signed its verdict on the second one's commit. The
+  first is now refused and told where its files are.
+- **A defect that comes back is `REGRESSED` for as long as the ledger remembers it.** It was `NEW`
+  after one quiet run.
+- **An acceptance covers the severity it was given for,** and an id the record holds is that finding,
+  whatever words it carries now. The first local night after it no longer lists the finding as a blocker.
+
+**No false OK, and no quiet night (#243)**
+
+- **A suite that turns red is news, whatever the verdict.** Under a standing `fail` it was "no news",
+  so nobody was told. A gate that ends another way than in the run before, or with another number of
+  failing tests, is said with the names of the tests.
+- **A `pass` has nothing against it.** It is refused over a red gate, over a suite that ran no test
+  and beside a release blocker. A command that ends 0 while its own runner counted failures
+  (`pytest | tee log`) is a red gate. A sweep or a local night, which nobody can send back, is
+  lowered to `pass with risks`.
+  - A gate that starts the runner itself ended on that runner's own word, and what a test prints is not held
+    against it. The command is read for that, along its `&&`: `cd web && npx jest`, `npm ci && npm run build
+    && npm test` by the script it starts, `pytest || exit 1`. A build tool (`mvn test`, `./gradlew test`,
+    `tox`) ends red when a runner in it does.
+  - Behind a pipe or a script nobody can tell whose exit code it is, so the output is read. A line set as
+    one of more than sixty runners sets its last one makes the gate red when it counts failed tests, also
+    behind the name that docker, foreman or a workspace's tool puts before it (`@shop/api:test: …`). A line
+    that may count them in words of its own (`health check: 1 passed, 2 failed`), or the `Passed: 8` over
+    `Failed: 2` of a suite written by hand, leaves the gate green, is quoted (`exit_unsure`), and no
+    unqualified `pass` stands over it. A test called "locks the account after 3 failed logins" is neither.
+  - Only `first || again` is a retry, when both sides run the same tests or the second one those that failed:
+    `npm test || npm test`, `jest || jest --onlyFailures`, `robot tests || robot --rerunfailed output.xml
+    tests`. The gate says a line of its own between the two, so each try is read alone, and each writes its
+    own `{report}` file. One that ended green is marked `failed_first`, and no unqualified `pass` stands over
+    it. `go test -race ./... || go test ./...` is two runs. After a first try that stopped at its first
+    failure, a second one of only the failed tests leaves out tests that never ran: that is a red gate.
+  - Gradle's retry plugin, `gotestsum --rerun-fails` and their like close a first run red and end well over
+    it, just as they do when they are told to go on over failed tests. Such a gate is green with `exit_unsure`,
+    and a report file settles it.
+  - A local night whose suite ran no test is `blocked`, and the night after it starts from what the
+    run would have said (`last_run.local.verdict_if_measured`).
+- **The money rule reads a cited line where it is now,** and whole ids. It asked blame about the line
+  number a finding was filed with, so a helper added at the top of a file made a year-old defect "in
+  the change". Uncommitted work counts as the change's, with or without a range.
+- **A range nobody can read stops the run:** a commit that does not exist, a base missing from a
+  shallow clone, a range that ends outside the checkout, one typed the wrong way round. `verdict-facts`,
+  `verdict-local` and `verdict-run` exit 2 before anything is measured or paid for. `main..HEAD` on a
+  branch that main has already taken in holds nothing to judge: the gates run, the console says so, and
+  main's later work is not read as the branch's change.
+- **Proofs are replayed inside a paid run's sandbox.** `git worktree add` writes into the repository,
+  which that sandbox forbids, so no proof was replayed there. The tree is a clone that borrows the
+  repository's objects when git may not add a worktree. Files in Git LFS are filled in from this
+  machine's own store, and nothing is downloaded.
+- **A test that was red before the change is said to be.** Each failing test runs alone on this
+  checkout and on the commit the change started from (`gates.<name>.failures.before`). It needs
+  `test_one_cmd` in the profile, takes two minutes at most, and changes no verdict.
+- **Three protections are held by a test:** the tester has no `Edit` tool, the write guard covers
+  edits, the MCP tools say they only read.
+
+**Before you upgrade**
+
+- More findings stay open than before. A record that relied on silence to close them will grow until
+  a run names them.
+- A `fail` stands longer than before, until a run names the findings it rests on: in `resolved` when they are
+  gone, in `still_open` when they no longer block. `verdict-finalize` says which ones it waits for.
+- Measurement closes fewer findings by itself. An honest fix waits for a tester to name it in `resolved` when
+  it is outside the first product file the finding cites, spread over several files, not beside a line the
+  finding cites, or in settings or data; when the file was renamed; when the test came with the fix, was marked
+  to fail until it, or was green over the defect until its golden file changed; when nobody can say which file
+  the test is in (a folder, `discover`, a script that starts the runner) or it stands in the cited file itself
+  (Rust's `mod tests`, examples in comments); when it needs a file git does not hold (ignored settings,
+  `node_modules`, a submodule); when a probe prints a total and ends 0 whatever it is, or prints a red test run
+  on purpose; and for `python -m doctest`, which says nothing when it passes. `fix_suspected` names the reason.
+- Any change of a cited line counts as one, so code written there only to satisfy the test can still close a
+  finding that nobody names.
+- A second try in a loop, in `{ …; }` or inside a script (`npm test` that tries twice) is a red gate until the
+  profile writes it as `first || again`.
+- Behind a pipe, a suite that prints another runner's own summary, as the tests of a test tool do, is a red
+  gate. Let the command start the runner itself.
+- Not every red output behind a pipe is known. What the pipe cuts away is not read (of a red Playwright run
+  `| tail -1` leaves `2 passed`), nor one count alone (`2 failures`), a verdict for each test without a count,
+  JSON, uvu, k6, CUnit, munit, yath, buck2, Pants, Please, Maestro, a coverage threshold, or a runner other than
+  pytest that broke before it ran a test. Let such a gate end with the runner's own exit code, or write a report
+  file. `docs/state-schema.md` has the whole list.
+- A script that passed a range git cannot read used to go on; it now exits 2.
+- 0.96.5's `verdict-gate --require-harness` still accepts a record this version writes, and records of
+  six older versions (0.46.0 to 0.93.1) were read without losing a finding.
+- Not solved: two testers at work at the same moment in one QA root still share its `findings/` folder
+  and its `judgment.json`.
+- Not said yet in the tester's contract: that a `pass` is refused over a red gate, a suite that ran no
+  test or a listed blocker. The refusal says what to change. The sentence waits for the next change of
+  that prompt, because the eval of this release covers the prompt as it is.
+
+**Also**
+
+- **A capped run on Opus 5.6 closes with its price (#240).** The bill line was priced for Opus 5.5
+  alone, so a run on 5.6 named its tokens and no dollars. The two share one price list.
+- **The docs say which Opus `opus` is (#241).** It is an alias: Opus 5.6 from Claude Code 2.1.354 on,
+  an older Opus before that. `docs/nightly.md` shows how to name the model by its id.
+
 ## 0.96.5 — 2026-12-21 · "a command the shell cannot parse never started"
 
 - **A command the shell cannot parse never started; it is not a red suite.** A shell exits 2

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 try:
+    from .finalize_carry import NOT_REREAD
     from .gate_failures import failure_lines
     from .state import is_open, norm_status, order_findings
     from .harness_common import _chosen
@@ -18,11 +19,13 @@ try:
     from .report_rule import rule_lines
     from .report_summary import render_summary
     from .readings import as_printed
+    from .tree_state import notes as tree_notes
     from .report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                   _measured_lines, _render_calibration, _render_clusters,
                                   _render_questions, _render_read_first, _render_reading_map)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from finalize_carry import NOT_REREAD
     from gate_failures import failure_lines
     from state import is_open, norm_status, order_findings
     from harness_common import _chosen
@@ -30,6 +33,7 @@ except ImportError:  # executed as a bare script
     from report_rule import rule_lines
     from report_summary import render_summary
     from readings import as_printed
+    from tree_state import notes as tree_notes
     from report_sections import (_days_between, _drifted_refs, _hygiene_lines, _judge_line,
                                  _measured_lines, _render_calibration, _render_clusters,
                                  _render_questions, _render_read_first, _render_reading_map)
@@ -80,6 +84,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
             f"- Range: `{last.get('sha_range') or last.get('git_sha') or 'n/a'}`"
             + (f" · {last['diff_stat']}" if last.get("diff_stat") else ""),
             f"- Branch: `{last.get('git_branch') or 'n/a'}` · measured {last.get('timestamp_utc')}"]
+    out += [f"- **{note[0].upper()}{note[1:]}.**" for note in tree_notes(last)]
     harness = last.get("harness") or {}
     if harness.get("path"):
         prompt = harness.get("prompt_sha256")
@@ -113,7 +118,10 @@ def render_report(state: dict, prose: dict | None = None) -> str:
         out += ["", "## Gates", "", "| Gate | Result | Exit | Duration | Summary |",
                 "|---|---|---|---|---|"]
         for name, g in gates.items():
-            out.append(f"| `{name}` | {g.get('result', '?')} | {g.get('exit_code', '?')} "
+            out.append(f"| `{name}` | {g.get('result', '?')}{', ran no test' if g.get('executed_nothing') else ''}"
+                       f"{', red at first' if g.get('failed_first') else ''}"
+                       f"{', may hide failed tests' if g.get('exit_unsure') else ''} "
+                       f"| {g.get('exit_code', '?')} "
                        f"| {g.get('duration_s', '?')}s | {str(g.get('summary', ''))[:120]} |")
         red = failure_lines(gates)
         if red:
@@ -212,7 +220,9 @@ def render_report(state: dict, prose: dict | None = None) -> str:
     findings = order_findings(state.get("findings") or [])
     open_f = [f for f in findings if is_open(f)]
     accepted_f = [f for f in findings if norm_status(f.get("status")) == "accepted"]
+    unread = sum(f.get("carried_forward") == NOT_REREAD for f in open_f)
     out += ["", f"## Findings — REGRESSED first ({len(open_f)} open of {len(findings)} tracked"
+            + (f" · {unread} not re-read this run" if unread else "")
             + (f" · {len(accepted_f)} accepted" if accepted_f else "") + ")", ""]
     if not findings:
         out.append("_None recorded this run._")
