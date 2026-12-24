@@ -198,3 +198,58 @@ def test_one_test_re_run_to_verify_a_fix_reads_as_what_it_did(output, code, expe
     """A fix is verified by running the cited test at the old commit and at HEAD. A pass
     read as `error` there verifies nothing, whatever the code did."""
     assert _classify(_done(code), output) == expected
+
+
+GO = "ok  \texample.com/{}\t0.2s{}\n"
+
+
+@pytest.mark.parametrize("output, reading", [
+    (GO.format("shop", " [no tests to run]"), "error"), (GO.format("shop", ""), "pass"),
+    (GO.format("a", " [no tests to run]") + GO.format("shop", ""), "pass"),
+    (GO.format("shop", "  coverage: [no statements]"), "pass"), ("?   \texample.com/shop\t[no test files]\n", "error"),
+    ("No tests executed!\n", "error"), ("No test matches the given testcase filter `X` in shop.dll\n", "error"),
+    ("\n  0 passing (1ms)\n", "error"), ("\n  10 passing (1ms)\n", "pass"), ("", "pass")])
+def test_a_run_of_no_test_is_no_pass(output, reading):
+    """`go test -run TestNew` ends 0 where no test has that name: at the commit before the test was written
+    it read as a pass, and the fix that came with it was never measured."""
+    assert _classify(_done(0), output) == reading
+
+
+# Three runs of one test over two browsers, two binaries and two assemblies: red in one of them.
+PLAYWRIGHT = """Running 3 tests using 3 workers
+
+  1 failed
+    [webkit] › tests/pay.spec.ts:3:5 › pays once ─────────────────────────────
+  2 passed (3.2s)
+"""
+CARGO = """running 1 test
+test tests::pays_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+running 1 test
+test pays_once_over_http ... FAILED
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test http`
+"""
+DOTNET = """Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 19 ms - Core.dll (net8.0)
+Failed!  - Failed:     1, Passed:     0, Skipped:     0, Total:     1, Duration: 21 ms - Web.dll (net8.0)
+"""
+COVERED = "4 passed in 0.10s\n"
+
+
+@pytest.mark.parametrize("output, code, reading", [
+    (PLAYWRIGHT, 1, "fail"), (CARGO, 101, "fail"), (DOTNET, 1, "fail"),
+    (CARGO.replace("FAILED", "ok").replace("0 passed; 1 failed", "1 passed; 0 failed"), 0, "pass"),
+    # It passed, and ended red for something else: only a threshold of coverage is known to say no more than that.
+    (f"{COVERED}ERROR: Coverage failure: total of 61 is less than fail-under=80\n", 1, "pass"),
+    ("Tests:       4 passed, 4 total\nJest: \"global\" coverage threshold for lines (80%) not met: 61%\n", 1, "pass"),
+    (f"{COVERED}FAIL Required test coverage of 80% not reached. Total coverage: 61.00%\n", 1, "pass"),
+    (COVERED, 1, "error"), (f"{COVERED}Segmentation fault: 11\n", 139, "error"),
+    ("1 failed in 0.1s\nFAIL Required test coverage of 80% not reached.\n", 1, "fail")])
+def test_a_cited_test_that_is_red_in_one_of_several_places_is_red(output, code, reading):
+    """The first summary, or the bigger one, was read for the whole run: a test that still failed in one
+    browser at HEAD closed its live Critical as a verified fix (2026-12-23)."""
+    assert _classify(_done(code), output) == reading

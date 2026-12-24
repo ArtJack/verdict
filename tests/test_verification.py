@@ -778,7 +778,7 @@ def test_a_stale_cache_planted_in_the_scratch_does_not_survive_the_run(tmp_path,
     previous_state(qa, sha_a, verification_test=CITED)
 
     real_scratch = h._scratch_checkout
-    planted = {}
+    planted = {}                    # one checkout after another, in the order they were asked for
 
     def poisoned(repo_path, sha):
         """A real worktree, plus the stale cache a previous run could leave."""
@@ -787,7 +787,7 @@ def test_a_stale_cache_planted_in_the_scratch_does_not_survive_the_run(tmp_path,
         cache.mkdir(exist_ok=True)
         stale = cache / "pkg.cpython-stale.pyc"
         stale.write_bytes(b"not really bytecode, and that is the point")
-        planted["path"] = stale
+        planted[str(scratch)] = stale
         return scratch
 
     # Observed at the only moment that matters: when the old code actually
@@ -799,21 +799,21 @@ def test_a_stale_cache_planted_in_the_scratch_does_not_survive_the_run(tmp_path,
     real_run_test = h._run_test
 
     def watch(template, test_id, cwd, repo_path, timeout, pythonpath=None):
-        seen.append((str(cwd), planted.get("path") is not None
-                     and planted["path"].exists()))
+        seen.append((str(cwd), str(cwd) in planted and planted[str(cwd)].exists()))
         return real_run_test(template, test_id, cwd, repo_path, timeout, pythonpath)
 
     monkeypatch.setattr(facts_verify, "_scratch_checkout", poisoned)
     monkeypatch.setattr(facts_verify, "_run_test", watch)
     facts = collect(repo, qa, [], test_one_cmd=CMD)
 
-    assert planted, "the scratch was never built; this test measured nothing"
-    scratch_dir = str(planted["path"].parent.parent)
-    in_scratch = [cache_present for cwd, cache_present in seen if cwd == scratch_dir]
-    assert in_scratch, f"the old commit never ran in the scratch; saw {seen}"
-    assert not any(in_scratch), (
-        "a planted __pycache__ was still there when the previous commit ran — the "
-        "scratch is not swept, so a stale .pyc could decide the result")
+    sides = ("the previous commit", "HEAD", "the previous commit as it was", "it with the fix alone")
+    assert len(planted) == len(sides), "a scratch was never built; this test measured nothing"
+    for which, scratch_dir in zip(sides, planted):
+        in_scratch = [cache_present for cwd, cache_present in seen if cwd == scratch_dir]
+        assert in_scratch, f"{which} never ran in its scratch; saw {seen}"
+        assert not any(in_scratch), (
+            f"a planted __pycache__ was still there when {which} ran — the "
+            "scratch is not swept, so a stale .pyc could decide the result")
     # And the measurement itself must still be right, not merely cache-free.
     rec = facts["verification"]["P-F-1"]
     assert (rec["at_previous"], rec["at_head"]) == ("fail", "pass"), rec

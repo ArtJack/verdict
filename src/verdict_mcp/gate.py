@@ -509,7 +509,7 @@ def _fmt_text(r, n):
     if line := news_line(r):
         lines.append(line)
     if r.get("release_blockers"):
-        lines.append("release blockers: " + ", ".join(r["release_blockers"]))
+        lines.append("release blockers: " + ", ".join(map(str, r["release_blockers"])))
     if r.get("accepted_risks"):
         lines.append(f"accepted risks: {r['accepted_risks']} (the maintainer's decision, "
                      "recorded with verdict-accept — out of the open list; out of the verdict "
@@ -557,7 +557,7 @@ def _fmt_comment(r, n):
     for note in tree_notes(r):
         head += [f"> {note[0].upper()}{note[1:]}.", ""]
     if r.get("release_blockers"):
-        head.append("**Release blockers:** " + ", ".join(r["release_blockers"]))
+        head.append("**Release blockers:** " + ", ".join(map(str, r["release_blockers"])))
         head.append("")
     if r.get("accepted_risks"):
         head.append(f"**Accepted risks:** {r['accepted_risks']} — the maintainer's decision, "

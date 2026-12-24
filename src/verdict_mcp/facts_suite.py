@@ -9,6 +9,14 @@ from __future__ import annotations
 
 import os
 import re
+import sys
+from pathlib import Path
+
+try:
+    from .tally import closes_a_run, is_tally
+except ImportError:  # executed as a bare script
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from tally import closes_a_run, is_tally
 
 
 # Exit codes that mean the command never ran: 126 "found, not executable" and 127 "not
@@ -130,7 +138,7 @@ _DIALECTS = (
         "skipped": r"(?m)^(?:OK|FAILED) \(.*?\bskipped=(\d+)",
         "xfailed": r"(?m)^(?:OK|FAILED) \(.*?\bexpected failures=(\d+)"}),
     (r"Tests run:\s*\d+", "surefire", {                 # JUnit / Maven surefire
-        "collected": r"Tests run:\s*(\d+)", "failed": r"Failures:\s*(\d+)",
+        "collected": r"Tests run:\s*(\d+)", "failed": r"Fail(?:ures|ed):\s*(\d+)",
         "errors": r"Errors:\s*(\d+)", "skipped": r"Skipped:\s*(\d+)"}),
     (r"\bDONE\s+\d+\s+tests?\b", "gotestsum", {        # DONE 12 tests, 1 failure in 0.5s
         "collected": r"DONE\s+(\d+)\s+tests?", "failed": r"(\d+)\s+failures?",
@@ -144,7 +152,7 @@ _DIALECTS = (
         "incomplete": r"Incomplete:\s*(\d+)"}),
     (r"OK \(\d+ tests?", "phpunit", {                    # OK (5 tests, 5 assertions)
         "passed": r"OK \((\d+) tests?", "failed": r"^(?!)"}),
-    (r"\d+ examples?\b", "rspec", {                     # 5 examples, 1 failure, 2 pending
+    (r"(?<!\d)\d+ examples?\b", "rspec", {              # 5 examples, 1 failure, 2 pending
         "collected": r"(\d+) examples?", "failed": r"(\d+) failures?",
         "skipped": r"(\d+) pending"}),
     (r"test result:", "cargo", {                        # test result: ok. 5 passed; 1 ignored
@@ -158,11 +166,11 @@ _DIALECTS = (
     # been written to state as a measurement. Every field is anchored to the
     # `Tests` line, and the signature no longer needs a `passed` on it: a suite
     # with nothing passing is still a vitest suite.
-    (r"(?m)^\s*Tests\s+.*\(\d+\)\s*$", "vitest", {         # Tests  2 failed | 5 passed (7)
-        "collected": r"(?m)^\s*Tests\s+.*\((\d+)\)",
-        "passed": r"(?m)^\s*Tests\s+.*?(\d+) passed",
-        "failed": r"(?m)^\s*Tests\s+.*?(\d+) failed",
-        "skipped": r"(?m)^\s*Tests\s+.*?(\d+) skipped"}),
+    (r"(?m)^[ \t]*Tests\s+.*\(\d+\)\s*$", "vitest", {     # Tests  2 failed | 5 passed (7)
+        "collected": r"(?m)^[ \t]*Tests\s+.*\((\d+)\)",
+        "passed": r"(?m)^[ \t]*Tests\s+.*?(\d+) passed",
+        "failed": r"(?m)^[ \t]*Tests\s+.*?(\d+) failed",
+        "skipped": r"(?m)^[ \t]*Tests\s+.*?(\d+) skipped"}),
     (r"(?m)^Tests:\s.*\b\d+ total\b", "jest", {           # Tests: 1 failed, 4 passed, 5 total
         "collected": r"(?m)^Tests:.*?(\d+) total",
         "passed": r"(?m)^Tests:.*?(\d+) passed",
@@ -187,8 +195,10 @@ _DIALECTS = (
 )
 
 
+# A number is read from its first digit on. A search that begins again at every digit of a long one takes the
+# square of its length: a test that printed 40,000 digits held its gate for more than a second (2026-12-23).
 _DIALECTS = tuple((re.compile(sig), name,
-                   {f: re.compile(pat) for f, pat in fields.items()})
+                   {f: re.compile(pat.replace(r"(\d+)", r"(?<!\d)(\d+)")) for f, pat in fields.items()})
                   for sig, name, fields in _DIALECTS)
 
 
@@ -302,24 +312,6 @@ def ran_nothing(counts: dict, dialect: str | None, output: str) -> str | None:
     return "the runner found no test: its exit code carries no signal about the code"
 
 
-# Runners whose summary closes the run, so a failure in it is the run's last word. Not surefire,
-# whose first line is one class of many, and not gotestsum, which counts a test that failed once
-# and passed when it was tried again.
-_CLOSING = ("node", "unittest", "phpunit", "rspec", "cargo", "dotnet", "vitest", "jest", "pytest",
-            "go test -v")
-
-
-def hidden_failure(returncode, counts: dict, dialect: str | None) -> str | None:
-    """Why a command that ended 0 is a failure all the same: its own runner counted tests that
-    did not pass. `pytest -q | tail -5` ends with tail's exit code, and `… || true` with none, so
-    a red suite was recorded as `suite: pass` beside `failed: 1` (2026-12-22)."""
-    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith("report/")):
-        return None
-    bad = [f"{counts[k]} {k}" for k in ("failed", "errors") if counts.get(k)]
-    return (f"the command ended 0 and its runner counted {', '.join(bad)}: a pipe, `|| true` or a "
-            "wrapper hid the runner's exit code") if bad else None
-
-
 _PARTS = ("passed", "failed", "skipped", "errors", "xfailed")
 
 
@@ -366,23 +358,28 @@ def _with_passes(counts: dict, name: str) -> dict:
     return counts
 
 
-def _counts(output: str) -> tuple[dict, str | None]:
+def _counts(output: str, returncode: int | None = None) -> tuple[dict, str | None]:
     """Parse a runner's summary into counts, and say which dialect was read.
 
     Naming the dialect is not decoration: a reader who sees empty counts needs
     to know whether the suite reported nothing or whether we failed to
     understand it, and those are different problems with different fixes.
+
+    pytest's words are anybody's, so its closing line is read before another one that tallies
+    tests (`tally.py`), and that before one that only holds the words. After an exit 0 the last
+    counts no failure: "8 loaded, 2 failed" is what the code under test logged.
     """
     output = _ANSI.sub("", output)
     for signature, name, fields in _DIALECTS:
         lines = [m.group(0) for m in signature.finditer(output)]
         if not lines:
             continue
-        text = lines[-1] if name in _LAST_LINE else output
+        tallies = [line for line in lines if name != "pytest" or is_tally(line)]
+        text = (list(filter(closes_a_run, tallies)) or tallies or lines)[-1] if name in _LAST_LINE else output
         counts = {}
         for field, pattern in fields.items():
             m = pattern.search(text)
-            if m:
+            if m and (tallies or returncode != 0 or field not in ("failed", "errors")):
                 counts[field] = int(m.group(1))
         if counts:
             return _with_passes(counts, name), name

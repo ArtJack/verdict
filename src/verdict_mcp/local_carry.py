@@ -11,10 +11,12 @@ import sys
 from pathlib import Path
 
 try:
-    from .state import names_finding, norm_status
+    from .finalize_blockers import still_blocking
+    from .state import fold_accepted, is_open, norm_status
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from state import names_finding, norm_status
+    from finalize_blockers import still_blocking
+    from state import fold_accepted, is_open, norm_status
 
 
 # ── every prior finding is mentioned ──────────────────────────────────────────
@@ -50,7 +52,8 @@ def drift_of(facts: dict, fid: str) -> tuple:
 def measured_resolution(facts: dict, fid: str) -> dict | None:
     """The one record that closes a finding with no model in the room: its cited
     test failed at the previous commit and passes at HEAD, on a test somebody
-    chose — `explicit`, or collected for the first time this run.
+    chose — `explicit`, or collected for the first time this run — and the change in
+    the finding's own file alone does that (`mended_by`, `own_file.py`).
 
     A test that merely passes at HEAD proves nothing: it may never have
     demonstrated the defect at all. `harness._chosen` draws the same line for the
@@ -63,7 +66,7 @@ def measured_resolution(facts: dict, fid: str) -> dict | None:
         return None
     if rec.get("selected_by") not in ("explicit", "added_this_run"):
         return None
-    if rec.get("unsettled") or rec.get("uncommitted"):
+    if rec.get("unsettled") or rec.get("uncommitted") or not rec.get("mended_by"):
         return None                # `verdict-facts` says on the record itself that it settles nothing
     return rec
 
@@ -99,11 +102,16 @@ def partition_prior(previous: dict | None, facts: dict) -> tuple:
     return resolved, still_open, refile
 
 
-def blockers_left(previous: dict | None, resolved_ids) -> list:
-    """The previous run's release blockers, without the ones that open with a finding this run
-    resolved. Whole ids: resolving F-1 took F-12 off the list too."""
-    return [b for b in (previous or {}).get("release_blockers") or []
-            if not any(names_finding(str(b).split(" ", 1)[0], fid) for fid in resolved_ids)]
+def blockers_left(previous: dict | None, resolved_ids, accepted: dict | None = None) -> list:
+    """The previous run's release blockers, without the ones whose findings this run resolved, or
+    somebody has taken on since (`accepted` is `load_accepted`). Whole ids, and all of them: resolving
+    F-1 took F-12 off the list too, and `F-1 and F-12: …` whole. A finding that was closed before the
+    line was written settles nothing: `F-1's fix refunds every order twice` left on the first night."""
+    prior = previous or {}
+    were = [f for f in prior.get("findings") or [] if isinstance(f, dict) and f.get("id")]
+    findings = fold_accepted(were, accepted or {})
+    taken = [f["id"] for was, f in zip(were, findings) if is_open(was) and not is_open(f)]
+    return still_blocking(prior.get("release_blockers"), findings, [*resolved_ids, *taken])
 
 
 _REFILE_NARRATIVE = (

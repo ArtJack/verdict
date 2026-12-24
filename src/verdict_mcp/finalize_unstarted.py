@@ -13,7 +13,7 @@ left alone: it rests on a defect a finding names, or on a gate that ran and went
 neither needs the missing gate. A `blocked` already says it.
 
 Kept out of `finalize_policy.py` because it is a rule of its own, read by the local tier too:
-the next local run lifts this block when the gate starts (`local_verdict.standing_verdict`),
+the next local run lifts this block when the gate starts (`standing.standing_verdict`),
 because a gate that could not start is a measurement, and a measurement can be taken again.
 It also holds `after`, with which every rule that sets the verdict keeps the record of a rule
 that set it first (VERDICT-F-91).

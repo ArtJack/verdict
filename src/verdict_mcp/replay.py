@@ -40,7 +40,7 @@ try:
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
-    from .replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
+    from .replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
     from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,7 +51,7 @@ except ImportError:  # executed as a bare script
     from fresh_tree import check_out, drop
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
-    from replay_reading import TRACEBACK, errors_alone, test_counts, unfinished
+    from replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
     from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
@@ -383,9 +383,11 @@ def _verdict(expect: dict, returncode: int, out: str, err: str) -> tuple[str, li
         checks.append(f"exit {returncode}{'' if hit else f' (expected {want})'}")
     for key, text in (("stdout_contains", out), ("stderr_contains", err)):
         if key in expect:
-            hit = str(expect[key]) in text
+            want = str(expect[key])
+            hit = want in text and (key == "stdout_contains" or said_on_stderr(want, err))
             ok &= hit
-            checks.append(f"{key} {'found' if hit else 'MISSING'}: {str(expect[key])[:60]!r}")
+            checks.append(f"{key} {'found' if hit else 'MISSING'}: {want[:60]!r}"
+                          + (" (only in a line of code the traceback repeats)" if want in text and not hit else ""))
     return ("reproduced" if ok else "not reproduced"), checks
 
 
@@ -501,7 +503,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     result, checks = _verdict(row["expect"], proc.returncode, proc.stdout, proc.stderr)
-    if counts := test_counts(argv, proc.stdout, proc.stderr):
+    if counts := test_run(argv, proc.returncode, proc.stdout, proc.stderr)[1]:
         row["tests"] = counts
     if result == "reproduced" and errors_alone(row["expect"], counts):
         result = "could not run"
@@ -515,6 +517,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
     if result == "not reproduced" and (failure := _import_failure(proc.stderr)):
         # The command never reached the defect: the fresh tree could not be imported.
         result = "could not run"
+        row["not_imported"] = failure
         checks.append(f"the fresh tree could not be imported ({failure}) — a package with "
                       "compiled extensions needs its build step in `repro.command`")
     elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,

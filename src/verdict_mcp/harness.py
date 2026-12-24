@@ -107,7 +107,7 @@ except ImportError:  # bare-script execution
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from harness.
 try:
-    from .harness_common import _git, _read_json, _resolve_root, range_problem
+    from .harness_common import NO_CHANGE, _git, _read_json, _resolve_root, empty_range, range_problem
     from .gates_run import gates_only, run_gates
     from .facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                               executed_nothing as executed_nothing, total_counts)
@@ -125,19 +125,20 @@ try:
                                 tier2_items as tier2_items)
     from .finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                 _stamp_outcome as _stamp_outcome, measured_commit,
+                                 _stamp_outcome as _stamp_outcome, measured_commit, not_asked,
                                  read_first_accounting as read_first_accounting, run_date,
-                                 survivor_accounting, unmentioned_line)
+                                 survivor_accounting, unmentioned_line, with_judgment)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                  index_row as index_row)
     from .finalize_merge import merge
+    from .refiled import measure_refiled
     from .report_names import _lift_narratives, _re_report, _report_name, _safe_topic as _safe_topic
     from .finalize_policy import change_lines, gate_policy
     from .finalize_bill import _gateway_host, _measure_bill, _record_bill
     from .report_sections import _render_calibration as _render_calibration
     from .report_render import render_report
 except ImportError:  # executed as a bare script
-    from harness_common import _git, _read_json, _resolve_root, range_problem
+    from harness_common import NO_CHANGE, _git, _read_json, _resolve_root, empty_range, range_problem
     from gates_run import gates_only, run_gates
     from facts_suite import (_counts as _counts, _summary_line, cannot_start, duration_regressed,
                              executed_nothing as executed_nothing, total_counts)
@@ -155,12 +156,13 @@ except ImportError:  # executed as a bare script
                                tier2_items as tier2_items)
     from finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                _stamp_outcome as _stamp_outcome, measured_commit,
+                                _stamp_outcome as _stamp_outcome, measured_commit, not_asked,
                                 read_first_accounting as read_first_accounting, run_date,
-                                survivor_accounting, unmentioned_line)
+                                survivor_accounting, unmentioned_line, with_judgment)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
                                 index_row as index_row)
     from finalize_merge import merge
+    from refiled import measure_refiled
     from report_names import _lift_narratives, _re_report, _report_name, _safe_topic as _safe_topic
     from finalize_policy import change_lines, gate_policy
     from finalize_bill import _gateway_host, _measure_bill, _record_bill
@@ -354,7 +356,9 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         # baseline", as if the whole repository had been read).
         why = f"no previous state; a gate over {sha_range}"
         gate_label = (f"Gate over {sha_range}, in a root of its own: the change is the scope, "
-                      "not a baseline of the repository")
+                      "not a baseline of the repository" if sha_range != NO_CHANGE else
+                      "Gate over a range that holds no commit, in a root of its own: the gates ran, "
+                      "and no change was judged")
     if previous:
         run_type, why = "delta", "previous state present"
         prev_ts = ((previous or {}).get("last_run") or {}).get("timestamp_utc")
@@ -567,7 +571,7 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     verification, vnotes = verify_findings(repo, previous, test_one_cmd, prev_sha,
                                           known_ids=facts.get("_test_ids"),
                                           added_ids=facts.get("_added_test_ids"),
-                                          uncommitted=tree_state.dirty(tree))
+                                          work=tree)
     if verification:
         facts["verification"] = verification
     if vnotes:
@@ -579,7 +583,10 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
     # any resolution. Silence changes nothing; measurement does.
     replays, rnotes = measure_findings(repo, [f for f in prev_findings if is_open(f)], prev_sha,
                                        qa_root, str(facts.get("measured_at") or ""),
-                                       head=sha or "HEAD", tree=tree)
+                                       head=sha or "HEAD", tree=tree,
+                                       over_work=tree_state.stood_on_work(previous))
+    for note in (note for note in rnotes if "capped" in note):
+        print(f"verdict-facts: {note}", file=sys.stderr)
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
@@ -666,6 +673,9 @@ def facts_main(argv=None) -> int:
     if args.sha_range and (problem := range_problem(args.sha_range, repo)):
         print(f"verdict-facts: {problem}. Nothing was measured.", file=sys.stderr)
         return 2
+    if args.sha_range and (note := empty_range(args.sha_range, repo)):
+        print(f"verdict-facts: {note}", file=sys.stderr)
+        args.sha_range = NO_CHANGE
     qa_root.mkdir(parents=True, exist_ok=True)
     if args.out is not None:
         # `--out` is the caller's path, and the caller may be the tester:
@@ -989,6 +999,8 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               f"{f' and {len(edited) - 5} more' if len(edited) > 5 else ''}. The gates ran before that, "
               "and what you read may be either version: run verdict-facts again if it matters to the "
               "verdict", file=sys.stderr)
+    for line in measure_refiled(facts, judgment, previous, qa_root):
+        print(f"verdict-finalize: {line}", file=sys.stderr)
     state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
                   accepted=load_accepted(qa_root), qa_root=qa_root)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
@@ -997,8 +1009,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # An escalation run says, in the harness's voice, what its tester was handed and that it read
     # nothing else (0.92.0): a short run must not read like a full one in the record.
     escalation = (state.get("last_run") or {}).get("escalation")
-    if isinstance(escalation, dict):
-        line = escalation_not_tested(escalation)
+    for line in [*([escalation_not_tested(escalation)] if isinstance(escalation, dict) else []), *not_asked(facts)]:
         if line not in state.setdefault("not_tested", []):
             state["not_tested"].append(line)
     try:
@@ -1023,7 +1034,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # anything is written (0.91.0): `proven` with a reproduction that fails on a tree the
     # tester never touched is not proven, and the run is refused with the check that failed.
     # Findings the previous record already carried were measured by verdict-facts.
-    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous)
+    repro_problems = _replay_fresh_findings(state, facts, qa_root, previous, judgment)
     if repro_problems:
         print(f"verdict-finalize: {len(repro_problems)} finding(s) claim `proven` on a repro that "
               "did not reproduce on a fresh worktree at HEAD - fix the repro, or file the "
@@ -1044,8 +1055,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # never writes a repro, and runs unattended: a rule it cannot satisfy would cost a night's
     # state, not improve a judgment. A model-free sweep is no one's run at all: it carries the
     # record forward because nothing it rested on moved.
-    strict = repro_rule_from(profile_config, profile_notes) and facts.get("run_type") != "sweep" and \
-        str((facts.get("last_run") or {}).get("engine") or "") != "verdict-local"
+    strict = repro_rule_from(profile_config, profile_notes) and with_judgment(facts)
     gap_acc = survivor_accounting(facts, state)
     if gap_acc and gap_acc["unaccounted"]:
         shown = ", ".join(gap_acc["unaccounted"][:5]) + (" ..." if len(gap_acc["unaccounted"]) > 5 else "")

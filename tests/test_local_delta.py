@@ -179,7 +179,7 @@ def test_the_partition_puts_every_prior_open_finding_in_exactly_one_place():
         {"id": "P-F-5", "status": "accepted"},
     ]}
     facts = {
-        "verification": {"P-F-1": {"at_previous": "fail", "at_head": "pass",
+        "verification": {"P-F-1": {"at_previous": "fail", "at_head": "pass", "mended_by": "a.py",
                                    "selected_by": "explicit", "test": "t::a"}},
         "evidence_drift": {"status": "measured", "findings": {
             "P-F-2": {"drift": "changed", "refs": [{"ref": "a.py:3", "status": "changed"}]},
@@ -205,9 +205,10 @@ def test_a_resolution_needs_a_measured_fail_then_pass_on_a_chosen_test():
                                        "selected_by": "first_cited"}}}
     assert small.measured_resolution(quoted, "F-1") is None, \
         "a test quoted in prose is not a test somebody chose"
-    real = {"verification": {"F-1": {"at_previous": "fail", "at_head": "pass",
-                                     "selected_by": "added_this_run"}}}
-    assert small.measured_resolution(real, "F-1") is not None
+    real = {"at_previous": "fail", "at_head": "pass", "selected_by": "explicit"}
+    assert small.measured_resolution({"verification": {"F-1": real}}, "F-1") is None, \
+        "nothing says that a change in the finding's own code did it"
+    assert small.measured_resolution({"verification": {"F-1": {**real, "mended_by": "a.py"}}}, "F-1") is not None
     assert small.measured_resolution({}, "F-1") is None
 
 
@@ -240,7 +241,7 @@ def test_the_verdict_never_improves_on_its_own():
 
 def test_only_a_fail_that_red_gates_alone_made_stands_at_its_green_verdict():
     """`standing_verdict`: what a local run starts from."""
-    from verdict_mcp.local_verdict import standing_verdict
+    from verdict_mcp.standing import standing_verdict
     assert standing_verdict(None) is None, "no state is a baseline"
     assert standing_verdict({"verdict": None}) == "blocked", "a state with no verdict is unknown"
     assert standing_verdict({"verdict": "pass with risks"}) == "pass with risks"
@@ -304,6 +305,16 @@ def test_a_fail_judgment_gave_is_not_lifted_by_green_gates(tmp_path):
     _red_suite(repo, False)
     assert delta(repo, qa) == 0
     assert state_of(qa)["verdict"] == "fail"
+
+
+def test_a_local_night_drops_the_line_about_a_risk_somebody_took_on(tmp_path):
+    from verdict_mcp import accept
+    repo, qa = project(tmp_path, judgment_extra={
+        "verdict": "fail", "release_blockers": ["PROJ-F-1: the rate is wrong", "the keys are public"]})
+    assert accept.main([str(qa), "PROJ-F-1", "--cite", "ADR-7 the rate", "--by", "Art",
+                        "--reason", "the customer asked for exactly this rate"]) == 0
+    assert delta(repo, qa) == 0
+    assert state_of(qa)["verdict"] == "fail" and state_of(qa)["release_blockers"] == ["the keys are public"]
 
 
 def test_a_standing_blocked_verdict_is_never_improved_by_a_local_run():

@@ -73,12 +73,13 @@ def _fingerprint(path: Path) -> str:
         return "unreadable"
 
 
-def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW)) -> dict | None:
+def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW), untracked: bool = True) -> dict | None:
     """The files of a checkout that are not as commit `sha` holds them, each with its fingerprint:
     `changed`, which the commit has, and `new`, which it has not. None when git cannot say. The QA
     root is the run's own to write, `.claude/` is where a paid run puts its agent, and an installed
     package is nobody's work. At most `most` of each kind, program source first and folders git knows
-    before folders it does not; `left_out` says how many of each were more than that."""
+    before folders it does not; `left_out` says how many of each were more than that. Without
+    `untracked` only what git holds, or is about to."""
     where = _git(repo, "rev-parse", "--git-path", "index") if sha else None
     if where is None:
         return None
@@ -91,7 +92,7 @@ def read(repo, sha, qa_root=None, most: tuple = (MAX_CHANGED, MAX_NEW)) -> dict 
             shutil.copy2(real, index)
         against = _git(repo, "diff", "--name-status", "--no-renames", "--no-ext-diff",
                        "--ignore-submodules=all", "--relative", "-z", str(sha), "--", index=index)
-        others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z", index=index)
+        others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z", index=index) if untracked else b""
         held = _git(repo, "ls-files", "-z", index=index)
     if against is None or others is None:
         return None
@@ -166,6 +167,11 @@ def _block(paths, known) -> dict | None:
             "new_count": len(paths) - len(named)} if paths else None
 
 
+def stood_on_work(previous: dict | None) -> bool:
+    """Whether the last run measured work that the commit in its record does not hold."""
+    return bool(((previous or {}).get("last_run") or {}).get("uncommitted"))
+
+
 def uncommitted(tree: dict | None) -> dict | None:
     """`last_run.uncommitted`: what the measured checkout held that its commit does not."""
     if not dirty(tree):
@@ -210,6 +216,26 @@ def reader(facts: dict):
     return at
 
 
+def _committed_since(repo, name: str, was: str) -> bytes | None:
+    """What HEAD holds at `name`, when that is the content with the fingerprint `was`."""
+    # As a checkout holds it: where git ends lines its own way (Windows) or a filter
+    # runs, the committed bytes are not the ones that were measured on disk.
+    blob = _git(repo, "cat-file", "--filters", f"HEAD:./{name}")
+    return blob if blob is not None and _of(blob, len(blob)) == was else None
+
+
+def content(repo, tree: dict | None, name: str) -> bytes | None:
+    """What an uncommitted file held when `tree` was read, or None when it was no plain file or has changed
+    since and was never committed as it was."""
+    was, source = str(_files(tree).get(name)), Path(repo) / name
+    try:
+        if _fingerprint(source) == was and source.is_file() and not source.is_symlink():
+            return source.read_bytes()
+    except OSError:
+        return None
+    return _committed_since(repo, name, was)
+
+
 def lay(repo, tree: dict | None, dest) -> str:
     """Put the uncommitted files of `tree` over `dest`, a fresh checkout of its commit → "", or why
     that is not the code that was measured. A file edited since is taken from HEAD when it was
@@ -237,13 +263,10 @@ def lay(repo, tree: dict | None, dest) -> str:
                 os.symlink(os.readlink(source), target)
             elif _fingerprint(source) == was:
                 shutil.copy(source, target)
+            elif (blob := _committed_since(repo, name, was)) is None:
+                return (f"{name} was not committed when it was measured, and has changed since: "
+                        "the code that was measured is nowhere to put in a fresh checkout")
             else:
-                # As a checkout holds it: where git ends lines its own way (Windows) or a filter
-                # runs, the committed bytes are not the ones that were measured on disk.
-                blob = _git(repo, "cat-file", "--filters", f"HEAD:./{name}")
-                if blob is None or _of(blob, len(blob)) != was:
-                    return (f"{name} was not committed when it was measured, and has changed since: "
-                            "the code that was measured is nowhere to put in a fresh checkout")
                 target.write_bytes(blob)
         except OSError as exc:
             return f"{name} could not be put in the fresh checkout ({exc.strerror or exc})"

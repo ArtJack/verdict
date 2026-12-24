@@ -19,7 +19,8 @@ from verdict_mcp import small
 from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.gate_outcome import changes, describe, how_gates_ended
 from verdict_mcp.harness import facts_main, finalize_main
-from verdict_mcp.local_verdict import beneath, standing_verdict
+from verdict_mcp.local_verdict import beneath
+from verdict_mcp.standing import standing_verdict
 from verdict_mcp.runner_sweep import sweep_blockers
 from verdict_mcp.standing_lift import lift_due
 
@@ -81,6 +82,23 @@ def test_a_testers_fail_outlives_nothing_red_and_green(red_nights, nights):
     for _ in range(red_nights):
         assert nights("1 failed in 0.1s", code=1) == "fail"
     assert nights(RAN) == "fail" == nights(RAN)
+
+
+def test_red_gates_alone_leave_nothing_behind_a_night_that_ran_no_test(nights, qa_root):
+    """A tester lets a Critical through, one night is red, the next runs no test, and the tester says nothing
+    of that Critical over a green suite. What stood was read from the history, whose last verdict before the
+    `blocked` night was `fail`, and the run was held at it (2026-12-23)."""
+    known = {"findings": [{"id": "W-F-1", "title": "charged twice", "severity": "Critical", "priority": "P1",
+                           "status": "open", "failure_classification": "REAL_DEFECT", "confidence": "probable",
+                           "evidence": ["a.py:1 `x = 1`"]}]}
+    assert nights(RAN, tester=known) == "pass with risks"
+    assert nights("1 failed in 0.1s", code=1) == "fail" and nights(SKIPPED) == "blocked"
+    assert nights(RAN, tester={"findings": []}) == "pass with risks"
+    # and what the tester itself had failed still stands behind such a night
+    assert nights(RAN, tester={**known, "verdict": "fail"}) == "fail" and nights(SKIPPED) == "blocked"
+    assert nights(RAN, tester={"findings": []}) == "fail"
+    assert json.loads((qa_root / "state.json").read_text(encoding="utf-8"))["release_blockers"] == [
+        "W-F-1: charged twice (Critical)"]
 
 
 def test_what_a_tester_blocked_stays_blocked(nights):

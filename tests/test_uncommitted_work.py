@@ -10,8 +10,8 @@ import json
 import pytest
 
 from conftest import git, judgment
-from test_replay_earned import BUG, BY_CODE, BY_TEST, FIX, PY, TEST, commit, finding, run, sha
-from verdict_mcp import replay
+from test_replay_earned import BUG, BY_CODE, BY_TEST, BY_VALUE, FIX, PY, TEST, commit, finding, run, sha
+from verdict_mcp import replay, tree_state
 from verdict_mcp.anchors import line_sha
 from verdict_mcp.facts_verify import verify_findings
 from verdict_mcp.gate import _fmt_comment, _fmt_text, evaluate
@@ -135,21 +135,26 @@ def test_an_uncommitted_fix_closes_only_what_the_tester_closes(proof, how, shop,
     assert f["status"] == "resolved" and f["fix_verified"] is True and f["outcome_basis"] == "measured"
 
 
-@pytest.mark.parametrize("bent, named", [
-    ({"tests/test_total.py": TEST.replace("== 5", "== 4")}, "the test it runs changed too (tests/test_total.py)"),
-    ({"tests/conftest.py": "import pytest\n\n\n@pytest.fixture(autouse=True)\ndef _five(monkeypatch):\n"
-                           "    import test_total\n    monkeypatch.setattr(test_total, 'total', lambda x: 5)\n"},
-     "stands on changed too (tests/conftest.py)")], ids=["the test itself", "a new conftest.py"])
-def test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix(bent, named, shop, qa_root):
+FIVE = ("import pytest\n\n\n@pytest.fixture(autouse=True)\ndef _five(monkeypatch):\n"
+        "    import test_total\n    monkeypatch.setattr(test_total, 'total', lambda x: 5)\n")
+
+
+@pytest.mark.parametrize("bent, why", [
+    ({"tests/test_total.py": TEST.replace("== 5", "== 4")}, "the code it cites (shop.py) is the same at both commits"),
+    ({"tests/conftest.py": FIVE}, "the code it cites (shop.py) is the same at both commits"),
+    ({"tests/conftest.py": FIVE, "shop.py": f"# one short\n{BUG}"},
+     "with only shop.py as at HEAD, the previous commit still shows it, so something else changed too")],
+    ids=["the test itself", "a new conftest.py", "and the code is touched"])
+def test_a_test_bent_in_the_same_uncommitted_work_verifies_no_fix(bent, why, shop, qa_root):
     commit(shop, {"shop.py": BUG})
     assert run(shop, qa_root, findings=[finding(BY_TEST)])[0] == 0
     write(shop, bent)
     _, state = run(shop, qa_root, resolved=["W-F-1"])
     (f,) = state["findings"]
-    assert named in f["replay"]["unsettled"] and "fix_verified" not in f and f["outcome"] == "unknown"
+    assert f["replay"]["unsettled"] == why and "fix_verified" not in f and f["outcome"] == "unknown"
 
 
-@pytest.mark.parametrize("proof", [{"repro": BY_CODE}, {"repro": None, "verification_test": GUARD}],
+@pytest.mark.parametrize("proof", [{"repro": BY_VALUE}, {"repro": None, "verification_test": GUARD}],
                          ids=["its repro", "its cited test"])
 def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, shop, qa_root):
     """A README in progress kept every fixed finding open: "what mends it is not committed yet"."""
@@ -164,6 +169,24 @@ def test_other_uncommitted_work_beside_a_committed_fix_is_not_the_fix(proof, sho
     assert state["last_run"]["uncommitted"]["changed"] == ["README.md"]
 
 
+@pytest.mark.parametrize("proof", [{"repro": BY_VALUE}, {"repro": None, "verification_test": GUARD}],
+                         ids=["repro", "cited test"])
+def test_a_defect_found_before_its_commit_closes_when_it_is_mended(proof, shop, qa_root):
+    """The commit under that work never held it. Quiet there, its witness was taken for one that never saw the
+    defect, and no later fix could close it: "no earlier run saw it do so", and one had (2026-12-24)."""
+    write(shop, {"shop.py": BUG})
+    measure(shop, qa_root, *ONE)
+    code, state = judge(qa_root, findings=[finding(**proof)])
+    assert code == 0 and state["last_run"]["uncommitted"]
+    opened = commit(shop, {}, "as it was reviewed")
+    _, state = run(shop, qa_root, *ONE, still_open=["W-F-1"])
+    asked = "replay" if proof["repro"] else "verification"
+    assert not {"quiet_at", "showed_at"} & set(state["findings"][0][asked])
+    commit(shop, {"shop.py": FIX})
+    (f,) = run(shop, qa_root, *ONE)[1]["findings"]
+    assert (f["status"], f["fix_verified"], f[asked]["showed_at"]) == ("resolved", True, opened), f
+
+
 def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_root):
     """The fix and the test that asks for it are both uncommitted. The commit holds the defect and a
     test of the same name that asks less, and by that one the finding was closed as confirmed."""
@@ -173,25 +196,34 @@ def test_an_older_test_of_that_name_does_not_say_the_fix_is_committed(shop, qa_r
     _, state = run(shop, qa_root, *ONE)
     (f,) = state["findings"]
     assert f["status"] == "open" and "what mends it is not committed yet" in f["fix_suspected"], f
-    commit(shop, {})                                        # and once it is committed, it closes
-    _, state = run(shop, qa_root, *ONE)
-    assert state["findings"][0]["resolved_by"] == "measurement (verification_test)"
+    commit(shop, {})
+    _, state = run(shop, qa_root, *ONE)                     # committed, it waits for a tester: the test is new too
+    (f,) = state["findings"]
+    assert f["status"] == "open" and "as the previous commit had it, the test passes there" in f["fix_suspected"]
+    _, state = run(shop, qa_root, *ONE, resolved=["W-F-1"])
+    assert state["findings"][0]["status"] == "resolved"
 
 
-def test_one_lucky_run_does_not_say_a_fix_is_committed(shop):
+@pytest.mark.parametrize("bare, laid, mark", [
+    ("fail", "pass pass pass", "uncommitted"), ("error", "pass pass pass", "uncommitted"),
+    ("fail", "pass fail", "races"), ("pass pass fail", "", "races"), ("fail", "fail", "unsettled")])
+def test_one_lucky_run_does_not_say_a_fix_is_committed(bare, laid, mark, shop):
     before = sha(shop, "HEAD~1")
-    # HEAD, the commit before it, two more a side, and then the bare commit: green, green, red
-    answers = iter(["pass", "fail", "fail", "fail", "pass", "pass", "pass", "pass", "fail"])
+    write(shop, {"loose.py": "x = 1\n"})
+    # This checkout, the commit before it, two more a side, and then the bare commit. Where that is red, the
+    # commit with the uncommitted work over it, which has to be green as often.
+    answers = iter(f"pass fail fail fail pass pass {bare} {laid}".split())
     seen, _ = verify_findings(shop, {"findings": [{"id": "W-F-1", "status": "open", "verification_test": GUARD}]},
-                              "x {id}", before, uncommitted=True,
+                              "x {id}", before, work=tree_state.read(shop, sha(shop)),
                               run=lambda *_, pythonpath=None: {"result": next(answers), "summary": ""})
-    assert seen["W-F-1"]["uncommitted"] is True and not list(answers)
+    assert mark in seen["W-F-1"] and not list(answers)
+    assert ("uncommitted" in seen["W-F-1"]) is (mark == "uncommitted") is not ("unsettled" in seen["W-F-1"])
 
 
 def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
     commit(shop, {"shop.py": BUG, "app.db": "0", "touch.py": "open('app.db', 'a').write('x')\nprint('3 passed in 0.1s')\n"})
     gate = ("--gate", f"suite={PY} touch.py")
-    assert run(shop, qa_root, *gate, findings=[finding(BY_CODE)])[0] == 0
+    assert run(shop, qa_root, *gate, findings=[finding(BY_VALUE)])[0] == 0
     commit(shop, {"shop.py": FIX})
     _, state = run(shop, qa_root, *gate)
     assert state["findings"][0]["resolved_by"] == "measurement (repro)"
@@ -200,7 +232,7 @@ def test_a_database_the_suite_rewrites_is_no_uncommitted_work(shop, qa_root):
 
 def test_a_committed_fix_closes_it_as_ever(shop, qa_root):
     commit(shop, {"shop.py": BUG})
-    run(shop, qa_root, findings=[finding(BY_CODE)])
+    run(shop, qa_root, findings=[finding(BY_VALUE)])
     write(shop, {"shop.py": FIX})
     run(shop, qa_root)
     commit(shop, {})

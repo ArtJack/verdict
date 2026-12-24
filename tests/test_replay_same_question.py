@@ -63,23 +63,22 @@ READS_DATA = ("import pathlib\nfrom shop import total\n\n\ndef test_total():\n"
 SCRIPT = {"command": f"{PY} tests/test_total.py", "expect": {"stderr_contains": "4 != 5"}}
 
 
-@pytest.mark.parametrize("repro, before, bent, named", [
+@pytest.mark.parametrize("repro, before, bent", [
     pytest.param(BY_TEST, {"conftest.py": WANT, "tests/test_total.py": USES_WANT},
-                 {"conftest.py": WANT.replace("5", "4")}, "stands on changed too (conftest.py)", id="its fixture"),
-    pytest.param(BY_TEST, {"tests/test_total.py": READS_DATA, "tests/want.txt": "5"},
-                 {"tests/want.txt": "4"}, "stands on changed too (tests/want.txt)", id="its data"),
+                 {"conftest.py": WANT.replace("5", "4")}, id="its fixture"),
+    pytest.param(BY_TEST, {"tests/test_total.py": READS_DATA, "tests/want.txt": "5"}, {"tests/want.txt": "4"},
+                 id="its data"),
     pytest.param(SCRIPT, {"tests/test_total.py": AS_A_SCRIPT},
-                 {"tests/test_total.py": AS_A_SCRIPT.replace("    def test", "    @unittest.skip('x')\n    def test")},
-                 "the test it runs changed too (tests/test_total.py)", id="a test file run as a script"),
+                 {"tests/test_total.py": AS_A_SCRIPT.replace(", 5)", ", 4)")}, id="a test file run as a script"),
 ])
-def test_a_test_bent_beside_its_own_file_is_left_to_the_tester(repro, before, bent, named, shop, qa_root):
+def test_a_test_bent_beside_its_own_file_is_left_to_the_tester(repro, before, bent, shop, qa_root):
     commit(shop, before)
     filed(shop, qa_root, repro)
     commit(shop, bent)
     _, state = run(shop, qa_root)
     (f,) = state["findings"]
     assert f["replay"]["at_head"] == "not reproduced" and "shows_fix" not in f["replay"]
-    assert f["status"] == "open" and named in f["fix_suspected"]
+    assert f["status"] == "open" and "the code it cites (shop.py) is the same at both commits" in f["fix_suspected"]
 
 
 def test_a_fix_that_changes_another_test_module_still_closes(shop, qa_root):
@@ -94,14 +93,19 @@ def test_a_fix_that_changes_another_test_module_still_closes(shop, qa_root):
 
 # ── the probe that asserts the defect ────────────────────────────────────────
 
-def test_the_first_repro_a_tester_is_taught_closes_when_the_defect_is_gone(shop, qa_root):
+@pytest.mark.parametrize("judged", [{"resolved": ["W-F-1"]}, {}], ids=["a tester says so", "nobody does"])
+def test_the_first_repro_a_tester_is_taught_confirms_the_word_that_it_is_gone(judged, shop, qa_root):
     """`python -c "…; assert …"` holds while the defect is there. Fixed, it ends in its own
-    AssertionError, which read as "stopped on another error" on every night after."""
+    AssertionError, which read as "stopped on another error" on every night after. By itself it closes
+    nothing: it holds over one wrong total, and another one is as quiet as the right one."""
     filed(shop, qa_root, ASSERTS)
     commit(shop, {"shop.py": FIX})
-    _, state = run(shop, qa_root)
+    _, state = run(shop, qa_root, **judged)
     (f,) = state["findings"]
-    assert f["replay"]["at_head"] == "not reproduced" and f["resolved_by"] == "measurement (repro)"
+    assert f["replay"]["at_head"] == "not reproduced" and f["replay"]["shows_fix"] is True
+    assert (f["status"], f.get("fix_verified")) == (("resolved", True) if judged else ("open", None))
+    assert judged or "it tells what is wrong and not what is right: at HEAD it ended 1 and said 'AssertionError'" \
+        in f["fix_suspected"]
 
 
 def said(code_or_file, err, expect=None, flag="-c"):
@@ -133,9 +137,10 @@ def test_which_assertion_is_the_probes_own(tmp_path):
 
 def test_a_fix_nobody_confirmed_is_said_until_somebody_does(shop, qa_root):
     filed(shop, qa_root, BY_TEST)
-    commit(shop, {"shop.py": FIX, "tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == 0\n"})
+    commit(shop, {"shop.py": "from sums import total\n\n__all__ = ['total']\n", "sums.py": FIX})
     _, state = run(shop, qa_root)
     first = state["findings"][0]["fix_suspected"]
+    assert "with only shop.py as at HEAD, the previous commit cannot run it, so something else changed too" in first
     for judged in ({}, {"still_open": ["W-F-1"]}):
         commit(shop, {"n.md": repr(judged)})
         _, state = run(shop, qa_root, **judged)

@@ -199,9 +199,24 @@ def test_a_contract_dispute_takes_only_its_own_blocker_off_the_list():
 def test_a_local_night_that_resolves_f_1_keeps_the_blocker_for_f_12():
     from verdict_mcp.local_carry import blockers_left
     previous = {"release_blockers": ["S-F-1", "S-F-12", "F-1 (Critical) — said by a person",
-                                     "S-F-3: waits, see S-F-1"]}
-    assert blockers_left(previous, ["S-F-1"]) == ["S-F-12", "S-F-3: waits, see S-F-1"]
+                                     "S-F-3: waits, see S-F-1", "S-F-1 and S-F-12: charged twice"],
+                "findings": [{"id": f"S-F-{n}", "status": "open"} for n in (1, 3, 12)]}
+    assert blockers_left(previous, ["S-F-1"]) == ["S-F-12", "S-F-3: waits, see S-F-1",
+                                                  "S-F-1 and S-F-12: charged twice"]
     assert blockers_left(previous, []) == previous["release_blockers"] and blockers_left(None, ["S-F-1"]) == []
+    taken = {"S-F-1": {"by": "Art", "on": "2026-12-23"}}                 # somebody has taken that risk on
+    assert blockers_left(previous, [], taken) == blockers_left(previous, ["S-F-1"])
+
+
+@pytest.mark.parametrize("status", ["resolved", "withdrawn", "accepted"])
+def test_a_local_night_keeps_a_blocker_about_a_finding_that_was_closed_before_it(status):
+    """`S-F-1's fix refunds every order twice` is about the fix: the first night after it took the line for
+    settled, because S-F-1 is (2026-12-23)."""
+    from verdict_mcp.local_carry import blockers_left
+    lines = ["S-F-1's fix refunds every order twice: revert it before the release", "S-F-3: charged twice"]
+    previous = {"release_blockers": lines, "findings": [{"id": "S-F-1", "status": status},
+                                                        {"id": "S-F-3", "status": "open"}]}
+    assert blockers_left(previous, []) == lines and blockers_left(previous, ["S-F-3"]) == lines[:1]
 
 
 def test_a_blocker_for_f_12_does_not_hide_that_f_1_blocks_too():

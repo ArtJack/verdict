@@ -9,6 +9,7 @@ import json
 import pytest
 
 from conftest import git, judgment
+from test_green_pass import says
 from verdict_mcp.gate import evaluate, news_line, news_of
 from verdict_mcp.gate_outcome import how_gates_ended, news
 from verdict_mcp.harness import facts_main, finalize_main
@@ -74,12 +75,11 @@ def test_a_first_run_has_nothing_to_compare():
 
 def test_a_night_says_it_end_to_end(repo, qa_root):
     """The same verdict two nights running, and the suite breaks in between."""
-    for text, name in (("passed", "a"), ("failed", "b")):
+    for name, gate in (("a", says("1 passed in 0.10s")), ("b", says("1 failed in 0.10s", 1))):
         (repo / f"{name}.md").write_text(name, encoding="utf-8")
         git(["add", "-A"], repo)
         git(["commit", "-qm", name], repo)
-        gate = f"suite=echo '1 {text} in 0.1s'" + ("; exit 1" if text == "failed" else "")
-        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root), "--gate", gate]) == 0
+        assert facts_main(["--repo", str(repo), "--qa-root", str(qa_root), "--gate", f"suite={gate}"]) == 0
         (qa_root / "judgment.json").write_text(json.dumps(judgment(
             verdict="fail", findings=[] if name == "b" else judgment()["findings"],
             still_open=["W-F-1"] if name == "b" else [])), encoding="utf-8")

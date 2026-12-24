@@ -274,7 +274,7 @@ def test_attempts_stop_at_the_limit(repo, tmp_path):
 def test_a_model_written_repro_that_stops_reproducing_never_closes_its_finding():
     from verdict_mcp.harness import _apply_replay
     rec = {"command": "x", "at_head": "not reproduced", "at_previous": "reproduced",
-           "previous_sha": "abc1234def", "shows_fix": True, "isolated": True}
+           "previous_sha": "abc1234def", "shows_fix": True, "mended_by": "a.py", "isolated": True}
     model = {"id": "F-1", "status": "open", "delta": "STILL_OPEN",
              "repro": {"command": "x", "origin": "backfill 2026-10-18 (m)"}}
     _apply_replay(model, None, {"F-1": rec}, "2026-10-18T00:00:00Z")

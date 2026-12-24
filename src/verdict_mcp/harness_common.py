@@ -57,10 +57,27 @@ def range_problem(sha_range, repo) -> str | None:
         return (f"the range {text} ends at {found[1][:7]}, which is not in the code checked out here "
                 f"(HEAD is {head[:7]}), so the suite would run on other code. Check that commit out, "
                 "or run from its worktree")
-    if found[0] != found[1] and _git(["merge-base", "--is-ancestor", found[1], found[0]], repo) is not None:
+    if found[1] not in (found[0], head) and _git(["merge-base", "--is-ancestor", found[1], found[0]], repo) is not None:
         return (f"the range {text} names no commit: {ends[0]} already holds {ends[1]}. The commit the "
                 f"change started from comes first, so the other way round it is {ends[1]}..{ends[0]}")
     return None
+
+
+#: What a range that holds no commit is measured as. git's diff of one is the base's later work the
+#: other way round: files the branch never touched, read as its change.
+NO_CHANGE = "HEAD..HEAD"
+
+
+def empty_range(sha_range, repo) -> str:
+    """What to say of a readable range that holds no commit, or "". `main..HEAD` is one on a branch that
+    main has taken in and moved past: refused as typed the wrong way round, a nightly over that branch
+    stopped until its next commit (VERDICT-F-102). Who asks measures it as `NO_CHANGE`."""
+    base, _, end = str(sha_range).partition("..")
+    base, end = base or "HEAD", end.lstrip(".") or "HEAD"
+    if _git(["merge-base", "--is-ancestor", end, base], repo) is None:
+        return ""
+    return (f"the range {sha_range} holds no commit, because {base} already has everything {end} does: "
+            "the gates run, and no change is judged")
 
 
 def folder_of(repo: Path) -> str:

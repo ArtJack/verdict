@@ -756,9 +756,9 @@ def test_a_withdrawn_finding_stays_withdrawn_whatever_its_repro_says(repo, qa_ro
     assert f["replay"]["at_head"] == "not reproduced", "the measurement is kept on the record"
 
 
-def test_a_finding_carried_still_open_is_resolved_when_its_repro_stops_reproducing(repo, qa_root, capsys):
-    """The fix landed in a file the finding does not cite, so the carry is accepted — and the
-    measurement, not the carry, decides."""
+def test_a_fix_in_a_file_the_finding_does_not_cite_is_left_to_the_tester(repo, qa_root, capsys):
+    """Until 0.97.0 it closed one the tester had just carried as still open. Its repro went quiet with
+    some change of that day, and nothing says that the change mends it."""
     (repo / "b.py").write_text("from a import x\n", encoding="utf-8")
     git(["add", "-A"], repo)
     sha1, sha2 = _two_commits(repo)
@@ -772,8 +772,12 @@ def test_a_finding_carried_still_open_is_resolved_when_its_repro_stops_reproduci
     rc, state = _finalize(qa_root, judgment(findings=[], still_open=["W-F-1"]))
     assert rc == 0, capsys.readouterr().err
     (f,) = state["findings"]
-    _assert_resolved_by_measurement(f, sha1)
-    assert "carried_forward" not in f
+    assert f["status"] == "open" and "fix_verified" not in f and "carried_forward" not in f
+    assert "the code it cites (b.py) is the same at both commits" in f["fix_suspected"]
+    git(["commit", "-q", "--allow-empty", "-m", "the next day"], repo)
+    _facts(repo, qa_root)
+    rc, state = _finalize(qa_root, judgment(findings=[], resolved=["W-F-1"]))
+    assert rc == 0 and state["findings"][0]["status"] == "resolved", capsys.readouterr().err
 
 
 def test_a_resolution_is_refused_while_the_repro_still_reproduces(repo, qa_root, capsys):

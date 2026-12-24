@@ -1049,7 +1049,7 @@
  {
   "label": "0.80.2 G3 ofetch: the vitest count is read off the `Test Files` line (collected 1 of 28)",
   "path": "src/verdict_mcp/facts_suite.py",
-  "old": "        \"collected\": r\"(?m)^\\s*Tests\\s+.*\\((\\d+)\\)\",\n",
+  "old": "        \"collected\": r\"(?m)^[ \\t]*Tests\\s+.*\\((\\d+)\\)\",\n",
   "new": "        \"collected\": r\"\\((\\d+)\\)\",\n"
  },
  {
@@ -1331,8 +1331,8 @@
  {
   "label": "0.86.0 N7 facts: a gate's report is read but its counts are ignored",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "            if report.get(\"status\") == \"measured\":\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n",
-  "new": "            if False:\n                counts, dialect = dict(report[\"counts\"]), f\"report/{report['format']}\"\n"
+  "old": "counted(report) or _counts(output, proc.returncode)",
+  "new": "_counts(output, proc.returncode)"
  },
  {
   "label": "0.86.0 N8 reports: JUnit failures are dropped from the report",
@@ -1342,9 +1342,9 @@
  },
  {
   "label": "0.86.0 N9 facts: {report} is not rendered, so the gate never writes the file",
-  "path": "src/verdict_mcp/gates_run.py",
-  "old": "            rendered = command.replace(\"{report}\", str(report_path))\n",
-  "new": "            rendered = command\n"
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "step.replace(\"{report}\", str(file)) if file else step for",
+  "new": "step for"
  },
  {
   "label": "0.86.0 N10 facts: the id ledger ignores the report's ids",
@@ -2183,8 +2183,8 @@
  {
   "label": "0.90.7 gate start 1: a command that cannot start reads as a failing gate",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "                       else \"unavailable\" if not_run else \"fail\"),\n",
-  "new": "                       else \"fail\"),\n"
+  "old": "\"pass\" if green else \"unavailable\" if not_run else \"fail\",",
+  "new": "\"pass\" if green else \"fail\","
  },
  {
   "label": "0.90.7 report 1: an old run's label heads a new run's report",
@@ -2399,7 +2399,7 @@
  {
   "label": "0.90.11 contract 3: a disputed finding stays a release blocker",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    blockers = [b for b in (state.get(\"release_blockers\") or [])\n                if not any(names_finding(b, fid) for fid in ids)]\n",
+  "old": "    blockers = still_blocking(state.get(\"release_blockers\"), state.get(\"findings\") or [], ids)\n",
   "new": "    blockers = list(state.get(\"release_blockers\") or [])\n"
  },
  {
@@ -2441,7 +2441,7 @@
  {
   "label": "0.90.12 replay 1: a missed expectation still counts as reproduced",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            hit = str(expect[key]) in text\n",
+  "old": "            hit = want in text and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
   "new": "            hit = True\n"
  },
  {
@@ -2740,9 +2740,9 @@
  },
  {
   "label": "0.91.1 local 5: the local engine's night is refused under repro_rule",
-  "path": "src/verdict_mcp/harness.py",
-  "old": "        str((facts.get(\"last_run\") or {}).get(\"engine\") or \"\") != \"verdict-local\"\n",
-  "new": "        True\n"
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return facts.get(\"run_type\") != \"sweep\" \\\n        and str((facts.get(\"last_run\") or {}).get(\"engine\") or \"\") != \"verdict-local\"\n",
+  "new": "    return facts.get(\"run_type\") != \"sweep\"\n"
  },
  {
   "label": "0.91.1 repro 1: a finding carried from an older run refuses the run under repro_rule",
@@ -2752,9 +2752,9 @@
  },
  {
   "label": "0.91.1 repro 2: a model-free sweep is held to the agent's accounting under repro_rule",
-  "path": "src/verdict_mcp/harness.py",
-  "old": "    strict = repro_rule_from(profile_config, profile_notes) and facts.get(\"run_type\") != \"sweep\" and \\\n",
-  "new": "    strict = repro_rule_from(profile_config, profile_notes) and \\\n"
+  "path": "src/verdict_mcp/finalize_carry.py",
+  "old": "    return facts.get(\"run_type\") != \"sweep\" \\\n        and str(",
+  "new": "    return str("
  },
  {
   "label": "0.91.2 profile 1: a key the harness reads is announced as unread on every run",
@@ -2783,8 +2783,8 @@
  {
   "label": "escalate 4: an escalation run's record does not say what its tester was handed",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    if isinstance(escalation, dict):\n        line = escalation_not_tested(escalation)\n",
-  "new": "    if False:\n        line = escalation_not_tested(escalation)\n"
+  "old": "*([escalation_not_tested(escalation)] if isinstance(escalation, dict) else [])",
+  "new": "*[]"
  },
  {
   "label": "escalate 5: an escalation run with no gateway starts anyway",
@@ -3017,8 +3017,8 @@
  {
   "label": "replay 0.93.0 3: a Minor's failed proof refuses the run",
   "path": "src/verdict_mcp/finalize_carry.py",
-  "old": "            (problems if f.get(\"severity\") in SEVERITIES_ASKED else minor).append(\n",
-  "new": "            problems.append(\n"
+  "old": "            (problems if asked else minor).append(",
+  "new": "            problems.append("
  },
  {
   "label": "0.93.1 stop hook: a continuation another hook asked for silences every check again",
@@ -3203,7 +3203,7 @@
  {
   "label": "0.94.0 call site 1: a gate runs outside the box",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "        proc = sandbox.run(rendered, cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
+  "old": "        proc = sandbox.run(marked(rendered, said[1]), cwd=repo, shell=True,\n                           writable=[repo, *([reports_dir] if reports_dir else [])],\n                           network=name in sandbox.current().network_gates)\n",
   "new": "        proc = _run(rendered, cwd=repo, shell=True)\n"
  },
  {
@@ -4366,7 +4366,7 @@
  },
  {
   "label": "0.96.3 verdict 1: a fail red gates alone made stays",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "        if if_green in LIFTABLE:\n            return if_green\n",
   "new": "        if if_green in LIFTABLE:\n            pass\n"
  },
@@ -4378,7 +4378,7 @@
  },
  {
   "label": "0.96.3 verdict 3: a judged fail is lifted too",
-  "path": "src/verdict_mcp/local_verdict.py",
+  "path": "src/verdict_mcp/standing.py",
   "old": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\")\n",
   "new": "LIFTABLE = (\"pass\", \"pass with risks\", \"blocked\", \"fail\")\n"
  },

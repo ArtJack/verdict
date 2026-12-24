@@ -7,12 +7,12 @@
     "url": "https://github.com/ArtJack/verdict",
     "source": "github"
   },
-  "version": "0.96.5",
+  "version": "0.97.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "verdict-qa-mcp",
-      "version": "0.96.5",
+      "version": "0.97.0",
       "transport": {
         "type": "stdio"
       }

@@ -26,6 +26,11 @@ TEST = "from shop import total\n\n\ndef test_total():\n    assert total([2, 3]) 
 BY_TEST = {"command": f"{PY} -m pytest -q tests/test_total.py::test_total", "expect": {"exit": 1}}
 BY_CODE = {"command": f"{PY} -c \"import shop; print('TOTAL', shop.total([2, 3]))\"",
            "expect": {"stdout_contains": "TOTAL 4"}}
+# The right answer is what it asks for, so it has a word on both sides of a fix.
+BY_VALUE = {"command": f"{PY} -c \"import shop; assert shop.total([2, 3]) == 5\"",
+            "expect": {"exit": 1, "stderr_contains": "AssertionError"}}
+BY_IMPORT = {"command": f"{PY} -c \"from shop import total; print('TOTAL', total([2, 3]))\"",
+             "expect": {"stdout_contains": "TOTAL 4"}}
 
 
 def sha(repo, ref="HEAD"):
@@ -89,6 +94,12 @@ STOPPED_FOR_ANOTHER_REASON = [
                  "it stopped on another error (AttributeError", id="the function is renamed"),
     pytest.param(BY_CODE, {"shop.py": BUG.replace("(items)", "(items, currency)", 1)},
                  "it stopped on another error (TypeError", id="the function takes one more argument"),
+    pytest.param(BY_IMPORT, {"shop.py": BUG.replace("total", "order_total")},
+                 "it cannot import what it asks about (ImportError: cannot import name 'total'",
+                 id="the function it imports is renamed"),
+    pytest.param(BY_IMPORT, {"shop.py": None, "store.py": BUG},
+                 "it cannot import what it asks about (ModuleNotFoundError: No module named 'shop'",
+                 id="the file it imports is moved"),
 ]
 
 
@@ -112,6 +123,47 @@ def test_a_repro_that_stops_for_another_reason_closes_nothing(repro, change, why
     assert "Its repro no longer runs to its end:" in report
     r = evaluate(str(qa_root), fail_on="fail", max_age_hours=None, min_run_number=None)
     assert "W-F-1" in _fmt_text(r, 10) and r["replays"]["could_not_run"] == ["W-F-1"]
+
+
+def test_a_package_that_needs_its_build_is_no_word_against_a_new_claim(shop, qa_root, capsys):
+    """numpy-financial's `_cfinancial` is not in a fresh checkout. That the import fails there says
+    nothing of the claim, and nothing on the finding says that its repro stopped."""
+    built = {"command": f"{PY} -c \"import shop._fast; print('TOTAL', shop._fast.total([2, 3]))\"",
+             "expect": {"stdout_contains": "TOTAL 4"}}
+    code, state = run(shop, qa_root, findings=[finding(built)])
+    assert code == 0, capsys.readouterr().err
+    commit(shop, {"n.md": "x"})
+    for f in (state["findings"][0], run(shop, qa_root)[1]["findings"][0]):
+        assert f["replay"]["at_head"] == "could not run" and f["confidence"] == "proven"
+        assert "stopped_early" not in f["replay"] and "repro_stopped" not in f, f
+
+
+@pytest.mark.parametrize("command", ["manage.py test billing.tests", "runtests.py billing.tests"])
+def test_a_projects_own_test_command_is_a_test_run(command, repo, qa_root):
+    """`python manage.py test billing` over a test that had been skipped: exit 0, "OK (skipped=1)", and a
+    live Critical was closed as a verified fix (VERDICT-F-98)."""
+    own = "import sys\nimport unittest\n\nunittest.main(module=None, argv=[sys.argv[0], sys.argv[-1]])\n"
+    case = ("import unittest\n\nfrom shop import total\n\n\nclass Total(unittest.TestCase):\n"
+            "    def test_total(self):\n        self.assertEqual(total([2, 3]), 5)\n")
+    commit(repo, {"shop.py": BUG, "manage.py": own, "runtests.py": own, "billing/__init__.py": "",
+                  "billing/tests.py": case})
+    filed(repo, qa_root, {"command": f"{PY} {command}", "expect": {"exit": 1, "stderr_contains": "FAILED (failures=1)"}})
+    commit(repo, {"billing/tests.py": case.replace("    def", "    @unittest.skip('later')\n    def")})
+    _, state = run(repo, qa_root)
+    (f,) = state["findings"]
+    assert f["status"] == "open" and "did not end with a passing test" in f["repro_stopped"], f
+    # It names its tests as a module, and a module is a file: bent to the defect is not mended, mended is.
+    for change, want in (({"billing/tests.py": case}, "reproduced"),
+                         ({"billing/tests.py": case.replace(", 5)", ", 4)")}, "not reproduced")):
+        commit(repo, change)
+        (f,) = run(repo, qa_root)[1]["findings"]
+        assert f["replay"]["at_head"] == want and f["status"] == "open"
+    assert "the code it cites (shop.py) is the same at both commits" in f["fix_suspected"]
+    commit(repo, {"billing/tests.py": case})
+    run(repo, qa_root)
+    commit(repo, {"shop.py": FIX})
+    (f,) = run(repo, qa_root)[1]["findings"]
+    assert f["status"] == "resolved" and f["fix_verified"] is True
 
 
 def test_a_tester_who_says_resolved_over_a_stopped_repro_is_not_called_measured(shop, qa_root):
@@ -150,19 +202,22 @@ def test_a_finding_filed_again_open_without_a_repro_is_not_closed_by_the_old_one
     assert "Looks fixed, not settled: its repro shows the defect at" in report
 
 
-@pytest.mark.parametrize("change, why", [
-    ({"tests/test_total.py": TEST.replace("== 5", "== 4")}, "the test it runs changed too (tests/test_total.py)"),
-    ({"shop.py": FIX, "tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == 0\n"},
-     "the test it runs changed too (tests/test_total.py)"),
-], ids=["the test now expects the wrong value", "the fix came with a second test"])
-def test_a_test_that_changed_with_the_code_is_left_to_the_tester(change, why, shop, qa_root):
-    """The harness cannot tell a fix from a test bent to the defect, so it says so."""
+def test_a_test_that_changed_with_the_code_shows_a_fix_only_where_the_code_does(shop, qa_root):
+    """Bent to the defect, it is quiet over the same code. With one more test beside it, the change of the
+    code alone still turns the previous commit quiet."""
     filed(shop, qa_root, BY_TEST)
-    commit(shop, change)
+    commit(shop, {"tests/test_total.py": TEST.replace("== 5", "== 4")})
     _, state = run(shop, qa_root)
     (f,) = state["findings"]
+    why = "the code it cites (shop.py) is the same at both commits"
     assert f["replay"]["at_head"] == "not reproduced" and f["replay"]["unsettled"] == why
     assert f["status"] == "open" and why in f["fix_suspected"] and "shows_fix" not in f["replay"]
+    commit(shop, {"tests/test_total.py": TEST})
+    assert run(shop, qa_root)[1]["findings"][0]["replay"]["at_head"] == "reproduced"
+    commit(shop, {"shop.py": FIX, "tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == 0\n"})
+    _, state = run(shop, qa_root)
+    (f,) = state["findings"]
+    assert f["replay"]["mended_by"] == "shop.py" and f["resolved_by"] == "measurement (repro)"
 
 
 SKIPS_IT = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
@@ -170,15 +225,15 @@ SKIPS_IT = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
             "            item.add_marker(pytest.mark.skip(reason='slow'))\n")
 
 
-def test_a_run_of_fewer_tests_is_left_to_the_tester(shop, qa_root):
-    """The file is the same and it ends green; the one test that failed was skipped elsewhere."""
+def test_a_test_skipped_from_elsewhere_is_left_to_the_tester(shop, qa_root):
+    """The file is the same and it ends green; the one test that failed was skipped by a conftest.py."""
     commit(shop, {"tests/test_total.py": TEST + "\n\ndef test_none():\n    assert total([]) == -1\n"})
     filed(shop, qa_root, {"command": f"{PY} -m pytest -q tests/test_total.py", "expect": {"exit": 1}})
     commit(shop, {"conftest.py": SKIPS_IT})
     _, state = run(shop, qa_root)
     (f,) = state["findings"]
     assert f["replay"]["at_head"] == "not reproduced" and f["status"] == "open"
-    assert "2 test(s) ran at the previous commit and only 1 passed at HEAD" in f["fix_suspected"]
+    assert "the code it cites (shop.py) is the same at both commits" in f["fix_suspected"]
 
 
 def test_a_real_fix_is_still_closed_by_measurement_on_three_runs_a_side(shop, qa_root):
@@ -294,6 +349,8 @@ def test_a_change_the_budget_could_not_confirm_closes_nothing(two, qa_root, monk
 
 # ── the rule itself, on what real probes printed ─────────────────────────────
 
+UNITTEST = "s\n------\nRan 1 test in 0.001s\n\n"
+DROPPED = "Destroying test database for alias 'default'...\n"
 CRASH = "Traceback (most recent call last):\n  File \"p.py\", line 9, in <module>\nTypeError: no 'relink'\n"
 
 
@@ -319,6 +376,24 @@ CRASH = "Traceback (most recent call last):\n  File \"p.py\", line 9, in <module
     (["python", "-m", "unittest", "t"], {"exit": 1}, 0, "", "Ran 1 test in 0.000s\n\nOK", ""),
     (["python", "-m", "unittest", "t"], {"exit": 1}, 0, "", "Ran 1 test in 0.000s\n\nOK (skipped=1)", "unittest"),
     ("cd core && pytest -q t.py", {"exit": 1}, 0, "1 skipped in 0.1s", "", "1 skipped"),
+    # Django's runner, which closes on a line of its own
+    (["python", "manage.py", "test", "billing"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n" + DROPPED,
+     "manage.py test did not end with a passing test (exit 0"),
+    (["python", "manage.py", "test", "billing"], {"exit": 1}, 0, "", UNITTEST + "OK\n" + DROPPED, ""),
+    ("cd web && python manage.py test billing", {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)", "in 0.001s, 1 skipped)"),
+    (["python", "manage.py", "check"], {"exit": 1}, 0, "no issues", "", ""),
+    (["python", "-m", "doctest", "shop.py"], {"exit": 1}, 0, "", "", "doctest did not end with a passing test"),
+    # a program known for a test run by its last words
+    (["python", "tests/test_a.py"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n", "its test run did not end"),
+    (["python", "tests/test_a.py"], {"exit": 1}, 0, "", UNITTEST + "OK\n", ""),
+    (["python", "runtests.py"], {"exit": 1}, 0, "", UNITTEST + "OK (skipped=1)\n" + DROPPED, "1 skipped"),
+    (["python", "runtests.py"], {"exit": 1}, 0, "==== 1 skipped in 0.1s ====\n", "", "1 skipped"),
+    (["python", "p.py"], {"exit": 0}, 5, "no tests ran in 0.1s\n", "", "no tests ran"),
+    (["python", "p.py"], {"exit": 0}, 1, "1 failed in 0.1s\n", "", "1 failed"),
+    # and a probe that says what it makes of the tests it ran
+    (["python", "p.py"], {"exit": 1}, 0, "1 skipped in 0.1s\nNOT SHOWN\n", "", ""),
+    (["python", "p.py"], {"exit": 0}, 1, "1 passed in 0.1s\n", "", ""),
+    (["python", "p.py"], {"exit": 0}, 3, "", UNITTEST + "OK (skipped=1)\n", ""),
 ])
 def test_only_a_run_that_got_to_its_check_says_the_defect_is_gone(argv, expect, code, out, err, why):
     said = unfinished(argv, expect, code, out, err)
@@ -331,12 +406,13 @@ def test_which_commands_start_a_test_runner():
     assert runner_of(["python", "probe.py", "pytest"]) == runner_of(["python", "-c", "import pytest"]) == ""
     assert runner_of("cd x; python -m pytest -q") == runner_of("/v/bin/pytest t.py") == "pytest"
     assert runner_of("node probe.mjs") == runner_of([]) == ""
+    assert runner_of(["python", "web/manage.py", "test", "a"]) == runner_of("python manage.py test a") == "manage.py test"
+    assert runner_of(["python", "manage.py", "shell", "test"]) == runner_of(["python", "manage.py"]) == ""
 
 
 def test_the_same_number_of_tests_must_have_run():
     assert fewer_tests({"failed": 1, "passed": 1}, {"passed": 2}) == ""
-    assert "2 test(s) ran at the previous commit and only 1 passed" in fewer_tests(
-        {"failed": 1, "passed": 1}, {"passed": 1, "skipped": 1})
+    assert fewer_tests({"failed": 1, "passed": 1}, {"passed": 1, "skipped": 1}) == "only 1 of its 2 tests passed"
     assert fewer_tests({}, {}) == "", "a plain program counts no tests"
 
 

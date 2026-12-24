@@ -53,14 +53,14 @@ from pathlib import Path
 
 try:
     from .harness import finalize_main, finding_hash, is_test_file
-    from .harness_common import range_problem
+    from .harness_common import NO_CHANGE, empty_range, range_problem
     from .run_marker import overtaken
     from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
     from .project_key import derive_key
     from .state import home as state_home
-    from .state import norm_status, resolve_root, root_refusal
+    from .state import load_accepted, norm_status, resolve_root, root_refusal
     from .validate import known_tests, validate_finding
     from . import browser, clock, known_failures, languages
 except ImportError:  # bare-script execution
@@ -70,14 +70,14 @@ except ImportError:  # bare-script execution
     import known_failures
     import languages
     from harness import finalize_main, finding_hash, is_test_file
-    from harness_common import range_problem
+    from harness_common import NO_CHANGE, empty_range, range_problem
     from run_marker import overtaken
     from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
     from profile import load as load_profile
     from project_key import derive_key
     from state import home as state_home
-    from state import norm_status, resolve_root, root_refusal
+    from state import load_accepted, norm_status, resolve_root, root_refusal
     from validate import known_tests, validate_finding
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from small.
@@ -113,8 +113,9 @@ try:
     from .local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                    merge_quarantine, released_ids, requarantine, resolved_by_test)
     from .local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
-                                local_verdict, standing_verdict, unexercised_diff,
+                                local_verdict, unexercised_diff,
                                 verdict_for as verdict_for)
+    from .standing import standing_verdict
     from .standing_lift import lift_standing
     from .local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                               NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
@@ -168,8 +169,9 @@ except ImportError:  # executed as a bare script
     from local_quarantine import (REQUARANTINE_RUNS, failure_on_record, flaky_findings_by_test,
                                   merge_quarantine, released_ids, requarantine, resolved_by_test)
     from local_verdict import (CARRIED_BLOCKED, beneath, counts_measured, gate_failed,
-                               local_verdict, standing_verdict, unexercised_diff,
+                               local_verdict, unexercised_diff,
                                verdict_for as verdict_for)
+    from standing import standing_verdict
     from standing_lift import lift_standing
     from local_leads import (FOCUS_LINES, LEADS_FILE, LEADS_IN_FOCUS, NO_CODE_READ,
                              NO_PROBE as NO_PROBE, READ_NOT_RUN, _unique, needs_claude)
@@ -608,7 +610,7 @@ def run(repo: Path, qa_root: Path, model: Model, limit: int, gate: str | None,
     owed = needs_claude(facts, filed, refiled, touched, len(asked_questions),
                         over_limit and ranged, non_python)
 
-    blockers = _unique(blockers_left(previous, resolved_ids)
+    blockers = _unique(blockers_left(previous, resolved_ids, load_accepted(qa_root))
                        + [f["id"] for f in filed if f.get("severity") == "Blocker"]
                        + list((lifted or {}).get("held") or []))
     # Deduplicated, and this run's lines first: a nightly that appends its own
@@ -829,6 +831,9 @@ def main(argv=None) -> int:
     if sha_range and (problem := range_problem(sha_range, repo)):
         print(f"verdict-local: {problem}. Nothing was measured.", file=sys.stderr)
         return 2
+    if sha_range and (note := empty_range(sha_range, repo)):
+        print(f"verdict-local: {note}", file=sys.stderr)
+        sha_range = NO_CHANGE
     if args.qa_root:
         qa_root = Path(args.qa_root).expanduser().resolve()
         project = args.project or str(qa_root)

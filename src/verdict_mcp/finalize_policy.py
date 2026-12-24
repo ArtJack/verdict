@@ -11,25 +11,25 @@ import sys
 from pathlib import Path
 
 try:
-    from .finalize_blockers import cap_outgrown, hold_blockers
+    from .finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking
     from .finalize_if_green import hold_if_green
     from .finalize_unstarted import after, block_unstarted
     from .green_pass import cap_unjudged
     from .hygiene import is_hygiene
     from .anchors import file_bytes, line_sha
     from .profile import RISK_CLASSES
-    from .state import is_open, names_finding
+    from .state import is_open
     from .harness_common import _git
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from finalize_blockers import cap_outgrown, hold_blockers
+    from finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking
     from finalize_if_green import hold_if_green
     from finalize_unstarted import after, block_unstarted
     from green_pass import cap_unjudged
     from hygiene import is_hygiene
     from anchors import file_bytes, line_sha
     from profile import RISK_CLASSES
-    from state import is_open, names_finding
+    from state import is_open
     from harness_common import _git
 
 
@@ -233,7 +233,7 @@ def _money_rule(state: dict, risk_class: str | None, in_change, judgment: dict |
     blockers = list(state.get("release_blockers") or [])
     for f in proven:
         fid = str(f.get("id"))
-        if not any(names_finding(b, fid) for b in blockers):
+        if not any(f in about(b, state.get("findings") or []) for b in blockers):
             blockers.append(f"{fid}: {f.get('title') or ''} ({f.get('severity')}, proven, in "
                             f"the change; risk_class {risk_class}: a proven defect blocks)")
     state["release_blockers"] = blockers
@@ -268,8 +268,7 @@ def _contract_dispute(state: dict, in_change, judgment: dict | None) -> list[str
     if not capped:
         return []
     ids = [str(f.get("id")) for f in capped]
-    blockers = [b for b in (state.get("release_blockers") or [])
-                if not any(names_finding(b, fid) for fid in ids)]
+    blockers = still_blocking(state.get("release_blockers"), state.get("findings") or [], ids)
     state["release_blockers"] = blockers
     if judgment is not None:
         for f in capped:

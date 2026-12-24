@@ -18,7 +18,7 @@ from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.finalize_unstarted import RULE
 from verdict_mcp.gates_run import run_gates
 from verdict_mcp.harness import facts_main, finalize_main
-from verdict_mcp.local_verdict import standing_verdict
+from verdict_mcp.standing import standing_verdict
 
 # The shape of what uv printed on 2026-12-10, with a placeholder index.
 UV_OFFLINE = ("error: Failed to fetch: `https://index.example/simple/pytest/`\n"

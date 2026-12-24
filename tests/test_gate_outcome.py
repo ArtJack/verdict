@@ -11,6 +11,8 @@ GREEN = {"result": "pass", "exit_code": 0, "summary": "529 passed in 5.1s",
 RED = {"result": "fail", "exit_code": 1, "summary": "1 failed, 529 passed, 22 errors in 5.45s",
        "counts": {"passed": 529, "failed": 1, "errors": 22}}
 GONE = {"result": "unavailable", "exit_code": 127, "summary": "sh: pytest: command not found"}
+HIDDEN = {"result": "fail", "exit_code": 0, "summary": "9 passed in 0.1s", "counts": {"passed": 9},
+          "exit_hidden": "the command ended 0 and its runner counted 2 failed: a pipe hid the exit code"}
 
 
 def test_each_ending_is_said_in_words():
@@ -18,6 +20,8 @@ def test_each_ending_is_said_in_words():
     assert describe(RED) == "fail (1 failed, 22 errors)"
     assert describe({"result": "fail", "exit_code": 2}) == "fail (exit 2)"
     assert describe(GONE) == "could not start (exit 127)"
+    assert describe(HIDDEN) == "fail (the command ended 0 and its runner counted 2 failed)"
+    assert describe({**HIDDEN, "counts": {"passed": 1, "failed": 2}}) == "fail (2 failed)"
 
 
 def test_gates_that_ended_as_recorded_are_no_change():
@@ -79,6 +83,11 @@ def test_failing_names_each_red_gate_with_its_own_summary():
         "web: 2 failed",
     ]
     assert failing({"suite": GREEN}) == [] and failing({}) == [] and failing(None) == []
+    # a red suite and a green one after it: the summary is the green one's
+    assert failing({"suite": HIDDEN}) == [
+        "suite: fail (the command ended 0 and its runner counted 2 failed) — 9 passed in 0.1s"]
+    assert failing({"suite": {**HIDDEN, "counts": {"failed": 2}, "summary": "2 failed in 0.1s"}}) == [
+        "suite: 2 failed in 0.1s"]
 
 
 def test_plain_strips_colour_and_folds_lines():

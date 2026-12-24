@@ -6,6 +6,7 @@ there.
 """
 
 import json
+import shutil
 import subprocess
 import sys
 
@@ -70,6 +71,80 @@ def test_a_borrowed_clone_where_it_may_not(asked_from, history, tmp_path):
     if asked_from == "the main checkout" or not sys.platform.startswith("win"):
         assert (tree / ".git").is_dir(), "a clone, and nothing was written into the repository"
     assert drop(source, tree) == "" and not tree.exists()
+
+
+def test_a_project_in_a_folder_of_its_repository_is_cloned_from_the_top(repo, tmp_path):
+    """Git clones a repository, not a folder of one: "does not exist", and no tree (VERDICT-F-101)."""
+    (repo / "back end").mkdir()
+    (repo / "back end" / "b.py").write_text("y = 1\n", encoding="utf-8")
+    git(["add", "-A"], repo)
+    git(["commit", "-qm", "a folder"], repo)
+    (repo / ".git" / "worktrees").write_text("", encoding="utf-8")
+    assert check_out(repo / "back end", out(repo, "rev-parse", "HEAD"), tmp_path / "tree") == ""
+    assert (tmp_path / "tree" / "back end" / "b.py").is_file() and (tmp_path / "tree" / "a.py").is_file()
+
+
+@pytest.fixture()
+def large(repo, tmp_path, monkeypatch):
+    """Two commits of a file kept in Git LFS, whose content is in this machine's own store. Only the
+    repository's own settings know Git LFS, whatever this machine's do."""
+    if shutil.which("git-lfs") is None:
+        pytest.skip("no git-lfs here")
+    (tmp_path / "gitconfig").write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    git(["lfs", "install", "--local", "--skip-repo"], repo)
+    (repo / "data").mkdir()
+    (repo / "data" / ".gitattributes").write_text("*.csv filter=lfs diff=lfs merge=lfs -text\n", encoding="utf-8")
+    shas = []
+    for rate in ("1", "2"):
+        (repo / "data" / "rates.csv").write_bytes(f"rate\n{rate}\n".encode())
+        git(["add", "-A"], repo)
+        git(["commit", "-qm", f"rate {rate}"], repo)
+        shas.append(out(repo, "rev-parse", "HEAD"))
+    assert out(repo, "show", "HEAD:data/rates.csv").startswith("version https://git-lfs")
+    return repo, shas
+
+
+@pytest.mark.parametrize("where", ["a worktree", "a clone"])
+def test_a_large_file_is_there_in_full(where, large, tmp_path):
+    """A true proof that read one was refused over the pointer in its place (VERDICT-F-99)."""
+    repo, (first, _) = large
+    if where == "a clone":
+        (repo / ".git" / "worktrees").write_text("", encoding="utf-8")
+    tree = tmp_path / "tree"
+    assert check_out(repo, first, tree) == "" and (tree / ".git").is_dir() is (where == "a clone")
+    assert (tree / "data" / "rates.csv").read_bytes() == b"rate\n1\n"
+    assert out(tree, "status", "--porcelain") == "", "and the tree is that commit, not a changed one"
+
+
+def empty_store(repo):
+    """What `git lfs prune` leaves of old versions, and a clone made without large files of any."""
+    for held in (repo / ".git" / "lfs" / "objects").rglob("*"):
+        if held.is_file():
+            held.chmod(0o644)
+            held.unlink()
+
+
+def test_a_commit_whose_large_files_are_elsewhere_has_no_tree(large, tmp_path):
+    """Nothing is downloaded. With a pointer where the project's own folder has the file, a test that
+    reads it fails there and passes here, and reads as a fix."""
+    repo, (first, _) = large
+    empty_store(repo)
+    tree = tmp_path / "tree"
+    assert check_out(repo, first, tree) == "1 of its Git LFS files is not on this machine (data/rates.csv)"
+    assert not tree.exists() and worktrees(repo) == 1
+
+
+def test_where_no_large_file_was_ever_fetched_the_pointers_are_the_tree(large, tmp_path):
+    """A CI checkout has the pointers too, unless it asks for more: both sides are the same."""
+    repo, (first, second) = large
+    empty_store(repo)
+    pointer = out(repo, "show", f"{second}:data/rates.csv") + "\n"
+    (repo / "data" / "rates.csv").write_bytes(pointer.encode())
+    tree = tmp_path / "tree"
+    assert check_out(repo, first, tree) == ""
+    assert (tree / "data" / "rates.csv").read_text(encoding="utf-8").startswith("version https://git-lfs")
 
 
 def test_a_commit_nobody_can_check_out_leaves_nothing_behind(history, tmp_path):

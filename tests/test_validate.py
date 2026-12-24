@@ -829,3 +829,18 @@ def test_hook_mode_ignores_writes_to_anything_else(root):
     (root / "notes.md").write_text("# notes", encoding="utf-8")
     proc = run_cli(stdin=_hook_event(root / "notes.md"))
     assert proc.returncode == 0 and proc.stderr.strip() == ""
+
+
+BLOCKER = {"finding": "W-F-1", "reason": "charged twice"}
+
+
+@pytest.mark.parametrize("blockers, held, good", [
+    (["W-F-1: charged twice"], None, True), ([], None, True), (None, None, True), ([BLOCKER], None, False),
+    (["W-F-1: charged twice", BLOCKER], {"release_blockers": []}, False), ("W-F-1: charged twice", None, False),
+    ([["W-F-1"]], None, False), ([BLOCKER], {"release_blockers": [BLOCKER]}, True),
+    ([BLOCKER], {"release_blockers": None}, False)])
+def test_a_release_blocker_is_a_sentence(blockers, held, good):
+    """One written as an object was taken, and `verdict-gate` stopped on it at every later run (2026-12-24)."""
+    bad = [line for line in validate_judgment(judgment(findings=[], release_blockers=blockers), held)
+           if line.startswith("release_blockers must be a list of sentences")]
+    assert not bad if good else len(bad) == 1 and "`W-F-1: the fee is charged twice`" in bad[0]
