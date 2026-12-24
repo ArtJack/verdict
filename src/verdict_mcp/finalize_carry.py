@@ -157,6 +157,11 @@ def _keep_hints(entry: dict, prior: dict | None, rec: dict | None) -> None:
             entry[hint] = said
 
 
+def not_asked(facts: dict) -> list[str]:
+    """What the cap on replays left out of this run, for `not_tested`: it was in facts.json alone."""
+    return [str(note) for note in facts.get("replay_notes") or [] if str(note).startswith("replay capped at")]
+
+
 def _way_out(rec: dict) -> str:
     """What a tester who is right that the defect is gone can do about a repro that still shows it."""
     at = str(rec.get("showed_at") or rec.get("previous_sha") or "")[:7]

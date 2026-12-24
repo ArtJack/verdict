@@ -25,7 +25,7 @@ from pathlib import Path
 
 try:
     from . import tree_state
-    from .changed_places import unmended
+    from .changed_places import files_named, unmended
     from .gate_failures import _clean
     from .gitenv import git_env
     from .harness_common import in_checkout
@@ -37,7 +37,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import tree_state
-    from changed_places import unmended
+    from changed_places import files_named, unmended
     from gate_failures import _clean
     from gitenv import git_env
     from harness_common import in_checkout
@@ -196,6 +196,14 @@ def _unsettled(finding: dict, before: list, after: list, ledger: list) -> str:
     return ""
 
 
+def _changed_first(repo: Path, todo: list, was: str | None, now: str, tree) -> list:
+    """Major+ first, and among those the ones that name a file which changed: the rest read the same on both
+    sides. Beyond the cap nothing is asked, and the one of 14 that had been fixed was the last (2026-12-24)."""
+    names = tree_state._git(repo, "diff", "--name-only", "--no-renames", "--relative", "-z", was, now) if was else None
+    changed = {os.fsdecode(name) for name in (names or b"").split(b"\0")} | set((tree or {}).get("changed") or {})
+    return major_first(sorted(todo, key=lambda f: not files_named(f) & changed))
+
+
 def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Path,
                      measured_at: str, timeout: int = MEASURE_TIMEOUT_S,
                      cap: int = MEASURE_MAX_FINDINGS, source: str = "facts",
@@ -219,8 +227,10 @@ def measure_findings(repo: Path, findings, previous_sha: str | None, qa_root: Pa
         return {}, []
     trees = _Trees(repo, qa_root, {"at": measured_at, "source": source}, timeout, budget, run, tree)
     if len(todo) > cap:
-        trees.notes.append(f"replay capped at {cap} of {len(todo)} open findings with a repro "
-                           "(Major+ first)")
+        todo = _changed_first(repo, todo, previous_sha, head, trees.tree)
+        left = [str(f.get("id")) for f in todo[cap:]]
+        trees.notes.append(f"replay capped at {cap} of {len(todo)} open findings with a repro (Major+ first); not "
+                           f"asked: {', '.join(left[:20])}{f' and {len(left) - 20} more' if len(left) > 20 else ''}")
         todo = todo[:cap]
     head_sha = _commit(repo, head)
     two = "previous" in refs and bool(previous_sha) and (previous_sha != head_sha or bool(trees.tree))

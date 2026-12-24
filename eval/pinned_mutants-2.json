@@ -4804,5 +4804,41 @@
   "path": "src/verdict_mcp/finalize_carry.py",
   "old": "        claimed = claims.get(str(f.get(\"id\"))) or f.get(\"confidence\")\n",
   "new": "        claimed = f.get(\"confidence\")\n"
+ },
+ {
+  "label": "replay cap 1: a finding whose file changed is asked last",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "        todo = _changed_first(repo, todo, previous_sha, head, trees.tree)\n",
+  "new": ""
+ },
+ {
+  "label": "replay cap 2: a Minor whose file changed goes before a Major",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    return major_first(sorted(",
+  "new": "    return list(sorted("
+ },
+ {
+  "label": "replay cap 3: work that is not committed is no change",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": " | set((tree or {}).get(\"changed\") or {})\n",
+  "new": "\n"
+ },
+ {
+  "label": "replay cap 4: in a folder of a repository no file changed",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "\"--no-renames\", \"--relative\", \"-z\"",
+  "new": "\"--no-renames\", \"-z\""
+ },
+ {
+  "label": "replay cap 6: the report does not say what was not asked",
+  "path": "src/verdict_mcp/harness.py",
+  "old": ", *not_asked(facts)]:",
+  "new": "]:"
+ },
+ {
+  "label": "replay cap 7: the screen does not say what was not asked",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    for note in (note for note in rnotes if \"capped\" in note):\n",
+  "new": "    for note in []:\n"
  }
 ]

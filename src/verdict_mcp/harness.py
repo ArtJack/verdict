@@ -125,7 +125,7 @@ try:
                                 tier2_items as tier2_items)
     from .finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from .finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                 _stamp_outcome as _stamp_outcome, measured_commit,
+                                 _stamp_outcome as _stamp_outcome, measured_commit, not_asked,
                                  read_first_accounting as read_first_accounting, run_date,
                                  survivor_accounting, unmentioned_line, with_judgment)
     from .finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
@@ -156,7 +156,7 @@ except ImportError:  # executed as a bare script
                                tier2_items as tier2_items)
     from finalize_ids import finding_hash as finding_hash, next_finding_id, taken_places
     from finalize_carry import (_apply_replay as _apply_replay, _replay_fresh_findings,
-                                _stamp_outcome as _stamp_outcome, measured_commit,
+                                _stamp_outcome as _stamp_outcome, measured_commit, not_asked,
                                 read_first_accounting as read_first_accounting, run_date,
                                 survivor_accounting, unmentioned_line, with_judgment)
     from finalize_write import (check_artifacts, write_state, INDEX_HEADER as INDEX_HEADER,
@@ -585,6 +585,8 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
                                        qa_root, str(facts.get("measured_at") or ""),
                                        head=sha or "HEAD", tree=tree,
                                        over_work=tree_state.stood_on_work(previous))
+    for note in (note for note in rnotes if "capped" in note):
+        print(f"verdict-facts: {note}", file=sys.stderr)
     _put(facts, replay=replays, replay_notes=rnotes)
     coverage, reading_map, exercised, gaps = _coverage_with_gaps(
         repo, sha_range, coverage_suite_cmd, prev_findings, assertion_gaps)
@@ -1007,8 +1009,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # An escalation run says, in the harness's voice, what its tester was handed and that it read
     # nothing else (0.92.0): a short run must not read like a full one in the record.
     escalation = (state.get("last_run") or {}).get("escalation")
-    if isinstance(escalation, dict):
-        line = escalation_not_tested(escalation)
+    for line in [*([escalation_not_tested(escalation)] if isinstance(escalation, dict) else []), *not_asked(facts)]:
         if line not in state.setdefault("not_tested", []):
             state["not_tested"].append(line)
     try:

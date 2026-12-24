@@ -2783,8 +2783,8 @@
  {
   "label": "escalate 4: an escalation run's record does not say what its tester was handed",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    if isinstance(escalation, dict):\n        line = escalation_not_tested(escalation)\n",
-  "new": "    if False:\n        line = escalation_not_tested(escalation)\n"
+  "old": "*([escalation_not_tested(escalation)] if isinstance(escalation, dict) else [])",
+  "new": "*[]"
  },
  {
   "label": "escalate 5: an escalation run with no gateway starts anyway",
