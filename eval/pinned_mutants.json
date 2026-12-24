@@ -2399,7 +2399,7 @@
  {
   "label": "0.90.11 contract 3: a disputed finding stays a release blocker",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "    blockers = [b for b in (state.get(\"release_blockers\") or [])\n                if not any(names_finding(b, fid) for fid in ids)]\n",
+  "old": "    blockers = still_blocking(state.get(\"release_blockers\"), state.get(\"findings\") or [], ids)\n",
   "new": "    blockers = list(state.get(\"release_blockers\") or [])\n"
  },
  {

@@ -7,7 +7,7 @@ import pytest
 
 from test_identity import accept_it, finding, gate, night as night
 from verdict_mcp import accept
-from verdict_mcp.finalize_blockers import _subject, cap_outgrown, hold_blockers, stood
+from verdict_mcp.finalize_blockers import about, cap_outgrown, hold_blockers, still_blocking, stood
 from verdict_mcp.finalize_policy import gate_policy
 from verdict_mcp.gate import news_line
 from verdict_mcp.state import names_finding
@@ -168,13 +168,113 @@ def test_a_refused_resolution_has_no_word_on_what_blocks():
     assert state["verdict_rule"]["reason"].count("blocked the release on the last run") == 2
 
 
-def test_a_blocker_is_about_the_first_finding_it_names():
-    findings = [{"id": "W-F-1"}, {"id": "W-F-12"}, {"id": "W-F-3"}]
-    assert _subject("W-F-12: refunds go out twice", findings)["id"] == "W-F-12"
-    assert _subject("W-F-3: waits, see W-F-1", findings)["id"] == "W-F-3"
-    assert _subject("F-1 (Critical/P1) — said by its number", findings)["id"] == "W-F-1"
-    assert _subject("the keys are public", findings) is None
+@pytest.mark.parametrize("line, ids", [
+    ("W-F-12: refunds go out twice", ["W-F-12"]),
+    ("F-1 (Critical/P1) — said by its number", ["W-F-1"]),
+    ("W-F-1 and W-F-3 (Critical): the customer is charged twice", ["W-F-1", "W-F-3"]),
+    ("charged twice (W-F-3/W-F-12); so is a refund, W-F-1", ["W-F-3", "W-F-12", "W-F-1"]),
+    ("W-F-3: waits, see W-F-1", ["W-F-3"]),
+    ("W-F-3: waits (see also W-F-1, W-F-12)", ["W-F-3"]),
+    ("W-F-3: waits, see W-F-1. A refund is wrong too: W-F-12", ["W-F-3", "W-F-12"]),
+    ("see W-F-1", ["W-F-1"]),
+    ("W-F-1 charges twice, W-F-1 refunds twice", ["W-F-1"]),
+    ("the keys are public", [])])
+def test_what_a_blocker_line_is_about(line, ids):
+    findings = [{"id": "W-F-1"}, {"id": "W-F-12"}, {"id": "W-F-3"}, {"title": "no id"}]
+    assert sorted(f["id"] for f in about(line, findings)) == sorted(ids)
     assert names_finding("W-F-1, W-F-3", "W-F-3") and not names_finding("W-F-12", "W-F-1")
+
+
+# ── a line about two findings, and a `fail` that names none ──────────────────
+
+TWO = [finding(severity="Critical", title="charges twice", repro=SHOWS),
+       finding(severity="Critical", title="refunds twice", id="W-F-2", evidence=["app/b.py:1 — `def b():`"])]
+
+
+BOTH = ["W-F-2 and W-F-1 (Critical): the customer is charged twice"]
+
+
+@pytest.mark.parametrize("lines, judged, behind", [
+    (BOTH, {"resolved": ["W-F-1", "W-F-2"]}, ["W-F-1"]), (BOTH, {"resolved": ["W-F-2"]}, ["W-F-1"]),
+    (BOTH, {"resolved": ["W-F-1"]}, ["W-F-1", "W-F-2"]),
+    (BOTH, {"resolved": ["W-F-2"], "still_open": ["W-F-1"]}, []),
+    ([], {}, ["W-F-1", "W-F-2"]), ([], {"still_open": ["W-F-1", "W-F-2"]}, []),
+    (["the customer is charged twice, do not ship"], {"resolved": ["W-F-1", "W-F-2"]}, ["W-F-1"])],
+    ids=["one still there", "one nobody named", "one still there, one unread", "both settled",
+         "no line, nobody looked", "no line, both re-read", "a line without an id, one still there"])
+def test_every_finding_behind_a_fail_is_settled_before_it_is_lifted(lines, judged, behind, night, qa_root, capsys):
+    """With the first finding of a line fixed, the second blocked nothing; and a `fail` with no line,
+    or none that named a finding, was lifted whatever a measurement said: exit 1, then exit 0."""
+    night(*TWO, verdict="fail", release_blockers=lines)
+    assert gate(qa_root)["exit_code"] == 1
+    capsys.readouterr()
+    code, by_id = night(verdict="pass with risks", **judged)
+    said, state = capsys.readouterr().err, state_of(qa_root)
+    assert code == 0 and state["verdict"] == ("fail" if behind else "pass with risks")
+    assert gate(qa_root)["exit_code"] == (1 if behind else 0)
+    assert sorted((state.get("verdict_rule") or {}).get("raised_by") or []) == behind
+    named = lines if lines and "W-F" in lines[0] else [
+        f"{i}: {by_id[i]['title']} (Critical)" for i in ("W-F-1", "W-F-2") if i in behind]
+    assert state["release_blockers"] == (named if behind else [])
+    if behind and named != lines:
+        assert "was open under the last run's `fail`, which named no finding, is open still, and was" in said
+        night(verdict="pass with risks")            # and from then on the record names them
+        assert state_of(qa_root)["verdict"] == "fail" and state_of(qa_root)["release_blockers"] == named
+
+
+def test_what_stands_behind_a_fail_that_names_no_finding():
+    def after(previous=(), **f):
+        was = {"id": "W-F-1", "status": "open", "severity": "Critical", "title": "charges twice", **f}
+        state = {"verdict": "pass with risks", "findings": [{**was, "status": "open", "carried_forward": "x"}]}
+        hold_blockers(state, {"verdict": "fail", "findings": [was], **dict(previous)}, {"was": "pass with risks"})
+        assert bool(state.get("release_blockers")) is (state["verdict"] == "fail")
+        return state["verdict"]
+    assert after() == "fail" == after(severity="Blocker")
+    assert after({"release_blockers": ["W-F-1 charges twice"]}) == "fail"
+    # not what is no reason for a `fail`, was somebody's decision then, or is the scan's own to measure
+    for not_behind in ({"severity": "Major"}, {"status": "accepted"}, {"source": "hygiene"}):
+        assert after(**not_behind) == "pass with risks", not_behind
+    # nor when the record says red gates alone made the `fail`, or it was none
+    assert after({"last_run": {"local": {"verdict_if_green": "pass with risks"}}}) == "pass with risks"
+    assert after({"last_run": {"local": {}}}) == "fail" and after({"verdict": "pass with risks"}) == "pass with risks"
+
+
+def test_a_line_leaves_with_the_last_finding_it_is_about():
+    findings = [{"id": f"W-F-{n}", "status": s} for n, s in ((1, "open"), (2, "open"), (3, "accepted"), (12, "open"))]
+    both, first, taken, other = "W-F-1 and W-F-2: charged twice", "W-F-1 alone", "W-F-1, W-F-3", "W-F-12, see W-F-1"
+    lines = [both, first, taken, other, "the keys are public"]
+    assert still_blocking(lines, findings, ["W-F-1"]) == [both, other, "the keys are public"]
+    assert still_blocking(lines, findings, ["W-F-1", "W-F-2"]) == [other, "the keys are public"]
+    assert still_blocking(lines, findings, []) == lines and still_blocking(None, findings, ["W-F-1"]) == []
+
+
+def test_a_dispute_over_one_finding_leaves_the_other_of_its_line_blocking():
+    state = {"verdict": "fail", "release_blockers": ["W-F-1 and W-F-2: charged twice"],
+             "findings": [finding(severity="Critical", fix_breaks_tests=2), finding(id="W-F-2", status="open")]}
+    gate_policy(state, None, judgment={})
+    assert state["verdict"] == "fail" and state["release_blockers"] == ["W-F-1 and W-F-2: charged twice"]
+
+
+def test_a_risk_somebody_took_on_stays_theirs_when_a_run_was_wrong_that_it_is_gone(night, qa_root):
+    """Accepted, then named `resolved` while its repro still reproduced: it came back open, and with it
+    the `fail` the maintainer had decided about."""
+    night(TWO[0], verdict="fail", release_blockers=[LINE])
+    assert accept_it(qa_root) == 0
+    code, by_id = night(resolved=["W-F-1"], verdict="pass with risks")
+    f, state = by_id["W-F-1"], state_of(qa_root)
+    assert code == 0 and (f["status"], f["delta"]) == ("accepted", "ACCEPTED") and f["accepted"]["by"]
+    assert "still reproduces" in f["resolution_refused"] and "accepted_outgrown" not in f
+    assert state["verdict"] == "pass with risks" and state["release_blockers"] == [] and gate(qa_root)["exit_code"] == 0
+
+
+def test_an_acceptance_outgrown_covers_no_refused_resolution_either(night, qa_root):
+    night(finding(severity="Minor", priority="P3", repro=SHOWS), verdict="pass with risks")
+    assert accept_it(qa_root) == 0
+    _, by_id = night(finding(severity="Critical", priority="P0", status="resolved", repro=SHOWS),
+                     verdict="pass with risks")
+    f = by_id["W-F-1"]
+    assert f["status"] == "open" and "resolution_refused" in f and "accepted" not in f
+    assert f["accepted_outgrown"]["at_run"] == 2
 
 
 # ── an acceptance that no longer holds ───────────────────────────────────────

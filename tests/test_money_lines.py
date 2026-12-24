@@ -199,8 +199,10 @@ def test_a_contract_dispute_takes_only_its_own_blocker_off_the_list():
 def test_a_local_night_that_resolves_f_1_keeps_the_blocker_for_f_12():
     from verdict_mcp.local_carry import blockers_left
     previous = {"release_blockers": ["S-F-1", "S-F-12", "F-1 (Critical) — said by a person",
-                                     "S-F-3: waits, see S-F-1"]}
-    assert blockers_left(previous, ["S-F-1"]) == ["S-F-12", "S-F-3: waits, see S-F-1"]
+                                     "S-F-3: waits, see S-F-1", "S-F-1 and S-F-12: charged twice"],
+                "findings": [{"id": f"S-F-{n}", "status": "open"} for n in (1, 3, 12)]}
+    assert blockers_left(previous, ["S-F-1"]) == ["S-F-12", "S-F-3: waits, see S-F-1",
+                                                  "S-F-1 and S-F-12: charged twice"]
     assert blockers_left(previous, []) == previous["release_blockers"] and blockers_left(None, ["S-F-1"]) == []
 
 

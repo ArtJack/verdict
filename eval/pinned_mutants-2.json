@@ -1574,8 +1574,8 @@
  {
   "label": "blocker 2: a blocker somebody re-read and dropped comes back",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "        elif is_open(f) and \"carried_forward\" in f and not spoken:\n",
-  "new": "        elif is_open(f) and not spoken:\n"
+  "old": "elif is_open(f) and \"carried_forward\" in f and f[\"id\"] not in spoken:\n",
+  "new": "elif is_open(f) and f[\"id\"] not in spoken:\n"
  },
  {
   "label": "blocker 3: the blocker is kept and the verdict opens",
@@ -1586,20 +1586,20 @@
  {
   "label": "blocker 4: a blocker that is gone still blocks",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "        elif is_open(f) and \"carried_forward\" in f and",
-  "new": "        elif \"carried_forward\" in f and"
+  "old": "elif is_open(f) and \"carried_forward\" in f and f[\"id\"]",
+  "new": "elif \"carried_forward\" in f and f[\"id\"]"
  },
  {
   "label": "blocker 5: a blocker is about any finding it mentions",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "    for n in range(1, len(words) + 1):\n",
-  "new": "    for n in range(len(words), len(words) + 1):\n"
+  "old": "named += here if not (named and pointing) else []\n",
+  "new": "named += here\n"
  },
  {
   "label": "blocker 6: the judgment's own word on a blocker is overruled",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": " in f and not spoken:\n",
-  "new": " in f:\n"
+  "old": "\"carried_forward\" in f and f[\"id\"] not in spoken:\n",
+  "new": "\"carried_forward\" in f:\n"
  },
  {
   "label": "outgrown 1: a night over an outgrown acceptance is refused",
@@ -1916,20 +1916,20 @@
  {
   "label": "whole ids 1: a dispute over F-1 takes F-12 off the blockers",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "                if not any(names_finding(b, fid) for fid in ids)]\n",
-  "new": "                if not any(fid in str(b) for fid in ids)]\n"
+  "old": "    blockers = still_blocking(state.get(\"release_blockers\"), state.get(\"findings\") or [], ids)\n",
+  "new": "    blockers = [b for b in state.get(\"release_blockers\") or [] if not any(fid in str(b) for fid in ids)]\n"
  },
  {
   "label": "whole ids 2: a blocker for F-12 hides that F-1 blocks",
   "path": "src/verdict_mcp/finalize_policy.py",
-  "old": "        if not any(names_finding(b, fid) for b in blockers):\n",
+  "old": "        if not any(f in about(b, state.get(\"findings\") or []) for b in blockers):\n",
   "new": "        if not any(fid in str(b) for b in blockers):\n"
  },
  {
   "label": "whole ids 3: a resolved F-1 takes F-12 off a local night's blockers",
   "path": "src/verdict_mcp/local_carry.py",
-  "old": "            if not any(names_finding(str(b).split(\" \", 1)[0], fid) for fid in resolved_ids)]\n",
-  "new": "            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
+  "old": "    return still_blocking(prior.get(\"release_blockers\"), [\n        f for f in prior.get(\"findings\") or [] if isinstance(f, dict) and f.get(\"id\")], resolved_ids)\n",
+  "new": "    return [b for b in prior.get(\"release_blockers\") or []\n            if not any(str(b).startswith(fid) for fid in resolved_ids)]\n"
  },
  {
   "label": "range 1: facts are measured over a range git cannot read",
@@ -2558,14 +2558,14 @@
  {
   "label": "blocker 10: a refused resolution takes its blocker away",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "        if is_open(f) and \"resolution_refused\" in f:",
-  "new": "        if False:"
+  "old": "if is_open(f) and \"resolution_refused\" in f: ",
+  "new": "if False: "
  },
  {
   "label": "blocker 11: a refused resolution still says what blocks",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "\"resolution_refused\" in f:",
-  "new": "\"resolution_refused\" in f and not spoken:"
+  "old": "\"resolution_refused\" in f: ",
+  "new": "\"resolution_refused\" in f and f[\"id\"] not in spoken:"
  },
  {
   "label": "blocker 12: a blocker that names no finding leaves without a word",
@@ -2576,7 +2576,7 @@
  {
   "label": "blocker 13: a tester is told to call gone what was just measured there",
   "path": "src/verdict_mcp/finalize_blockers.py",
-  "old": "    unread = _UNREAD in why.values()\n",
+  "old": "    unread = any(word == _UNREAD for _how, word in why.values())\n",
   "new": "    unread = True\n"
  },
  {
@@ -2980,5 +2980,83 @@
   "path": "src/verdict_mcp/gate_outcome.py",
   "old": " \\\n            or (gate.get(\"exit_hidden\") and not _bad(gate)) else \"\"",
   "new": " else \"\""
+ },
+ {
+  "label": "blocker 14: only the first finding a line names is behind it",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "named += here if not (named and pointing) else []\n",
+  "new": "named += here if not named else []\n"
+ },
+ {
+  "label": "blocker 15: of two findings a line points to, the second is behind it",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "        if not here and bare not in _JOINS:\n",
+  "new": "        if not here:\n"
+ },
+ {
+  "label": "blocker 16: what follows a pointer is only pointed to",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "            pointing = bare in _POINTS\n",
+  "new": "            pointing = pointing or bare in _POINTS\n"
+ },
+ {
+  "label": "blocker 17: a `fail` that names no finding is lifted by silence",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if previous and not any(named for _line, named, _how in behind):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "blocker 18: a `fail` red gates alone made rests on every Critical",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or \"verdict_if_green\" in local:\n",
+  "new": ":\n"
+ },
+ {
+  "label": "blocker 19: any verdict without a blocker rests on every Critical",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "    if previous.get(\"verdict\") != \"fail\" or \"verdict_if_green\"",
+  "new": "    if \"verdict_if_green\""
+ },
+ {
+  "label": "blocker 20: a `fail` that names no finding rests on a Major",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "\n            and f.get(\"severity\") in (\"Critical\", \"Blocker\") and not is_hygiene(f)}\n",
+  "new": "\n            and not is_hygiene(f)}\n"
+ },
+ {
+  "label": "blocker 21: a `fail` that names no finding rests on what the scan measures",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " in (\"Critical\", \"Blocker\") and not is_hygiene(f)}\n",
+  "new": " in (\"Critical\", \"Blocker\")}\n"
+ },
+ {
+  "label": "blocker 22: a `fail` that names no finding rests on a risk somebody had accepted",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "if isinstance(f, dict) and is_open(f)\n",
+  "new": "if isinstance(f, dict)\n"
+ },
+ {
+  "label": "blocker 23: a line leaves with the first of its findings",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " or any(is_open_ for fid, is_open_ in ids.items() if fid not in gone)\n",
+  "new": "\n"
+ },
+ {
+  "label": "blocker 24: a line stays for a finding that is open no more",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": "any(is_open_ for fid, is_open_ in ids.items()",
+  "new": "any(True for fid, is_open_ in ids.items()"
+ },
+ {
+  "label": "blocker 25: a risk somebody accepted comes back as open when a run is wrong that it is gone",
+  "path": "src/verdict_mcp/finalize_merge.py",
+  "old": "        if \"resolution_refused\" in entry:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "blocker 26: a line about two findings is listed twice",
+  "path": "src/verdict_mcp/finalize_blockers.py",
+  "old": " not in spoken and line not in lines:\n",
+  "new": " not in spoken:\n"
  }
 ]

@@ -172,9 +172,13 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
         if prior and prior.get("confidence"):
             entry["confidence"] = prior["confidence"]
         _fold_accepted(entry, accepted)
-        _date_outgrown(entry, prior, facts.get("run_number"))
         _apply_verification(entry, prior, facts.get("verification") or {}, measured_at)
         _apply_replay(entry, prior, facts.get("replay") or {}, measured_at)
+        if "resolution_refused" in entry:
+            # It is there after all, so whoever took it on as a risk still does. Left open, it brought
+            # back the `fail` the maintainer had decided about.
+            _fold_accepted(entry, accepted)
+        _date_outgrown(entry, prior, facts.get("run_number"))
         _introduce(entry, prior, repo)
         if repo is not None:
             _anchor(entry, prior, repo, facts.get("run_number"), at)

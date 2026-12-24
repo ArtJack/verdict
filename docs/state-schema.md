@@ -1083,7 +1083,8 @@ just like a failure would, and reading it as "fail" would mint a false verificat
   evidence, and the outcome is `confirmed`. That is the loop closing: a decided outcome
   the tester never had to assert.
 - `at_head: fail` — the cited test **still fails** — refuses the resolution. The finding
-  stays `open`, `STILL_OPEN`, with `resolution_refused` naming the test. Neither a claim
+  stays `open`, `STILL_OPEN` (or `accepted`, when somebody has taken its risk on), with
+  `resolution_refused` naming the test. Neither a claim
   nor silence can close a finding whose demonstrating test fails on the code being judged.
 - Anything else (`error`, `unavailable`, pass/pass, no cited test, no `test_one_cmd`) is
   *not verifiable*, said so in the record, and changes nothing. A test that passes at both
@@ -1452,9 +1453,14 @@ re-read`), also when a `blocked` run came between; over a verdict that was no `f
 `pass with risks`. A run that names
 the finding, in `still_open`, in `resolved` or in a file of its own, has the last word on what blocks.
 Not when it said `resolved` and a measurement refused that (`resolution_refused`): the finding is there,
-and so are its blocker and the `fail` (`a release blocker called gone that is still there`). A blocker
-that names no finding of the record is not held, because no later run could settle it; finalize prints
-the line it dropped.
+and so are its blocker and the `fail` (`a release blocker called gone that is still there`), unless the
+maintainer has accepted its risk: then it goes back to `accepted`. A line that names two findings blocks
+until both are settled. One a line only points to (`W-F-3: waits, see W-F-1`) is not behind it.
+
+A blocker that names no finding of the record is not held, because no later run could settle it; finalize
+prints the line it dropped. But a `fail` rests on a Critical or a Blocker. When its list is empty, or
+names no finding, every one that was open under it stands behind it, and the next run lists those that
+nobody settled by id. Not under a local run's `fail` that red gates alone made (`verdict_if_green`).
 
 Until 2026-12-22 silence resolved a finding, unless at least five went unmentioned and they
 were more than half of the open backlog. No count tells a run that looked from one that never
