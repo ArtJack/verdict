@@ -14,7 +14,8 @@ from pathlib import Path
 
 try:
     from . import clock, sandbox
-    from .facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
+    from .exit_zero import hidden_failure
+    from .facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                               start_failure)
     from .gate_failures import failing_ids, failures
     from .profile import sandbox_from
@@ -23,7 +24,8 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import sandbox
-    from facts_suite import (UNPARSEABLE, _counts, _summary_line, hidden_failure, ran_nothing,
+    from exit_zero import hidden_failure
+    from facts_suite import (UNPARSEABLE, _counts, _summary_line, ran_nothing,
                              start_failure)
     from gate_failures import failing_ids, failures
     from profile import sandbox_from

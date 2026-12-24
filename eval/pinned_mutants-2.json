@@ -1891,7 +1891,7 @@
  },
  {
   "label": "green pass 9: a checker's ratchet reads as a hidden failure",
-  "path": "src/verdict_mcp/facts_suite.py",
+  "path": "src/verdict_mcp/exit_zero.py",
   "old": "    if returncode != 0 or not (dialect in _CLOSING or str(dialect).startswith(\"report/\")):\n",
   "new": "    if returncode != 0:\n"
  },
