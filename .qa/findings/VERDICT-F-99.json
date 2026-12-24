@@ -1,0 +1,25 @@
+{
+ "id": "VERDICT-F-99",
+ "title": "Files under Git LFS are pointers in every fresh checkout, so a true proof that reads one is refused",
+ "severity": "Minor",
+ "priority": "P2",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/fresh_tree.py:29 - `GIT_LFS_SKIP_SMUDGE=1` on every git call that makes a tree, also when the file's content is already in the local LFS store",
+  "Scratch repository with git-lfs 3.7.1, a tracked data/rates.csv and a proof that reads it. 0.97.0: 'E-F-1: exit 1; stderr_contains MISSING ... it stopped on another error (KeyError: 'rate')', nothing written. 0.96.5: 1 reproduced, run written",
+  "The same project, cited test at the previous commit: 0.97.0 at_previous fail / at_head pass (the finding closed as fixed after a README change); 0.96.5 pass / pass"
+ ],
+ "root_cause": {
+  "mechanism": "The setting stops a download, and with it the local copy that needs no download.",
+  "origin": "fresh_tree.py, new in this range (#243)",
+  "class": {
+   "pattern": "a fresh checkout that differs from what git would check out",
+   "sites": [
+    "searched GIT_LFS and smudge under src: this is the only site"
+   ]
+  }
+ },
+ "narrative": "New in this release. Only a repository with Git LFS meets it, and only where the proof or the cited test reads such a file; a tester can still file the finding as `probable`. Evidence that would raise it: one supervised project that keeps test data in LFS."
+}

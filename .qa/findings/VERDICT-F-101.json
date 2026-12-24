@@ -1,0 +1,32 @@
+{
+ "id": "VERDICT-F-101",
+ "title": "The clone that stands in for a refused worktree fails for a project in a folder of its repository",
+ "severity": "Minor",
+ "priority": "P2",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/fresh_tree.py:44 - `git clone --shared <repo>` is given the project's folder; git clones only from the top of a repository",
+  "check_out with `worktree add` refused: from the top -> '' and a full tree; from its folder backend/ -> \"git would not add a worktree (Operation not permitted) or clone the repository (repository '.../d/backend' does not exist)\""
+ ],
+ "root_cause": {
+  "mechanism": "check_out passes the project path on as the clone's source; `git -C <folder> worktree add` works from a folder, `git clone <folder>` does not.",
+  "origin": "fresh_tree.py, new in this range (#243). 0.96.5 had no stand-in at all, so nothing is worse than before",
+  "class": {
+   "pattern": "a repository addressed by a folder inside it",
+   "sites": [
+    "searched the git calls of replay.py, facts_verify.py, tree_state.py and anchors.py: all use `-C` and a path relative to the folder; this is the only one that does not"
+   ]
+  }
+ },
+ "narrative": "CHANGELOG 0.97.0 promises both halves: proofs replayed inside a paid run's sandbox, and projects that are a folder of a bigger repository. Together they do not hold. The run says 'NOT measured' and goes on, so a proof goes unchecked and nothing is refused.",
+ "repro": {
+  "command": "python -c 'import pathlib, subprocess; from verdict_mcp import fresh_tree; r = pathlib.Path(\"{tmp}\") / \"r\"; (r / \"backend\").mkdir(parents=True); (r / \"backend\" / \"a.txt\").write_text(\"a\"); g = lambda *a: subprocess.run([\"git\", \"-C\", str(r), \"-c\", \"user.name=t\", \"-c\", \"user.email=t@t\", *a], check=True, capture_output=True, text=True).stdout.strip(); g(\"init\", \"-q\"); g(\"add\", \"-A\"); g(\"commit\", \"-qm\", \"one\"); real = fresh_tree._git; fresh_tree._git = lambda *a: (False, \"refused\") if \"worktree\" in a else real(*a); said = fresh_tree.check_out(r / \"backend\", g(\"rev-parse\", \"HEAD\"), r.parent / \"out\"); assert not said, \"no tree: \" + said'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "no tree: "
+  }
+ }
+}

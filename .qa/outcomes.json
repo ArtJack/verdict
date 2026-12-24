@@ -1,18 +1,19 @@
 {
   "chain": {
-    "last_link": "29b1507954fe5cc8e30dadd41fe6afe0efadafb3aa94220733d86ee5cd7586ff",
+    "last_link": "83805c613e50a96e23032c894c494ac4737ec456ad7f2314d075c2cefea877fb",
     "since_run": 8
   },
   "findings": {
     "01176523": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "01176523",
       "id": "VERDICT-F-88",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "02d33fe8": {
       "confidence": "proven",
@@ -68,17 +69,18 @@
     },
     "0ead4dd8": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "0ead4dd8",
       "id": "VERDICT-F-83",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "1009c259": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-09-01",
       "hash": "1009c259",
       "id": "VERDICT-F-21",
@@ -86,6 +88,7 @@
       "outcome_basis": "accepted",
       "outcome_reason": "risk accepted by ArtJack on 2026-09-05: the maintainer confirmed the defect and declined the fix (DECISIONS.md 2026-09-02 \u2014 Verdict: the chain ratchet moves to the outcome ledger (v0.66.0))",
       "severity": "Major",
+      "status": "accepted",
       "verification": {
         "at_head": "pass",
         "at_previous": "pass",
@@ -115,6 +118,16 @@
       "outcome_reason": "fix-verified: claimed by the tester, and no harness measurement contradicts it",
       "severity": "Minor"
     },
+    "16b95016": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "16b95016",
+      "id": "VERDICT-F-100",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Minor",
+      "status": "open"
+    },
     "16e324f7": {
       "confidence": "proven",
       "first_seen": "2026-09-03",
@@ -134,6 +147,16 @@
       "outcome_basis": "claimed",
       "outcome_reason": "fix-verified: claimed by the tester, and no harness measurement contradicts it",
       "severity": "Major"
+    },
+    "1ade48ab": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "1ade48ab",
+      "id": "VERDICT-F-101",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Minor",
+      "status": "open"
     },
     "1ec7dba9": {
       "confidence": "proven",
@@ -178,6 +201,16 @@
       "outcome_basis": "claimed",
       "outcome_reason": "fix-verified: claimed by the tester, and no harness measurement contradicts it",
       "severity": "Major"
+    },
+    "23769f4a": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "23769f4a",
+      "id": "VERDICT-F-96",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Major",
+      "status": "open"
     },
     "23fe4815": {
       "confidence": "proven",
@@ -228,6 +261,16 @@
       "proof_method": "counterfactual",
       "severity": "Minor"
     },
+    "31216c77": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "31216c77",
+      "id": "VERDICT-F-102",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Minor",
+      "status": "open"
+    },
     "3d940871": {
       "confidence": "proven",
       "decided_on": "2026-09-03",
@@ -246,6 +289,16 @@
         "selected_by": "first_cited",
         "test": "tests/test_validate.py::test_the_state_validator_keeps_checking_after_a_malformed_entry"
       }
+    },
+    "3f025d67": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "3f025d67",
+      "id": "VERDICT-F-103",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Minor",
+      "status": "open"
     },
     "407239c9": {
       "confidence": "proven",
@@ -366,13 +419,14 @@
     },
     "76642dcd": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "76642dcd",
       "id": "VERDICT-F-87",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "794fbc73": {
       "confidence": "proven",
@@ -394,6 +448,16 @@
       "outcome": "confirmed",
       "outcome_reason": "fix-verified: the guarding test failed on re-injection",
       "severity": "Minor"
+    },
+    "7f076721": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "7f076721",
+      "id": "VERDICT-F-98",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Major",
+      "status": "open"
     },
     "7f0d1ead": {
       "confidence": "proven",
@@ -509,22 +573,25 @@
     },
     "960c0897": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "960c0897",
       "id": "VERDICT-F-86",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "9c1c143f": {
       "confidence": "proven",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-12-09",
       "hash": "9c1c143f",
       "id": "VERDICT-F-89",
-      "outcome": "unknown",
-      "outcome_reason": "still open; nothing has settled it",
-      "severity": "Major"
+      "outcome": "refuted",
+      "outcome_reason": "withdrawn by the tester as never real",
+      "severity": "Major",
+      "status": "withdrawn"
     },
     "9dbe59d5": {
       "confidence": "proven",
@@ -614,18 +681,20 @@
       "hash": "af135905",
       "id": "VERDICT-F-74",
       "outcome": "unknown",
-      "outcome_reason": "still open; nothing has settled it",
-      "severity": "Minor"
+      "outcome_reason": "resolved but not fix-verified \u2014 absence is not proof",
+      "severity": "Minor",
+      "status": "resolved"
     },
     "b0bafd7b": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "b0bafd7b",
       "id": "VERDICT-F-81",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "b6a94334": {
       "confidence": "proven",
@@ -743,13 +812,24 @@
     },
     "cbfe1481": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "cbfe1481",
       "id": "VERDICT-F-84",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
+    },
+    "cec244ac": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "cec244ac",
+      "id": "VERDICT-F-99",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Minor",
+      "status": "open"
     },
     "cfca172e": {
       "confidence": "proven",
@@ -762,13 +842,14 @@
     },
     "d08cec10": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "d08cec10",
       "id": "VERDICT-F-85",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "d0f59be9": {
       "confidence": "proven",
@@ -804,13 +885,14 @@
     },
     "d73f1257": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "d73f1257",
       "id": "VERDICT-F-80",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "d9a52f70": {
       "first_seen": "2026-08-28T20:33:24Z",
@@ -819,6 +901,16 @@
       "outcome": "unknown",
       "outcome_reason": "resolved but not fix-verified \u2014 absence is not proof",
       "severity": "Minor"
+    },
+    "e30f8add": {
+      "confidence": "proven",
+      "first_seen": "2026-12-23",
+      "hash": "e30f8add",
+      "id": "VERDICT-F-97",
+      "outcome": "unknown",
+      "outcome_reason": "still open; nothing has settled it",
+      "severity": "Major",
+      "status": "open"
     },
     "e5b552f9": {
       "confidence": "proven",
@@ -939,13 +1031,14 @@
     },
     "f99ce8b7": {
       "confidence": "proven",
-      "decided_on": "2026-12-21",
+      "decided_on": "2026-12-23",
       "first_seen": "2026-10-15",
       "hash": "f99ce8b7",
       "id": "VERDICT-F-82",
       "outcome": "refuted",
       "outcome_reason": "withdrawn by the tester as never real",
-      "severity": "Minor"
+      "severity": "Minor",
+      "status": "withdrawn"
     },
     "fe1f07b3": {
       "confidence": "proven",

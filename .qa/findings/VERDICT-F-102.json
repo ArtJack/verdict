@@ -1,0 +1,32 @@
+{
+ "id": "VERDICT-F-102",
+ "title": "A branch that is already merged is refused as a range typed the wrong way round",
+ "severity": "Minor",
+ "priority": "P3",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/harness_common.py:60 - any range whose end is an ancestor of its base is refused, which is also what `main..HEAD` is on a branch that main has moved past",
+  "Scratch repository, branch feat with no commit of its own, main one commit ahead: `verdict-facts --range main..HEAD` -> exit 2, 'the range main..HEAD names no commit: main already holds HEAD ... the other way round it is HEAD..main'. 0.96.5 has no such check (read, not run)"
+ ],
+ "root_cause": {
+  "mechanism": "An empty range has two causes, a typing mistake and a finished branch, and the check knows one of them. `A..A` is allowed as empty.",
+  "origin": "range_problem, new in this range (#243)",
+  "class": {
+   "pattern": "an empty range read as a mistake",
+   "sites": [
+    "searched range_problem's callers: harness.py, small.py and runner_local.py all stop on it with exit 2"
+   ]
+  }
+ },
+ "narrative": "New in this release. A nightly over a long-lived branch stops from the day the branch is merged and main moves on, until its next commit. There is no change to judge on such a night, so what is lost is the run of the gates. The hint given does not help either: HEAD..main is refused as well, because main is not checked out.",
+ "repro": {
+  "command": "python -c 'import pathlib, subprocess; from verdict_mcp.harness_common import range_problem; r = pathlib.Path(\"{tmp}\"); g = lambda *a: subprocess.run([\"git\", \"-C\", str(r), \"-c\", \"user.name=t\", \"-c\", \"user.email=t@t\", *a], check=True, capture_output=True, text=True).stdout.strip(); g(\"init\", \"-q\", \"-b\", \"main\"); g(\"commit\", \"-q\", \"--allow-empty\", \"-m\", \"one\"); g(\"branch\", \"feat\"); g(\"commit\", \"-q\", \"--allow-empty\", \"-m\", \"two\"); g(\"checkout\", \"-q\", \"feat\"); said = range_problem(\"main..HEAD\", r); assert said is None, said'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "names no commit"
+  }
+ }
+}

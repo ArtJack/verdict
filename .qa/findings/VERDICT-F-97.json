@@ -1,0 +1,35 @@
+{
+ "id": "VERDICT-F-97",
+ "title": "A resolution the harness refuses still takes the release blocker away and lifts the `fail`",
+ "severity": "Major",
+ "priority": "P1",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/finalize_blockers.py:63 - `if f is None or not is_open(f) or \"carried_forward\" not in f: continue`: a finding named in `resolved` carries no `carried_forward`, also when its resolution was refused, so its blocker is dropped",
+  "src/verdict_mcp/finalize_carry.py:167 - the refusal reopens the finding and says so on it; nothing passes that on to the blockers or the verdict",
+  "Scratch repository, 0.97.0: run 1 `fail`, blocker A-F-1 (Critical, repro reproduced). Run 2 changed README.md only; judgment `resolved: [A-F-1]`, `pass with risks`, no blockers -> A-F-1 open, resolution_refused 'its repro still reproduces on a fresh worktree at HEAD', blockers [], verdict 'pass with risks', gate exit 1 -> 0; verdict-finalize printed nothing",
+  "Second way in, same script: a `fail` over an open Critical whose blocker line names no id ('refunds are sent twice, do not ship'), or with no blocker listed, is lifted by a run that never names the finding: gate exit 1 -> 0. In the 8 recorded `fail` states under eval/corpus and .qa, every one with an open Critical names it by id, so this way is rare",
+  "0.96.5 on the same script: the same two results"
+ ],
+ "root_cause": {
+  "mechanism": "hold_blockers treats 'named by the judgment' as 'judged with evidence'. When the harness has just measured that the tester's word is wrong, the word on what blocks rests on the same mistake and is still taken as the last one.",
+  "origin": "finalize_blockers.py is new in this range (#242); its docstring states the rule without the refused case",
+  "class": {
+   "pattern": "the verdict follows the tester's word where the harness has overruled that word",
+   "sites": [
+    "src/verdict_mcp/finalize_blockers.py:62 - `_subject` finds no finding for a blocker line without an id, and the line is dropped without a message"
+   ]
+  }
+ },
+ "narrative": "The finding itself is safe: it stays open and says why. The gate is not: a nightly that was red over a defect measured on that same night turns green because a tester believed a fix that did not work, and finalize says nothing to the tester who could still correct it. Where the fix belongs: finalize_blockers.py, reading `resolution_refused` as not settled, and a line on stderr.",
+ "repro": {
+  "command": "python -c 'from verdict_mcp.finalize_blockers import hold_blockers; s = {\"verdict\": \"pass with risks\", \"release_blockers\": [], \"findings\": [{\"id\": \"X-F-1\", \"status\": \"open\", \"severity\": \"Critical\", \"delta\": \"STILL_OPEN\", \"resolution_refused\": \"its repro still reproduces at HEAD\"}]}; hold_blockers(s, {\"verdict\": \"fail\", \"release_blockers\": [\"X-F-1\"]}, {}); assert s[\"verdict\"] == \"fail\", s[\"verdict\"]'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "AssertionError: pass with risks"
+  }
+ }
+}

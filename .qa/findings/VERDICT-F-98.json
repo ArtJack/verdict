@@ -1,0 +1,36 @@
+{
+ "id": "VERDICT-F-98",
+ "title": "A skipped test closes a live Critical as a verified fix when the repro is Django's `manage.py test`",
+ "severity": "Major",
+ "priority": "P1",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/replay_reading.py:28 - `TEST_RUNNERS = (\"pytest\", \"unittest\")`: `python manage.py test` is read as a plain program, and :71 lets any plain program that ends 0 say that the defect is gone",
+  "src/verdict_mcp/replay_measure.py:163 - the check that the test itself did not change is skipped for the same reason: `manage.py` is no test file",
+  "Scratch repository with a manage.py that runs unittest: C-F-1 (Critical, blocker), repro `python manage.py test billing.tests.R.test_once`, reproduced. The next commit put @unittest.skip on that test and left the code alone; the judgment did not name the finding -> replay {'at_previous': 'reproduced', 'at_head': 'not reproduced', 'shows_fix': True}; C-F-1 resolved, fix_verified True; verdict fail -> pass with risks; gate exit 1 -> 0",
+  "The scratch manage.py stands in for Django's: the output has the same form ('OK (skipped=1)', exit 0). Django itself was not installed",
+  "0.96.5 on the same script: the same closure"
+ ],
+ "root_cause": {
+  "mechanism": "The rule 'a test runner must end with a passed test' is asked only of commands recognised as pytest or unittest. unattended_argv lets a script of the checkout run, so manage.py reaches the replay and none of the test rules reach it.",
+  "origin": "The rules came in this range (#242) for pytest and unittest; CHANGELOG 0.97.0 states them for a command that 'runs tests', and lists a skipped test first among the closures it ends",
+  "class": {
+   "pattern": "a test command that is not recognised as one",
+   "sites": [
+    "a project's own test script (`python run_tests.py`) and `python -m doctest` have the same shape",
+    "go, jest and node commands are not sites: repro_shape.py refuses to run them unattended"
+   ]
+  }
+ },
+ "narrative": "Skipping a red test is an ordinary commit, and so is editing its expected value in the same change, which this path does not notice either. For a Django project that is a live Critical leaving the record with the word 'verified' on it. The output was already readable: facts_suite knows the unittest summary that manage.py prints. Where the fix belongs: replay_reading.py, by the output and not only by the command's name.",
+ "repro": {
+  "command": "python -c 'from verdict_mcp.replay_reading import unfinished; why = unfinished([\"python\", \"manage.py\", \"test\", \"billing\"], {\"exit\": 1}, 0, \"\", \"Ran 1 test in 0.001s\\n\\nOK (skipped=1)\\n\"); assert why, \"a skipped manage.py test reads as the defect gone\"'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "a skipped manage.py test reads as the defect gone"
+  }
+ }
+}

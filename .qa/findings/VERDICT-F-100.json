@@ -1,0 +1,32 @@
+{
+ "id": "VERDICT-F-100",
+ "title": "A suite that is green after its own retry step is recorded as a red gate",
+ "severity": "Minor",
+ "priority": "P2",
+ "status": "open",
+ "failure_classification": "REAL_DEFECT",
+ "confidence": "proven",
+ "evidence": [
+  "src/verdict_mcp/facts_suite.py:312 - hidden_failure turns exit 0 into `fail` when the counts hold a failure, and the counts are the first summary in the output for jest, rspec, unittest and Django",
+  "run_gates on `(first run, 1 failure) || (retry, green)`, exit 0. 0.97.0: jest fail, rspec fail, unittest fail, each 'the command ended 0 and its runner counted 1 failed'. 0.96.5: pass, pass, pass. pytest is not affected: its last summary is read"
+ ],
+ "root_cause": {
+  "mechanism": "The comment above `_CLOSING` leaves gotestsum out because it 'counts a test that failed once and passed when it was tried again'. `rspec || rspec --only-failures` and `jest || jest --onlyFailures` do the same, and their first summary is the one that is read.",
+  "origin": "hidden_failure, new in this range (#243)",
+  "class": {
+   "pattern": "the first of several summaries read as the run's last word",
+   "sites": [
+    "cargo and dotnet print one summary a binary; a red one among them ends non-zero, so they are not sites"
+   ]
+  }
+ },
+ "narrative": "New in this release. A night over such a gate goes from its earlier verdict to `fail`, and the reason it gives (a pipe or a wrapper hid the exit code) is wrong for this case. It is loud, and it errs to the safe side. Where the fix belongs: read the last summary, as pytest's reading does.",
+ "repro": {
+  "command": "python -c 'from verdict_mcp.facts_suite import _counts, hidden_failure; c, d = _counts(\"10 examples, 1 failure\\n1 example, 0 failures\\n\"); assert hidden_failure(0, c, d) is None, \"a retried green suite is red\"'",
+  "cwd": "repo",
+  "expect": {
+   "exit": 1,
+   "stderr_contains": "a retried green suite is red"
+  }
+ }
+}
