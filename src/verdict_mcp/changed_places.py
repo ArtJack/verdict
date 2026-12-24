@@ -11,22 +11,26 @@ cites in that file was changed, and when every place its `root_cause.class.sites
 it lists none, so was a line it cites in each other file of the product.
 
 A place was changed when one of its lines is gone from there, or when code was put directly before, in or
-after it. A line that only moved is as it was, and comments, blank lines and layout are no code.
+after it. A line that only moved is as it was, and comments, blank lines and layout are no code. Nor is a new
+function beside a place a change of it, or code outside the function it stands in (`definitions.py`).
 
 Held for nothing, a finding costs one word in the next judgment. Let go for nothing, it opens the gate.
 """
 from __future__ import annotations
 
+import ast
 import os
 import posixpath
 import re
 import subprocess
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 
 try:
     from .anchors import LINES, line_sha, places_in, spans
+    from .definitions import begins_one, belongs, indent
     from .gitenv import git_env
     from .hygiene_patterns import _C_TOKENS, _CONFIG_TOKENS, _HASH_TOKENS, _SQL_TOKENS
     from .hygiene_secrets import _hash_commented, _uncomment
@@ -36,6 +40,7 @@ try:
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from anchors import LINES, line_sha, places_in, spans
+    from definitions import begins_one, belongs, indent
     from gitenv import git_env
     from hygiene_patterns import _C_TOKENS, _CONFIG_TOKENS, _HASH_TOKENS, _SQL_TOKENS
     from hygiene_secrets import _hash_commented, _uncomment
@@ -50,6 +55,7 @@ _HUNK = re.compile(r"@@ -(\d+)(?:,\d+)? \+")
 _LINES = re.compile(LINES)
 _WHOLE = (0, 0)                              # the lines of a place that is a file, with no line of it named
 _SAYS_LITTLE = 8                             # a line this short, `return x`, stands in many files
+_SAYS_TOO_MUCH = 1000                        # and one longer than this is data, or a bundle's: git takes no such word
 
 
 def _code(path: str, data: bytes) -> list[str]:
@@ -57,11 +63,30 @@ def _code(path: str, data: bytes) -> list[str]:
     language = language_of(path) or ""
     text = data.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
     if language == "python":
-        text = _DOCSTRING.sub(lambda m: "\n" * m[0].count("\n"), text)
+        text = _without_prose(text)
     tokens = _TOKENS.get(comment_of(language)) or (
         _C_TOKENS if family_of(language) == "regions" else _CONFIG_TOKENS if _hash_commented(path) else None)
     lines = text.split("\n")
-    return [line.rstrip() for line in (_uncomment(lines, tokens) if tokens else lines)]
+    return [line.rstrip() for line in (_uncomment(lines, tokens, text=True) if tokens else lines)]
+
+
+def _without_prose(text: str) -> str:
+    """Python without its strings that are whole statements: a docstring, and prose like a comment. What this
+    Python cannot read is searched for them, and there the end of one string may be taken for the start of another."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return _DOCSTRING.sub(lambda m: "\n" * m[0].count("\n"), text)
+    lines = text.split("\n")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            first, last = node.lineno - 1, node.end_lineno
+            before, after = lines[first].encode()[:node.col_offset], lines[last - 1].encode()[node.end_col_offset:]
+            if not before.strip() and not after.strip():
+                lines[first:last] = [""] * (last - first)
+    return "\n".join(lines)
 
 
 def _stretches(was: list[str], now: list[str]) -> list[tuple[int, list[str], list[str]]]:
@@ -86,7 +111,7 @@ def _same_code(gone: list[str], put: list[str], by_indent: bool) -> bool:
     """Whether a stretch says what it said in another layout. Where the indent is code, it is no layout."""
     if "".join("".join(gone).split()) != "".join("".join(put).split()):
         return False
-    was, now = ([len(line) - len(line.lstrip()) for line in side if line] for side in (gone, put))
+    was, now = ([indent(line) for line in side if line] for side in (gone, put))
     return not by_indent or (was == now if len(was) == len(now) else was[0] == now[0])
 
 
@@ -114,6 +139,7 @@ class _File:
     def changed(self, first: int, last: int) -> tuple[bool, list[str]]:
         """Whether the lines `first` to `last` were changed, and those of them that this file holds no more:
         another may hold them now."""
+        own = first, last
         while first > 1 and not self.lines[first - 2]:             # past a comment and a blank line, both ways
             first -= 1
         while last < len(self.lines) and not self.lines[last]:
@@ -122,7 +148,7 @@ class _File:
         for at, gone, put in self.stretches:
             if not any(gone):
                 after = at - bool(gone)
-                changed |= after <= last and after + len(gone) + 1 >= first
+                changed |= after <= last and after + len(gone) + 1 >= first and belongs(self.lines, put, after, *own)
                 continue
             here = {line.strip() for line in put}
             for line in (line.strip() for number, line in enumerate(gone, at) if first <= number <= last and line):
@@ -175,7 +201,8 @@ class _Change:
         if (file := self.files[path]) is None:
             return "is no plain file of this project at both commits"
         if place[1:] == _WHOLE:
-            return "" if file.stretches else "did not change"
+            mended = any(any(gone) or not begins_one(put) for _at, gone, put in file.stretches)
+            return "" if mended else "did not change"
         cited = {a["line"]: a["line_sha"] for a in self.finding.get("anchors") or [] if isinstance(a, dict)
                  and a.get("line_sha") and self.full(str(a.get("path"))) == path}
         if (at := file.where(first, last, cited)) is None:
@@ -188,7 +215,7 @@ class _Change:
 
     def now_in(self, line: str) -> str:
         """A file of the product that holds a line at the later commit and did not at the earlier, or ""."""
-        if len(line) <= _SAYS_LITTLE:
+        if not _SAYS_LITTLE < len(line) <= _SAYS_TOO_MUCH or "\0" in line:
             return ""
         now, was = ({os.fsdecode(name).split(":", 1)[1] for name in
                      (_git(self.repo, "grep", "--no-color", "-lzIF", "-e", line, sha) or b"").split(b"\0") if name}
@@ -200,7 +227,7 @@ def _sites(finding: dict) -> list[str]:
     cause = finding.get("root_cause")
     shared = cause.get("class") if isinstance(cause, dict) else None
     sites = shared.get("sites") if isinstance(shared, dict) else None
-    return [str(site) for site in sites] if isinstance(sites, list) else []
+    return [str(site) for site in (sites if isinstance(sites, list) else [sites]) if isinstance(site, (str, dict))]
 
 
 def files_named(finding: dict) -> set[str]:
@@ -217,7 +244,8 @@ def unmended(repo: Path, finding: dict, path: str, before: str, after: str, work
                 "anew), so HEAD may never have had the defect")
     change = _Change(repo, finding, before, after, work)
     cited = [(change.full(name), first, last) for name, first, last in places_in(finding.get("evidence"))]
-    sites = [place for site in _sites(finding) for place in change.places(site)]
+    listed = {site: change.places(site) for site in _sites(finding)}
+    sites = [place for places in listed.values() for place in places]
     own = [change.left(place) for place in [*cited, *sites] if place[0] == path]
     if all(own):
         moved = next((why for why in own if why.startswith("stands in")), "")
@@ -227,6 +255,8 @@ def unmended(repo: Path, finding: dict, path: str, before: str, after: str, work
     def said(place, how: str) -> str:
         name, first, _last = place
         return f"{name}{f':{first}' if first else ''}, which {how}, {change.left(place)}"
+    if unread := next((site for site, places in listed.items() if not places and len(site.split()) == 1), ""):
+        return f"{unread.strip()[:80]}, which it lists as a place of this defect, names no file of this project"
     if sites:
         return next((said(place, "it lists as a place of this defect") for place in sites if change.left(place)), "")
     by_file: dict = {}

@@ -4436,14 +4436,14 @@
  {
   "label": "places 10: a comment is a change of the code beside it",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": "(_uncomment(lines, tokens) if tokens else lines)",
+  "old": "(_uncomment(lines, tokens, text=True) if tokens else lines)",
   "new": "lines"
  },
  {
   "label": "places 11: a docstring is code",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": "    if language == \"python\":\n        text = _DOCSTRING",
-  "new": "    if False:\n        text = _DOCSTRING"
+  "old": "    if language == \"python\":\n        text = _without_prose(text)\n",
+  "new": ""
  },
  {
   "label": "places 12: a formatter mends what it lays out anew",
@@ -4478,14 +4478,14 @@
  {
   "label": "places 17: a line put anywhere in the file is put at the place",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": "                changed |= after <= last and after + len(gone) + 1 >= first\n",
+  "old": "                changed |= after <= last and after + len(gone) + 1 >= first and belongs(self.lines, put, after, *own)\n",
   "new": "                changed = True\n"
  },
  {
   "label": "places 18: a guard put before the place is no change of it",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": " and after + len(gone) + 1 >= first\n",
-  "new": " and after + len(gone) >= first\n"
+  "old": " and after + len(gone) + 1 >= first and",
+  "new": " and after + len(gone) >= first and"
  },
  {
   "label": "places 19: a guard put after the place is no change of it",
@@ -4514,8 +4514,8 @@
  {
   "label": "places 23: a line as short as `pass` says where the code went",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": "        if len(line) <= _SAYS_LITTLE:\n",
-  "new": "        if False:\n"
+  "old": "if not _SAYS_LITTLE < len(line) <= _SAYS_TOO_MUCH or",
+  "new": "if len(line) > _SAYS_TOO_MUCH or"
  },
  {
   "label": "places 24: a line that a test quotes now has moved there",
@@ -4568,7 +4568,7 @@
  {
   "label": "places 32: a file named with no line of it counts as changed",
   "path": "src/verdict_mcp/changed_places.py",
-  "old": "            return \"\" if file.stretches else \"did not change\"\n",
+  "old": "            return \"\" if mended else \"did not change\"\n",
   "new": "            return \"\"\n"
  },
  {
@@ -5758,5 +5758,197 @@
   "path": "src/verdict_mcp/refiled.py",
   "old": "    finding.update(repro=held, replay=old)\n",
   "new": "    finding.update(repro=held)\n"
+ },
+ {
+  "label": "places 41: git is asked for a line as long as a bundle's",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "len(line) <= _SAYS_TOO_MUCH or",
+  "new": "len(line) or"
+ },
+ {
+  "label": "places 42: git is asked for a line with a NUL in it",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": " <= _SAYS_TOO_MUCH or \"\\0\" in line:",
+  "new": " <= _SAYS_TOO_MUCH:"
+ },
+ {
+  "label": "places 43: code put beside a place is a change of it, whatever it belongs to",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": " and belongs(self.lines, put, after, *own)\n",
+  "new": "\n"
+ },
+ {
+  "label": "places 44: a new function in it is a change of a whole file",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "any(any(gone) or not begins_one(put) for _at, gone, put in file.stretches)",
+  "new": "bool(file.stretches)"
+ },
+ {
+  "label": "places 45: a function's head written anew is no change of its file",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "any(any(gone) or not begins_one(put) for",
+  "new": "any(not begins_one(put) for"
+ },
+ {
+  "label": "places 46: places written as one string are none",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "(sites if isinstance(sites, list) else [sites])",
+  "new": "(sites if isinstance(sites, list) else [])"
+ },
+ {
+  "label": "places 47: a place written as an object is none",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "if isinstance(site, (str, dict))",
+  "new": "if isinstance(site, str)"
+ },
+ {
+  "label": "places 48: one word that names no file is no place",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "if not places and len(site.split()) == 1), \"\"):",
+  "new": "if False), \"\"):"
+ },
+ {
+  "label": "places 49: prose that names no file holds a finding",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "if not places and len(site.split()) == 1), \"\"):",
+  "new": "if not places), \"\"):"
+ },
+ {
+  "label": "places 50: the end of one string is taken for the start of the next",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "            tree = ast.parse(text)\n",
+  "new": "            raise SyntaxError\n"
+ },
+ {
+  "label": "places 51: Python that this one cannot read has no docstrings",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "        return _DOCSTRING.sub(lambda m: \"\\n\" * m[0].count(\"\\n\"), text)\n",
+  "new": "        return text\n"
+ },
+ {
+  "label": "places 52: a string after other code on its line hides that code",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "            if not before.strip() and not after.strip():\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "places 53: what stands in a template literal is no code",
+  "path": "src/verdict_mcp/changed_places.py",
+  "old": "_uncomment(lines, tokens, text=True)",
+  "new": "_uncomment(lines, tokens)"
+ },
+ {
+  "label": "defines 1: a function put below a place is a change of it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    elif begins_one(code, depth):\n        return False\n",
+  "new": ""
+ },
+ {
+  "label": "defines 2: a function put above a place is a change of it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "        if defines(place) or kind == \"definition\":\n            return kind == \"decorator\"\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "defines 3: a decorator put above a function is no change of it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "            return kind == \"decorator\"\n",
+  "new": "            return False\n"
+ },
+ {
+  "label": "defines 4: code put among the lines of a place is none of it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    elif after < last:\n        return True\n",
+  "new": "    elif after < last:\n        return False\n"
+ },
+ {
+  "label": "defines 5: what is put below the head of a function is always in it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    elif defines(place):\n        return indent(code[0]) > depth\n",
+  "new": "    elif defines(place):\n        return True\n"
+ },
+ {
+  "label": "defines 6: code outside the function is a change of a line in it",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    return around is None or indent(code[0]) > around\n",
+  "new": "    return True\n"
+ },
+ {
+  "label": "defines 7: in a file with no function nothing put there is a change",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    return around is None or indent(code[0]) > around\n",
+  "new": "    return around is not None and indent(code[0]) > around\n"
+ },
+ {
+  "label": "defines 8: `if (paid) {` begins a function",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "|return|await|new|throw|yield)\\b)\")\n",
+  "new": "|return|await|new|throw|yield)\\b)\") and \"\"\n"
+ },
+ {
+  "label": "defines 9: a decorated function begins with its decorator",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    head = next((line for line in code if not line.lstrip().startswith(_DECORATES)), \"\")\n",
+  "new": "    head = next(iter(code), \"\")\n"
+ },
+ {
+  "label": "defines 10: a function put inside another is one of its own",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    return defines(head) and indent(head) <= depth\n",
+  "new": "    return defines(head)\n"
+ },
+ {
+  "label": "defines 11: a bracket that closes begins something",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "        if indent(line) <= depth and not _CLOSES.match(line):\n",
+  "new": "        if indent(line) <= depth:\n"
+ },
+ {
+  "label": "defines 12: a head whose brackets close below it is not found",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "            below = indent(line) + bool(_CLOSES.match(line))",
+  "new": "            below = indent(line)"
+ },
+ {
+  "label": "defines 13: a place that begins with a comment stands at its margin",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    first = next((number for number in range(first, last + 1) if lines[number - 1]), first)\n",
+  "new": ""
+ },
+ {
+  "label": "defines 14: `type Cart struct {` begins nothing",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "*(?:type|record|object)\\s+\\w\"",
+  "new": "*(?:type|record|object)(?!)\""
+ },
+ {
+  "label": "defines 15: `const total = (…) =>` begins nothing",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "*(?:(?:const|let|var|val)\\s+",
+  "new": "*(?:(?!)(?:const|let|var|val)\\s+"
+ },
+ {
+  "label": "defines 16: `int total(…) {` begins nothing",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "    r\"\\((?:(?!=>|",
+  "new": "    r\"(?!)\\((?:(?!=>|"
+ },
+ {
+  "label": "defines 17: `public int Total(…` begins nothing",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "+{_NO_NAME}[^=;()]*\\w\\s*\\(\"",
+  "new": "+(?!){_NO_NAME}[^=;()]*\\w\\s*\\(\""
+ },
+ {
+  "label": "defines 18: `def total(…` begins nothing",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "*(?:defp?|class|function",
+  "new": "*(?:class|function"
+ },
+ {
+  "label": "defines 19: a word that only begins like `class` begins one",
+  "path": "src/verdict_mcp/definitions.py",
+  "old": "r\"|namespace)\\b(?=\\s*[\\w$(*<{\\[])\"",
+  "new": "r\"|namespace)\""
  }
 ]

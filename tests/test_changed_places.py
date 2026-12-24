@@ -6,6 +6,7 @@ another branch was taken for the fix.
 """
 
 import os
+import time
 
 import pytest
 
@@ -114,6 +115,59 @@ def test_what_a_comment_and_an_indent_are_depends_on_the_language(name, was, now
     assert said == ("" if changed else UNTOUCHED.format(name))
 
 
+QUERY = "export const owed = (db) => db.all(`\n  SELECT 'https://x'\n  /* all */ FROM paid\n`, 1) // all\n"
+
+
+@pytest.mark.parametrize("line, was, now, changed", [
+    (3, "FROM paid", "FROM owed", True), (3, "/* all */", "/* some */", True), (2, "https://x", "https://y", True),
+    (4, "`, 1)", "`, 2)", True), (4, "// all", "// some", False), (1, "// all", "// some", False)])
+def test_the_text_of_a_template_is_code(line, was, now, changed, repo):
+    """Read as a comment, an honest fix of a query in JavaScript was no change of the line it cites."""
+    said = between(repo, {"owed.js": QUERY}, {"owed.js": QUERY.replace(was, now)}, [f"owed.js:{line}"], "owed.js")
+    assert said == ("" if changed else UNTOUCHED.format("owed.js"))
+
+
+QUERIES = f'''OPEN = """
+SELECT one
+"""
+
+
+{BUG}
+
+def shut(cur):
+    r"""Those that
+    are shut."""
+    cur.execute("""
+        SELECT id
+    """); """ß"""; cur.done()
+'''
+
+
+@pytest.mark.parametrize("line, was, now, changed", [
+    (7, "sum(items) - 1", "sum(items)", True), (2, "SELECT one", "SELECT two", True),
+    (12, "are shut", "were shut", False), (14, "SELECT id", "SELECT no", True), (15, "cur.done()", "cur.go()", True)])
+def test_a_string_is_prose_when_it_is_a_statement(line, was, now, changed, repo):
+    """The end of one string was taken for the start of another, and the code between them for prose."""
+    assert QUERIES.count(was) == 1
+    said = between(repo, {"shop.py": QUERIES}, {"shop.py": QUERIES.replace(was, now)}, [f"shop.py:{line}"])
+    assert said == ("" if changed else UNTOUCHED.format("shop.py"))
+
+
+@pytest.mark.parametrize("line, was, now, changed", [(3, "are shut", "were shut", False), (4, "'one'", "'two'", True)])
+def test_what_this_python_cannot_read_is_searched_for_prose(line, was, now, changed, repo):
+    old = 'def shut(cur):\n    """Those that\n    are shut."""\n    print \'one\'\n'
+    said = between(repo, {"shop.py": old}, {"shop.py": old.replace(was, now)}, [f"shop.py:{line}"])
+    assert said == ("" if changed else UNTOUCHED.format("shop.py"))
+
+
+def test_a_file_of_many_strings_is_read_at_once(repo):
+    rows = "".join(f'    """row {n}""",\n' for n in range(5000))
+    began = time.monotonic()
+    assert between(repo, {"shop.py": f"{BUG}ROWS = [\n{rows}]\n"}, {"shop.py": f"{FIX}ROWS = [\n{rows}]\n"},
+                   ["shop.py:2"]) == ""
+    assert time.monotonic() - began < 5
+
+
 @pytest.mark.parametrize("ending", ["\r\n", "\r"])
 def test_the_ends_of_the_lines_are_no_code(ending, repo):
     was = CART.replace("\n", ending).encode()
@@ -209,6 +263,7 @@ IS_ONE = "{}, which it lists as a place of this defect, {}"
     (["shop.py:2", "and invoice.py"], {"shop.py": FIX, "billing/invoice.py": FIX}, ""),
     (["shop.py:2", "and invoice.py"], {"shop.py": FIX, "billing/invoice.py": f"# one short\n{BUG}"},
      "billing/invoice.py"),
+    (["shop.py:2", "and invoice.py"], {"shop.py": FIX, "billing/invoice.py": BUG.replace("s):", "s, paid=1):")}, ""),
     (["shop.py:2", "billing/invoice.py:0"], {"shop.py": FIX}, "billing/invoice.py"),       # there is no such line
     # Prose that names no file of the project.
     (["shop.py:2", "searched the rest: no other"], {"shop.py": FIX}, ""),
@@ -217,6 +272,32 @@ IS_ONE = "{}, which it lists as a place of this defect, {}"
 def test_every_place_it_lists_has_to_be_changed(sites, now, left, repo):
     said = between(repo, BOTH, now, ["shop.py:2"], sites=sites)
     assert said == (IS_ONE.format(left, "did not change") if left else "")
+
+
+@pytest.mark.parametrize("site, put, changed", [
+    ("billing/invoice.py:2", "\n\ndef lines(items):\n    return len(items)\n", False),
+    ("billing/invoice.py:1-2", "\n\ndef lines(items):\n    return len(items)\n", False),
+    ("billing/invoice.py has it", "\n\n@cached\ndef lines(items):\n    return len(items)\n", False),
+    ("billing/invoice.py:2", "\n\ntotal(ALL)\n", False), ("billing/invoice.py has it", "\n\ntotal(ALL)\n", True),
+    ("billing/invoice.py:2", "    raise Exception\n", True)])
+def test_a_function_beside_a_place_is_no_change_of_it(site, put, changed, repo):
+    """The first of two places was mended, and a new function under the second closed a live Critical."""
+    said = between(repo, BOTH, {"shop.py": FIX, "billing/invoice.py": BUG + put}, ["shop.py:2"],
+                   sites=["shop.py:2", site])
+    assert said == ("" if changed else IS_ONE.format(site.removesuffix(" has it").removesuffix("-2"), "did not change"))
+
+
+@pytest.mark.parametrize("sites, unread", [
+    (["shop.py:2", "invoice_total"], "invoice_total"), ("invoice_total", "invoice_total"),
+    (["billing.invoice.total()", "shop.py:2"], "billing.invoice.total()"),
+    (["shop.py:2", " /api/invoices "], "/api/invoices"),
+    (["shop.py:2", ""], ""), (["shop.py:2", "x" * 99], "x" * 80)])
+def test_a_place_of_one_word_that_names_no_file_is_asked_about(sites, unread, repo):
+    """It was passed over in silence, and the finding closed once the first place was mended."""
+    before, after = commit(repo, BOTH), commit(repo, {"shop.py": FIX})
+    f = {"evidence": ["shop.py:2"], "root_cause": {"class": {"sites": sites}}}
+    assert unmended(repo, f, "shop.py", before, after) \
+        == (IS_ONE.format(unread, "names no file of this project") if unread else "")
 
 
 def test_two_places_in_one_file(repo):
@@ -232,6 +313,16 @@ def test_a_place_of_its_own_file_may_be_what_changed(repo):
     quotes = ["shop.py:1 `def total`"]
     assert between(repo, {"shop.py": BUG}, {"shop.py": FIX}, quotes) == UNTOUCHED.format("shop.py")
     assert between(repo, {"shop.py": BUG}, {"shop.py": FIX}, quotes, sites=["shop.py:2"]) == ""
+
+
+@pytest.mark.parametrize("held, found", [("x" * 1_100_000, False), ("\0 and on", False), ("x" * 993, False),
+                                         ("x" * 992, True)], ids=["a bundle", "UTF-16", "1,001 long", "1,000 long"])
+def test_a_line_that_git_cannot_be_asked_for_is_gone(held, found, repo):
+    """A bundle holds a line of a megabyte, and a text in UTF-16 a zero in each. Every run of a finding that cites
+    one ended in a traceback, before it had written a word."""
+    line = f"let a='{held}'\n"
+    assert between(repo, {"cart.js": line}, {"cart.js": "let b=1\n", "list.js": line}, ["cart.js:1"], "cart.js") \
+        == ("what it cites in cart.js stands in list.js now" if found else "")
 
 
 def test_a_line_that_stands_in_another_file_now_was_not_changed(repo):
@@ -292,6 +383,7 @@ def test_with_no_list_each_other_file_it_cites_has_to_be_changed(cites, left, re
 
 
 @pytest.mark.parametrize("cause", [None, "one short", {"why": "x"}, {"class": "x"}, {"class": {"sites": "shop.py:2"}},
+                                   {"class": {"sites": 7}}, {"class": {"sites": {"path": "billing/invoice.py"}}},
                                    {"class": {"sites": [None, 7, {"path": "billing/invoice.py"}]}}])
 def test_a_cause_of_any_shape_can_be_read(cause, repo):
     before = commit(repo, BOTH)

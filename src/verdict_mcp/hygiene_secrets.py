@@ -304,11 +304,11 @@ def _public_env(sites):
     return out
 
 
-def _uncomment(lines, tokens):
+def _uncomment(lines, tokens, text: bool = False):
     """The lines with their comments cut out and their strings kept whole, one for
     one, so line numbers hold. A block comment stays open across lines, and so does
     a template literal: the lines inside one are text, never code, and come out
-    blank like a comment's."""
+    blank like a comment's, or whole where the `text` is asked for."""
     out, in_block, in_template = [], False, False
     for line in lines:
         kept, pos = [], 0
@@ -321,10 +321,10 @@ def _uncomment(lines, tokens):
                 kept.append(" ")
             elif in_template:
                 end = _TEMPLATE_END.match(line, pos)
+                kept.append(line[pos:end.end() if end else None] if text else " " if end else "")
                 if end is None:
                     break
                 in_template, pos = False, end.end()
-                kept.append(" ")
             m = tokens.search(line, pos)
             if m is None:
                 kept.append(line[pos:])
