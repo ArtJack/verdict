@@ -202,7 +202,7 @@ def test_a_retry_has_room_for_every_test_that_failed():
         assert behind([first, again], twice) == ["exit_hidden"], again
         assert behind([first, again], "pytest || pytest") == ["failed_first"], "every test was asked again"
     said = behind_zero(0, {}, None, [first, "4 skipped in 0.10s"], worth(twice))["exit_hidden"]
-    assert "counted 3 failed: a second try of what had failed ran no test" in said
+    assert "counted 3 failed: no test was counted in its second try of what had failed" in said
     second, thrice = "1 failed, 2 passed in 0.10s\n", "pytest || pytest --lf || pytest --lf"
     assert behind([first, second, "1 passed in 0.10s"], thrice) == ["failed_first"]
     assert behind([first, second, second], thrice) == ["exit_hidden"]

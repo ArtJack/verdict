@@ -1034,7 +1034,7 @@ What an exit code of 0 is worth is read off the gate's command (`exit_zero.py`, 
   - After a first try that stopped early, a second one of only the failed tests leaves out tests that never
     ran, and is no retry. An option says so (`-x`), or the runner does: pytest's `stopping after 1 failures`
     and a file it could not load, Jest's `1 of 9 total`, Playwright's `4 did not run`. Nor is a second try of
-    the failed tests that ran none of them. One that ran fewer than had failed is a second try, and
+    the failed tests in which none was counted. One that ran fewer than had failed is a second try, and
     `failed_first` says how many ran: pytest counts a test that fails in its body and again when it is taken
     down twice, and each subtest that failed by itself.
   - A comment after the command and a closing `;` are no part of it.

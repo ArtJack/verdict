@@ -72,6 +72,7 @@ def test_what_a_second_try_is_to_the_first(command, how, tmp_path):
      "Finished in 0.03 seconds\n1 test, 0 failures\n"),
     ("ctest || ctest --rerun-failed", "67% tests passed, 1 tests failed out of 3\n\nThe following tests FAILED:\n"
      "\t  2 - sub (Failed)\nErrors while running CTest\n", "100% tests passed, 0 tests failed out of 1\n"),
+    ("ctest || ctest --rerun-failed", "67% tests passed, 1 tests failed out of 3\n", "100% tests passed out of 1\n"),
     ("cucumber || cucumber @rerun.txt", "3 scenarios (1 failed, 2 passed)\n9 steps (1 failed, 8 passed)\n",
      "1 scenario (1 passed)\n3 steps (3 passed)\n"),
     ("robot t || robot --rerunfailed output.xml t", "3 tests, 2 passed, 1 failed\n", "1 test, 1 passed, 0 failed\n")])

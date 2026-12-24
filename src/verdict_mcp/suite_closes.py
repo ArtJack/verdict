@@ -154,7 +154,8 @@ _TABLE = (
     ("catch2", r"(?:\[doctest\] )?test cases: +\d+(?: +\| +\d+ [a-z]+(?: as expected)?)+(?: *\|)?"
                r"(?:\n(?:\[doctest\] )?assertions: .+)?|All tests passed \(\d+ assertions? in \d+ test cases?\)",
      _in(passed=r"^.*?(\d+) (?:passed|test case)", failed=r"^.*?(\d+) failed(?! as)")),
-    ("ctest", r"\d+% tests passed, \d+ tests? failed out of \d+",
+    # The newest one does not say how many failed when none did.
+    ("ctest", r"\d+% tests passed(?:, \d+ tests? failed)? out of \d+",
      {"collected": r"out of (\d+)", "failed": r"(\d+) tests? failed"}),
     ("automake", r"# TOTAL: +\d+(?:\n# [A-Z]+: +\d+)+",
      _in(passed=r" PASS: +(\d+)", failed=r" (?:FAIL|XPASS): +(\d+)", errors=r"ERROR: +(\d+)", skipped=r"SKIP: +(\d+)",

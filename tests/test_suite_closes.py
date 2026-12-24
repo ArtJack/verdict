@@ -232,7 +232,7 @@ GREEN = {
     "Bun": " 2 pass\n 0 fail\n 2 expect() calls\nRan 2 tests across 1 file. [12.00ms]\n",
     "bats": "2 tests, 0 failures\n",
     "Catch2": "All tests passed (5 assertions in 3 test cases)\n",
-    "CTest": "100% tests passed, 0 tests failed out of 3\n",
+    "CTest": "100% tests passed, 0 tests failed out of 3\n", "CTest of today": "100% tests passed out of 3\n",
     "Catch2, expected": "test cases: 3 | 2 passed | 1 failed as expected\n"
                         "assertions: 5 | 4 passed | 1 failed as expected\n",
     "GoogleTest": "[  PASSED  ] 3 tests.\n", "xcodebuild": "** TEST SUCCEEDED **\n",

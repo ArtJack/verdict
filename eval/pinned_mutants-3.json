@@ -3610,5 +3610,11 @@
   "path": "src/verdict_mcp/facts_verify.py",
   "old": "|^=* ?no tests ran in [\\d.]+s\", re.M)",
   "new": "\", re.M)"
+ },
+ {
+  "label": "closes 42: CTest's newest green line is no word on its tests",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "tests passed(?:, \\d+ tests? failed)? out of",
+  "new": "tests passed, \\d+ tests? failed out of"
  }
 ]

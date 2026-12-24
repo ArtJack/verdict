@@ -79,7 +79,7 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
     bad = ", ".join(f"{n} {k}" for k in _WRONG if (n := (red or first).get(k)))
     if red or stopped or none:
         why = ("a try stopped before every test had run, and the next one ran only what had failed" if not red
-               and stopped else "a second try of what had failed ran no test" if not red else
+               and stopped else "no test was counted in its second try of what had failed" if not red else
                "an option or a plugin of the runner's own keeps it out of the exit code" if runners else
                f"{_HIDDEN}. A gate whose tests are tried again says so in the profile's command: `first || again`, "
                "the same words twice, or the runner by its name and at most `--lf` or its like added")
