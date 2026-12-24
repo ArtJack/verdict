@@ -22,10 +22,12 @@ except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from tally import PYTEST_CLOSES
 
-GO, TAP, ONE_CLASS = "go test -v", "TAP", "surefire, one class"
+GO, TAP, ONE_CLASS, BUILD = "go test -v", "TAP", "surefire, one class", "gradle, the build"
 NOT_LOADED, OUTSIDE, UNEXPECTED = "files not loaded", "errors outside the tests", "unexpected successes"
 RED_RUN = "runs that ended red"            # of a runner that says so and gives no number
 UNDECIDED = "undecided"                    # what its runner fails on or not, as it is told
+# A tool's own last word on the runs before it: it ended well over them, or red.
+ENDED_WELL, ENDED_RED = "ended well", "ended red"
 
 
 def _in(*, passed=r"(\d+) passed", failed=r"(\d+) failed", **others) -> dict:
@@ -59,9 +61,10 @@ _TABLE = (
     (ONE_CLASS, r"(?:\[\w+\] )?Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+, Time elapsed: .+",
      {UNDECIDED: r"(?:Failures|Errors): *(\d+)"}),
     ("junit", r"Tests run: \d+,  Failures: \d+|OK \(\d+ tests?\)", _XUNIT),
-    ("junit", r"\[ +\d+ tests (?:successful|failed) +\]",
-     _in(passed=r"(\d+) tests successful", failed=r"(\d+) tests failed")),
-    ("testng", r"Total tests run: \d+(?:, Passes: \d+)?, Failures: \d+, Skips: \d+", _XUNIT),
+    ("junit", r"\[ +\d+ (?:tests (?:successful|failed)|containers failed) +\]",
+     _in(passed=r"(\d+) tests successful", failed=r"(\d+) tests failed", **{NOT_LOADED: r"(\d+) containers"})),
+    ("testng", r"Total tests run: \d+(?:, Passes: \d+)?, Failures: \d+, Skips: \d+"
+               r"(?:\nConfiguration Failures: \d+, Skips: \d+)?", {**_XUNIT, "skipped": r"^.*Skips: (\d+)"}),
     ("phpunit", r"Tests: \d+, Assertions: \d+(?:, [A-Z][\w ]*: \d+)*\.|OK \(\d+ tests?, \d+ assertions?\)", _XUNIT),
     ("pest", r"  Tests: {2,}\d+ [a-z]+(?:, \d+ [a-z]+)*(?: \(\d+ assertions?\))?", _in(skipped=r"(\d+) skipped")),
     ("rspec", r"\d+ examples?, \d+ failures?(?:, \d+ errors)?(?:, \d+ pending)?"
@@ -79,7 +82,9 @@ _TABLE = (
     ("dotnet", r"[ \t]*(?:Passed|Failed|Skipped)! +- Failed: *\d+, Passed: *\d+, Skipped: *\d+, Total: *\d+"
                r"(?:, Duration: .*)?|Total tests: \d+(?:\n +(?:Passed|Failed|Skipped): \d+)+"
                r"|Test run summary: .+(?:\n +[a-z]+: .+)+"
-               r"|Test summary: total: \d+, failed: \d+, succeeded: \d+, skipped: \d+, duration: .+", _LOGGED),
+               r"|Test summary: total: \d+, failed: \d+, succeeded: \d+, skipped: \d+, duration: .+",
+     {**_LOGGED, RED_RUN: r"^Test run summary: (?!Passed!)."}),
+    ("dotnet", r"Tests suite completed successfully in \d+ attempts", {ENDED_WELL: r"^."}),
     ("xunit", r" +\S.*? Total: +\d+, Errors: +\d+, Failed: +\d+, Skipped: +\d+(?:, Not Run: +\d+)?, Time: +[\d.,]+s",
      _LOGGED),
     ("nunit", r" *Test Count: \d+, Passed: \d+, Failed: \d+, .+", _LOGGED),
@@ -120,10 +125,11 @@ _TABLE = (
     ("robot", r"\d+ (?:critical )?(?:tests?|tasks?)(?: total)?, \d+ passed, \d+ failed(?:, \d+ skipped)?", _in()),
     ("deno", r"(?:ok|FAILED) \| \d+ passed(?: \(\d+ steps?\))? \| \d+ failed(?: \(\d+ steps?\))?"
              r"(?: \| \d+ [a-z ]+(?:\(\d+ steps?\))?)* ?\([^()\n]+\)", _in()),
-    ("bun", r"(?: \d+ .+\n)+Ran \d+ tests? across \d+ files?\..*",
+    ("bun", r"(?: \d+ .+\n){1,9}Ran \d+ tests? across \d+ files?\..*",
      _in(passed=r"(?m)^ (\d+) pass$", failed=r"(?m)^ (\d+) fail$", errors=r"(?m)^ (\d+) errors?$")),
     ("gradle", r"\d+ tests? completed, \d+ failed(?:, \d+ skipped)?",
      {"collected": r"(\d+) tests?", "failed": r"(\d+) failed", "skipped": r"(\d+) skipped"}),
+    (BUILD, r"BUILD (?:SUCCESSFUL|FAILED) in .+", {ENDED_WELL: r"SUCCESSFUL", ENDED_RED: r"FAILED"}),
     ("exunit", r"(?:\d+ [a-z]+, )*\d+ tests?, \d+ failures?(?:, \d+ [a-z ]+)*(?: in \d+ seconds?)?",       # and bats
      {"collected": r"(\d+) tests?", "failed": r"(\d+) (?:failure|timed out)", "errors": r"(\d+) invalid",
       "skipped": r"(\d+) skipped"}),
@@ -135,14 +141,16 @@ _TABLE = (
      {"collected": r"Executed (\d+)", "failed": r"(\d+) failure", "skipped": r"(\d+) tests? skip"}),
     ("swift", r"(?:\S{1,3} +)?Test run with \d+ tests?(?: in \d+ suites?)? (?:passed|failed) after .+",
      _in(passed=r"run with (\d+) .*passed after", failed=r"failed after .* with (\d+) issue")),
-    ("xcodebuild", r"\*\* TEST (?:EXECUTE )?(?:FAILED|SUCCEEDED) \*\*", {RED_RUN: r"FAILED"}),
+    ("xcodebuild", r"\*\* TEST (?:EXECUTE )?(?:FAILED|SUCCEEDED) \*\*",
+     {RED_RUN: r"FAILED", ENDED_RED: r"FAILED", ENDED_WELL: r"SUCCEEDED"}),
     ("gtest", r"\[  FAILED  \] \d+ (?:tests?|test\(s\)), listed below:|\[  PASSED  \] \d+ (?:tests?|test\(s\))\.",
      _in(passed=r"PASSED  \] (\d+)", failed=r"FAILED  \] (\d+)")),
-    ("ginkgo", r"(?:FAIL|SUCCESS)! -- \d+ Passed \| \d+ Failed \| .+",
-     _in(passed=r"(\d+) Passed", failed=r"(\d+) Failed")),
-    ("catch2", r"(?:\[doctest\] )?test cases: +\d+(?: +\| +\d+ [a-z]+(?: as expected)?)+"
-               r"|All tests passed \(\d+ assertions? in \d+ test cases?\)",
-     _in(passed=r"(\d+) (?:passed|test case)", failed=r"(\d+) failed(?! as)")),
+    ("ginkgo", r"(?:FAIL|SUCCESS)!(?: - .+)? -- \d+ Passed \| \d+ Failed \| .+|FAIL! -- A \w+ node failed .+",
+     _in(passed=r"(\d+) Passed", failed=r"(\d+) Failed", **{RED_RUN: r"^FAIL"})),
+    # The assertions after its test cases are those of tests that should fail too.
+    ("catch2", r"(?:\[doctest\] )?test cases: +\d+(?: +\| +\d+ [a-z]+(?: as expected)?)+(?: *\|)?"
+               r"(?:\n(?:\[doctest\] )?assertions: .+)?|All tests passed \(\d+ assertions? in \d+ test cases?\)",
+     _in(passed=r"^.*?(\d+) (?:passed|test case)", failed=r"^.*?(\d+) failed(?! as)")),
     ("ctest", r"\d+% tests passed, \d+ tests? failed out of \d+",
      {"collected": r"out of (\d+)", "failed": r"(\d+) tests? failed"}),
     ("automake", r"# TOTAL: +\d+(?:\n# [A-Z]+: +\d+)+",
@@ -150,7 +158,8 @@ _TABLE = (
          collected=r"TOTAL: +(\d+)")),
     ("meson", r"Ok: +\d+ *(?:\n(?:Expected Fail|Fail|Unexpected Pass|Skipped|Ignored|Timeout): +\d+ *)+",
      _in(passed=r"Ok: +(\d+)", failed=r"(?m)^(?:Fail|Unexpected Pass|Timeout): +(\d+)", skipped=r"Skipped: +(\d+)")),
-    ("boost", r"\*\*\* (?:\d+ failures? (?:is|are) detected|No errors detected).*", {"failed": r"(\d+) failure"}),
+    ("boost", r"\*\*\* (?:\d+ failures? (?:is|are) detected|No errors detected|Errors whe?re detected in ).*",
+     {"failed": r"(?<!\d)(\d+) failures? \w+ detected(?! \(\1 )", RED_RUN: r"Errors whe?re"}),
     ("unity", r"\d+ Tests \d+ Failures \d+ Ignored *",
      {"collected": r"(\d+) Tests", "failed": r"(\d+) Failures", "skipped": r"(\d+) Ignored"}),
     # A step that failed in Zig's build may be one that did not compile.
@@ -162,13 +171,15 @@ _TABLE = (
     # With `2 runs` in it, a test that failed may have passed when it ran again.
     ("gotestsum", r"DONE (?:\d+ runs, )?\d+ tests?(?:, \d+ [a-z]+)* in [\d.]+m?s",
      {"collected": r"(\d+) tests?", "skipped": r"(\d+) skipped", "failed": r"DONE \d+ tests?.*?(\d+) failure",
-      "errors": r"DONE \d+ tests?.*?(\d+) error", UNDECIDED: r"DONE \d+ runs.*?(\d+) (?:failure|error)"}),
+      "errors": r"DONE \d+ tests?.*?(\d+) error", UNDECIDED: r"DONE \d+ runs.*?(\d+) (?:failure|error)",
+      ENDED_WELL: r"DONE \d+ runs"}),
     ("newman", r"│ +(?:iterations|requests|test-scripts|prerequest-scripts|assertions) │ +\d+ │ +\d+ │",
      {"failed": r"│ +(\d+) │$"}),
     ("sbt", r"\[(?:info|error)\] (?i:passed|failed|error): (?i:total) \d+, (?i:failed) \d+, (?i:errors) \d+, .+",
      _in(passed=r"(?i)passed (\d+)", failed=r"(?i)failed (\d+)", errors=r"(?i)errors (\d+)")),
-    ("scalatest", r"(?:\[info\] )?Tests: succeeded \d+, failed \d+, canceled \d+, ignored \d+, pending \d+",
-     _in(passed=r"succeeded (\d+)", failed=r"failed (\d+)")),
+    ("scalatest", r"(?:(?:\[info\] )?Suites: completed \d+, aborted \d+\n)?"
+                  r"(?:\[info\] )?Tests: succeeded \d+, failed \d+, canceled \d+, ignored \d+, pending \d+",
+     _in(passed=r"succeeded (\d+)", failed=r"failed (\d+)", **{NOT_LOADED: r"aborted (\d+)"})),
     ("clojure", r"Ran \d+ tests containing \d+ assertions\.\n\d+ failures, \d+ errors\.",
      {"collected": r"Ran (\d+)", "failed": r"(\d+) failures", "errors": r"(\d+) errors"}),
     ("tasty", r"\d+ out of \d+ tests failed \([\d.]+s\)|All \d+ tests passed \([\d.]+s\)",
@@ -189,10 +200,11 @@ _TABLE = (
     ("stestr", r"Ran: \d+ tests? in .+(?:\n - [A-Z][\w ]*: \d+)+",
      _in(passed=r"- Passed: (\d+)", failed=r"- Failed: (\d+)", skipped=r"- Skipped: (\d+)")),
     ("pytest", PYTEST_CLOSES, _in(failed=r"(\d+) (?:subtests )?failed", errors=r"(\d+) errors?",
-                                  skipped=r"(\d+) skipped", xfailed=r"(\d+) xfailed")),
+                                  skipped=r"(\d+) skipped", xfailed=r"(\d+) xfailed",
+                                  subtests=r"(\d+) subtests passed")),
     # One that broke before it had a test to run: a conftest.py that does not load, an option nobody knows.
     ("pytest", r"ImportError while loading conftest '.+'\.|(?:python -m )?(?:pytest|py\.test): error: .+"
-               r"|ERROR: usage: .+ \[file_or_dir\] \[\.\.\.\]\n.+: error: .+"
+               r"|ERROR: usage: .+ \[file_or_dir\] \[\.\.\.\]\n.+: error: .+|INTERNALERROR> Traceback \(most .+"
                r"|ERROR: (?:Missing required plugins: |Error importing plugin \").+", {RED_RUN: r"^."}),
     # `go test` prints no totals: a line for each test that failed, and one for each package after its own.
     (GO, r"--- FAIL: \S+ \([\d.]+s\)", {"failed": r"FAIL"}),

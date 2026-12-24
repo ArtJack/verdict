@@ -31,7 +31,7 @@ _COUNTED = _TESTS | _ENDED | {
     "retried", "rerun", "succeeded", "total", "warning", "warnings", "of"}
 # What else a runner says in the line it counts in.
 _SAID = _COUNTED | {"in", "out", "and", "run", "ran", "completed", "executed", "finished", "file", "files",
-                    "result", "results", "summary", "did", "not"}
+                    "result", "results", "summary", "did", "not", "with"}
 _COUNT = re.compile(r"(?<![\w.\[\"'`])\d+[ \t]+([a-z]+)(?:[ \t]+([a-z]+))?")
 _TIME = re.compile(r"(?<!\d)\d+(?:\.\d+)?[ \t]?(?:ms|s|m|secs?|seconds?|mins?|minutes?)\b")
 _WORD = re.compile(r"[A-Za-z]{2,}")

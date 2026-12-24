@@ -1,0 +1,75 @@
+"""A tool that runs its failed tests again itself: Gradle's retry plugin, `gotestsum --rerun-fails`, xcodebuild, dotnet.
+
+Its first run closes red and the tool ends well over it, so a green build was recorded as a red suite, even beside a
+report file with every test in it passed (fifth review of 0.97.0, 2026-12-24). The same lines stand there when it was
+told to go on over failed tests, so nobody can tell.
+"""
+
+import pytest
+
+from test_green_pass import behind
+from verdict_mcp.exit_zero import behind_zero
+from verdict_mcp.gate_command import worth
+from verdict_mcp.suite_summary import _bad, ran_tests, said_of_tests
+
+XCODE = "\t Executed {} tests, with {} failure{} (0 unexpected) in 0.014 (0.018) seconds\n"
+DOTNET = ("Test run summary: {}! - bin/Debug/net9.0/Shop.Tests.dll (net9.0|x64)\n  total: {}\n  failed: {}\n"
+          "  succeeded: {}\n  skipped: 0\n  duration: 212ms\n")
+WELL = {
+    "gradle": "4 tests completed, 1 failed\n\nBUILD SUCCESSFUL in 3s\n3 actionable tasks: 1 executed\n",
+    "gradle, two modules": "4 tests completed, 1 failed\n2 tests completed, 2 failed\n\nBUILD SUCCESSFUL in 3s\n",
+    "gotestsum": "DONE 5 tests, 1 failure in 0.412s\n✓  shop (101ms)\nDONE 2 runs, 6 tests, 1 failure in 0.5s\n",
+    "gotestsum, twice": "DONE 5 tests, 2 failures in 0.4s\nDONE 2 tests, 1 failure in 0.1s\n"
+                        "DONE 3 runs, 8 tests, 3 failures in 0.6s\n",
+    "xcodebuild": XCODE.format(2, 1, "") + XCODE.format(2, 1, "") + "** TEST SUCCEEDED **\n",
+    "dotnet": DOTNET.format("Failed", 3, 1, 2) + "Tests suite failed, total failed tests: 1, exit code: 2, "
+              "attempt: 1/4\n" + DOTNET.format("Passed", 1, 0, 1)
+              + "Tests suite completed successfully in 2 attempts\n"}
+RED = {
+    "gradle": "4 tests completed, 1 failed\n\nBUILD FAILED in 3s\n",
+    "gradle, and a green build after it": "4 tests completed, 1 failed\nBUILD FAILED in 3s\n\nBUILD SUCCESSFUL in 1s\n",
+    "gradle, cut short": "4 tests completed, 1 failed\n",
+    "gotestsum, another suite before it": "DONE 9 tests, 1 failure in 0.4s\n" + WELL["gotestsum"],
+    "xcodebuild": XCODE.format(2, 1, "") + "** TEST FAILED **\n" + XCODE.format(1, 0, "s") + "** TEST SUCCEEDED **\n",
+    "dotnet, another project before it": DOTNET.format("Failed", 3, 1, 2) + WELL["dotnet"],
+    "another runner's": "1 failed, 2 passed in 0.10s\nBUILD SUCCESSFUL in 3s\n"}
+
+
+@pytest.mark.parametrize("name", WELL)
+def test_nobody_can_tell_what_the_tool_made_of_them(name):
+    rows, doubt = said_of_tests(WELL[name])
+    assert not any(_bad(row) for _, row in rows) and doubt
+    assert behind(WELL[name]) == ["exit_unsure"]
+
+
+@pytest.mark.parametrize("name", RED)
+def test_a_red_run_the_tool_did_not_end_well_over_is_red(name):
+    assert behind(RED[name]) == ["exit_hidden"]
+
+
+@pytest.mark.parametrize("name", WELL)
+def test_a_report_file_with_the_last_runs_in_it_settles_it(name):
+    assert behind_zero(0, {"passed": 3, "failed": 0}, "report/junit", [WELL[name]], worth("make test")) == {}
+
+
+def test_the_gate_says_what_a_tool_may_have_done():
+    said = behind_zero(0, {}, None, [WELL["gradle"]], worth("make test"))["exit_unsure"]
+    assert said.startswith("`4 tests completed, 1 failed` may count tests that failed, and a pipe, `|| true`")
+    assert "or the tool ran them again itself, or was told to go on over them" in said
+
+
+def test_a_build_that_ended_well_ran_no_test_for_that():
+    assert not ran_tests("BUILD SUCCESSFUL in 3s\n") and said_of_tests("BUILD FAILED in 2s\n") == ([], "")
+    assert ran_tests("** TEST SUCCEEDED **\n") and behind("BUILD SUCCESSFUL in 3s\n") == []
+
+
+def test_the_counts_a_green_run_of_its_own_word_has_are_kept():
+    rows, doubt = said_of_tests("4 tests completed, 0 failed, 1 skipped\nBUILD SUCCESSFUL in 3s\n")
+    assert rows == [("gradle", {"collected": 4, "failed": 0, "skipped": 1})] and doubt == ""
+
+
+def test_subtests_that_pass_are_tests_that_ran():
+    """pytest 9 counts the subtests that failed as failed, and the ones that passed by themselves."""
+    first, again = "3 failed, 2 passed in 0.02s\n", "1 passed, 3 subtests passed in 0.01s\n"
+    assert behind([first, again], "pytest -q || pytest -q --lf") == ["failed_first"]
+    assert behind([first, "1 passed in 0.01s\n"], "pytest -q || pytest -q --lf") == ["exit_hidden"]

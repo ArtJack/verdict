@@ -83,7 +83,8 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
             "a try of its command did not end 0, and the next one did")
     if doubt:
         said["exit_unsure"] = (
-            f"`{_clean(doubt.strip(), str(repo) if repo else None, 120)}` may count tests that failed, and {_HIDDEN}: "
+            f"`{_clean(doubt.strip(), str(repo) if repo else None, 120)}` may count tests that failed, and {_HIDDEN}, "
+            "or the tool ran them again itself, or was told to go on over them: "
             "let the profile's command start the runner itself, or write a report file (`{report}`)")
     return said
 

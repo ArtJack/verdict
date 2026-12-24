@@ -14,13 +14,17 @@ from pathlib import Path
 
 try:
     from .facts_suite import _ANSI, _PARTS
-    from .suite_closes import GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP, UNDECIDED, UNEXPECTED, closes
+    from .suite_closes import (BUILD, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP,
+                               UNDECIDED, UNEXPECTED, closes)
+    from .suite_column import failures_between_lines
     from .suite_doubt import may_count_failures
     from .tally import is_tally
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from facts_suite import _ANSI, _PARTS
-    from suite_closes import GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP, UNDECIDED, UNEXPECTED, closes
+    from suite_closes import (BUILD, ENDED_RED, ENDED_WELL, GO, NOT_LOADED, ONE_CLASS, OUTSIDE, RED_RUN, TAP,
+                              UNDECIDED, UNEXPECTED, closes)
+    from suite_column import failures_between_lines
     from suite_doubt import may_count_failures
     from tally import is_tally
 
@@ -41,6 +45,9 @@ _BESIDE = (NOT_LOADED, OUTSIDE, UNEXPECTED, RED_RUN)
 _WRONG = (*_TESTS, *_BESIDE)
 # Whose lines say how the tests of these lines ended, where they stand in one output.
 _SAID_BY = {GO: "gotestsum", TAP: "node", ONE_CLASS: "surefire"}
+# Whose runs a tool's own last word is about, and how many of them it says there were.
+_SPEAKS_FOR = {BUILD: "gradle", "xcodebuild": "swift", "gotestsum": "gotestsum", "dotnet": "dotnet"}
+_TIMES = re.compile(r"(\d+) (?:runs|attempts)\b")
 
 
 def _bad(row: dict) -> int:
@@ -48,7 +55,7 @@ def _bad(row: dict) -> int:
 
 
 def _ran(row: dict) -> int:
-    return row.get("collected", sum(row.get(k, 0) for k in _PARTS)) - row.get("skipped", 0)
+    return row.get("collected", sum(row.get(k, 0) for k in _PARTS)) - row.get("skipped", 0) + row.get("subtests", 0)
 
 
 def _each_name(lines: list[str]) -> list[list[tuple[int, str]]]:
@@ -86,15 +93,32 @@ def _of_one(found: list[tuple[str, str, dict]]) -> list[tuple[str, str, dict]]:
         if any(row.get(k) for k in _TESTS):
             row = {what: n for what, n in row.items() if what not in _BESIDE}
         rows.append((name, said, row))
-    return [*rows, (GO, "--- FAIL", {"failed": failed})] if failed else rows
+    return _spoken_for([*rows, (GO, "--- FAIL", {"failed": failed})] if failed else rows)
 
 
-def _closes(output: str, named: bool) -> tuple[list[tuple[str, str, dict]], list[str]]:
-    """(the closes in this output, each read once, the lines that are none's): as it is when its runner is `named`,
-    else under each name before its lines too."""
+def _spoken_for(rows: list[tuple[str, str, dict]]) -> list[tuple[str, str, dict]]:
+    """The rows, with nothing decided in the red ones a tool ended well over: it ran the tests that failed again
+    itself, or it was told to go on, and it does not say which."""
+    out, over = [], dict.fromkeys(_SPEAKS_FOR.values(), 0)
+    for name, said, row in reversed(rows):
+        if row.get(ENDED_WELL) or row.get(ENDED_RED):
+            runs = int(m[1]) if (m := _TIMES.search(said)) else len(rows)
+            over[_SPEAKS_FOR[name]] = 0 if row.get(ENDED_RED) else runs - (name == "gotestsum")
+            row = {what: n for what, n in row.items() if what not in (ENDED_WELL, ENDED_RED)}
+        elif over.get(name):
+            over[name] -= 1
+            row = {UNDECIDED: bad} if (bad := _bad(row)) else row
+        if name != BUILD:                              # which says nothing of tests
+            out.append((name, said, row))
+    return out[::-1]
+
+
+def _closes(output: str, named: bool) -> tuple[list[tuple[str, str, dict]], list[list[str | None]]]:
+    """(the closes in this output, each read once, its lines with None for one of a close): as it is when its runner
+    is `named`, else under each name before its lines too."""
     lines = [line if len(line) <= _LONGEST else "" for line in _ANSI.sub("", output or "").splitlines()]
-    rows, taken = [], set()
-    for own in ([list(enumerate(lines))] if named else _each_name(lines)):
+    rows, taken, each_name = [], set(), [list(enumerate(lines))] if named else _each_name(lines)
+    for own in each_name:
         begins, found = [0, *accumulate(len(line) + 1 for _, line in own)], []
         for at, name, said, row in closes("\n".join(line for _, line in own)):
             first = bisect_right(begins, at) - 1
@@ -103,17 +127,18 @@ def _closes(output: str, named: bool) -> tuple[list[tuple[str, str, dict]], list
                 taken |= numbers
                 found.append((name, said, row))
         rows += _of_one(found)
-    return rows, [line for n, line in enumerate(lines) if n not in taken]
+    return rows, [[None if n in taken else line for n, line in own] for own in each_name]
 
 
 def said_of_tests(output: str, runners=()) -> tuple[list[tuple[str, dict]], str]:
-    """(the runner and the counts of each close in this output, the last line that may count failed tests as well).
+    """(the runner and the counts of each close in this output, the last words that may count failed tests as well).
     Where the command names its `runners`, only theirs, and no other line is a word against them."""
-    rows, others = _closes(output, bool(runners))
+    rows, each_name = _closes(output, bool(runners))
     if runners:
         return [(name, row) for name, _, row in rows if name in runners], ""
     undecided = (said for _, said, row in reversed(rows) if row.get(UNDECIDED))
-    return [(name, row) for name, _, row in rows], next(chain(filter(_doubt, reversed(others)), undecided), "")
+    alone, together = filter(_doubt, filter(None, reversed(each_name[0]))), map(failures_between_lines, each_name)
+    return [(name, row) for name, _, row in rows], next(filter(None, chain(alone, together, undecided)), "")
 
 
 def _doubt(line: str) -> bool:

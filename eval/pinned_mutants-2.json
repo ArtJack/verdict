@@ -2702,8 +2702,8 @@
  {
   "label": "exit 0 3: a skipped test counts as tried again",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "    return row.get(\"collected\", sum(row.get(k, 0) for k in _PARTS)) - row.get(\"skipped\", 0)\n",
-  "new": "    return row.get(\"collected\", sum(row.get(k, 0) for k in _PARTS))\n"
+  "old": " - row.get(\"skipped\", 0) + row",
+  "new": " + row"
  },
  {
   "label": "exit 0 4: a green suite after a red one settles it wherever nobody can tell",
@@ -3866,8 +3866,8 @@
  {
   "label": "closes 19: a failed Go test is lost with its package's line",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": " [*rows, (GO, \"--- FAIL\", {\"failed\": failed})] if failed else rows",
-  "new": " rows"
+  "old": "[*rows, (GO, \"--- FAIL\", {\"failed\": failed})] if failed else rows",
+  "new": "rows"
  },
  {
   "label": "closes 20: a TAP result without its plan is a failed test",
@@ -3878,14 +3878,14 @@
  {
   "label": "doubt 1: of the lines that may count failed tests the first is named",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "filter(_doubt, reversed(others))",
-  "new": "filter(_doubt, others)"
+  "old": "filter(None, reversed(each_name[0]))",
+  "new": "filter(None, each_name[0])"
  },
  {
   "label": "doubt 2: what a runner leaves undecided is not said",
   "path": "src/verdict_mcp/suite_summary.py",
-  "old": "chain(filter(_doubt, reversed(others)), undecided)",
-  "new": "filter(_doubt, reversed(others))"
+  "old": "chain(alone, together, undecided)",
+  "new": "chain(alone, together)"
  },
  {
   "label": "doubt 3: a doubtful line behind a package's name is not seen",
@@ -3908,8 +3908,8 @@
  {
   "label": "doubt 5: `Passed: 8, Failed: 2` counts nothing",
   "path": "src/verdict_mcp/suite_doubt.py",
-  "old": "    line = _NAMED_FIRST.sub(r\"\\2 \\1\", line)\n",
-  "new": ""
+  "old": "    line = _NAMED_FIRST.sub(lambda m: f\"{m[2]} {re.sub('[-_]', ' ', m[1])}\", re.sub(r\"[ \\t]+\", \" \", line))\n",
+  "new": "    line = re.sub(r\"[ \\t]+\", \" \", line)\n"
  },
  {
   "label": "doubt 6: `2 of 9 tests failed` counts nothing",
@@ -3956,8 +3956,8 @@
  {
   "label": "doubt 13: any target of make's that failed is its tests",
   "path": "src/verdict_mcp/suite_doubt.py",
-  "old": "\\[(?:[^\\]]*[ /:._-])?(?:(?:tests?|specs?)(?:[._/-][^\\]]*)?|check)\\] Error",
-  "new": "\\[[^\\]]*\\] Error"
+  "old": "\\[(?:[^\\]]*[ /:._-])?(?:(?:tests?|specs?)(?:[._/-][^\\]]*)?|check)\\] [A-Z]",
+  "new": "\\[[^\\]]*\\] [A-Z]"
  },
  {
   "label": "doubt 14: a report file does not settle a doubtful line",
@@ -4888,5 +4888,389 @@
   "path": "src/verdict_mcp/finalize_blockers.py",
   "old": "f[\"id\"] for f in findings if str(f.get(\"resolved_by\")).startswith(\"measurement\")])",
   "new": "f[\"id\"] for f in findings if f.get(\"status\") == \"resolved\"])"
+ },
+ {
+  "label": "counted alone 1: counts on lines of their own are not read together",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "return _in_a_column(lines) or _in_a_share(lines)",
+  "new": "return _in_a_share(lines)"
+ },
+ {
+  "label": "counted alone 2: one count, over and over, is a tally",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "if len({count.split()[1] for count in counts}) > 1 and ",
+  "new": "if "
+ },
+ {
+  "label": "counted alone 3: counts with other lines between them are one tally",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "        elif count is None:\n",
+  "new": "        elif line is None:\n"
+ },
+ {
+  "label": "counted alone 4: a count of anything is one of tests",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "if not set(words) <= _SAID or not set(words) & _COUNTED:",
+  "new": "if not words:"
+ },
+ {
+  "label": "counted alone 5: a count is of its first word, whatever says how they ended",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "ended = (word for word in words if word in _HOW_THEY_ENDED)",
+  "new": "ended = iter(words)"
+ },
+ {
+  "label": "counted alone 6: a count of tests is a count of anything",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "'tests' if set(words) & _TESTS else 'total'",
+  "new": "'total'"
+ },
+ {
+  "label": "counted alone 7: a count with a sign or a frame around it is no count",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "rf\"[^\\w\\n]*(?:([a-z]+",
+  "new": "rf\"\\s*(?:([a-z]+"
+ },
+ {
+  "label": "counted alone 8: a green tally after a red one is the word on both",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "if len({count.split()[1] for count in counts}) > 1 and tallies_a_failure(\", \".join(counts)):\n                last = \", \".join(line.strip() for _, line in run)",
+  "new": "if len({count.split()[1] for count in counts}) > 1:\n                last = \", \".join(line.strip() for _, line in run) if tallies_a_failure(\", \".join(counts)) else \"\""
+ },
+ {
+  "label": "counted alone 9: a count with its tests after it, or its share, is no count",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "(\\d+)(?: {_A_TEST})?\"",
+  "new": "(\\d+)\""
+ },
+ {
+  "label": "counted alone 10: a count beside its share of a hundred is no count",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "(?: *\\(\\d+(?:\\.\\d+)?%\\))?\\W*\")",
+  "new": "\\W*\")"
+ },
+ {
+  "label": "counted alone 11: an empty line ends a tally",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "    if not re.search(r\"\\w\", line):\n        return \"\"\n",
+  "new": ""
+ },
+ {
+  "label": "counted as a share 1: `18/20 tests passed` is not read",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "return _in_a_column(lines) or _in_a_share(lines)",
+  "new": "return _in_a_column(lines)"
+ },
+ {
+  "label": "counted as a share 2: any share on the way to all of them is a red suite",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "                return line if some < every and not _NOT_RUN.search(words) else \"\"\n",
+  "new": "                if some < every and not _NOT_RUN.search(words):\n                    return line\n"
+ },
+ {
+  "label": "counted as a share 3: tests that were skipped are failed ones",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": " and not _NOT_RUN.search(words) else",
+  "new": " else"
+ },
+ {
+  "label": "counted as a share 4: the first of three attempts is a share of the tests",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "if is_tally(f\"{words[:m.start()]}",
+  "new": "if (f\"{words[:m.start()]}"
+ },
+ {
+  "label": "counted as a share 5: `Passed 8/10` is not read",
+  "path": "src/verdict_mcp/suite_column.py",
+  "old": "                    rf\"|\\b{_PASSED}[ \\t]*:?[ \\t]+{_OF}\\b(?: {_A_TEST}\\b)?\")",
+  "new": "                    r\"\")"
+ },
+ {
+  "label": "doubt 26: `2 test(s) failed` is no count of tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(?:{words})(?!\\w)\"), one)",
+  "new": "(?:{words})\\b\"), one)"
+ },
+ {
+  "label": "doubt 27: a test that timed out has not failed",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|unsuccessful|timeouts?|timed out",
+  "new": "|unsuccessful"
+ },
+ {
+  "label": "doubt 28: what was left out, in words of its own, makes a line no tally",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(r\"skips?|filtered(?: out)?|disabled|excluded|incomplete|inconclusive|unstable|slow|leaky|measured|no[- ]op\",",
+  "new": "(r\"skips?\","
+ },
+ {
+  "label": "doubt 29: an example Hypothesis threw away is a failed test",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|invalid(?! examples?)",
+  "new": "|invalid"
+ },
+ {
+  "label": "doubt 30: `Failed: 1.` with a stop after it is no count",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(?!\\w|\\.\\d)",
+  "new": "(?![\\w.])"
+ },
+ {
+  "label": "doubt 31: a name in two words with a hyphen between is read by its last",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "\\b([a-z]+(?:[-_][a-z]+)*)[ \\t]*[:=]",
+  "new": "\\b([a-z]+)[ \\t]*[:=]"
+ },
+ {
+  "label": "doubt 32: a count before a name with a hyphen is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(?![ \\t]+[a-z]+(?:[-_][a-z]+)*\\b(?![-_]|[ \\t]*[:=]))",
+  "new": "(?![ \\t]+[a-z]+\\b(?![ \\t]*[:=]))"
+ },
+ {
+  "label": "doubt 33: `1 FAILED 2 PASSED` is the line of a test that passed",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|(?!.*\\d PASSED\\b).* PASSED\\b",
+  "new": "|.* PASSED\\b"
+ },
+ {
+  "label": "doubt 35: a `make test` that a signal ended is no failed test",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|check)\\] [A-Z]",
+  "new": "|check)\\] Error \\d"
+ },
+ {
+  "label": "doubt 36: two spaces after a number hide its word",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "re.sub(r\"[ \\t]+\", \" \", line))\n    line = in_other_words",
+  "new": "line)\n    line = in_other_words"
+ },
+ {
+  "label": "doubt 37: tests that failed as expected have failed",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "\\((?!.*expected)[^()]*\\)",
+  "new": "\\([^()]*\\)"
+ },
+ {
+  "label": "doubt 38: `FAIL: 0/3` counts failed tests",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(?:\\W+[1-9]\\d*/\\d+)?",
+  "new": "(?:\\W+\\d+/\\d+)?"
+ },
+ {
+  "label": "doubt 39: what CTest leaves behind `| tail` is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|The following tests FAILED:|Errors while running CTest",
+  "new": ""
+ },
+ {
+  "label": "doubt 40: a run that was aborted is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|Test Run Aborted\\b",
+  "new": ""
+ },
+ {
+  "label": "doubt 41: the title over the names of failed tests is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|(?i:fail(?:ed|ing) tests:\\s*$)",
+  "new": ""
+ },
+ {
+  "label": "doubt 42: tests that did not compile are not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|COMPILATION ERROR :",
+  "new": ""
+ },
+ {
+  "label": "doubt 43: a machine that died under its tests is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|The forked VM terminated without ",
+  "new": ""
+ },
+ {
+  "label": "doubt 44: a failed test in `go test -json` is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "\\\"Action\\\":\\\"fail\\\"",
+  "new": "\\\"Action\\\":\\\"failed\\\""
+ },
+ {
+  "label": "doubt 45: a path pytest does not find is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|ERROR: (?:file or directory not found: |not found: \\S+::)",
+  "new": ""
+ },
+ {
+  "label": "doubt 46: a line is not searched for tests that timed out",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "|timed?.?out|",
+  "new": "|"
+ },
+ {
+  "label": "doubt 47: `cargo test` that did not compile is not read",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "error: (?:could not compile\\b|",
+  "new": "error: (?:"
+ },
+ {
+  "label": "doubt 48: an exception is no error",
+  "path": "src/verdict_mcp/suite_doubt.py",
+  "old": "(r\"exceptions?\", \"errors\"), ",
+  "new": ""
+ },
+ {
+  "label": "tally 20: `Ran 3 tests with 1 failures` is no tally",
+  "path": "src/verdict_mcp/tally.py",
+  "old": "\"not\", \"with\"}",
+  "new": "\"not\"}"
+ },
+ {
+  "label": "closes 27: a JUnit class that broke before its tests is not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?:tests (?:successful|failed)|containers failed)",
+  "new": "tests (?:successful|failed)"
+ },
+ {
+  "label": "closes 28: a TestNG method that broke before the tests is not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "\n               r\"(?:\\nConfiguration Failures: \\d+, Skips: \\d+)?\"",
+  "new": ""
+ },
+ {
+  "label": "closes 29: a .NET run that ended red with no failed test is green",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "{**_LOGGED, RED_RUN: r\"^Test run summary: (?!Passed!).\"}",
+  "new": "_LOGGED"
+ },
+ {
+  "label": "closes 30: a Ginkgo suite that broke before its tests is green",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": ", **{RED_RUN: r\"^FAIL\"})),\n    # The assertions",
+  "new": ")),\n    # The assertions"
+ },
+ {
+  "label": "closes 31: Ginkgo 1's word for it is not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|FAIL! -- A \\w+ node failed .+",
+  "new": ""
+ },
+ {
+  "label": "closes 32: the assertions of a test that should fail are failed tests",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "failed=r\"^.*?(\\d+) failed(?! as)\"",
+  "new": "failed=r\"(\\d+) failed(?! as)\""
+ },
+ {
+  "label": "closes 33: a line of assertions is a tally of tests",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "\n               r\"(?:\\n(?:\\[doctest\\] )?assertions: .+)?|All tests",
+  "new": "\n               r\"|All tests"
+ },
+ {
+  "label": "closes 34: the failures Boost expects are failed tests",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "failures? \\w+ detected(?! \\(\\1 )",
+  "new": "failures? \\w+ detected"
+ },
+ {
+  "label": "closes 35: twelve failures are two more than ten expected",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "{\"failed\": r\"(?<!\\d)(\\d+) failures? \\w+ detected",
+  "new": "{\"failed\": r\"(\\d+) failures? \\w+ detected"
+ },
+ {
+  "label": "closes 36: Boost's errors without a number are not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|Errors whe?re detected in ).*",
+  "new": ").*"
+ },
+ {
+  "label": "closes 37: a ScalaTest suite that broke is not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?:(?:\\[info\\] )?Suites: completed \\d+, aborted \\d+\\n)?",
+  "new": ""
+ },
+ {
+  "label": "closes 38: a pytest that broke itself is not read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "|INTERNALERROR> Traceback \\(most .+",
+  "new": ""
+ },
+ {
+  "label": "closes 39: rows of numbers take a minute to read",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "(?: \\d+ .+\\n){1,9}Ran",
+  "new": "(?: \\d+ .+\\n)+Ran"
+ },
+ {
+  "label": "spoken for 1: a red run is red, whatever its tool said after it",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "return _spoken_for([*rows, (GO, \"--- FAIL\", {\"failed\": failed})] if failed else rows)",
+  "new": "return [*rows, (GO, \"--- FAIL\", {\"failed\": failed})] if failed else rows"
+ },
+ {
+  "label": "spoken for 2: a tool that ended red speaks for its runs too",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "= 0 if row.get(ENDED_RED) else runs - ",
+  "new": "= runs - "
+ },
+ {
+  "label": "spoken for 3: a tool speaks for every run before it",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "runs = int(m[1]) if (m := _TIMES.search(said)) else len(rows)",
+  "new": "runs = len(rows)"
+ },
+ {
+  "label": "spoken for 4: gotestsum speaks for one run more than it had",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": " - (name == \"gotestsum\")",
+  "new": ""
+ },
+ {
+  "label": "spoken for 5: a build that ended well ran tests",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "        if name != BUILD:",
+  "new": "        if name:"
+ },
+ {
+  "label": "spoken for 6: what a tool ended well over is green, and nothing is said",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "row = {UNDECIDED: bad} if (bad := _bad(row)) else row",
+  "new": "row = {} if _bad(row) else row"
+ },
+ {
+  "label": "spoken for 7: the gate does not say that the tool may have run them again",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "            \"or the tool ran them again itself, or was told to go on over them: \"\n",
+  "new": "            \"\"\n"
+ },
+ {
+  "label": "subtests 1: a subtest that passed did not run",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": " + row.get(\"subtests\", 0)",
+  "new": ""
+ },
+ {
+  "label": "lines together 1: what lines say together is not asked",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "chain(alone, together, undecided)",
+  "new": "chain(alone, undecided)"
+ },
+ {
+  "label": "lines together 2: lines behind a name are not read together",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "map(failures_between_lines, each_name)",
+  "new": "map(failures_between_lines, each_name[:1])"
+ },
+ {
+  "label": "lines together 3: a runner's own lines are read again",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "[[None if n in taken else line for n, line in own]",
+  "new": "[[line for n, line in own]"
+ },
+ {
+  "label": "counts 40: `Failed: 1` under `Tests run: 3` is not counted",
+  "path": "src/verdict_mcp/facts_suite.py",
+  "old": "\"failed\": r\"Fail(?:ures|ed):\\s*(\\d+)\",\n        \"errors\": r\"Errors:",
+  "new": "\"failed\": r\"Failures:\\s*(\\d+)\",\n        \"errors\": r\"Errors:"
  }
 ]

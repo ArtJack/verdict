@@ -138,7 +138,7 @@ _DIALECTS = (
         "skipped": r"(?m)^(?:OK|FAILED) \(.*?\bskipped=(\d+)",
         "xfailed": r"(?m)^(?:OK|FAILED) \(.*?\bexpected failures=(\d+)"}),
     (r"Tests run:\s*\d+", "surefire", {                 # JUnit / Maven surefire
-        "collected": r"Tests run:\s*(\d+)", "failed": r"Failures:\s*(\d+)",
+        "collected": r"Tests run:\s*(\d+)", "failed": r"Fail(?:ures|ed):\s*(\d+)",
         "errors": r"Errors:\s*(\d+)", "skipped": r"Skipped:\s*(\d+)"}),
     (r"\bDONE\s+\d+\s+tests?\b", "gotestsum", {        # DONE 12 tests, 1 failure in 0.5s
         "collected": r"DONE\s+(\d+)\s+tests?", "failed": r"(\d+)\s+failures?",

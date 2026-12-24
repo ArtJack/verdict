@@ -4,9 +4,11 @@ Behind a pipe or a script the output is all there is. Of 51 red suites 20 were r
 ones went red over a line their code had logged (third review of 0.97.0, 2026-12-23).
 """
 
+import time
+
 import pytest
 
-from verdict_mcp.suite_closes import _TABLE, closes
+from verdict_mcp.suite_closes import _TABLE, BUILD, closes
 from verdict_mcp.suite_summary import _WRONG, ran_tests, said_of_tests
 
 BAR = "=" * 76
@@ -29,7 +31,12 @@ RED = {
                 {"collected": 3, "failed": 1}),
     "JUnit 5's console": ("[         2 tests successful      ]\n[         1 tests failed          ]\n",
                           {"passed": 2, "failed": 1}),
+    "JUnit 5's console, a class": (
+        "[         1 containers failed     ]\n[         0 tests found           ]\n[         0 tests failed      ]\n",
+        {"files not loaded": 1}),
     "TestNG": ("Total tests run: 3, Passes: 2, Failures: 1, Skips: 0\n", {"collected": 3, "failed": 1}),
+    "TestNG, before its tests": ("Total tests run: 3, Passes: 0, Failures: 0, Skips: 3\n"
+                                 "Configuration Failures: 1, Skips: 2\n", {"collected": 3, "failed": 1, "skipped": 3}),
     "PHPUnit": ("FAILURES!\nTests: 3, Assertions: 3, Failures: 1, Skipped: 1.\n",
                 {"collected": 3, "failed": 1, "skipped": 1}),
     "PHPUnit, an error": ("ERRORS!\nTests: 3, Assertions: 2, Errors: 1.\n", {"collected": 3, "errors": 1}),
@@ -54,6 +61,11 @@ RED = {
                        {"collected": 3, "passed": 2, "failed": 1}),
     "dotnet, MTP": ("Test run summary: Failed! - bin/T.dll (net9.0|arm64)\n  total: 3\n  failed: 1\n  succeeded: 2\n"
                     "  skipped: 0\n  duration: 151ms\n", {"collected": 3, "passed": 2, "failed": 1}),
+    "dotnet, a host that broke": (
+        "Test run summary: Failed! - bin/T.dll (net10.0|arm64)\n  total: 3\n  failed: 0\n  succeeded: 3\n"
+        "  skipped: 0\n  duration: 151ms\n", {"collected": 3, "passed": 3, "runs that ended red": 1}),
+    "dotnet 10, an error": ("Test run summary: Failed!\n  error: 1\n  total: 3\n  failed: 0\n  succeeded: 3\n",
+                            {"collected": 3, "passed": 3, "runs that ended red": 1}),
     "dotnet, terminal logger": ("Test summary: total: 3, failed: 1, succeeded: 2, skipped: 0, duration: 1.2s\n",
                                 {"collected": 3, "passed": 2, "failed": 1}),
     "xUnit": ("=== TEST EXECUTION SUMMARY ===\n   T  Total: 5, Errors: 0, Failed: 1, Skipped: 0, Time: 0.150s\n",
@@ -116,9 +128,16 @@ RED = {
     "GoogleTest": ("[  PASSED  ] 2 tests.\n[  FAILED  ] 1 test, listed below:\n[  FAILED  ] Shop.Total\n",
                    {"passed": 2, "failed": 1}),
     "Ginkgo": ("FAIL! -- 2 Passed | 1 Failed | 0 Pending | 0 Skipped\n", {"passed": 2, "failed": 1}),
+    "Ginkgo 1, before its tests": ("Ran 0 of 3 Specs in 0.000 seconds\n"
+                                   "FAIL! -- A BeforeSuite node failed so all tests were skipped.\n",
+                                   {"runs that ended red": 1}),
+    "Ginkgo 2, before its tests": ("FAIL! - A BeforeSuite node failed so all tests were skipped. -- 0 Passed | 0 Failed"
+                                   " | 0 Pending | 3 Skipped\n", {"runs that ended red": 1}),
     "Catch2": ("test cases: 4 | 2 passed | 1 failed | 1 failed as expected\nassertions: 5 | 4 passed | 1 failed\n",
                {"passed": 2, "failed": 1}),
-    "doctest": ("[doctest] test cases: 3 | 2 passed | 1 failed | 0 skipped\n", {"passed": 2, "failed": 1}),
+    "doctest": ("[doctest] test cases:  3 |  2 passed | 1 failed | 0 skipped\n"
+                "[doctest] assertions: 12 | 10 passed | 2 failed |\n[doctest] Status: FAILURE!\n",
+                {"passed": 2, "failed": 1}),
     "CTest": ("67% tests passed, 1 tests failed out of 3\n", {"collected": 3, "failed": 1}),
     "Automake": (f"{BAR}\nTestsuite summary for shop 1.0\n{BAR}\n"
                  f"# TOTAL: 4\n# PASS:  1\n# SKIP:  0\n# XFAIL: 0\n# FAIL:  1\n"
@@ -127,6 +146,10 @@ RED = {
               "Full log written to log.txt\n",
               {"passed": 2, "failed": 2}),
     "Boost.Test": ("*** 1 failure is detected in the test module \"shop\"\n", {"failed": 1}),
+    "Boost.Test, one more than expected": (
+        "*** 12 failures are detected (2 failures are expected) in the test module \"shop\"\n", {"failed": 12}),
+    "Boost.Test, no count": ("*** Errors where detected in the test module \"shop\"; see standard output\n",
+                             {"runs that ended red": 1}),
     "Unity": ("3 Tests 1 Failures 1 Ignored \nFAIL\n", {"collected": 3, "failed": 1, "skipped": 1}),
     "Zig": ("Build Summary: 1/3 steps succeeded; 1 failed; 1/2 tests passed; 1 failed\ntest transitive failure\n",
             {"passed": 1, "failed": 1}),
@@ -138,6 +161,9 @@ RED = {
     "gotestsum, a package": ("DONE 3 tests, 1 error in 0.200s\n", {"collected": 3, "errors": 1}),
     "Newman": ("│              assertions │                2 │               1 │\n", {"failed": 1}),
     "sbt": ("[error] Failed: Total 3, Failed 1, Errors 0, Passed 2\n", {"passed": 2, "failed": 1}),
+    "ScalaTest, a suite that broke": (
+        "Suites: completed 1, aborted 1\nTests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0\n",
+        {"passed": 2, "files not loaded": 1}),
     "ScalaTest": ("[info] Tests: succeeded 2, failed 1, canceled 0, ignored 0, pending 0\n",
                   {"passed": 2, "failed": 1}),
     "clojure.test": ("Ran 3 tests containing 5 assertions.\n1 failures, 1 errors.\n",
@@ -168,6 +194,8 @@ RED = {
                             "__main__.py: error: unrecognized arguments: --cov\n", {"runs that ended red": 1}),
     "pytest, its last words": ("python -m pytest: error: unrecognized arguments: --cov\n  rootdir: /w\n",
                                {"runs that ended red": 1}),
+    "pytest that broke": ("INTERNALERROR> Traceback (most recent call last):\nINTERNALERROR> KeyError: 'x'\n\n"
+                          "no tests ran in 0.01s\n", {"runs that ended red": 1}),
     "pytest, a plugin": ('ERROR: Error importing plugin "nosuch": No module named \'nosuch\'\n',
                          {"runs that ended red": 1}),
     "pytest, no plugin": ("ERROR: Missing required plugins: pytest-nosuch\n", {"runs that ended red": 1}),
@@ -215,7 +243,11 @@ GREEN = {
     "Go": "ok  \tshop\t0.005s\nok  \tweb\t(cached)\n?   \tcmd\t[no test files]\n",
     "TAP": "1..2\nok 1 a\nnot ok 2 b # TODO later\n",
     "Swift Testing": "✔ Test run with 3 tests in 1 suite passed after 0.012 seconds.\n",
+    "doctest, one that should fail": "[doctest] test cases: 3 | 3 passed | 0 failed | 0 skipped\n"
+                                     "[doctest] assertions: 3 | 2 passed | 1 failed |\n[doctest] Status: SUCCESS!\n",
     "Boost.Test": "*** No errors detected\n",
+    "Boost.Test, expected": "*** 1 failure is detected (1 failure is expected) in the test module \"shop\"\n",
+    "Boost.Test, many expected": "*** 12 failures are detected (12 failures are expected) in the test module \"a\"\n",
     "Automake": "# TOTAL: 3\n# PASS:  2\n# SKIP:  0\n# XFAIL: 1\n# FAIL:  0\n# XPASS: 0\n# ERROR: 0\n"}
 LABELS = ("api-1  | ", "web:test: ", "@shop/api: ", "packages/api test: ", "[test] ", "#12 3.456 ",
           "10:11:12 web.1  | ")
@@ -261,8 +293,9 @@ def test_a_green_suite_has_nothing_wrong(name):
 
 
 def test_every_runner_has_a_red_suite_here():
-    """A row of the table that no output here reaches would be a guess."""
-    assert {name for output, _ in RED.values() for _, name, _, _ in closes(output)} == {name for name, *_ in _TABLE}
+    """A row of the table that no output here reaches would be a guess. The line of a build is no runner's."""
+    assert {name for output, _ in RED.values() for _, name, _, _ in closes(output)} == {
+        name for name, *_ in _TABLE} - {BUILD}
 
 
 # ── two at once ──────────────────────────────────────────────────────────────
@@ -338,6 +371,13 @@ def test_one_line_of_a_log_does_not_make_a_package():
         assert bad(f"{line.split('2')[0]}$ pytest -q\n{line}\n")
     for name in ("api-1  | ", "#12 3.456 "):
         assert bad(f"{name}2 failed in 0.30s\n"), "docker sets a name so, and no log does"
+
+
+def test_many_short_lines_are_read_in_time():
+    """Rows of numbers are how Bun's close begins, and 20,000 of them took 15 seconds to read."""
+    began = time.monotonic()
+    assert not bad(" 1 x\n" * 20_000)
+    assert time.monotonic() - began < 5
 
 
 def test_a_line_no_runner_closes_with_is_not_searched():
