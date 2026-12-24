@@ -2791,13 +2791,13 @@
  },
  {
   "label": "exit 0 20: a second try of fewer tests settles a red suite",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/second_try.py",
   "old": "    return kept(first) == kept(again) and not (",
   "new": "    return not ("
  },
  {
   "label": "exit 0 21: the failed tests of a run that stopped early stand for all of it",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/second_try.py",
   "old": "        any(map(_STOPS_EARLY.fullmatch, first)) and any(",
   "new": "        False and any("
  },
@@ -2869,13 +2869,13 @@
  },
  {
   "label": "exit 0 33: the word an option takes is taken for the program",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "        words = words[2 if words[0] in _TAKES_A_WORD else 1:]\n",
   "new": "        words = words[1:]\n"
  },
  {
   "label": "exit 0 34: an argument named like a runner is the program",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "        if not words[0].startswith(\"-\"):\n            return []\n",
   "new": ""
  },
@@ -2893,25 +2893,25 @@
  },
  {
   "label": "exit 0 37: `go run … test` is `go test`",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "return runner if tuple(words[1:1 + len(told)]) == told else",
   "new": "return runner if True else"
  },
  {
   "label": "exit 0 38: a script given `--test` is node's own runner",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "lambda rest: rest[0] == \"--test\" or not rest[0].startswith(\"-\"))",
   "new": "lambda rest: \"--test\" in rest)[-1:]"
  },
  {
   "label": "exit 0 39: any module python runs is a runner",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "return _runner(rest) if rest and (kind == \"-m\" or",
   "new": "return _runner(rest) or \"pytest\" if rest and (kind == \"-m\" or"
  },
  {
   "label": "exit 0 40: a sourced script runs no test",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": " and Path(inside[-1]).name.startswith(\"activate\")))",
   "new": "))"
  },
@@ -3241,13 +3241,13 @@
  },
  {
   "label": "two tries 6: `pnpm -r --no-bail` over many packages ends on its last one's word",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "            if through[0] == \"pnpm\" and words[:1] and words[0].startswith(\"-\"):\n                return []                              # `pnpm -r --no-bail`: many packages, one exit code\n",
   "new": ""
  },
  {
   "label": "two tries 7: a runner is not known behind the tool that starts it",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "    return next((through for through in _THROUGH if words[:len(through)] == through), [])\n",
   "new": "    return []\n"
  },
@@ -4087,37 +4087,37 @@
  },
  {
   "label": "two tries 24: a run that stopped at a failure of its own accord is made up",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/second_try.py",
   "old": "        any(map(_STOPS_EARLY.fullmatch, first)) and any(map(_ONLY_FAILED.fullmatch, again)))\n",
   "new": "        False)\n"
  },
  {
   "label": "two tries 25: the number of an option is a test to pick",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/second_try.py",
   "old": " if not {n, n - 1} & set(counts)\n",
   "new": " if True\n"
  },
  {
   "label": "two tries 26: any word after an option is its number",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/second_try.py",
   "old": " and _HOW_MANY[1].fullmatch(pair[1])]",
   "new": "]"
  },
  {
   "label": "names 8: `timeout` hides the runner it starts",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "        elif tool_name(words[0]) in _TIMEOUT:\n",
   "new": "        elif False:\n"
  },
  {
   "label": "names 9: `CI=1;` runs a test",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": "    if all(map(_ENV_ASSIGN.match, words)):             # `CI=1; pytest`\n        return True\n",
   "new": ""
  },
  {
   "label": "names 10: what a program is told to do beside testing may be a test",
-  "path": "src/verdict_mcp/gate_command.py",
+  "path": "src/verdict_mcp/gate_tools.py",
   "old": " or words[1:2] != [] and words[1] in _PREPARES.get(name, ())",
   "new": ""
  },
