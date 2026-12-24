@@ -198,14 +198,27 @@ def test_a_first_try_that_stopped_early_is_made_up_by_the_whole_suite(command):
 def test_a_retry_has_room_for_every_test_that_failed():
     twice, first = "pytest || pytest --lf", "3 failed, 7 passed in 0.10s\n"
     assert behind([first, "3 passed in 0.10s"], twice) == ["failed_first"]
-    for again in ("2 passed in 0.10s", "4 skipped in 0.10s", "no tests ran in 0.10s", "jest: No failed test found."):
+    for again in ("4 skipped in 0.10s", "no tests ran in 0.10s", "jest: No failed test found."):
         assert behind([first, again], twice) == ["exit_hidden"], again
         assert behind([first, again], "pytest || pytest") == ["failed_first"], "every test was asked again"
-    said = behind_zero(0, {}, None, [first, "2 passed in 0.10s"], worth(twice))["exit_hidden"]
-    assert "counted 3 failed: a second try ran fewer tests than had failed" in said
+    said = behind_zero(0, {}, None, [first, "4 skipped in 0.10s"], worth(twice))["exit_hidden"]
+    assert "counted 3 failed: a second try of what had failed ran no test" in said
     second, thrice = "1 failed, 2 passed in 0.10s\n", "pytest || pytest --lf || pytest --lf"
     assert behind([first, second, "1 passed in 0.10s"], thrice) == ["failed_first"]
     assert behind([first, second, second], thrice) == ["exit_hidden"]
+
+
+@pytest.mark.parametrize("first, again, ran", [
+    ("1 failed, 2 passed, 1 error in 0.10s", "1 passed, 2 deselected in 0.10s", "1 test"),
+    ("3 failed, 7 passed in 0.10s", "2 passed in 0.10s", "2 tests"), ("3 failed in 0.10s", "3 passed in 0.10s", ""),
+    ("3 failed, 2 passed in 0.10s", "2 passed, 3 subtests passed in 0.10s", "")])
+def test_a_second_try_of_fewer_tests_than_had_failed_says_so(first, again, ran):
+    """pytest counts a test that fails in its body and again when it is taken down twice, and it ran once. That was
+    a red suite, and in 0.96.5 a green one that said nothing."""
+    said = behind_zero(0, {}, None, [first, again], worth("pytest || pytest --lf"))
+    assert list(said) == ["failed_first"] and said["failed_first"].endswith(
+        f"when the command ran it again, which ran {ran}: a flaky test, or one that was not run again" if ran else
+        "when the command ran it again: a flaky test")
 
 
 @pytest.mark.parametrize("command", [

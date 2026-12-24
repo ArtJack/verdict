@@ -2694,10 +2694,10 @@
   "new": "return runners, \"\"\n"
  },
  {
-  "label": "exit 0 2: a small green run settles a big red one before it",
+  "label": "exit 0 2: a second try that ran no test makes up for what failed",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    fewer = again == \"failed\" and any(",
-  "new": "    fewer = False and any("
+  "old": "    none = any(failed and not ran for failed, ran in failed_ran)\n",
+  "new": "    none = False\n"
  },
  {
   "label": "exit 0 3: a skipped test counts as tried again",
@@ -3236,8 +3236,8 @@
  {
   "label": "two tries 5: a first try nobody can read leaves no trace",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    if len(printed) > 1:\n        said[",
-  "new": "    if bad:\n        said["
+  "old": "    if len(printed) > 1:\n        them =",
+  "new": "    if bad:\n        them ="
  },
  {
   "label": "two tries 6: `pnpm -r --no-bail` over many packages ends on its last one's word",
@@ -3986,8 +3986,8 @@
  {
   "label": "two tries 10: a tool that ran again and counts no test had a flaky one",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "and none when the command ran it again: a flaky test\" if bad else\n",
-  "new": "and none when the command ran it again: a flaky test\" if True else\n"
+  "old": "when the command ran it again{them}\" if bad else\n",
+  "new": "when the command ran it again{them}\" if True else\n"
  },
  {
   "label": "two tries 11: what a run that stopped left out is made up by the failed ones",
@@ -4052,8 +4052,8 @@
  {
   "label": "doubt 19: a green gate loses the errors its checker counts",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "    elif dialect == CHECKER or str(dialect)",
-  "new": "    elif str(dialect)"
+  "old": "    if dialect == CHECKER:\n        return counts, dialect\n    written",
+  "new": "    written"
  },
  {
   "label": "two tries 20: the counts of a retried suite are of the failed tests alone",
@@ -4070,13 +4070,13 @@
  {
   "label": "two tries 22: a test that passed when it ran again is not among the passed",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "            counts[\"passed\"] = sum(counts.pop(what, 0) for what in (\"passed\", *_TESTS))\n",
-  "new": "            pass\n"
+  "old": "        counts[\"passed\"] = counts.get(\"passed\", 0) + failed - twice\n",
+  "new": "        pass\n"
  },
  {
   "label": "doubt 20: a green gate's counts are not asked",
   "path": "src/verdict_mcp/gates_run.py",
-  "old": "            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report))\n",
+  "old": "            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report),\n                                           doubted=\"exit_unsure\" in zero)\n",
   "new": "            pass\n"
  },
  {
@@ -5648,20 +5648,20 @@
  {
   "label": "own report 2: the tests of a second try of what failed are all there are",
   "path": "src/verdict_mcp/gate_reports.py",
-  "old": "return last, first, every_id if again == \"failed\" else ids or every_id\n",
-  "new": "return last, first, ids or every_id\n"
+  "old": "        return last, first, every_id or (ids if files[0] else [])\n",
+  "new": "        return last, first, ids or every_id\n"
  },
  {
   "label": "own report 3: a second try that names no test hides the first one's",
   "path": "src/verdict_mcp/gate_reports.py",
-  "old": "every_id if again == \"failed\" else ids or every_id\n",
-  "new": "every_id if again == \"failed\" else ids\n"
+  "old": "    return last, first, ids or every_id\n",
+  "new": "    return last, first, ids\n"
  },
  {
   "label": "own report 4: a green gate counts what its last try ran",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "        counts, dialect = first or _counts(printed[0], None)\n",
-  "new": "        counts, dialect = (counts, dialect) if first else _counts(printed[0], None)\n"
+  "old": "(first or _counts(printed[0], None)) if len",
+  "new": "((counts, dialect) if first else _counts(printed[0], None)) if len"
  },
  {
   "label": "own report 5: a red gate forgets the only file it wrote",
@@ -5682,10 +5682,10 @@
   "new": "        first_report, report, ids = read_tries("
  },
  {
-  "label": "own report 8: the errors a checker counts were tests that failed first",
-  "path": "src/verdict_mcp/exit_zero.py",
-  "old": " and again == \"failed\" and dialect != CHECKER:",
-  "new": " and again == \"failed\":"
+  "label": "own report 8: a second try is the whole suite where the first was given no file",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "every_id or (ids if files[0] else [])",
+  "new": "every_id or ids"
  },
  {
   "label": "spoken for 8: a test the runner ran again itself is missing from the passed",
@@ -5696,8 +5696,8 @@
  {
   "label": "spoken for 9: a runner that says how many passed loses them",
   "path": "src/verdict_mcp/exit_zero.py",
-  "old": "if dialect in _TOTAL_ONLY and \"collected\" in green:",
-  "new": "if dialect in _TOTAL_ONLY:"
+  "old": "if dialect in _TOTAL_ONLY and \"collected\" in green and not doubted:",
+  "new": "if dialect in _TOTAL_ONLY and not doubted:"
  },
  {
   "label": "refiled 22: a new repro that waits for the wrong answer alone closes a finding",
@@ -6064,5 +6064,83 @@
   "path": "src/verdict_mcp/second_try.py",
   "old": "{\"-p\": \"--parallel\", \"-parallel\": \"--parallel\"}",
   "new": "{\"-p\": \"--parallel\"}"
+ },
+ {
+  "label": "own report 9: a suite is nameless when its first try broke before it had a test",
+  "path": "src/verdict_mcp/gate_reports.py",
+  "old": "every_id or (ids if files[0] else [])",
+  "new": "every_id"
+ },
+ {
+  "label": "two tries 54: a second try of fewer tests than had failed says nothing of it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    fewer = next((ran for failed, ran in failed_ran if failed > ran), 0)\n",
+  "new": "    fewer = 0\n"
+ },
+ {
+  "label": "two tries 55: a second try of fewer tests than had failed is a red suite",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if red or stopped or none:\n",
+  "new": "    if red or stopped or none or fewer:\n"
+ },
+ {
+  "label": "two tries 56: a test that failed twice over is two of the passed",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        twice = max(0, failed - _ran(counts)) if counts else 0\n",
+  "new": "        twice = 0\n"
+ },
+ {
+  "label": "two tries 57: a test that failed twice over is two of all there are",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "            counts[\"collected\"] -= twice\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "two tries 58: a second try hides the tests nobody could count in it",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "        twice = max(0, failed - _ran(counts)) if counts else 0\n",
+  "new": "        twice = max(0, failed - _ran(counts))\n"
+ },
+ {
+  "label": "two tries 59: a first try that broke before its tests hides the second one's count",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "    if any(begun.values()):",
+  "new": "    if begun:"
+ },
+ {
+  "label": "spoken for 10: a test that may have failed is among the passed",
+  "path": "src/verdict_mcp/exit_zero.py",
+  "old": "\"collected\" in green and not doubted:",
+  "new": "\"collected\" in green:"
+ },
+ {
+  "label": "spoken for 11: a gate does not say that its counts are in doubt",
+  "path": "src/verdict_mcp/gates_run.py",
+  "old": "doubted=\"exit_unsure\" in zero)",
+  "new": "doubted=False)"
+ },
+ {
+  "label": "spoken for 12: tox speaks for no runner but one of its own name",
+  "path": "src/verdict_mcp/suite_summary.py",
+  "old": "\"dotnet\": \"dotnet\", \"tox\": _ANY}",
+  "new": "\"dotnet\": \"dotnet\", \"tox\": \"tox\"}"
+ },
+ {
+  "label": "closes 40: an environment that tox was to ignore is a red suite",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "{RED_RUN: r\"failed\", ENDED_RED: r\"failed\", ENDED_WELL: r\"congratulations\"}",
+  "new": "{RED_RUN: r\"failed\"}"
+ },
+ {
+  "label": "closes 41: a green tox speaks for the red one before it",
+  "path": "src/verdict_mcp/suite_closes.py",
+  "old": "RED_RUN: r\"failed\", ENDED_RED: r\"failed\", ENDED_WELL",
+  "new": "RED_RUN: r\"failed\", ENDED_WELL"
+ },
+ {
+  "label": "in one of several 9: a test that is gone passes behind a pipe",
+  "path": "src/verdict_mcp/facts_verify.py",
+  "old": "|^=* ?no tests ran in [\\d.]+s\", re.M)",
+  "new": "\", re.M)"
  }
 ]

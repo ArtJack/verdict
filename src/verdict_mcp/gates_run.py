@@ -68,7 +68,8 @@ def run_gates(repo: Path, gates: list[tuple[str, str]], named: dict | None = Non
         zero = behind_zero(proc.returncode, counts, dialect, printed, said, repo)
         green = proc.returncode == 0 and "exit_hidden" not in zero
         if green:
-            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report))
+            counts, dialect = green_counts(printed, said[1], counts, dialect, counted(first_report),
+                                           doubted="exit_unsure" in zero)
         elif report is None:                           # of a red one the first try's file says more than none
             report, (counts, dialect) = first_report, counted(first_report) or (counts, dialect)
         gate_results[name] = {

@@ -45,8 +45,9 @@ _BESIDE = (NOT_LOADED, OUTSIDE, UNEXPECTED, RED_RUN)
 _WRONG = (*_TESTS, *_BESIDE)
 # Whose lines say how the tests of these lines ended, where they stand in one output.
 _SAID_BY = {GO: "gotestsum", TAP: "node", ONE_CLASS: "surefire"}
-# Whose runs a tool's own last word is about, and how many of them it says there were.
-_SPEAKS_FOR = {BUILD: "gradle", "xcodebuild": "swift", "gotestsum": "gotestsum", "dotnet": "dotnet"}
+# Whose runs a tool's own last word is about, and how many of them it says there were. Tox starts any runner.
+_ANY = "any runner"
+_SPEAKS_FOR = {BUILD: "gradle", "xcodebuild": "swift", "gotestsum": "gotestsum", "dotnet": "dotnet", "tox": _ANY}
 _TIMES = re.compile(r"(\d+) (?:runs|attempts)\b")
 
 
@@ -105,8 +106,8 @@ def _spoken_for(rows: list[tuple[str, str, dict]]) -> list[tuple[str, str, dict]
             runs = int(m[1]) if (m := _TIMES.search(said)) else len(rows)
             over[_SPEAKS_FOR[name]] = 0 if row.get(ENDED_RED) else runs - (name == "gotestsum")
             row = {what: n for what, n in row.items() if what not in (ENDED_WELL, ENDED_RED)}
-        elif over.get(name):
-            over[name] -= 1
+        elif whose := next((of for of in (name, _ANY) if over.get(of)), ""):
+            over[whose] -= 1
             row = {UNDECIDED: bad} if (bad := _bad(row)) else row
         if name != BUILD:                              # which says nothing of tests
             out.append((name, said, row))

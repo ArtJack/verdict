@@ -5,17 +5,22 @@ report file with every test in it passed (fifth review of 0.97.0, 2026-12-24). T
 told to go on over failed tests, so nobody can tell.
 """
 
+import sys
+
 import pytest
 
 from test_green_pass import behind
 from verdict_mcp.exit_zero import behind_zero, green_counts
 from verdict_mcp.facts_suite import _counts
 from verdict_mcp.gate_command import worth
+from verdict_mcp.gates_run import run_gates
 from verdict_mcp.suite_summary import _bad, ran_tests, said_of_tests
 
 XCODE = "\t Executed {} tests, with {} failure{} (0 unexpected) in 0.014 (0.018) seconds\n"
 DOTNET = ("Test run summary: {}! - bin/Debug/net9.0/Shop.Tests.dll (net9.0|x64)\n  total: {}\n  failed: {}\n"
           "  succeeded: {}\n  skipped: 0\n  duration: 212ms\n")
+TOX = ("{}\npy315: exit 1 (0.30 seconds) /shop> pytest -q pid=123\n  py312: OK (0.50=setup[0.20]+cmd[0.30] seconds)\n"
+       "  py315: {} code 1 (0.40=setup[0.10]+cmd[0.30] seconds)\n  {} (0.95 seconds)\n")
 WELL = {
     "gradle": "4 tests completed, 1 failed\n\nBUILD SUCCESSFUL in 3s\n3 actionable tasks: 1 executed\n",
     "gradle, two modules": "4 tests completed, 1 failed\n2 tests completed, 2 failed\n\nBUILD SUCCESSFUL in 3s\n",
@@ -25,7 +30,12 @@ WELL = {
     "xcodebuild": XCODE.format(2, 1, "") + XCODE.format(2, 1, "") + "** TEST SUCCEEDED **\n",
     "dotnet": DOTNET.format("Failed", 3, 1, 2) + "Tests suite failed, total failed tests: 1, exit code: 2, "
               "attempt: 1/4\n" + DOTNET.format("Passed", 1, 0, 1)
-              + "Tests suite completed successfully in 2 attempts\n"}
+              + "Tests suite completed successfully in 2 attempts\n",
+    # an environment under `ignore_outcome`, whoever its runner is
+    "tox": "2 passed in 0.02s\n" + TOX.format("1 failed, 1 passed in 0.02s", "IGNORED FAIL", "congratulations :)"),
+    "tox, unittest": TOX.format("Ran 2 tests in 0.001s\n\nFAILED (failures=1)", "IGNORED FAIL", "congratulations :)"),
+    "tox, two red ones": "3 failed in 0.03s\n" + TOX.format("1 failed, 1 passed in 0.02s", "IGNORED FAIL",
+                                                            "congratulations :)")}
 RED = {
     "gradle": "4 tests completed, 1 failed\n\nBUILD FAILED in 3s\n",
     "gradle, and a green build after it": "4 tests completed, 1 failed\nBUILD FAILED in 3s\n\nBUILD SUCCESSFUL in 1s\n",
@@ -33,6 +43,11 @@ RED = {
     "gotestsum, another suite before it": "DONE 9 tests, 1 failure in 0.4s\n" + WELL["gotestsum"],
     "xcodebuild": XCODE.format(2, 1, "") + "** TEST FAILED **\n" + XCODE.format(1, 0, "s") + "** TEST SUCCEEDED **\n",
     "dotnet, another project before it": DOTNET.format("Failed", 3, 1, 2) + WELL["dotnet"],
+    "tox": TOX.format("1 failed, 1 passed in 0.02s", "FAIL", "evaluation failed :("),
+    "tox, and a green one after it": TOX.format("1 failed, 1 passed in 0.02s", "FAIL", "evaluation failed :(")
+                                     + TOX.format("2 passed in 0.02s", "OK", "congratulations :)"),
+    "tox, and a red suite after it": TOX.format("2 passed in 0.02s", "OK", "congratulations :)")
+                                     + "1 failed in 0.10s\n",
     "another runner's": "1 failed, 2 passed in 0.10s\nBUILD SUCCESSFUL in 3s\n"}
 
 
@@ -83,8 +98,25 @@ def test_a_test_the_runner_ran_again_itself_is_among_the_passed(output, dialect,
     assert green_counts([output], "", *_counts(output, 0)) == (counts, dialect)
 
 
+@pytest.mark.parametrize("output, counts", [
+    ("Tests run: 3\nPassed: 2\nFailed: 1\n", {"collected": 3, "passed": 2}),
+    ("[info] 4 examples, 1 failure, 1 pending\n", {"collected": 4, "skipped": 1, "passed": 2}),
+    (WELL["gotestsum"], {"collected": 5, "passed": 4}),
+    # another line is the one in doubt
+    ("Ran 3 tests in 0.001s\n\nOK (skipped=1)\nsync: 1 test failed\n", {"collected": 3, "skipped": 1, "passed": 2})])
+def test_a_test_that_may_have_failed_is_not_among_the_passed(output, counts, tmp_path):
+    """`passed 3` stood beside "may count tests that failed"."""
+    (tmp_path / "says.txt").write_text(output, encoding="utf-8")
+    ask = f'"{sys.executable}" -c "import sys; sys.stdout.buffer.write(open(\'says.txt\', \'rb\').read())"'
+    suite = run_gates(tmp_path, [("suite", ask)])[0]["suite"]
+    assert suite["result"] == "pass" and "exit_unsure" in suite and suite["counts"] == counts
+
+
 def test_subtests_that_pass_are_tests_that_ran():
     """pytest 9 counts the subtests that failed as failed, and the ones that passed by themselves."""
     first, again = "3 failed, 2 passed in 0.02s\n", "1 passed, 3 subtests passed in 0.01s\n"
     assert behind([first, again], "pytest -q || pytest -q --lf") == ["failed_first"]
-    assert behind([first, "1 passed in 0.01s\n"], "pytest -q || pytest -q --lf") == ["exit_hidden"]
+    said = behind_zero(0, {}, None, [first, "1 passed in 0.01s\n"], worth("pytest -q || pytest -q --lf"))
+    assert "which ran 1 test: a flaky test, or one that was not run again" in said["failed_first"]
+    assert behind([first, "3 subtests passed in 0.01s\n"], "pytest -q || pytest -q --lf") == ["failed_first"]
+    assert behind([first, "no tests ran in 0.01s\n"], "pytest -q || pytest -q --lf") == ["exit_hidden"]

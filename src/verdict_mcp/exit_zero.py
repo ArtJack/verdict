@@ -9,7 +9,9 @@
 - `first || again` on the same tests is a retry: the tests that failed passed when they ran again, and that
   was recorded as a red suite (VERDICT-F-100). It is one runner on the same tests, or one command twice in
   the same words, `npm test || npm test`. The gate says a line of its own between the two (`marked`), so
-  that nobody guesses from the output whether there was a second try, and which of them said what.
+  that nobody guesses from the output whether there was a second try, and which of them said what. A second try
+  that ran no test makes up for none. One that ran fewer than had failed may have run them all: pytest counts a
+  test that fails in its body and again when it is taken down twice, and each of its subtests.
 - A build tool, `mvn test`, starts runners nobody named and ends red when one of them does. What a runner closes
   with there counts, and a line of another kind is no word against it.
 - Behind a pipe, a `;` or a script nobody can tell, so the output is read. A line set as a runner sets its own
@@ -70,21 +72,24 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
     red, first = (next((row for name, row in some if _bad(row)), {})
                   for some in (last, [row for each in rows[:-1] for row in each]))
     stopped = again == "failed" and any(map(_stopped_early, printed[:-1]))
-    fewer = again == "failed" and any(sum(_bad(row) for _, row in one) > sum(_ran(row) for _, row in another)
-                                      for one, another in zip(rows, rows[1:]))
+    failed_ran = [(sum(_bad(row) for _, row in one), sum(_ran(row) for _, row in another))
+                  for one, another in zip(rows, rows[1:])] if again == "failed" else []
+    none = any(failed and not ran for failed, ran in failed_ran)
+    fewer = next((ran for failed, ran in failed_ran if failed > ran), 0)
     bad = ", ".join(f"{n} {k}" for k in _WRONG if (n := (red or first).get(k)))
-    if red or stopped or fewer:
+    if red or stopped or none:
         why = ("a try stopped before every test had run, and the next one ran only what had failed" if not red
-               and stopped else "a second try ran fewer tests than had failed" if not red else
+               and stopped else "a second try of what had failed ran no test" if not red else
                "an option or a plugin of the runner's own keeps it out of the exit code" if runners else
                f"{_HIDDEN}. A gate whose tests are tried again says so in the profile's command: `first || again`, "
                "the same words twice, or the runner by its name and at most `--lf` or its like added")
         return {"exit_hidden": f"the command ended 0 and its runner counted {bad or 'failed tests'}: {why}"}
     said = {}
     if len(printed) > 1:
-        said["failed_first"] = (
-            f"the runner counted {bad}, and none when the command ran it again: a flaky test" if bad else
-            "a try of its command did not end 0, and the next one did")
+        them = f", which ran {fewer} test{'s' if fewer > 1 else ''}: a flaky test, or one that was not run again" \
+            if fewer else ": a flaky test"
+        said["failed_first"] = (f"the runner counted {bad}, and none when the command ran it again{them}" if bad else
+                                "a try of its command did not end 0, and the next one did")
     if doubt:
         said["exit_unsure"] = (
             f"`{_clean(doubt.strip(), str(repo) if repo else None, 120)}` may count tests that failed, and {_HIDDEN}, "
@@ -94,20 +99,28 @@ def behind_zero(returncode, counts: dict, dialect: str | None, printed: list[str
 
 
 def green_counts(printed: list[str], again: str, counts: dict, dialect: str | None,
-                 first: tuple[dict, str] | None = None) -> tuple[dict, str | None]:
+                 first: tuple[dict, str] | None = None, doubted: bool = False) -> tuple[dict, str | None]:
     """The counts of a gate that ended 0 and stays green, which hold no failed test. A command that tried its tests
     again has the last try's, or, where that one ran only what had failed, the first one's, from its report file
-    (`first`) if it wrote one: those passed since. So did the ones a runner like `gotestsum --rerun-fails` ran again
-    itself, and where it prints no passes, they are what its total leaves."""
-    if len(printed) > 1 and again == "failed" and dialect != CHECKER:
-        counts, dialect = first or _counts(printed[0], None)
-        if counts:
-            counts["passed"] = sum(counts.pop(what, 0) for what in ("passed", *_TESTS))
-    elif dialect == CHECKER or str(dialect).startswith("report/"):
+    (`first`) if it wrote one: those passed since, as many as ran. So did the ones a runner like `gotestsum
+    --rerun-fails` ran again itself, and where it prints no passes, they are what its total leaves. Where a line
+    may count tests that failed (`doubted`), nobody knows that they did, and they are not among the passed."""
+    if dialect == CHECKER:
         return counts, dialect
-    elif len(printed) > 1:
+    written = str(dialect).startswith("report/")
+    if len(printed) > 1 and not written:
         counts, dialect = _counts(printed[-1], 0)
+    begun, name = (first or _counts(printed[0], None)) if len(printed) > 1 and again == "failed" else ({}, None)
+    if any(begun.values()):                            # or the first try broke before it had a test to count
+        failed = sum(begun.get(what, 0) for what in _TESTS)
+        twice = max(0, failed - _ran(counts)) if counts else 0
+        counts, dialect = {what: n for what, n in begun.items() if what not in _TESTS}, name
+        counts["passed"] = counts.get("passed", 0) + failed - twice
+        if "collected" in counts:
+            counts["collected"] -= twice
+    elif written:
+        return counts, dialect
     green = {what: n for what, n in counts.items() if not n or what not in _TESTS}
-    if dialect in _TOTAL_ONLY and "collected" in green:
+    if dialect in _TOTAL_ONLY and "collected" in green and not doubted:
         green.pop("passed", None)
     return _with_passes(green, str(dialect)), dialect

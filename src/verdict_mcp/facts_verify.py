@@ -75,9 +75,9 @@ VERIFY_BUDGET_S = 600
 
 
 # A runner that ends 0 where no test has the name it was given, and says so: Go (on each package's line),
-# PHPUnit, .NET, Mocha.
+# PHPUnit, .NET, Mocha. Or a pipe ended 0 for it, behind pytest.
 _RAN_NOTHING = re.compile(r"\[no tests to run\]|\[no test files\]|^No tests executed!|^No test matches|"
-                          r"^\s*0 passing\b", re.M)
+                          r"^\s*0 passing\b|^=* ?no tests ran in [\d.]+s", re.M)
 _GO_RAN = re.compile(r"^ok\s+\S+\s(?!.*\[no tests to run\])", re.M)
 # A runner whose tests all passed ends on another code when a threshold of its coverage is not met.
 _ONLY_COVERAGE = re.compile(r"(?im)^.*\bcoverage\b.*\b(?:threshold|not reached|below|less than|under)\b")

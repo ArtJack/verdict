@@ -130,6 +130,34 @@ NOT_LOADED = FLAKY.replace("\n\n\ndef test_a():\n    first", "\nfirst").replace(
     "assert not first\n", "assert not first\n\n\ndef test_a():\n    pass\n")
 
 
+TAKEN_DOWN = ("import pathlib\nimport pytest\n\nSEEN = pathlib.Path(__file__).with_name('seen')\n\n\n@pytest.fixture\n"
+              "def shop():\n    first = not SEEN.exists()\n    yield first\n    SEEN.write_text('')\n"
+              "    assert not first\n\n\ndef test_a(shop):\n    assert not shop\n\n\ndef test_c():\n    pass\n")
+
+
+@pytest.mark.parametrize("report", ["", " --junitxml={report}"])
+def test_a_flaky_test_that_failed_twice_over_is_one_test(report, repo):
+    """In its body, and again when it was taken down: "1 failed, 1 passed, 1 error" of two tests."""
+    (repo / "test_a.py").write_text(TAKEN_DOWN, encoding="utf-8")
+    command = f"{PY} -m pytest -q{report} || {PY} -m pytest -q --lf{report}"
+    results, ids = run_gates(repo, [("suite", command)])
+    got = results["suite"]
+    assert got["result"] == "pass" and "1 failed, 1 errors" in got["failed_first"], got
+    assert got["counts"]["passed"] == 2 and got["counts"].get("collected", 2) == 2
+    assert set(ids) == ({"test_a::test_a", "test_a::test_c"} if report else set())
+
+
+@pytest.mark.parametrize("report", ["", " --junitxml={report}"])
+def test_a_first_try_that_broke_before_it_had_a_test_leaves_the_second_one_s(report, repo):
+    """The counts and the names of a whole suite that ran were dropped, and the record kept the night before's."""
+    (repo / "conftest.py").write_text(NOT_LOADED.split("\n\n\ndef")[0] + "\n", encoding="utf-8")
+    (repo / "test_b.py").write_text("def test_b():\n    pass\n\n\ndef test_c():\n    pass\n", encoding="utf-8")
+    results, ids = run_gates(repo, [("suite", f"{PY} -m pytest -q{report} || {PY} -m pytest -q --lf{report}")])
+    got = results["suite"]
+    assert got["result"] == "pass" and "1 runs that ended red" in got["failed_first"], got
+    assert got["counts"]["passed"] == 2 and sorted(ids) == (["test_b::test_b", "test_b::test_c"] if report else [])
+
+
 @pytest.mark.parametrize("settings, broken_import, first, again", [
     ("addopts = -x", False, "-q", "-q --lf"), ("", False, "-q --maxfail 1", "-q --maxfail 1 --lf"),
     ("", False, "-q -x --lf", "-q -x --lf"), ("", True, "-q", "-q --lf"),
@@ -264,7 +292,14 @@ def test_the_counts_of_a_command_that_ran_again():
     first, again = "2 failed, 1 error, 6 passed, 1 skipped in 0.10s\n", "3 passed, 7 deselected in 0.10s\n"
     assert green_counts([first, again], "failed", {}, None) == ({"passed": 9, "skipped": 1}, "pytest")
     assert green_counts([first, "9 passed, 1 skipped in 0.10s\n"], "again", {}, None)[0] == {"passed": 9, "skipped": 1}
-    assert green_counts(["nothing read here", again], "failed", {}, None) == ({}, None)
+    assert green_counts(["nothing read here", again], "failed", {}, None) == ({"passed": 3}, "pytest")
+    assert green_counts(["nothing read here"] * 2, "failed", {}, None) == ({}, None)
+    none = "Test Suites: 1 failed, 1 total\nTests:       0 total\n"     # its one file did not load
+    assert green_counts([none, GREEN], "failed", {}, None) == ({"collected": 6, "passed": 6}, "jest")
+    assert green_counts([first, "nothing read here"], "failed", {}, None)[0] == {"passed": 9, "skipped": 1}
+    # One test failed in its body and again when it was taken down.
+    twice, one = "1 failed, 2 passed, 1 error in 0.10s\n", "1 passed, 2 deselected in 0.10s\n"
+    assert green_counts([twice, one], "failed", {}, None)[0] == {"passed": 3}
     # A gate that ran once keeps what was counted, and a green one no failed test.
     once = {"passed": 3, "failed": 1, "errors": 0}
     assert green_counts([first], "", once, "pytest") == ({"passed": 3, "errors": 0}, "pytest")
@@ -275,6 +310,11 @@ def test_the_counts_of_a_command_that_ran_again():
     assert green_counts([first, again], "failed", {"passed": 3}, "report/junit", (file, "report/junit")) == \
         ({"passed": 10, "skipped": 0, "collected": 10}, "report/junit")
     assert green_counts([first, again], "failed", {"passed": 3}, "report/junit")[0] == {"passed": 9, "skipped": 1}
+    assert green_counts([first, again], "failed", {"passed": 2, "collected": 2}, "report/junit",
+                        (file, "report/junit")) == ({"passed": 9, "skipped": 0, "collected": 9}, "report/junit")
+    empty = ({"passed": 0, "failed": 0, "errors": 0, "collected": 0}, "report/junit")
+    assert green_counts(["x", again], "failed", {"passed": 3, "collected": 3}, "report/junit", empty) == \
+        ({"passed": 3, "collected": 3}, "report/junit")
 
 
 def test_what_each_try_printed():

@@ -170,7 +170,9 @@ _TABLE = (
      _in(passed=r"(\d+)(?:/\d+)?(?: tests)? passed", failed=r"(?:tests passed|skipped); .*?(\d+) failed",
          **{RED_RUN: r"steps succeeded; \d+ failed"})),
     ("prove", r"Files=\d+, Tests=\d+, .*\nResult: [A-Z]+.*", {"collected": r"Tests=(\d+)", RED_RUN: r"Result: FAIL"}),
-    ("tox", r"  (?:evaluation failed :\(|congratulations :\)) \([\d.]+ seconds\)", {RED_RUN: r"failed"}),
+    # Which ends well over an environment that it was told to ignore the outcome of.
+    ("tox", r"  (?:evaluation failed :\(|congratulations :\)) \([\d.]+ seconds\)",
+     {RED_RUN: r"failed", ENDED_RED: r"failed", ENDED_WELL: r"congratulations"}),
     # With `2 runs` in it, a test that failed may have passed when it ran again.
     ("gotestsum", r"DONE (?:\d+ runs, )?\d+ tests?(?:, \d+ [a-z]+)* in [\d.]+m?s",
      {"collected": r"(\d+) tests?", "skipped": r"(\d+) skipped", "failed": r"DONE \d+ tests?.*?(\d+) failure",

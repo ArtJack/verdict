@@ -41,6 +41,8 @@ RUNS = {
             1, "# shop [shop.test]\n./a_test.go:5:7: undefined: TotalOf\nFAIL\tshop [build failed]\nFAIL\n"),
         "go, no database": (1, "no database\nFAIL\tshop\t0.005s\nFAIL\n"),
         "go, no test of that name": (0, "ok  \tshop\t0.005s [no tests to run]\n"),
+        "pytest, no test of that name": (
+            0, "ERROR: not found: /shop/test_a.py::test_b\n===== no tests ran in 0.01s =====\n"),
         "vitest, not loaded": (1, "\n Test Files  1 failed (1)\n      Tests  no tests\n   Start at  10:00:00\n"),
         "vitest, outside its tests": (
             1, "\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n     Errors  1 error\n"),
@@ -84,6 +86,8 @@ def test_a_run_behind_a_pipe_is_read_by_what_it_printed(tmp_path):
     piped = f'{ask} | "{sys.executable}" -c "import sys; print(sys.stdin.read())"'
     for command, says in ((ask, "pass"), (piped, "fail")):
         assert _run_test(command, "test_says.py::test_a", tmp_path, tmp_path, 60)["result"] == says
+        # Nor does a test pass that is not there any more.
+        assert _run_test(command, "test_says.py::test_gone", tmp_path, tmp_path, 60)["result"] == "error"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the stand-in for the tool is a shell script")

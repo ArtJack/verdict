@@ -29,10 +29,13 @@ def own_files(command: str, again: str, folder: Path | None, name: str) -> tuple
 
 def read_tries(files: list[Path | None], ran: int, again: str) -> tuple[dict | None, dict | None, list[str]]:
     """What the files of the tries that `ran` say: the last one's report, the first one's, None for a try that was
-    given no file, and the ids of the tests. A second try of only what had failed names no other test."""
+    given no file, and the ids of the tests. A second try of only what had failed names no other test: its names are
+    the suite's where the first one was to write a file and broke before it had a test to name."""
     read = [read_report(file) if file else (None, []) for file in files[:ran]]
     (first, every_id), (last, ids) = read[0], read[-1]
-    return last, first, every_id if again == "failed" else ids or every_id
+    if again == "failed":
+        return last, first, every_id or (ids if files[0] else [])
+    return last, first, ids or every_id
 
 
 def counted(report: dict | None) -> tuple[dict, str] | None:
