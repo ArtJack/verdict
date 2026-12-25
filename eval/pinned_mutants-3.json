@@ -3616,5 +3616,95 @@
   "path": "src/verdict_mcp/suite_closes.py",
   "old": "tests passed(?:, \\d+ tests? failed)? out of",
   "new": "tests passed, \\d+ tests? failed out of"
+ },
+ {
+  "label": "own python 1: `{repo}/.venv/bin/python` is looked for in the fresh tree alone",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    return Path(original) if lent else Path(tree)\n",
+  "new": "    return Path(tree)\n"
+ },
+ {
+  "label": "own python 2: what the project built last week is lent as a tool",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": " and there.exists() and environment_of(there, original)\n",
+  "new": " and there.exists()\n"
+ },
+ {
+  "label": "own python 3: a tool named from the folder it runs in is no file in the fresh tree",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    return command[:said.start()] + quoted(str(there)) + command[said.end():]\n",
+  "new": "    return command\n"
+ },
+ {
+  "label": "own python 4: after a `cd` the environment at the top stands in for the one that is named",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    said = _PATH_TO_PROGRAM.match(command, ",
+  "new": "    said = _PATH_TO_PROGRAM.search(command, "
+ },
+ {
+  "label": "own python 5: a bare `python` is the one on PATH",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if python and \"PATH\" not in own_env:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "own python 6: a package's own environment is passed over for the project's",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    if beside and repo in beside[0][0].parents:\n        return beside[0][1]\n",
+  "new": ""
+ },
+ {
+  "label": "own python 7: a folder with a usual name goes before the environment the suite runs on",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    if beside and repo in beside[0][0].parents:\n",
+  "new": "    if beside:\n"
+ },
+ {
+  "label": "own python 8: a gate is read from its first word, and not from the folder it runs in",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "            python = Path(os.path.normpath(folder / named))\n",
+  "new": "            python = Path(os.path.normpath(Path.cwd() / named))\n"
+ },
+ {
+  "label": "own python 9: Poetry is not asked where it keeps the environment",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "        if tool_name(words[0]) in ELSEWHERE and words[1:2] == [\"run\"]:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "own python 10: the link an uninstalled Python left behind is an environment",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    return python.is_file() and os.access(python, os.X_OK)\n",
+  "new": "    return os.path.lexists(python)\n"
+ },
+ {
+  "label": "own python 11: the environment's own files count as the project's code",
+  "path": "src/verdict_mcp/replay.py",
+  "old": " if lent else ():\n        plain = re.sub(",
+  "new": " if False else ():\n        plain = re.sub("
+ },
+ {
+  "label": "own python 12: a space in a path ends a word of the command",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "quoted(path(m), windows) if bare[m.start()] == \"{\" else path(m), command)",
+  "new": "path(m), command)"
+ },
+ {
+  "label": "own python 13: a path that stands in quotes is quoted once more",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "quoted(path(m), windows) if bare[m.start()] == \"{\" else path(m), command)",
+  "new": "quoted(path(m), windows), command)"
+ },
+ {
+  "label": "own python 14: a record names the owner's home folder",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    for folder, mark in ((Path(repo), \"\"), (Path.home(), \"~/\")):\n",
+  "new": "    for folder, mark in ():\n"
+ },
+ {
+  "label": "own python 15: a proof that lacks a package is not told that the project's environment was not found",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "                      + (\"\" if python else \"the project has no",
+  "new": "                      + (\"\" if True else \"the project has no"
  }
 ]

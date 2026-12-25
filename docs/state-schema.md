@@ -620,6 +620,25 @@ says at which commit a new one has to fail.
 A finding filed again as open keeps the old repro too, when the new one does not show the defect at HEAD and the
 old one still does. `verdict-finalize` says so.
 
+### Whose Python a proof runs on
+
+The fresh tree holds what git holds, and that is no virtualenv. So a proof runs on the project's own Python,
+taken from the checkout the tree came from (`project_python.py`). Nothing is copied or linked into the tree.
+
+- **A command that names a tool of that environment gets it:** `{repo}/.venv/bin/python x.py`,
+  `.venv/bin/pytest`, `./.venv/bin/python` from the folder it runs in. Only a file inside an environment is
+  taken from there. What the project built, such as `{repo}/dist/`, is looked for in the fresh tree alone.
+- **A bare `python`, `python3` or `pytest` is the environment's,** as in a shell where it is active. An
+  environment beside a package below the project's folder is that package's. Then comes the one the profile's
+  commands name by path, the suite's first, then `.venv`, `venv` or `env`, and Poetry, Pipenv or Hatch is asked
+  where it keeps one. With none of these the program is the one on PATH, and a proof that lacks a package
+  says that the project has no environment of its own here.
+- **A command that sets `PATH` itself keeps it,** and a Python named in full stays the one it names.
+
+`ran_on` in the replay's row names the interpreter, from the project's folder or from `~`, when it is one of the
+project's environment. A path that is filled in for `{repo}`, `{qa_root}` or `{tmp}` is one word whatever it
+holds, so a folder with a space in its name needs no quotes.
+
 ### Whose code a replay ran
 
 `isolated` is false when the output cites a path into the original checkout other than its

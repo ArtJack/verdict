@@ -34,17 +34,18 @@ import tempfile
 from pathlib import Path
 
 try:
-    from . import clock, tree_state
+    from . import clock, project_python, tree_state
     from . import sandbox as box
     from .state import is_open, load_state, repo_for_root
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
     from .replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
-    from .repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
+    from .repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import project_python
     import sandbox as box
     import tree_state
     from state import is_open, load_state, repo_for_root
@@ -52,7 +53,7 @@ except ImportError:  # executed as a bare script
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
     from replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
-    from repro_shape import TMP, unattended_argv, _outside_quotes as _outside_quotes
+    from repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
 ORIGINAL_ENV, TREE_ENV = "VERDICT_REPLAY_ORIGINAL", "VERDICT_REPLAY_TREE"
@@ -360,10 +361,13 @@ def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
             TREE_ENV: str(fresh)}
 
 
-def _names_original(text: str, repo: Path) -> bool:
+def _names_original(text: str, repo: Path, lent=None) -> bool:
     """The output cites a path into the original checkout — an import, a traceback frame —
-    other than its hidden directories (`.venv`, `.git`, `.qa`) and a venv by any usual name."""
+    other than its hidden directories (`.venv`, `.git`, `.qa`), a venv by any usual name and the
+    environment it ran on (`lent`)."""
     plain = text.replace("\\", "/")
+    for tool in {str(lent), str(Path(lent).resolve())} if lent else ():
+        plain = re.sub(re.escape(tool.replace("\\", "/")) + r"(?![\w.-])", "", plain)
     for root in {str(repo.resolve()), str(repo)}:
         if re.search(re.escape(root.replace("\\", "/")) + r"/(?!\.|venv/|env/|node_modules/)", plain):
             return True
@@ -429,15 +433,18 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                 "checks": ["no structured repro (`repro.command`) on the finding"]}
     project = in_checkout(repo, scratch)
     command = _rewrite_paths(str(r["command"]), repo, project)
-    command = command.replace("{repo}", str(project)).replace("{qa_root}", str(qa_root))
+    places = {"qa_root": qa_root}
     if TMP in command:
         # Beside the fresh tree, so it goes when the checkout does; one per repro.
-        command = command.replace(TMP, tempfile.mkdtemp(prefix="repro-", dir=scratch.parent))
+        places["tmp"] = tempfile.mkdtemp(prefix="repro-", dir=scratch.parent)
+    command = fill(command, lambda name, rest: places.get(name) or project_python.lender(rest, project, repo))
     cwd, problem = _cwd_for(r.get("cwd"), scratch, project, qa_root)
     if cwd is None:
         return {"id": str(finding.get("id")), "command": command, "cwd": str(r.get("cwd")),
                 "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0},
                 "result": "could not run", "exit": None, "checks": [problem], "output_tail": ""}
+    tops = _tops(repo, project)
+    command, python = project_python.lend(command, cwd, repo, tops, qa_root)
     row = {"id": str(finding.get("id")), "command": command, "cwd": str(cwd),
            "repro": str(r["command"]),      # as the finding writes it: the same in every tree
            "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0}}
@@ -461,6 +468,11 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                                "pytest; `verdict-replay` runs any command when a person asks"])
             return row
     extra = dict(own_env)
+    if python and "PATH" not in own_env:
+        extra.update(project_python.active(python, os.environ.get("PATH", "")))
+        argv = project_python.found(argv, python, extra["PATH"]) if unattended else argv
+    if unattended and (own := project_python.ran_on(argv[0], python, tops[0])):
+        python, row["ran_on"] = own, project_python.shown(own, repo)
     own_path = extra.pop("PYTHONPATH", "")
     extra.update(guard_env(scratch.parent, repo, project,
                            [project / "src", project, *([own_path] if own_path else [])]))
@@ -518,15 +530,17 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         # The command never reached the defect: the fresh tree could not be imported.
         result = "could not run"
         row["not_imported"] = failure
-        checks.append(f"the fresh tree could not be imported ({failure}) — a package with "
-                      "compiled extensions needs its build step in `repro.command`")
+        checks.append(f"the fresh tree could not be imported ({failure}) — "
+                      + ("" if python else "the project has no environment of its own here, so the "
+                         "packages are those of the Python on PATH; ")
+                      + "a package with compiled extensions needs its build step in `repro.command`")
     elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,
                                                            proc.stdout, proc.stderr)):
         # It ended before the place that tells the defect from its absence.
         result = "could not run"
         row["stopped_early"] = why
         checks.append(why)
-    isolated = not _names_original(proc.stdout + proc.stderr, _tops(repo, project)[0])
+    isolated = not _names_original(proc.stdout + proc.stderr, tops[0], python and python.parent.parent)
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
     row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated,

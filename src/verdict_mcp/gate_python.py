@@ -1,8 +1,8 @@
 """The Python a project's own gate runs: named by the command, or by the tool that starts it.
 
 Split out of local_env.py as a pure move: every block below is byte-identical to what it was
-there, and local_env.py imports back what its callers use. It stands apart so that what replays a
-proof can ask it too, without the local tier that local_env.py loads.
+there. It stands apart so that what replays a proof can ask it too, without the local tier that
+local_env.py loads.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def runner_python(runner: str, repo) -> str | None:
     """What `<runner> run python` actually is, asked once per repository and remembered:
     the project's interpreter, not Verdict's, and it does not change within a run. A
     runner that cannot answer — not installed, no project, thirty seconds gone — is None,
-    said on stderr, and the caller records that proving is off."""
+    said on stderr, and the caller records what it does without one."""
     key = (runner, str(repo) if repo else "")
     if key not in _RUNNER_PYTHON:
         found, why = None, None
@@ -115,7 +115,7 @@ def runner_python(runner: str, repo) -> str | None:
         except (OSError, subprocess.SubprocessError) as exc:
             why = str(exc)[:160]
         if not found:
-            print(f"verdict-local: `{runner} run python` could not name the gate's interpreter "
-                  f"({why}) — proving is disabled", file=sys.stderr)
+            print(f"verdict: `{runner} run python` could not name the project's interpreter ({why})",
+                  file=sys.stderr)
         _RUNNER_PYTHON[key] = found
     return _RUNNER_PYTHON[key]

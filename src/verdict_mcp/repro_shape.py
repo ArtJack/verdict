@@ -139,6 +139,36 @@ def _program(words: list[str]) -> tuple[str | None, str]:
 # …` gave a repro, without the shell the harness does not run unattended. An asked run on a
 # PDF (2026-11-17) wrote two of its three repros around `mktemp -d`, and neither ran.
 TMP = "{tmp}"
+_PLACE = re.compile(r"\{(repo|qa_root|tmp)\}")
+_REST = re.compile(r"[^\s`;&|<>():,]*")                  # what follows a place in its word, quotes and all
+_WORD = re.compile(r"(?:\"[^\"]*\"|'[^']*'|[^\s'\"])+")
+
+
+def quoted(path: str, windows: bool | None = None) -> str:
+    """A path as one word of a command."""
+    if os.name == "nt" if windows is None else windows:
+        return f'"{path}"' if re.search(r"[\s&()^;,]", path) else path
+    return shlex.quote(path)
+
+
+def fill(command: str, place, windows: bool | None = None) -> str:
+    """The command with `{repo}`, `{qa_root}` and `{tmp}` filled in: `place(name, rest)` is the path of one, where
+    `rest` is what follows it in its word. The path is quoted where it stands in no quotes already, so a space in
+    it ends no word: no repro of a project under `My Work/` had ever run (2026-12-24)."""
+    windows = os.name == "nt" if windows is None else windows
+
+    def path(m) -> str:
+        return str(place(m[1], re.sub("['\"]", "", _REST.match(m.string, m.end())[0])))
+
+    def word(m) -> str:                                # `cmd` and `_split` know quotes around a whole word alone
+        said = _PLACE.sub(path, m[0])
+        return said if said == m[0] or re.search("['\"]", m[0]) else quoted(said, windows)
+
+    if windows:
+        return _WORD.sub(word, command)
+    bare = _outside_quotes(command)
+    return _PLACE.sub(lambda m: quoted(path(m), windows) if bare[m.start()] == "{" else path(m), command)
+
 
 _SHAPES = ("one interpreter call: `python -c \"…\"`, `python` on a script in the QA root or "
            "the checkout, or `pytest`, with no shell, so no `&&`, `;`, `|`, `>` or `$(…)`")
@@ -157,8 +187,8 @@ def shape_note(finding, qa_root, repo=None) -> str:
         return ""
     qa_root = Path(qa_root)
     tree = Path(repo) if repo else qa_root
-    command = (repro["command"].replace("{repo}", str(tree))
-               .replace("{qa_root}", str(qa_root)).replace(TMP, str(qa_root / "tmp")))
+    places = {"repo": tree, "qa_root": qa_root, "tmp": qa_root / "tmp"}
+    command = fill(repro["command"], lambda name, rest: places[name])
     where = str(repro.get("cwd") or "repo")
     cwd = qa_root if where == "qa_root" else (tree if where == "repo" else tree / where)
     argv, _, why = unattended_argv(command, tree, qa_root, cwd)
