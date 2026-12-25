@@ -341,12 +341,15 @@ def _row(shop, command, expect, files=None):
 
 BY_TEST = "node --test tests/price.test.mjs"
 BY_NAME = "node --test --test-name-pattern='charges once' tests/price.test.mjs"
+SPEC, TAP = (BY_NAME.replace("--test ", f"--test --test-reporter={form} ") for form in ("spec", "tap"))      # Node 22: tap
 
 
 @needs_node
 @pytest.mark.parametrize("command, expect, files, result", [
     (BY_TEST, {"exit": 1}, {}, "reproduced"),
-    (BY_NAME, {"exit": 1, "stdout_contains": "✖ charges once"}, {}, "reproduced"),
+    (BY_NAME, {"exit": 1}, {}, "reproduced"),
+    (SPEC, {"exit": 1, "stdout_contains": "✖ charges once"}, {}, "reproduced"),
+    (TAP, {"exit": 1, "stdout_contains": "not ok 1 - charges once"}, {}, "reproduced"),
     (BY_TEST, {"exit": 1}, {"src/price.mjs": CODE.replace("n * 3", "n * 3 + 1")}, "not reproduced"),
     # None of these is a fixed defect, and none of them shows it.
     (BY_TEST, {"exit": 1}, {"tests/price.test.mjs": TEST.replace("test('", "test.skip('")}, "could not run"),
@@ -355,9 +358,13 @@ BY_NAME = "node --test --test-name-pattern='charges once' tests/price.test.mjs"
     (BY_TEST, {"exit": 1}, {"tests/price.test.mjs": TEST.replace("../src/", "../lib/")}, "could not run"),
     ("node --test tests/gone.test.mjs", {"exit": 1}, {}, "could not run"),
     # The other way about: the test passes while the defect is there.
-    (BY_NAME, {"exit": 0, "stdout_contains": "ℹ pass 1"}, {"tests/price.test.mjs": TEST.replace(", 7)", ", 6)")},
+    (SPEC, {"exit": 0, "stdout_contains": "ℹ pass 1"}, {"tests/price.test.mjs": TEST.replace(", 7)", ", 6)")},
      "reproduced"),
-    (BY_NAME, {"exit": 0, "stdout_contains": "ℹ pass 1"}, {"tests/price.test.mjs": TEST.replace("charges", "adds")},
+    (TAP, {"exit": 0, "stdout_contains": "# pass 1"}, {"tests/price.test.mjs": TEST.replace(", 7)", ", 6)")},
+     "reproduced"),
+    (SPEC, {"exit": 0, "stdout_contains": "ℹ pass 1"}, {"tests/price.test.mjs": TEST.replace("charges", "adds")},
+     "could not run"),
+    (TAP, {"exit": 0, "stdout_contains": "# pass 1"}, {"tests/price.test.mjs": TEST.replace("charges", "adds")},
      "could not run"),
     (BY_NAME, {"exit": 0}, {"tests/price.test.mjs": TEST.replace("charges", "adds")}, "could not run"),
     # A plain program.
