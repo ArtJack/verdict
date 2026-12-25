@@ -58,10 +58,11 @@ def main_worktree(path) -> str | None:
 
 
 def git_says(path, *args) -> str | None:
-    """What git prints about `path`, or None: no git, no repository, no answer in ten seconds."""
+    """What git prints about `path`, or None: no git, no repository, no answer in ten seconds. A partial clone
+    asked for a commit it lacks would go and fetch it."""
     try:
-        proc = subprocess.run(["git", "-C", str(path), *args],
-                              capture_output=True, text=True, timeout=10, env=git_env())
+        proc = subprocess.run(["git", "-C", str(path), *args], capture_output=True, text=True, timeout=10,
+                              env={**git_env(), "GIT_NO_LAZY_FETCH": "1"})
     except (OSError, subprocess.TimeoutExpired):
         return None
     return proc.stdout if proc.returncode == 0 else None

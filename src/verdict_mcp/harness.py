@@ -672,7 +672,8 @@ def facts_main(argv=None) -> int:
     # Before the root is created, and before the marker, the ledger or the facts
     # are written: a root among the code, or a link in it, is a write somewhere
     # else (state.misplaced_root, state.planted_links).
-    refusal = record_folder.refusal("verdict-facts", qa_root, repo) or root_refusal(qa_root, "verdict-facts", repo)
+    refusal = record_folder.refusal("verdict-facts", qa_root, repo) or root_refusal(qa_root, "verdict-facts", repo) \
+        or record_folder.taken("verdict-facts", qa_root, repo)
     if refusal:
         print(refusal, file=sys.stderr)
         return 2

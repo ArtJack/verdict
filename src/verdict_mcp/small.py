@@ -840,6 +840,8 @@ def main(argv=None) -> int:
         if why := record_folder.wrong(repo, qa_root):
             print(f"verdict-local: {why}. Nothing was measured.", file=sys.stderr)
             return 2
+        if note := record_folder.older(qa_root):
+            print(f"verdict-local: {note}", file=sys.stderr)
 
     ranged = bool(sha_range)
     model = Model(args.model, base_url, token,

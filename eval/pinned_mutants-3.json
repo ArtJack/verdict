@@ -4100,38 +4100,38 @@
  {
   "label": "folder 3: a record with a profile and no run yet is nobody's",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "for name in (\"state.json\", \"profile.md\"))\n    return",
-  "new": "for name in (\"state.json\",))\n    return"
+  "old": "_HOLDS = (\"state.json\", \"profile.md\")\n",
+  "new": "_HOLDS = (\"state.json\",)\n"
  },
  {
   "label": "folder 4: a record with a run and no profile is nobody's",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "for name in (\"state.json\", \"profile.md\"))\n    return",
-  "new": "for name in (\"profile.md\",))\n    return"
+  "old": "_HOLDS = (\"state.json\", \"profile.md\")\n",
+  "new": "_HOLDS = (\"profile.md\",)\n"
  },
  {
   "label": "folder 5: a renamed project's record is not looked for",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    return solo if used else _recorded(here, main) or solo\n",
-  "new": "    return solo\n"
+  "old": "    return _recorded(here, main, moved=not used) or folder\n",
+  "new": "    return folder\n"
  },
  {
   "label": "folder 6: a linked worktree of a renamed project is a stranger",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "else _recorded(here, main) or solo\n",
-  "new": "else _recorded(here, here) or solo\n"
+  "old": "    return _recorded(here, main, moved=not used) or folder\n",
+  "new": "    return _recorded(here, here, moved=not used) or folder\n"
  },
  {
   "label": "folder 7: a second clone takes over the first one's record",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "        if remote and not (path and path.exists()):\n",
-  "new": "        if remote:\n"
+  "old": "        if moved and remote and not (path and os.path.exists(path)):\n",
+  "new": "        if moved and remote:\n"
  },
  {
   "label": "folder 8: of two records that name one origin the first is taken",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    return moved[0] if len(moved) == 1 else None\n",
-  "new": "    return moved[0] if moved else None\n"
+  "old": "    return left[0] if len(left) == 1 else None\n",
+  "new": "    return left[0] if left else None\n"
  },
  {
   "label": "folder 9: an address is compared with its way there",
@@ -4160,55 +4160,55 @@
  {
   "label": "folder 13: a checkout with a state.json of its own is a record",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "        (folder / \"state.json\").is_file() and not _is_checkout(folder))\n",
-  "new": "        (folder / \"state.json\").is_file())\n"
+  "old": "    if folder.name == \".qa\" or not _is_checkout(folder):\n",
+  "new": "    if True:\n"
  },
  {
   "label": "folder 14: a record kept in git is taken for a checkout",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    return folder.name == \".qa\" or bool(key(folder)) or (\n",
-  "new": "    return folder.name == \".qa\" or (\n"
+  "old": "    return bool(key(folder)) and _holds_record(folder)\n",
+  "new": "    return False\n"
  },
  {
   "label": "folder 15: a run is saved over another project's record",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    if theirs and _is_checkout(theirs) and not _same_repository(theirs, repo) \\\n",
-  "new": "    if False and _is_checkout(theirs) and not _same_repository(theirs, repo) \\\n"
+  "old": "    if theirs := anothers(repo, folder):\n",
+  "new": "    if theirs := None:\n"
  },
  {
   "label": "folder 16: a project that moved is another project",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    if theirs and _is_checkout(theirs) and not _same_repository(theirs, repo) \\\n",
-  "new": "    if theirs and not _same_repository(theirs, repo) \\\n"
+  "old": "    if not theirs or not _is_checkout(theirs) or _same_repository(theirs, repo) \\\n",
+  "new": "    if not theirs or _same_repository(theirs, repo) \\\n"
  },
  {
   "label": "folder 17: a linked worktree is another project",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    if theirs and _is_checkout(theirs) and not _same_repository(theirs, repo) \\\n",
-  "new": "    if theirs and _is_checkout(theirs) and not _same(theirs, repo) \\\n"
+  "old": "    return _same(*mains)\n",
+  "new": "    return False\n"
  },
  {
   "label": "folder 18: a clone is another project",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "            and (_origin(repo) or \"\") not in (remote, _origin(theirs), _address(str(theirs))):\n",
-  "new": "            and True:\n"
+  "old": "            or (_origin(repo) or \"\") in (remote, _origin(theirs), _address(str(theirs))):\n",
+  "new": "            or False:\n"
  },
  {
   "label": "folder 19: a clone of the folder itself is another project",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "            and (_origin(repo) or \"\") not in (remote, _origin(theirs), _address(str(theirs))):\n",
-  "new": "            and (_origin(repo) or \"\") not in (remote, _origin(theirs)):\n"
+  "old": "            or (_origin(repo) or \"\") in (remote, _origin(theirs), _address(str(theirs))):\n",
+  "new": "            or (_origin(repo) or \"\") in (remote, _origin(theirs)):\n"
  },
  {
   "label": "folder 20: a clone by the address on record is another project",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "            and (_origin(repo) or \"\") not in (remote, _origin(theirs), _address(str(theirs))):\n",
-  "new": "            and (_origin(repo) or \"\") not in (_origin(theirs), _address(str(theirs))):\n"
+  "old": "            or (_origin(repo) or \"\") in (remote, _origin(theirs), _address(str(theirs))):\n",
+  "new": "            or (_origin(repo) or \"\") in (_origin(theirs), _address(str(theirs))):\n"
  },
  {
   "label": "folder 21: a mistyped name starts a second record",
   "path": "src/verdict_mcp/record_folder.py",
-  "old": "    if not folder.is_dir() and ((mine := own(repo)) / \"state.json\").is_file():\n",
+  "old": "    if not folder.is_dir() and (mine / \"state.json\").is_file() and not anothers(repo, mine):\n",
   "new": "    if False:\n"
  },
  {
@@ -4274,8 +4274,8 @@
  {
   "label": "folder 32: a run is measured in another folder than its own",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo)\n",
-  "new": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n"
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n",
+  "new": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n"
  },
  {
   "label": "folder 33: a run is finalized in another folder than its own",
@@ -4366,5 +4366,167 @@
   "path": "hooks/report_open_findings.py",
   "old": "        root = told(cwd) or named(cwd)[2]\n",
   "new": "        root = named(cwd)[2]\n"
+ },
+ {
+  "label": "folder 48: a record that says `.` takes in every project without one",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return path if path.is_absolute() and \"\\0\" not in written else None\n",
+  "new": "    return path if \"\\0\" not in written else None\n"
+ },
+ {
+  "label": "folder 49: a NUL in one profile stops every command",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return path if path.is_absolute() and \"\\0\" not in written else None\n",
+  "new": "    return path if path.is_absolute() else None\n"
+ },
+ {
+  "label": "folder 50: a home folder nobody has in one profile stops every command",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    except RuntimeError:                           # `~name`, and nobody here is called that\n",
+  "new": "    except KeyError:\n"
+ },
+ {
+  "label": "folder 51: a team's record is written by any repository named beside it",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    team = folder.name == \".qa\" and _is_checkout(folder.parent)\n",
+  "new": "    team = False\n"
+ },
+ {
+  "label": "folder 52: a clone without its origin, or a fork, is another project",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return None if _share_a_commit(theirs, repo) else theirs\n",
+  "new": "    return theirs\n"
+ },
+ {
+  "label": "folder 53: a shallow clone is another project",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    for here, there in ((a, b), (b, a)):\n",
+  "new": "    for here, there in ((b, a),):\n"
+ },
+ {
+  "label": "folder 54: the project is another one for its own shallow clone",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    for here, there in ((a, b), (b, a)):\n",
+  "new": "    for here, there in ((a, b),):\n"
+ },
+ {
+  "label": "folder 55: a clone of the .git folder is another project",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return text[:-len(\".git\")].rstrip(\"/\") if text.endswith(\".git\") else text\n",
+  "new": "    return text[:-len(\".git\")] if text.endswith(\".git\") else text\n"
+ },
+ {
+  "label": "folder 56: of two projects with one folder name the second never finds its record",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    if used and not (names and _is_checkout(names) and not _same(names, main)):\n",
+  "new": "    if used:\n"
+ },
+ {
+  "label": "folder 57: a clone takes up a record left behind",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return _recorded(here, main, moved=not used) or folder\n",
+  "new": "    return _recorded(here, main, moved=True) or folder\n"
+ },
+ {
+  "label": "folder 58: the way out leads back to the refusal",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "        if _same(mine, folder) or anothers(repo, mine):     # the way without a name leads to a refusal too\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "folder 59: the way out leads to another refusal",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "        if _same(mine, folder) or anothers(repo, mine):     # the way without a name leads to a refusal too\n",
+  "new": "        if _same(mine, folder):\n"
+ },
+ {
+  "label": "folder 60: another project's record is called this one's own",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    if not folder.is_dir() and (mine / \"state.json\").is_file() and not anothers(repo, mine):\n",
+  "new": "    if not folder.is_dir() and (mine / \"state.json\").is_file():\n"
+ },
+ {
+  "label": "folder 61: the folder to make is somebody's",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return next(home() / free for free in names if not (home() / free).exists())\n",
+  "new": "    return next(home() / free for free in names)\n"
+ },
+ {
+  "label": "folder 62: a checkout made under the solo home is a record",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return bool(key(folder)) and _holds_record(folder)\n",
+  "new": "    return bool(key(folder))\n"
+ },
+ {
+  "label": "folder 63: a second project is measured in the first one's record",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n",
+  "new": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo)\n"
+ },
+ {
+  "label": "folder 64: an empty .qa/ hides the record there was",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return was if (was / \"state.json\").is_file() and not anothers(folder.parent, was) else None\n",
+  "new": "    return None\n"
+ },
+ {
+  "label": "folder 65: another project's record is called the older one",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    return was if (was / \"state.json\").is_file() and not anothers(folder.parent, was) else None\n",
+  "new": "    return was if (was / \"state.json\").is_file() else None\n"
+ },
+ {
+  "label": "folder 66: a record with a run in it is called empty",
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    if folder.name != \".qa\" or (folder / \"state.json\").is_file():\n",
+  "new": "    if folder.name != \".qa\":\n"
+ },
+ {
+  "label": "folder 67: the gate says there is no verdict, and not where the last one is",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "        older = record_folder.older(record_folder.named(project)[2]) if is_path_like(project) else None\n",
+  "new": "        older = None\n"
+ },
+ {
+  "label": "folder 68: a run starts a new record and does not name the old one",
+  "path": "src/verdict_mcp/runner.py",
+  "old": "        record_folder.older(qa_root)) if said), file=sys.stderr)\n",
+  "new": "        None) if said), file=sys.stderr)\n"
+ },
+ {
+  "label": "folder 69: the free tier starts a new record and does not name the old one",
+  "path": "src/verdict_mcp/small.py",
+  "old": "        if note := record_folder.older(qa_root):\n",
+  "new": "        if note := None:\n"
+ },
+ {
+  "label": "folder 70: the banner is silent over a `fail` when a .qa/ is made",
+  "path": "hooks/report_open_findings.py",
+  "old": "        if note := older(root):              # a `.qa/` nobody has saved a run in yet hides no verdict\n",
+  "new": "        if note := None:\n"
+ },
+ {
+  "label": "folder 71: the banner shows an older record as this one's",
+  "path": "hooks/report_open_findings.py",
+  "old": "            lines.append(f\"{note}.\")\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "folder 72: a session opens with another project's findings",
+  "path": "hooks/report_open_findings.py",
+  "old": "        elif anothers(cwd, root) and not told(cwd):\n",
+  "new": "        elif False:\n"
+ },
+ {
+  "label": "folder 73: a gate passes on another project's verdict",
+  "path": "src/verdict_mcp/gate.py",
+  "old": "            or not record_folder.anothers(arg or \".\", home() / project):\n",
+  "new": "            or True:\n"
+ },
+ {
+  "label": "folder 74: a partial clone is sent to fetch what it is asked about",
+  "path": "src/verdict_mcp/project_key.py",
+  "old": "                              env={**git_env(), \"GIT_NO_LAZY_FETCH\": \"1\"})\n",
+  "new": "                              env=git_env())\n"
  }
 ]

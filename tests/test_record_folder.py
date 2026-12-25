@@ -33,7 +33,7 @@ def project(tmp_path, name="Widget", origin=None):
     folder = tmp_path / name
     folder.mkdir(parents=True)
     git(["init", "-qb", "main"], folder)
-    (folder / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (folder / "a.py").write_text(f"x = 1  # {folder}\n", encoding="utf-8")       # no two are one commit
     git(["add", "-A"], folder)
     git(["commit", "-qm", "first"], folder)
     if origin:

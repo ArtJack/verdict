@@ -48,7 +48,13 @@ Once a QA root exists, derivation only *finds* it — it never overrides it:
   (the repo was renamed or moved). The agent never mints a second root for the same repo.
   The commands go by the remote only when the folder in `Repo-Path:` is gone and one root alone
   names that remote: a second clone beside the first is not the project, and a gate on it would
-  be saved over the project's own runs.
+  be saved over the project's own runs. `Repo-Path:` counts when it is a whole path: `.` would be
+  whatever folder a command is typed in.
+- Two projects may have folders of one name, and so one derived key. The root belongs to the one
+  its `profile.md` names; the other gets a folder under another name, made once by hand, and is
+  known by its own `Repo-Path:` from then on. The commands that would write in the first one's root
+  refuse, and name the folder to make; `verdict-gate` and the session's opening line do not give the
+  first one's verdict as the second one's.
 - Renaming a key is a human decision. The agent surfaces it under "Needs human decision";
   the migration runbook below is the human's procedure.
 
@@ -86,8 +92,9 @@ likes, and another worktree of this one may have a scratch folder, for a compari
 `verdict-run` and `verdict-local` refuse a record that is not this run's to write, before anything is
 measured or paid for (exit 2):
 
-- its `profile.md` names another repository that is on this disk, and the checkout is neither a
-  worktree nor a clone of it;
+- it is about another project on this disk: a `.qa/` is about the checkout it is in, any other record
+  about the one its `profile.md` names. A worktree is the same project, and so is a clone or a fork:
+  one with the same origin, or with a commit in common. `verdict-facts` refuses this too;
 - there is no such folder, and the project has a record with a run in it under another name. Leave the
   name out, or make the folder first when a second record is what you want;
 - for a run that starts Claude: it is neither under `$VERDICT_HOME` nor a checkout's `.qa/`, where the
@@ -103,6 +110,11 @@ appears in every worktree of the branch that carries it — state follows the br
 the intended semantics (the baseline travels with the code under review), not a bug. Solo
 mode is per-repo, not per-branch, by design: the main-worktree key gives all worktrees of a
 repo one shared memory.
+
+A `.qa/` is the record from the moment it is there, before its first run too. When the project has a
+record under `$VERDICT_HOME` as well, `verdict-run`, `verdict-local`, `verdict-gate` (still exit 4: the
+run it waits for is not there) and the session's opening line name that one, with its last verdict,
+until a run is saved in `.qa/`. To go on with it, copy its files into `.qa/` before that.
 
 ## Migration runbook (renaming a key)
 

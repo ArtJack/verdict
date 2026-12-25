@@ -47,12 +47,10 @@ try:
     from .questions import facts_view as questions_view
     from .dupes import describe as describe_related, load_related
     from .replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
-    from .state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
-                    load_accepted,
-                    load_chain_anchor, load_runs, load_state, missing_durable,
-                    norm_status, order_findings,
-                    parse_timestamp, repo_for_root, resolve_root,
-                    verify_chain)
+    from .state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
+                        known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
+                        missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
+                        resolve_root, verify_chain)
     from .tree_state import notes as tree_notes
     from . import clock, gate_outcome, record_folder
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
@@ -65,12 +63,10 @@ except ImportError:  # executed as a bare script (GitHub Action gate mode)
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
     from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
-    from state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
-                   load_accepted,
-                   load_chain_anchor, load_runs, load_state, missing_durable,
-                   norm_status, order_findings,
-                   parse_timestamp, repo_for_root, resolve_root,
-                   verify_chain)
+    from state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
+                       known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
+                       missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
+                       resolve_root, verify_chain)
 
 MARKER = "<!-- verdict-gate -->"
 
@@ -92,6 +88,17 @@ def _resolve_project(arg):
     key, source = derive_key(arg or ".")
     source = source if key == project else "a profile that names this repository"
     return project, f"solo key {project!r} (from {source}" + (f", for path {arg!r})" if arg else ")")
+
+
+def _of_another(arg, project) -> dict | None:
+    """The answer for a checkout whose folder name is the key of another project, or None: that one's verdict
+    says nothing about this code."""
+    if is_path_like(project) or (arg and not is_path_like(arg)) \
+            or not record_folder.anothers(arg or ".", home() / project):
+        return None
+    return {"exit_code": 4, "verdict": None, "project": project, "known_projects": known_projects(),
+            "reason": f"no Verdict state found for this project: `{project}` is the record of another one, whose "
+                      "folder has the same name"}
 
 
 # What a person can act on. A standing verdict is not news, however bad: Sales stood at `fail`
@@ -188,7 +195,8 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
     """Pure gate decision → a dict with exit_code, reason, and the state facts."""
     state, err = load_state(project)
     if err:
-        return {"exit_code": 4, "verdict": None, "reason": err["error"],
+        older = record_folder.older(record_folder.named(project)[2]) if is_path_like(project) else None
+        return {"exit_code": 4, "verdict": None, "reason": ". ".join(filter(None, (err["error"], older))),
                 "known_projects": err.get("known_projects", []), "project": project}
     verdict = state.get("verdict")
     last = state.get("last_run") or {}
@@ -704,9 +712,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     project, how = _resolve_project(args.project)
-    result = evaluate(project, args.fail_on, args.max_age_hours, args.min_run_number,
-                      max_commits_behind=args.max_commits_behind,
-                      require_harness=args.require_harness)
+    result = _of_another(args.project, project) or evaluate(
+        project, args.fail_on, args.max_age_hours, args.min_run_number,
+        max_commits_behind=args.max_commits_behind, require_harness=args.require_harness)
     result["resolved_via"] = how
 
     if args.format == "json":

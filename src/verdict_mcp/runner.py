@@ -329,8 +329,9 @@ def main(argv=None) -> int:
     judge = (f"model {args.model}" if args.on_drift == "model"
              else f"on drift: local model {args.local_model}" if args.on_drift == "local"
              else "on drift: no model")
-    print(f"verdict-run: project {project!r} · repo {repo} · record {qa_root} · {judge} · "
-          f"run_number before: {before}", file=sys.stderr)
+    print("\n".join(f"verdict-run: {said}" for said in (
+        f"project {project!r} · repo {repo} · record {qa_root} · {judge} · run_number before: {before}",
+        record_folder.older(qa_root)) if said), file=sys.stderr)
 
     if args.skip_unchanged or args.skip_unless_drift:
         reason = _unchanged_reason(qa_root, repo)
