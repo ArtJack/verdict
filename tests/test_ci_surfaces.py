@@ -39,6 +39,17 @@ def test_ci_runs_the_hook_tests_on_the_interpreter_a_stock_mac_starts_them_with(
         assert name in job, f"{name} is not run on the floor"
 
 
+def test_every_test_that_needs_the_macos_box_runs_in_the_job_that_has_one():
+    """ubuntu and windows skip them, so a file the job does not name runs on its author's Mac and nowhere
+    else. Two did until 2026-12-25: `test_fresh_tree.py` and the new `test_sandbox_sockets.py`."""
+    job = CI[CI.index("sandbox-macos:"):CI.index("\n  browser:")]
+    needs_it = re.compile(r"^(?:pytestmark = |@)MAC_BOX\b|skipif\(not sandbox\.available\(\)", re.M)
+    boxed = sorted(path.name for path in (ROOT / "tests").glob("test_*.py")
+                   if needs_it.search(path.read_text(encoding="utf-8")))
+    assert {"test_sandbox.py", "test_sandbox_sockets.py"} <= set(boxed), "the marker has another name now; re-read this"
+    assert not [name for name in boxed if f"tests/{name}" not in job]
+
+
 def test_the_eval_job_cannot_report_green_without_a_key():
     step = EVAL[EVAL.index("- name: Run the eval"):]
     assert "shell: bash" in step.split("run: |")[0], "pipefail comes with shell: bash"
