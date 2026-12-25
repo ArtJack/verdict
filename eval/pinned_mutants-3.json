@@ -3728,7 +3728,7 @@
  {
   "label": "node proof 4: a step that installs a package by its name is left out unseen",
   "path": "src/verdict_mcp/node_shape.py",
-  "old": "(?:--?[\\w-]+(?:=[^\\s;&|<>]+)?|",
+  "old": "(?:-[\\w-]+(?:=[^\\s;&|<>]+)?|",
   "new": "(?:[^\\s;&|<>]+|"
  },
  {
@@ -5032,5 +5032,17 @@
   "path": "src/verdict_mcp/replay_measure.py",
   "old": "not node_reading.own_script(str(after.get(\"command\") or \"\"), True)",
   "new": "False"
+ },
+ {
+  "label": "proof review 86: a line of `Time:Time:…` below the totals is read in every way it can be cut",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "[^\\n]*(?:\\n\\s*|\\Z))*",
+  "new": "[^\\n]*\\s*)*"
+ },
+ {
+  "label": "proof review 87: an option of three dashes is read in two ways",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "(?:-[\\w-]+(?:=[^\\s;&|<>]+)?|\\d?>",
+  "new": "(?:--?[\\w-]+(?:=[^\\s;&|<>]+)?|\\d?>"
  }
 ]

@@ -252,6 +252,26 @@ def test_a_long_output_is_read_in_no_time():
     assert time.monotonic() - began < 20
 
 
+@pytest.mark.parametrize("code", [
+    "node_reading.closing_runner('  1 passing (4ms)\\n' + 'Time:' * 40 + '\\nand more', '') == ''",
+    "node_shape.without_install('npm i ' + '--- ' * 40 + '; node p.mjs')[1] == ''",
+], ids=["what stands below the totals", "the options of an install"])
+def test_nobody_waits_for_a_line_of_many_equal_words(code):
+    """Each word doubled the time (GitHub's code scan, 2026-12-25). In a process of its own, for nothing ends that."""
+    subprocess.run([sys.executable, "-c", f"from verdict_mcp import node_reading, node_shape\nassert {code}"], check=True,
+                   timeout=30)
+
+
+@pytest.mark.parametrize("below, last", [
+    ("\n   Start at  03:10:07\n   Duration  312ms (transform 20ms)\n", "vitest"),
+    ("   Duration  312ms", "vitest"), ("\nSnapshots:   0 total\n\nTime:        0.4 s\nRan all test suites.\n", "vitest"),
+    ("   Duration  312ms\ncharged twice\n", ""), ("charged twice\n   Duration  312ms\n", ""),
+])
+def test_what_a_runner_says_below_its_totals_is_no_word_of_the_program(below, last):
+    said = "\n Test Files  1 passed (1)\n      Tests  1 passed (1)\n"
+    assert node_reading.closing_runner(said + below, "") == last
+
+
 def test_what_a_python_proof_says_is_left_as_it_is():
     said = STOPPED.format(error="Error: x")
     assert node_reading.own_words(["python", "p.py"], said, said) == (said, said)

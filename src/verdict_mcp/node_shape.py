@@ -46,7 +46,7 @@ _REFUSED = re.compile(r"-i|--interactive|--run|--watch(?:All|-path|-kill-signal)
 _REFUSED_FIRST = {"vitest": ("watch", "dev"), "tsx": ("watch",)}
 _WAITS = ("--watch", "--watchAll", "--ui")             # of a runner; `-w` is Jest's word for its workers
 _INSTALL = re.compile(r"\s*((?:npm|pnpm|yarn|bun)\s+(?:ci|clean-install|install|i)"
-                      r"(?:\s+(?:--?[\w-]+(?:=[^\s;&|<>]+)?|\d?>(?:&\d|\s?/dev/null)))*)\s*&&\s*")
+                      r"(?:\s+(?:-[\w-]+(?:=[^\s;&|<>]+)?|\d?>(?:&\d|\s?/dev/null)))*)\s*&&\s*")
 # A program's place in a command, for a shell as well: the first word, after what the command sets for it.
 _USES = re.compile(r"(?:^|[;&|(])\s*(?:(?:/usr/bin/)?env\s+)?(?:[A-Za-z_]\w*=\S*\s+)*(?:[^\s;&|]*[\\/])?"
                    r"(?:node|nodejs|npx|npm|pnpm|yarn|bunx|tsc|vitest|jest|mocha|tsx|ts-node)(?:\.exe|\.cmd)?(?=\s|$)")

@@ -60,8 +60,8 @@ _A_SCRIPT = re.compile(r"\.[cm]?[jt]sx?\s*$")                 # what `node --tes
 _NOT_RUN = re.compile(r"(?m)^([ \t]*(?:[﹣↓]|○ skipped|ok \d+ -(?=[^\n]* # SKIP))) [^\n]*")
 _PENDING = re.compile(r"(?m)^[ \t]+- [^\n]*")                # Mocha's: `    - charges once`, and below its totals
 _PASSING = re.compile(r"(?m)^[ \t]*\d+ passing\b")          # the wrong side of a diff: `      -  "total": 6`
-# What a runner prints below its totals.
-_BELOW = re.compile(r"\s*(?:(?:Start at|Duration|Snapshots:|Time:|Ran all test suites)[^\n]*\s*)*"
+# What a runner prints below its totals, each on a line of its own: `Time:Time:Time:…` is one line and not many.
+_BELOW = re.compile(r"\s*(?:(?:Start at|Duration|Snapshots:|Time:|Ran all test suites)[^\n]*(?:\n\s*|\Z))*"
                     r"(?:✖ failing tests:[\s\S]*|1\) [\s\S]*)?\Z")
 _OWN_TOTALS = {"node": NODE_TEST, **{name: name for name in RUNNERS}}
 
