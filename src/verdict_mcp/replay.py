@@ -34,18 +34,21 @@ import tempfile
 from pathlib import Path
 
 try:
-    from . import clock, node_reading, project_node, project_python, tree_state
+    from . import clock, copied_packages, node_guard, node_reading, project_node, project_python, tree_state
     from . import sandbox as box
     from .facts_suite import _ANSI
     from .state import is_open, load_state, repo_for_root
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
-    from .replay_reading import TRACEBACK, errors_alone, nothing_ran, said_on_stderr, test_run, unfinished
+    from .replay_reading import (TEXTS, TRACEBACK, errors_alone, no_module, nothing_ran, said_on_stderr, test_run,
+                                 unfinished)
     from .repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import copied_packages
+    import node_guard
     import node_reading
     import project_node
     import project_python
@@ -56,7 +59,8 @@ except ImportError:  # executed as a bare script
     from fresh_tree import check_out, drop
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
-    from replay_reading import TRACEBACK, errors_alone, nothing_ran, said_on_stderr, test_run, unfinished
+    from replay_reading import (TEXTS, TRACEBACK, errors_alone, no_module, nothing_ran, said_on_stderr, test_run,
+                                unfinished)
     from repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
@@ -368,9 +372,10 @@ def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
 def _names_original(text: str, repo: Path, lent=None) -> bool:
     """The output cites a path into the original checkout — an import, a traceback frame —
     other than its hidden directories (`.venv`, `.git`, `.qa`), a venv by any usual name, the packages
-    installed in any folder of it and the environment it ran on (`lent`)."""
+    installed in any folder of it and the environment it ran on (`lent`), unless that one holds the checkout."""
     plain = text.replace("\\", "/")
-    for tool in {str(lent), str(Path(lent).resolve())} if lent else ():
+    apart = lent and not {Path(lent), Path(lent).resolve()} & {repo, repo.resolve(), *repo.resolve().parents}
+    for tool in {str(lent), str(Path(lent).resolve())} if apart else ():
         plain = re.sub(re.escape(tool.replace("\\", "/")) + r"(?![\w.-])", "", plain)
     for root in {str(repo.resolve()), str(repo)}:
         if re.search(re.escape(root.replace("\\", "/")) + r"/(?!\.|venv/|env/|(?:[^\s:'\"()]*/)?node_modules/)", plain):
@@ -398,7 +403,8 @@ def _verdict(expect: dict, returncode: int, out: str, err: str, own=None) -> tup
             ok &= hit
             elsewhere = "" if hit or want not in text else (
                 " (only in a line of code the traceback repeats)" if want in own[key] else
-                " (only in a line of code that is shown again, or in the count of a file with no test in it)")
+                " (only in a line of code that is shown again, in the name of a test that did not run, or in the count "
+                "of a file with no test in it)")
             checks.append(f"{key} {'found' if hit else 'MISSING'}: {want[:60]!r}{elsewhere}")
     return ("reproduced" if ok else "not reproduced"), checks
 
@@ -461,7 +467,7 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
                 "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0},
                 "result": "could not run", "exit": None, "checks": [problem], "output_tail": ""}
     tops = _tops(repo, project)
-    command, python = project_python.lend(command, cwd, repo, tops, qa_root)
+    command, python, passed_over = project_python.lend(command, cwd, repo, tops, qa_root)
     row = {"id": str(finding.get("id")), "command": command, "cwd": str(cwd),
            "repro": str(r["command"]),      # as the finding writes it: the same in every tree
            "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0}}
@@ -500,11 +506,19 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     if node.laid and not unattended:
         extra["PATH"] = project_node.on_path(cwd, project, tops[1], extra.get("PATH") or os.environ.get("PATH", ""))
     own_path = extra.pop("PYTHONPATH", "")
+    copies, lost = copied_packages.found(python, *tops)
     extra.update(guard_env(scratch.parent, repo, project,
-                           [project / "src", project, *([own_path] if own_path else [])]))
+                           [project / "src", project, *copies, *([own_path] if own_path else [])]))
+    copied_packages.refuse(scratch.parent / "site" / "sitecustomize.py", lost)
+    if on_node := node_reading.of_node(argv):
+        passed = not wrap and (box.current().mode == "off" or "NODE_OPTIONS" in box.current().env_names)
+        extra["NODE_OPTIONS"] = node_guard.options(
+            scratch.parent / "site", (ORIGINAL_ENV, TREE_ENV),
+            own_env.get("NODE_OPTIONS") or passed and os.environ.get("NODE_OPTIONS") or "")
     extra["PYTHONDONTWRITEBYTECODE"] = "1"
     extra["GIT_NO_LAZY_FETCH"] = "1"
-    speaks = {"encoding": "utf-8"} if (on_node := node_reading.of_node(argv)) else {}     # whatever the locale's is
+    # Node writes UTF-8 whatever the locale is, and a proof that asks somebody on a terminal is none.
+    speaks = {"stdin": subprocess.DEVNULL, **({"encoding": "utf-8"} if on_node else {})}
     try:
         if wrap:
             # A scrubbed environment as well: nothing the caller's shell holds (a token, a
@@ -515,7 +529,8 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
             tmp = scratch.parent / "tmp"
             tmp.mkdir(exist_ok=True)
             keep = ("PATH", "LANG", "LC_ALL", "SYSTEMROOT", "PYTHONPATH",
-                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, TREE_ENV, *own_env)
+                    "PYTHONDONTWRITEBYTECODE", "USER", "LOGNAME", ORIGINAL_ENV, TREE_ENV, *own_env,
+                    *(["NODE_OPTIONS"] if on_node else []))
             env = {k: v for k, v in {**os.environ, **extra}.items() if k in keep}
             env.update(TMPDIR=str(tmp), HOME=str(tmp))
             # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).
@@ -536,9 +551,11 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     except OSError as exc:
         row.update(result="could not run", exit=None, checks=[str(exc)[:200]], output_tail="")
         return row
-    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr:
+    lacks = no_module(argv, proc.returncode, proc.stderr)
+    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr or lacks:
+        lacks = lacks and f": {lacks}" + (f" in {row['ran_on']}" if row.get("ran_on") else "")
         row.update(result="could not run", exit=proc.returncode,
-                   checks=[f"the command could not start (exit {proc.returncode})"],
+                   checks=[f"the command could not start (exit {proc.returncode}{lacks})"],
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     out, err = proc.stdout, proc.stderr
@@ -561,11 +578,10 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
         result = "could not run"
         checks.append("crashed with a traceback, and `expect` names no stderr text — an exit "
                       "code alone cannot tell a crash from the defect")
-    if result == "reproduced" and on_node and not runner and (error := node_reading.stopped_on(err)) \
-            and not {"stdout_contains", "stderr_contains"} & set(row["expect"]):
+    if result == "reproduced" and on_node and not runner and not TEXTS & set(row["expect"]) \
+            and (why := node_reading.exit_alone(argv, proc.returncode, out, err)):
         result = "could not run"
-        checks.append(f"stopped on an error nobody caught ({error[:140]}), and `expect` names no text — an exit code "
-                      "alone cannot tell a crash from the defect")
+        checks.append(f"{why}, and `expect` names no text — an exit code alone does not show the defect")
     if result == "not reproduced" and (failure := _import_failure(err) or node_reading.unloaded(
             argv, counts, out, err)):
         # The command never reached the defect: the fresh tree could not be imported.
@@ -573,9 +589,7 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
         row["not_imported"] = failure[:160]
         checks.append(f"the fresh tree could not be imported ({failure[:160]}) — "
                       + (project_node.why_not_loaded(node, failure, qa_root) if on_node else
-                         ("" if python else "the project has no environment of its own here, so the "
-                          "packages are those of the Python on PATH; ")
-                         + "a package with compiled extensions needs its build step in `repro.command`"))
+                         project_python.why_not_imported(failure, python, repo, [project / "src", project, *copies])))
     elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode, out, err, cwd)):
         # It ended before the place that tells the defect from its absence.
         result = "could not run"
@@ -584,6 +598,12 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     isolated = not _names_original(out + err, tops[0], python and python.parent.parent)
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
+    if beside := on_node and node_guard.named_beside(argv, cwd, tops[0]):
+        isolated = False
+        checks.append(f"the proof names `{beside}`, a file of the checkout and not of the fresh tree, and Node's guard "
+                      "does not see it: name it from `process.cwd()`")
+    if passed_over:
+        checks.append(passed_over)
     if node.left_out:
         checks.append("its install step was left out: it ran with the packages installed in the project's checkout")
     row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated, output_tail=(out + err)[-TAIL:])

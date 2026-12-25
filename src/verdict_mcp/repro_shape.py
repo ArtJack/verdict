@@ -101,6 +101,7 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         return None, {}, f"`{Path(words[0]).name}` is not python, pytest or node"
     if prog == "pytest":
         return words, env, ""
+    words = _listening(words)
     kind, value = _program(words)
     if kind is None:
         return None, {}, "python with no script, `-c` or `-m` reads its program from stdin"
@@ -146,6 +147,28 @@ def _program(words: list[str]) -> tuple[str | None, str]:
                 break
         i += 1
     return None, ""
+
+
+def _listening(words: list[str]) -> list[str]:
+    """Python's words without `-I` and `-E`. Under those it reads no variable, and the variables are what makes it run
+    the fresh tree and not the checkout that is installed in its environment. The harness sets them all."""
+    out, i = words[:1], 1
+    while i < len(words) and words[i].startswith("-") and words[i] != "-":
+        word = words[i]
+        if word.startswith("--"):
+            out += words[i:i + 2] if word == "--check-hash-based-pycs" else [word]
+            i += 2 if word == "--check-hash-based-pycs" else 1
+            continue
+        at = next((j for j in range(1, len(word)) if word[j] in "cmWX"), len(word))
+        kept = "-" + word[1:at].replace("I", "").replace("E", "") + word[at:]
+        out += [kept] if kept != "-" else []
+        i += 1
+        if at == len(word) - 1:                        # its value is the next word
+            out += words[i:i + 1]
+            i += 1
+        if at < len(word) and word[at] in "cm":
+            break
+    return out + words[i:]
 
 
 # An empty directory of the repro's own, filled in when the repro runs: what `d=$(mktemp -d) &&

@@ -8,6 +8,7 @@ reading its ledger.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import types
@@ -254,6 +255,7 @@ def test_keep_leaves_the_worktree_for_a_look(tmp_path, capsys):
     (row,) = _rows(repo)
     assert row["scratch"] in _worktrees(repo)
     subprocess.run(["git", "-C", str(repo), "worktree", "remove", "--force", row["scratch"]], check=True)
+    shutil.rmtree(Path(row["scratch"]).parent)                      # the guard's folder stands beside the tree
 
 
 def test_nothing_to_replay_and_no_repository_are_exit_2(tmp_path, capsys, monkeypatch):
@@ -431,7 +433,7 @@ def test_a_fresh_tree_that_cannot_be_imported_is_could_not_run_not_a_refutation(
     (row,) = _rows(repo)
     assert row["result"] == "could not run", row
     assert "the fresh tree could not be imported (ModuleNotFoundError:" in row["checks"][-1]
-    assert "compiled extensions needs its build step" in row["checks"][-1]
+    assert "needs its build step in `repro.command`" in row["checks"][-1]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows looks for a program beside the parent's "

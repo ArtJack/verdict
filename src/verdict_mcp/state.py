@@ -959,7 +959,7 @@ def next_revision(qa_root, run_number) -> int:
     if not path.is_file():
         return 0
     highest = -1
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
         try:
@@ -985,7 +985,7 @@ def load_runs(qa_root) -> tuple[list[dict], int]:
         return [], 0
     rows: dict = {}
     skipped = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
         try:

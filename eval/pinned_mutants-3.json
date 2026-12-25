@@ -3680,7 +3680,7 @@
  {
   "label": "own python 11: the environment's own files count as the project's code",
   "path": "src/verdict_mcp/replay.py",
-  "old": " if lent else ():\n        plain = re.sub(",
+  "old": " if apart else ():\n        plain = re.sub(",
   "new": " if False else ():\n        plain = re.sub("
  },
  {
@@ -3703,9 +3703,9 @@
  },
  {
   "label": "own python 15: a proof that lacks a package is not told that the project's environment was not found",
-  "path": "src/verdict_mcp/replay.py",
-  "old": "                         (\"\" if python else \"the project has no",
-  "new": "                         (\"\" if True else \"the project has no"
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "                   \"the project has no environment of its own here: the Python",
+  "new": "                   \"the Python"
  },
  {
   "label": "node proof 1: the word of an option is taken for the script, and any file may follow it",
@@ -3812,8 +3812,8 @@
  {
   "label": "node proof 18: an error nobody caught shows the defect by its exit code",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if result == \"reproduced\" and on_node and not runner and (error := node_reading.stopped_on(err)) \\\n",
-  "new": "    if False and (error := node_reading.stopped_on(err)) \\\n"
+  "old": "    if result == \"reproduced\" and on_node and not runner and not TEXTS & set(row[\"expect\"]) \\\n",
+  "new": "    if False and not TEXTS & set(row[\"expect\"]) \\\n"
  },
  {
   "label": "node proof 19: a program that could not load its code is not said to be so",
@@ -4666,5 +4666,395 @@
   "path": "src/verdict_mcp/harness.py",
   "old": "run_date(facts), before.questions, facts.get(\"questions\"))\n",
   "new": "run_date(facts), before.questions)\n"
+ },
+ {
+  "label": "proof review 1: a script that ended with 0 and said nothing reads as a mended defect",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "        return SILENT if on_node and",
+  "new": "        return \"\" if on_node and"
+ },
+ {
+  "label": "proof review 2: a compiler that ended with 0 and said nothing did not get to its answer",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "on_node and node_reading.own_script(argv) and node_reading.silent(",
+  "new": "on_node and node_reading.silent("
+ },
+ {
+  "label": "proof review 3: exit code 0 of a script shows the defect by itself",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    return \"Node also ends with 0 when what a script waits for never comes\" if not",
+  "new": "    return \"\" if not"
+ },
+ {
+  "label": "proof review 4: a script that said nothing new at HEAD closes the finding",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "    return _stopped_waiting(before, after)\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "proof review 6: every line of a long output has to have been said before",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if not whole:\n        return set(said[-1:]) <= set(had)\n",
+  "new": ""
+ },
+ {
+  "label": "proof review 7: a warning of Node's is an answer",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "_CLOCK.sub(\"…\", _WARNING.sub(\"\", text)).splitlines()",
+  "new": "_CLOCK.sub(\"…\", text).splitlines()"
+ },
+ {
+  "label": "proof review 8: a crash the script printed itself shows the defect by its exit code",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    return said[:frame.start()].rstrip().rpartition(\"\\n\")[2].strip() if frame else \"\"",
+  "new": "    return \"\""
+ },
+ {
+  "label": "proof review 9: an exit code of the program's own is a crash when it printed a stack",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": " if returncode in (1, 2) else None\n",
+  "new": " if returncode else None\n"
+ },
+ {
+  "label": "proof review 10: the await that nobody settled is told as a mark in the margin",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if waits := _UNSETTLED.search(err):\n",
+  "new": "    if waits := None:\n"
+ },
+ {
+  "label": "proof review 11: a table of the program's own is read as a line of source",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "|\\[(?:stdin|(?:worker )?eval\\d*)\\])",
+  "new": "|\\[)"
+ },
+ {
+  "label": "proof review 12: the name of a skipped test is what the proof waited for",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if name or closing_runner(out, err):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "proof review 13: skipped tests show the defect by an exit code",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "bool(counts.get(\"skipped\") or runner not in",
+  "new": "bool(runner not in"
+ },
+ {
+  "label": "proof review 14: a doctest that prints nothing on success shows nothing",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "counts.get(\"skipped\") or runner not in (*TEST_RUNNERS, DJANGO))",
+  "new": "counts.get(\"skipped\") or runner)"
+ },
+ {
+  "label": "proof review 15: a Python without the module shows the defect",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    return m[1] if m and any(",
+  "new": "    return m[1][:0] if m and any("
+ },
+ {
+  "label": "proof review 16: a program that says what Python says could not start",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " if returncode == 1 and TRACEBACK not in err else None",
+  "new": " if returncode == 1 else None"
+ },
+ {
+  "label": "proof review 17: a bare pytest runs in an environment that has none",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    if python and tool and not has(python, tool):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "proof review 18: the project's own module is a tool that is missing",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": " if kind == \"-m\" and module in gate_python._PY_TOOLS else \"\"",
+  "new": " if kind == \"-m\" else \"\""
+ },
+ {
+  "label": "proof review 19: a leftover environment is taken over the one the suite runs on",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "        return beside[0][1] if not tool or has(",
+  "new": "        return beside[0][1] if True or has("
+ },
+ {
+  "label": "proof review 20: a package that is nowhere is told to need a build step",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    if asked and not any(",
+  "new": "    if False and not any("
+ },
+ {
+  "label": "proof review 21: -I shuts out what makes a proof run the tree",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "    words = _listening(words)\n",
+  "new": ""
+ },
+ {
+  "label": "proof review 22: leaving -I out leaves out the value of the option after it",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "        if at == len(word) - 1:                        # its value",
+  "new": "        if False:                                      # its value"
+ },
+ {
+  "label": "proof review 23: a link to the top of the repository brings the checkout's code",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "        if home in (real, *real.parents) and",
+  "new": "        if home in real.parents and"
+ },
+ {
+  "label": "proof review 24: -w waits for a change and never ends",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "*(() if first == \"jest\" else (\"-w\",)))",
+  "new": "*())"
+ },
+ {
+  "label": "proof review 25: Jest's number of workers is refused",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "*(() if first == \"jest\" else (\"-w\",)))",
+  "new": "\"-w\")"
+ },
+ {
+  "label": "proof review 26: --watch=false is refused",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": " in asks and not word.endswith(\"=false\")",
+  "new": " in asks"
+ },
+ {
+  "label": "proof review 27: --watch=true runs",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "word.partition(\"=\")[0] in asks",
+  "new": "word in asks"
+ },
+ {
+  "label": "proof review 28: a proof waits for somebody at the terminal",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    speaks = {\"stdin\": subprocess.DEVNULL, **",
+  "new": "    speaks = {**"
+ },
+ {
+  "label": "proof review 29: a proof in the checkout gets the checkout's code",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "  if (!url) return found;\n",
+  "new": "  return found;\n"
+ },
+ {
+  "label": "proof review 30: a package is looked for in the tree",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "(node_modules|\\\\.[^/]+)",
+  "new": "(\\\\.[^/]+)"
+ },
+ {
+  "label": "proof review 31: a helper of the QA root is looked for in the tree",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "(node_modules|\\\\.[^/]+)",
+  "new": "(node_modules)"
+ },
+ {
+  "label": "proof review 32: a file that the commit does not have comes from the checkout",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "  if (there(url)) return { ...found, url };\n",
+  "new": "  return there(url) ? { ...found, url } : found;\n"
+ },
+ {
+  "label": "proof review 33: a file that only the commit has is not found",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "    if (!near || !there(near)) throw error;\n",
+  "new": "    throw error;\n"
+ },
+ {
+  "label": "proof review 34: what a proof sets for Node is lost",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "{f\" {given}\" if given else \"\"}",
+  "new": ""
+ },
+ {
+  "label": "proof review 35: a proof runs the copy that was installed",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "[project / \"src\", project, *copies, *([own_path] if own_path else [])]))\n    copied_packages",
+  "new": "[project / \"src\", project, *([own_path] if own_path else [])]))\n    copied_packages"
+ },
+ {
+  "label": "proof review 36: a copy whose code nobody found is vouched for",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    copied_packages.refuse(scratch.parent / \"site\" / \"sitecustomize.py\", lost)\n",
+  "new": ""
+ },
+ {
+  "label": "proof review 37: a copy without a list of its files is passed over",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": "        return {info.name.partition(\"-\")[0]}\n",
+  "new": "        return set()\n"
+ },
+ {
+  "label": "proof review 38: an editable install is a copy",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": " or (said.get(\"dir_info\") or {}).get(\"editable\"):",
+  "new": ":"
+ },
+ {
+  "label": "proof review 39: an environment that holds the checkout hides its code",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    apart = lent and not {Path(lent), Path(lent).resolve()} & {",
+  "new": "    apart = lent and not {Path(lent), Path(lent).resolve()} - {"
+ },
+ {
+  "label": "proof review 40: a broken byte in the history stops a correction",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n    except",
+  "new": "read_text(encoding=\"utf-8\").splitlines()\n    except"
+ },
+ {
+  "label": "proof review 41: a broken byte in the history stops who reads it",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    skipped = 0\n    for line in path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines():",
+  "new": "    skipped = 0\n    for line in path.read_text(encoding=\"utf-8\").splitlines():"
+ },
+ {
+  "label": "proof review 42: a broken byte in the history stops the next save",
+  "path": "src/verdict_mcp/state.py",
+  "old": "    highest = -1\n    for line in path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines():",
+  "new": "    highest = -1\n    for line in path.read_text(encoding=\"utf-8\").splitlines():"
+ },
+ {
+  "label": "proof review 43: a copy that a proof never imports stops it",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": "        if name not in self.names:\n            return None\n        found",
+  "new": "        if name not in self.names:\n            raise RuntimeError(name)\n        found"
+ },
+ {
+  "label": "proof review 44: the tree's own package of the name is taken for the copy",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": "        if any(p and p.startswith(_sys.prefix + _os.sep) for p in at):\n",
+  "new": "        if at:\n"
+ },
+ {
+  "label": "proof review 45: a package with nothing to import is looked for by its own name",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": "    return {top for top in tops if top.isidentifier() and top != \"__pycache__\"}\n",
+  "new": "    return {top for top in tops if top.isidentifier() and top != \"__pycache__\"} or {info.name.partition(\"-\")[0]}\n"
+ },
+ {
+  "label": "proof review 46: one name of a package found stands for the others",
+  "path": "src/verdict_mcp/copied_packages.py",
+  "old": "                if here is None:\n                    lost.append(top)\n",
+  "new": "                if here is None and not places:\n                    lost.append(top)\n"
+ },
+ {
+  "label": "proof review 47: a word that differs on each run is an answer",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "words[0] if len(set(words)) == 1 else \"…\" for words",
+  "new": "words[0] for words"
+ },
+ {
+  "label": "proof review 48: the hour is an answer",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "_CLOCK.sub(\"…\", _WARNING.sub(\"\", text)).splitlines()",
+  "new": "_WARNING.sub(\"\", text).splitlines()"
+ },
+ {
+  "label": "proof review 49: one run at HEAD speaks for all of them",
+  "path": "src/verdict_mcp/replay_measure.py",
+  "old": "[_said(row) for row in after], whole)",
+  "new": "[_said(after[0])], whole)"
+ },
+ {
+  "label": "proof review 50: a case that is right now and says so in a word it had is no answer",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": " and not (len(said) == len(had) and Counter(said) - Counter(had))",
+  "new": ""
+ },
+ {
+  "label": "proof review 51: a script that asked more often and gave up has answered",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "(len(said) == len(had) and Counter(said) - Counter(had))",
+  "new": "(Counter(said) - Counter(had))"
+ },
+ {
+  "label": "proof review 52: a line that only some runs have is what a script says",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "for line in lines[0] if all(line in run for run in lines)]",
+  "new": "for line in lines[0]]"
+ },
+ {
+  "label": "proof review 53: Jest's skipped test on stderr is a word of it",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "        out, err = (_NOT_RUN.sub(",
+  "new": "        out, err = (text if text is err else _NOT_RUN.sub("
+ },
+ {
+  "label": "proof review 54: Mocha's skipped test is a word of it",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if name == \"mocha\":\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "proof review 55: a list of any program's own is Mocha's skipped tests",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if name == \"mocha\":\n",
+  "new": "    if name:\n"
+ },
+ {
+  "label": "proof review 56: a missing module that the project's code asks for is no defect",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": "    return m[1] if m and any(f\"{name}.\".startswith(f\"{m[2]}.\") or m[2] == f\"{name}.__main__\" for name in asked) else \"\"\n",
+  "new": "    return m[1] if m else \"\"\n"
+ },
+ {
+  "label": "proof review 57: a package without its program could start",
+  "path": "src/verdict_mcp/replay_reading.py",
+  "old": " or m[2] == f\"{name}.__main__\"",
+  "new": ""
+ },
+ {
+  "label": "proof review 58: a file of the checkout that Node's guard does not see is the commit's",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if beside := on_node and node_guard.named_beside(argv, cwd, tops[0]):\n        isolated = False\n",
+  "new": "    if beside := on_node and node_guard.named_beside(argv, cwd, tops[0]):\n"
+ },
+ {
+  "label": "proof review 59: a module that is imported by a URL is taken for a file that is read",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "(?![cm]?[jt]sx?['\"])",
+  "new": ""
+ },
+ {
+  "label": "proof review 60: Vitest's test that names the code by its place is the commit's",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "    loads = runner(argv) in (\"vitest\", \"jest\")\n",
+  "new": "    loads = False\n"
+ },
+ {
+  "label": "proof review 61: a proof of the tree is taken for one of the checkout",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": " if whole in there.parents else (\".\",)\n",
+  "new": " if whole in there.parents else (\"src\",)\n"
+ },
+ {
+  "label": "proof review 62: a helper beside the proof is code of the checkout",
+  "path": "src/verdict_mcp/node_guard.py",
+  "old": "            if not inside[0].startswith(\".\") and \"node_modules\"",
+  "new": "            if \"node_modules\""
+ },
+ {
+  "label": "proof review 63: what a person's shell sets for Node is lost with the box off",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "            own_env.get(\"NODE_OPTIONS\") or passed and os.environ.get(\"NODE_OPTIONS\") or \"\")\n",
+  "new": "            own_env.get(\"NODE_OPTIONS\") or \"\")\n"
+ },
+ {
+  "label": "proof review 64: the shell's words for Node get into the box",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        passed = not wrap and (box.current().mode == \"off\" or \"NODE_OPTIONS\" in box.current().env_names)\n",
+  "new": "        passed = True\n"
+ },
+ {
+  "label": "proof review 65: `--watch false` waits",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": " and then != \"false\"), \"\")",
+  "new": "), \"\")"
+ },
+ {
+  "label": "proof review 66: nobody is told that the project's environment was passed over",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if passed_over:\n        checks.append(passed_over)\n",
+  "new": ""
  }
 ]

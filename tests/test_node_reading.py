@@ -177,6 +177,7 @@ def test_an_exit_code_alone_shows_no_defect_when_no_test_ran():
     assert nothing_ran({"exit": 0}, "node --test", skipped) and nothing_ran({}, "vitest", {})
     assert not nothing_ran({"exit": 1}, "node --test", failed)
     assert not nothing_ran({"exit": 1, "stdout_contains": "No test files found"}, "vitest", {"errors": 1})
+    assert nothing_ran({"exit": 0}, "pytest", skipped) and nothing_ran({"exit": 0}, "its test run", skipped)
     assert not nothing_ran({"exit": 0}, "pytest", {}) and not nothing_ran({"exit": 0}, "", {})
     assert errors_alone({"exit": 1}, {"errors": 1}) and not errors_alone({"exit": 1}, failed)
 
@@ -193,6 +194,29 @@ def test_the_line_of_source_that_node_repeats_is_not_what_the_program_said():
     code = ("[eval1]:1\nimport shop from './gone.mjs'; if (x) throw Error('charged twice')\n^\n\nError: gone\n\n"
             "Node.js v25.7.0\n")
     assert "charged twice" not in node_reading.own_words(["node", "-e", "x"], "", code)[1]
+    own = "[shop]:12\ncharged twice\n   ^\n"
+    assert node_reading.own_words(["node", "p.mjs"], "", own)[1] == own, "a table of the program's own"
+
+
+@pytest.mark.parametrize("argv, said", [
+    (["node", "--test", "a"], spec("﹣ charges once (0.1ms) # SKIP", tests=1, skipped=1)),
+    (["node", "--test", "a"], "TAP version 13\nok 1 - charges once # SKIP\n"),
+    (["vitest", "run"], vitest("1 skipped (1)", "1 skipped (1)", " ↓ tests/a.test.ts > charges once\n")),
+    (["jest"], "PASS ./a.test.js\n    ✓ is there (1 ms)\n    ○ skipped charges once\n"),
+    (["mocha", "a.js"], "\n  shop\n    - charges once\n    ✔ is there\n\n  1 passing (2ms)\n  1 pending\n"),
+])
+def test_the_name_of_a_test_that_did_not_run_is_no_word_of_it(argv, said):
+    """`stdout_contains: "charges once"` was met by the line that says the test was skipped."""
+    assert "charges once" not in node_reading.own_words(argv, said, "")[0]
+    if argv != ["mocha", "a.js"]:                          # Jest says it all on stderr, and Mocha nothing
+        assert "charges once" not in node_reading.own_words(argv, "", said)[1]
+    ran = "✔ charges once (0.5ms)\n"
+    assert "charges once" in node_reading.own_words(["node", "--test", "a"], ran, "")[0]
+
+
+def test_a_list_of_the_programs_own_is_no_skipped_test():
+    said = "  - charges once\n"
+    assert node_reading.own_words(["vitest", "run"], said, "")[0] == said
 
 
 @pytest.mark.parametrize("frame", [

@@ -2459,14 +2459,14 @@
  {
   "label": "0.90.12 replay 4: a command that never started reads as a result",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr:\n",
+  "old": "    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr or lacks:\n",
   "new": "    if False:\n"
  },
  {
   "label": "0.90.12 replay 5: the fresh tree is not on the import path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                           [project / \"src\", project, *([own_path] if own_path else [])]))\n",
-  "new": "                           [*([own_path] if own_path else [])]))\n"
+  "old": "                           [project / \"src\", project, *copies, *([own_path] if own_path else [])]))\n",
+  "new": "                           [*copies, *([own_path] if own_path else [])]))\n"
  },
  {
   "label": "0.90.12 replay 6: the gate shows no replay",

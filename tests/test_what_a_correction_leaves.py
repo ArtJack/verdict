@@ -87,6 +87,17 @@ def test_a_long_list_of_changes_is_cut_in_the_report_only(repo, root, capsys):
     assert len(corrected(root)[0]["changed"]) == 15
 
 
+def test_a_history_with_a_broken_byte_in_it_can_still_be_corrected(repo, root, capsys):
+    facts(repo, root)
+    file_findings(root, finding())
+    assert save(root) == 0
+    with (root / "runs.jsonl").open("ab") as history:
+        history.write(b"\xff cut short\n")
+    file_findings(root, finding(severity="Critical"))
+    assert save(root, verdict="fail", release_blockers=["W-F-1: it is"]) == 0, capsys.readouterr().err
+    assert [v["changed"][0]["id"] for v in corrected(root)] == ["W-F-1"]
+
+
 def test_the_command_typed_twice_is_no_correction(repo, root, capsys):
     facts(repo, root)
     file_findings(root, finding())

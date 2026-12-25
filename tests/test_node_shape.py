@@ -83,6 +83,15 @@ def test_a_runner_the_project_installs_runs_by_itself(places, command, tool):
     assert argv[0] == tool, "what starts a tool is no part of the proof: nothing is fetched"
 
 
+@pytest.mark.parametrize("command", ["vitest --watch=false", "npx vitest run --ui=false", "npx jest -w 2",
+                                     "jest --watchAll=false", "vitest --watch false", "npx vitest --ui false run"])
+def test_what_says_that_it_does_not_wait_does(places, command):
+    """`jest -w 2` is Jest's word for two workers."""
+    argv, _, why = _asked(places, command)
+    assert argv, why
+
+
+
 @pytest.mark.parametrize("command, said", [
     ("node", "no script"),
     ("node -", "no script"),
@@ -96,6 +105,12 @@ def test_a_runner_the_project_installs_runs_by_itself(places, command, tool):
     ("node --inspect-brk tests/shop.mjs", "`--inspect-brk`"),
     ("node --inspect-brk=9229 tests/shop.mjs", "`--inspect-brk`"),
     ("vitest --watch", "`--watch`"),
+    ("vitest -w", "`-w`"),
+    ("npx mocha -w", "`-w`"),
+    ("vitest --watch=true", "`--watch=true`"),
+    ("vitest --watch true", "`--watch`"),
+    ("npx jest --watchAll=true", "`--watchAll=true`"),
+    ("vitest --ui=true", "`--ui=true`"),
     ("vitest watch", "`watch`"),
     ("tsx watch tests/shop.ts", "`watch`"),
     ("npm test", "a script of package.json"),

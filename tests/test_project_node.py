@@ -147,6 +147,29 @@ def test_a_package_of_the_repository_is_the_trees_and_not_the_checkouts(shop):
     assert row["result"] == "reproduced", row
 
 
+@pytest.mark.parametrize("place", ["", "examples/basic"])
+def test_a_link_to_the_top_of_the_repository_is_the_trees_too(shop, place):
+    """`"shop": "link:../.."` in an example: a public project's layout. The top is the repository's own as much as a folder of it
+    is, and its link brought the checkout's uncommitted fix (an independent review, 2026-12-25)."""
+    repo, qa = shop
+    said = {"name": "shop", "type": "module", "exports": "./src/price.mjs"}
+    (repo / "package.json").write_text(json.dumps(said), encoding="utf-8")
+    if place:
+        (repo / place).mkdir(parents=True)
+        (repo / place / "package.json").write_text('{"name": "basic", "type": "module"}', encoding="utf-8")
+    (repo / place / "own.mjs").write_text("import { total } from 'example-shop';\nconsole.log('total', total(2));\n",
+                                          encoding="utf-8")
+    git(["add", "-A", ":!src"], repo)
+    git(["commit", "-qm", "an example"], repo)
+    _link(repo, repo / place / "node_modules" / "example-shop")
+    row = _replay(repo, qa, "node own.mjs", cwd=place or "repo")
+    assert row["result"] == "reproduced" and row["isolated"], row
+    # The link itself: Node before 22.15 has no guard that would mend it.
+    reads = "node -p \"require('fs').readFileSync('node_modules/example-shop/src/price.mjs', 'utf8')\""
+    row = _replay(repo, qa, reads, cwd=place or "repo", expect={"exit": 0, "stdout_contains": "n * RATE;"})
+    assert row["result"] == "reproduced", row
+
+
 def test_packages_kept_in_a_store_are_found(shop):
     """pnpm's `node_modules`: each package is a link into `.pnpm`, where it finds the ones it needs beside it."""
     repo, qa = shop

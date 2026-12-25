@@ -7,6 +7,10 @@ does. So a file is told from a test, and a run in which no test passed or failed
 Node repeats the line of source it stopped on, and a runner shows the lines around it. The words a proof waits for
 often stand in that very line, whatever stopped it, so those lines are not what the program said.
 
+And Node ends with 0 when nothing is left to wait for. A script that calls its `main()` and waits there for an event
+that never comes ends as one does that found nothing wrong: a renamed event closed a live Critical as a verified fix.
+So a script of the proof's own has to say its answer; its exit code 0 is none.
+
 Measured on Node 25.7 and Vitest 4.1 (2026-12-24).
 """
 from __future__ import annotations
@@ -14,6 +18,8 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections import Counter
+from itertools import zip_longest
 from pathlib import Path
 
 try:
@@ -30,12 +36,17 @@ NODE_TEST = "node --test"
 NAMES = (NODE_TEST, *RUNNERS)
 _SET = re.compile(r"(?:[A-Za-z_]\w*=\S*|(?:\S*/)?env)$")
 # The place, the line of source and the mark under it, before an error that nobody caught.
-_ECHOED = re.compile(r"(?m)^(?:file://|/|[A-Za-z]:[\\/]|node:|\[)[^\n]*:\d+\n(?:[^\n]*\n){1,8}?"
+_ECHOED = re.compile(r"(?m)^(?:file://|/|[A-Za-z]:[\\/]|node:|\[(?:stdin|(?:worker )?eval\d*)\])[^\n]*:\d+\n"
+                     r"(?:[^\n]*\n){1,8}?"
                      r"[ \t]*\^[\^~]*[ \t]*(?:\n|\Z)")
 # The numbered lines a runner shows around the place: `  4|   expect(…)`, `  > 4 |   expect(…)`, and the mark.
 _AROUND = re.compile(r"(?m)(?:^[ \t]*(?:>[ \t]*)?\d+[ \t]*\|[^\n]*\n){1,12}[ \t]*\|[ \t]*\^[^\n]*(?:\n|\Z)"
                      r"(?:^[ \t]*\d+[ \t]*\|[^\n]*(?:\n|\Z)){0,12}")
 _STOPPED = re.compile(r"(?m)^Node\.js v\d+\.\d+\.\d+\S*\s*\Z")
+# An `await` at the top that nobody settled: the place, and the line it stands in.
+_UNSETTLED = re.compile(r"(?m)^Warning: Detected unsettled top-level await at [^\n]*:\d+\n([^\n]*)")
+# A line of the stack that stands under an error, whoever printed it.
+_FRAME = re.compile(r"(?m)^[ \t]+at (?:\S[^\n]*)?(?:\(<anonymous>\)|:\d+:\d+\)?)[ \t{]*$")
 _WARNING = re.compile(r"(?m)^\(node:\d+\) [^\n]*(?:\n|\Z)|^\(Use `\S+ --trace-[^\n]*(?:\n|\Z)")
 _NOT_LOADED = re.compile(
     r"(?m)^[^\w\n]{0,40}(?:\w*Error(?: \[\w+\])?: )?(?:Cannot find (?:module|package) ['\"]"
@@ -47,6 +58,10 @@ _SPEC = re.compile(r"(?m)^([✔✖]) (.+) \([\d.]+ms\)[ \t]*$")
 _TAP = re.compile(r"(?m)^(not )?ok \d+ - (.*)\n((?:  [^\n]*\n)*)")
 _GROUP = re.compile(r"(?m)^▶ (.+?)(?: \([\d.]+ms\))?[ \t]*$")
 _A_SCRIPT = re.compile(r"\.[cm]?[jt]sx?\s*$")                 # what `node --test` runs, and `package.json` is not
+# A test that did not run, by its name: `﹣ adds (0.1ms) # SKIP`, `ok 1 - adds # SKIP`, `↓ a.test.ts > adds`.
+_NOT_RUN = re.compile(r"(?m)^([ \t]*(?:[﹣↓]|○ skipped|ok \d+ -(?=[^\n]* # SKIP))) [^\n]*")
+_CLOCK = re.compile(r"\S*(?<!\d)\d{1,2}:\d\d(?!\d)\S*")      # `2026-12-25T03:10:07Z`, `3:10`
+_PENDING = re.compile(r"(?m)^[ \t]+- [^\n]*")                # Mocha's: `    - charges once`
 # What a runner prints below its totals.
 _BELOW = re.compile(r"\s*(?:(?:Start at|Duration|Snapshots:|Time:|Ran all test suites)[^\n]*\s*)*"
                     r"(?:✖ failing tests:[\s\S]*|1\) [\s\S]*)?\Z")
@@ -66,17 +81,29 @@ def runner(argv) -> str:
     return _runner_of([str(word) for word in argv])
 
 
-def _runner_of(words: list) -> str:
+def _started_by(words: list) -> tuple[str, str]:
+    """(the program a command starts, the installed package whose script it gives to Node)."""
     while words and _SET.match(words[0]):
         words = words[1:]
     words = past_the_starter(words)
     name = named(words[0]) if words else ""
-    if name in RUNNERS or name not in ON_NODE:
-        return name if name in RUNNERS else ""
-    kind, value = program(words)
+    kind, value = program(words) if name in ON_NODE else (None, "")
     parts = re.split(r"[\\/]", value) if kind == "script" else []
     package = parts[len(parts) - parts[::-1].index("node_modules")] if "node_modules" in parts[:-1] else ""
-    return NODE_TEST if kind == "--test" else package if package in RUNNERS else ""
+    return NODE_TEST if kind == "--test" else name, package
+
+
+def _runner_of(words: list) -> str:
+    return next((name for name in _started_by(words) if name in NAMES), "")
+
+
+def own_script(command) -> bool:
+    """Whether a command ends with a script of the proof's own on Node, whose exit code 0 says nothing, and not with
+    a tool the project installs: a compiler that ends with 0 has done its work."""
+    words = [str(word) for word in command] if not isinstance(command, str) else (
+        re.split(r"[;&|()\n]+", _IN_QUOTES.sub("''", command).strip(" \t\n;"))[-1].split())
+    name, package = _started_by(words)
+    return name in ON_NODE and package in ("", *ON_NODE)
 
 
 def _files_counted(said: str, cwd) -> tuple[int, int]:
@@ -137,6 +164,11 @@ def own_words(argv, out: str, err: str, cwd=None) -> tuple[str, str]:
         out = _ECHOED.sub("", out)
         for word, files in (("tests", good + bad), ("pass", good), ("fail", bad)):
             out = re.sub(rf"(?m)^(# |ℹ ){word} (\d+)", lambda m: f"{m[1]}{word} {int(m[2]) - files}", out)
+    if name or closing_runner(out, err):
+        out, err = (_NOT_RUN.sub(lambda m: m[1] + (" # SKIP" if " # SKIP" in m[0] else ""), text)
+                    for text in (out, err))
+    if name == "mocha":
+        out = _PENDING.sub("", out)
     if name:
         out, err = _AROUND.sub("", out), _AROUND.sub("", err)
     return out, _ECHOED.sub("", err)
@@ -167,8 +199,54 @@ def unloaded(argv, found: dict, out: str, err: str) -> str:
     return not_loaded(stopped_on(err))
 
 
+def crashed(returncode: int, out: str, err: str) -> str:
+    """The error a program ended on, or "". `main().catch(e => { console.error(e); process.exit(1) })` ends on a crash
+    too, and Node has no word of its own on that: the error is the line above the first stack. An exit code that
+    nothing but the program itself can give is an answer, whatever it printed before."""
+    if error := stopped_on(err):
+        return error
+    said = f"{out}\n{err}"
+    frame = _FRAME.search(said) if returncode in (1, 2) else None
+    return said[:frame.start()].rstrip().rpartition("\n")[2].strip() if frame else ""
+
+
+def exit_alone(argv, returncode: int, out: str, err: str) -> str:
+    """Why the exit code of a program on Node shows no defect by itself, or ""."""
+    if error := crashed(returncode, out, err):
+        return f"stopped on an error ({error[:140]})"
+    return "Node also ends with 0 when what a script waits for never comes" if not returncode and own_script(argv) else ""
+
+
+def silent(out: str, err: str) -> bool:
+    """Whether a program said nothing at all."""
+    return not (out.strip() or _WARNING.sub("", err).strip())
+
+
+def steady(runs: list) -> list[str]:
+    """What a script says on each of its runs, line by line, with a mark for each word that is another one each time:
+    a temporary folder, a port. The hour is one also where three runs fit into one second."""
+    lines = [[line.split() for line in _CLOCK.sub("…", _WARNING.sub("", text)).splitlines() if line.strip()]
+             for text in runs]
+    if len({len(run) for run in lines}) > 1:                       # no telling which line stands for which
+        return [" ".join(line) for line in lines[0] if all(line in run for run in lines)]
+    return [" ".join(words[0] if len(set(words)) == 1 else "…" for words in zip_longest(*same)) for same in zip(*lines)]
+
+
+def nothing_new(was: list, now: list, whole: bool) -> bool:
+    """Whether a script that ended with 0 had said the same where the defect is, on its way to it: it may have stopped
+    before its answer. `was` and `now`: what each run said. As many lines as before, with one of them said more often,
+    are an answer: `ok`, `WRONG` became `ok`, `ok`. `whole`: the runs of `was` are there from their first word; the
+    end alone is compared otherwise."""
+    had, said = steady(was), steady(now)
+    if not whole:
+        return set(said[-1:]) <= set(had)
+    return set(said) <= set(had) and not (len(said) == len(had) and Counter(said) - Counter(had))
+
+
 def last_word(err: str) -> str:
     """The error a program stopped on, or the last line on stderr that is no warning of Node's."""
+    if waits := _UNSETTLED.search(err):
+        return f"nothing settles `{waits[1].strip()}`"
     said = [line.strip() for line in _WARNING.sub("", err).splitlines() if line.strip()]
     return stopped_on(err) or (said[-1] if said else "")
 

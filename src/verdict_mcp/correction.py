@@ -206,7 +206,7 @@ def _versions(root: Path, facts: dict) -> list[dict]:
     """What this run has been saved as, by its lines of history. With none, a save was cut short before
     anybody could read it."""
     try:
-        lines = (root / RUNS_FILE).read_text(encoding="utf-8").splitlines()
+        lines = (root / RUNS_FILE).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
     out, stamp = [], (facts.get("last_run") or {}).get("timestamp_utc")

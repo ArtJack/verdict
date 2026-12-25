@@ -16,6 +16,7 @@ import pytest
 
 from conftest import git
 from verdict_mcp import gate_python, project_python, replay
+from verdict_mcp.replay_reading import no_module
 from verdict_mcp.repro_shape import fill, shape_note
 
 PY = sys.executable
@@ -172,6 +173,109 @@ def test_an_environment_whose_python_is_gone_is_not_used(tmp_path):
     if os.name != "nt":
         (folder / "python").symlink_to(tmp_path / "gone" / "python")
         assert project_python.own_python(repo, repo, qa) is None
+
+
+TEST = "from shop.price import total\n\n\ndef test_total():\n    assert total(2) == 7\n"
+
+
+@pytest.mark.parametrize("command", ["python -m pytest -q {qa_root}/scratch/test_total.py",
+                                     "pytest -q {qa_root}/scratch/test_total.py"])
+@pytest.mark.parametrize("gate", ["uv run --with pytest pytest -q", "pytest -q"])
+def test_a_tool_the_environment_does_not_have_runs_on_path(tmp_path, monkeypatch, command, gate):
+    """`uv run --with pytest pytest` puts pytest beside the environment. `python -m pytest` in it ends with 1, as a
+    failing test does: the mended commit read as the defect (an independent review, 2026-12-25)."""
+    repo, qa = _project(tmp_path, gates=f"gates:\n  suite: {gate}\n")
+    (repo / "src" / "shop" / "price.py").write_text("def total(n):\n    return n * 3 + 1\n", encoding="utf-8")
+    git(["commit", "-qam", "mended, and needs no package"], repo)
+    (qa / "scratch" / "test_total.py").write_text(TEST, encoding="utf-8")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(Path(PY).parent), os.environ["PATH"]]))
+    row = _replay(repo, qa, command, expect={"exit": 1})
+    assert row["result"] == "not reproduced" and row["tests"] == {"passed": 1}, row
+    passed_over = f".venv/{BIN}/{EXE} has no pytest: it ran on the Python on PATH"
+    assert (passed_over in " ".join(row["checks"])) is gate.startswith("uv"), "said where somebody may wonder"
+
+
+def test_a_module_of_the_projects_own_is_no_tool_that_is_missing(tmp_path):
+    """`python -m shop` comes from the tree: the environment has the packages it needs, and not it."""
+    repo, qa = _project(tmp_path)
+    (repo / "src" / "shop" / "__main__.py").write_text("from shop.price import total\nprint('total', total(2))\n",
+                                                       encoding="utf-8")
+    git(["add", "src/shop/__main__.py"], repo)
+    git(["commit", "-qm", "a program"], repo)
+    row = _replay(repo, qa, "python -m shop", unattended=False)
+    assert row["result"] == "reproduced", row
+
+
+def test_a_leftover_environment_is_not_the_one_the_suite_runs_on(tmp_path, monkeypatch):
+    """The suite is a bare `pytest` that PATH answers, and the `.venv` beside it has none: nobody uses that one."""
+    repo, qa = _project(tmp_path, gates="gates:\n  suite: pytest -q\n")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(Path(PY).parent), os.environ["PATH"]]))
+    row = _replay(repo, qa, "python -c 'import pytest; print(pytest.__name__)'", expect={"stdout_contains": "pytest"})
+    assert row["result"] == "reproduced" and "ran_on" not in row, row
+
+
+def test_a_package_that_nobody_has_is_told_as_that(tmp_path):
+    """Not "needs its build step", which is for a package of the tree that has to be compiled."""
+    repo, qa = _project(tmp_path, environment="")
+    _environment(repo / ".venv", package="another")
+    said = _replay(repo, qa, "python {qa_root}/scratch/probe.py")["checks"][-1]
+    assert f"`houserules` is no package of the tree, and .venv/{BIN}/{EXE} does not have it" in said, said
+
+
+@pytest.mark.parametrize("unattended", [True, False], ids=["by itself", "for a person"])
+def test_a_module_that_python_does_not_have_is_no_defect(tmp_path, unattended):
+    repo, qa = _project(tmp_path)
+    row = _replay(repo, qa, f".venv/{BIN}/{EXE} -m pytest -q", unattended, expect={"exit": 1})
+    assert row["result"] == "could not run", row
+    where = f" in .venv/{BIN}/{EXE}" if unattended else ""
+    assert row["checks"] == [f"the command could not start (exit 1: No module named pytest{where})"], row
+
+
+def test_only_python_itself_says_that_it_has_no_module():
+    argv = ["python", "-m", "shop.cli"]
+    for line, said in (
+            (argv, "/x/.venv/bin/python: No module named shop"), (argv, "C:\\x\\python.exe: No module named shop.cli"),
+            (argv, "warned\n/usr/bin/python3.12: No module named shop.cli.__main__; 'shop.cli' is a package"),
+            ("cd web && python -Bm shop.cli -q", "python: No module named shop.cli"),
+            (argv, "python: Error while finding module specification for 'shop.cli' "
+                   "(ModuleNotFoundError: No module named 'shop')")):
+        assert "No module named" in no_module(line, 1, said + "\n"), said
+    for code, said in ((1, "ModuleNotFoundError: No module named 'shop'"), (1, ""), (3, "python: No module named shop"),
+                       (1, "Traceback (most recent call last)\npython: No module named shop"),
+                       (1, "python: No module named shopping"), (1, "python: No module named uvicorn")):
+        assert no_module(argv, code, said) == "", said
+    assert no_module("python serve.py", 1, "python: No module named shop") == ""
+
+
+def test_a_program_of_the_projects_that_lacks_its_own_module_is_a_defect(tmp_path):
+    """`shop serve` starts `python -m uvicorn`, which nobody declared (the second review, 2026-12-25)."""
+    repo, qa = _project(tmp_path)
+    (qa / "scratch" / "serve.py").write_text(
+        "import subprocess, sys\nsys.exit(subprocess.call([sys.executable, '-m', 'uvicorn_gone', 'shop:app']))\n",
+        encoding="utf-8")
+    row = _replay(repo, qa, "python {qa_root}/scratch/serve.py",
+                  expect={"exit": 1, "stderr_contains": "No module named uvicorn_gone"})
+    assert row["result"] == "reproduced", row
+
+
+@pytest.mark.parametrize("flags", ["-I", "-E", "-IB", "-X utf8 -I", "-I -W error"])
+def test_a_proof_that_shuts_the_variables_out_runs_the_tree_all_the_same(tmp_path, flags):
+    """Python reads no PYTHONPATH then, and that is how it knows the tree from the checkout installed beside it."""
+    repo, qa = _project(tmp_path)
+    site = next(iter([*(repo / ".venv").glob("lib/python*/site-packages"),
+                      *(repo / ".venv").glob("Lib/site-packages")]))
+    (site / "shop.pth").write_text(f"{repo / 'src'}\n", encoding="utf-8")                     # `pip install -e .`
+    row = _replay(repo, qa, f"python {flags} -c \"from shop.price import total; print('total', total(2))\"")
+    assert row["result"] == "reproduced" and row["isolated"], row
+
+
+def test_an_environment_that_holds_the_checkout_hides_none_of_it(tmp_path):
+    """`python -m venv .` at the top: the whole checkout is that environment's folder, and its code is still its code."""
+    repo, qa = _project(tmp_path, environment="")
+    _environment(repo)
+    assert replay._names_original(f'File "{repo}/src/shop/price.py", line 2', repo, repo)
+    assert replay._names_original(f'File "{repo}/src/shop/price.py", line 2', repo, tmp_path)
+    assert not replay._names_original(f"{repo}/envs/test/bin/python", repo, repo / "envs" / "test")
 
 
 def test_only_the_tools_come_from_the_original_checkout(tmp_path):

@@ -73,7 +73,7 @@ def _links(source: Path, place: Path, home: Path, fresh: Path, inner: bool = Fal
             _links(Path(entry.path), place / entry.name, home, fresh, inner=True)
             continue
         real = Path(os.path.realpath(entry.path))
-        if home in real.parents and FOLDER not in real.relative_to(home).parts:
+        if home in (real, *real.parents) and FOLDER not in real.relative_to(home).parts:
             real = fresh / real.relative_to(home)          # the repository's own: as the tree has it, or not at all
         if real.exists():
             os.symlink(real, place / entry.name, target_is_directory=real.is_dir())

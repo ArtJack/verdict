@@ -257,7 +257,7 @@ Before 0.94.0 these commands ran with the caller's whole environment (under `ver
 - `required` runs nothing where none exists. The gate is `unavailable` and says why. Use it on a stranger's repository.
 - `off` restores the pre-0.94.0 behaviour for a suite that needs the network or the owner's files.
 
-A value it cannot read keeps `auto` and says so. `sandbox_network:` names the gates that may use the network, such as an `npm ci` gate; they keep everything else. `sandbox_write:` adds writable paths; one that reaches a credential store, such as `~` itself, is ignored with a note.
+A value it cannot read keeps `auto` and says so. `sandbox_network:` names the gates that may use the network, such as an `npm ci` gate; they keep everything else, and may also reach any unix socket on the machine. `sandbox_write:` adds writable paths; one that reaches a credential store, such as `~` itself, is ignored with a note.
 
 Each run gets a uv cache and an npm cache of its own, so a malicious suite cannot plant a package that other projects later install. An `npm ci` gate then downloads what it installs: give it `sandbox_network:`. A gate that runs `uvx --offline` needs uv's shared cache and tool folder instead: `sandbox_write: ~/.cache/uv, ~/.local/share/uv/tools`; `sandbox_write: ~/.npm` opens npm's. uv keeps an empty `.git` file in its cache; the box reads only a `.git` directory, or a file that starts with `gitdir: `, as a checkout to keep read-only (0.94.0).
 
@@ -668,7 +668,17 @@ taken from the checkout the tree came from (`project_python.py`). Nothing is cop
   commands name by path, the suite's first, then `.venv`, `venv` or `env`, and Poetry, Pipenv or Hatch is asked
   where it keeps one. With none of these the program is the one on PATH, and a proof that lacks a package
   says that the project has no environment of its own here.
+- **An environment that lacks the tool is passed over.** `uv run --with pytest pytest` puts pytest beside the
+  environment and not in it. A bare `pytest`, or `python -m pytest`, runs on PATH then, as it does where the
+  suite is a bare `pytest` and a leftover `.venv` has none, and the check says so. A Python that says `No module
+  named pytest` of the command's own `-m` ends with 1, as a failing test does; that is `could not run`.
 - **A command that sets `PATH` itself keeps it,** and a Python named in full stays the one it names.
+- **`-I` and `-E` are left out** of a command the harness runs by itself. Python would read no variable then, and
+  the variables are what makes it run the fresh tree. The harness sets all of them.
+- **A package of the repository's own runs from the tree** (`copied_packages.py`). `core = { path = "libs/core" }` is
+  installed as a copy unless the project says `editable`, and the copy is from the day it was installed. The
+  installer notes where it came from, and that folder of the tree, or its `src/`, `lib/` or `python/`, comes first.
+  Where the code is in none of them, a proof that imports the package stops there and says why: `could not run`.
 
 `ran_on` in the replay's row names the interpreter, from the project's folder or from `~`, when it is one of the
 project's environment. A path that is filled in for `{repo}`, `{qa_root}` or `{tmp}` is one word whatever it
@@ -679,7 +689,7 @@ holds, so a folder with a space in its name needs no quotes.
 A proof in JavaScript or TypeScript is one program and its words as well (`node_shape.py`): `node` on a script in
 the QA root or the fresh tree, on a string of code (`-e`, `-p`), `node --test`, or the project's own `vitest`,
 `jest`, `mocha`, `tsx` or `ts-node`, with or without `npx`, `pnpm exec` or `yarn` before it. What waits for a
-change (`--watch`), opens a debugger or runs a script of `package.json` (`npm run`, `npm test`) is refused, with
+change (`--watch`, `-w`, `--ui`), opens a debugger or runs a script of `package.json` (`npm run`, `npm test`) is refused, with
 the reason.
 
 The fresh tree has no `node_modules`. So while the proof runs, the packages installed in the checkout that the tree
@@ -704,10 +714,20 @@ What such a proof says is read in the words of its runner (`node_reading.py`):
 - **A file is no test.** `node --test` counts each file as one. A file in which no test has the name that was asked
   for has "passed", exit 0, and would read as a fixed defect; one that cannot load has "failed", as the defect
   does. Neither is among the `tests` of the row, nor in the `pass 1` or `fail 1` that an `expect` names.
-- **A run in which no test passed or failed shows nothing,** whatever its exit code: `could not run`.
+- **A run in which no test passed or failed shows nothing,** whatever its exit code: `could not run`. The name of
+  a test that was skipped is no word of the program's either.
+- **A hook that throws counts as a failed test,** as Node and the runners count it: a proof whose `beforeEach`
+  breaks shows the defect when `expect` is an exit code alone. Name the text of the assertion.
 - **A line of source that is shown again is not what the program said:** the one Node repeats above an error, and
   the ones a runner prints around the place.
-- **An error that nobody caught** shows the defect only when `expect` names a text.
+- **An error it ended on** shows the defect only when `expect` names a text, also one that the script caught and
+  printed with its stack before it ended with 1 or 2.
+- **Exit code 0 of a script is no answer.** Node ends with 0 when nothing is left to wait for, so a script that
+  waits for an event that never comes ends as one that found nothing wrong. A script that shows the defect with
+  exit 0 names a text in `expect`. One that ended with 0 at HEAD closes a finding only if it said something there
+  that it had not said where the defect is: let it print what it measured, right or wrong. A word that is another
+  one on each run, such as a temporary folder, a port or the hour, is nothing new. A compiler or a linter of the
+  project's has done its work when it ends with 0.
 
 Colour is no part of the text in any language, unless `expect` itself holds an escape.
 
@@ -724,7 +744,16 @@ original that was on the path becomes the same folder of the fresh tree, so a pa
 `backend/` is imported from there, and so does one that the finder of an editable install names
 (setuptools, editables). A project may be a folder of its repository: commands run in that folder,
 and what it imports from beside it comes from the fresh tree too. A cited test at the previous
-commit runs the same way (2026-12-22). `{repo}` and
+commit runs the same way (2026-12-22).
+
+For Node a script that is given to it first does the same (`node_guard.py`, in `NODE_OPTIONS`): in team mode a proof
+in `.qa/scratch` that imports `../../src/price.mjs`, or the package by its name, gets the file of the fresh tree, and
+so does an installed plugin that asks for a package of the repository's own. It needs `module.registerHooks` (Node
+22.15 and 23.5) and does nothing on an older one. vitest and jest load the project's code themselves, so a test file
+in the QA root names it through `process.cwd()` and not by its own place. One that does not, and a script that reads
+a file of the project with `new URL('../../…', import.meta.url)`, ran on the checkout: `isolated` is false then.
+
+`{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
 directory of the repro's own, made beside the fresh tree and removed with it: what a repro
 needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run

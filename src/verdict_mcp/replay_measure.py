@@ -24,25 +24,26 @@ import time
 from pathlib import Path
 
 try:
-    from . import tree_state
+    from . import node_reading, tree_state
     from .changed_places import files_named, unmended
     from .gate_failures import _clean
     from .gitenv import git_env
     from .harness_common import in_checkout
     from .own_file import first_word, named_tests, own_file
-    from .replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
+    from .replay import (REPLAYS_FILE, TAIL, _fresh_checkout, _remove_checkout, major_first, replay_one,
                          replay_rows, replayable, repro_of, same_repro)
     from .replay_reading import fewer_tests
     from .suite_summary import ran_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import node_reading
     import tree_state
     from changed_places import files_named, unmended
     from gate_failures import _clean
     from gitenv import git_env
     from harness_common import in_checkout
     from own_file import first_word, named_tests, own_file
-    from replay import (REPLAYS_FILE, _fresh_checkout, _remove_checkout, major_first, replay_one,
+    from replay import (REPLAYS_FILE, TAIL, _fresh_checkout, _remove_checkout, major_first, replay_one,
                         replay_rows, replayable, repro_of, same_repro)
     from replay_reading import fewer_tests
     from suite_summary import ran_tests
@@ -138,6 +139,14 @@ class _Trees:
         return {"waits": alone} if alone else {"mended_by": path}
 
 
+def _said(row: dict) -> str:
+    """What a run printed, without the name of its fresh tree, which no other run has."""
+    said, fresh = str(row.get("output_tail") or ""), str(row.get("scratch") or "")
+    for place in (os.path.realpath(fresh), fresh) if fresh else ():
+        said = said.replace(place, "")
+    return said
+
+
 def _no_word_on_right(was: dict, now: dict, repo: Path) -> str:
     """Why a repro that went quiet says only that the wrong answer it knows is gone, or "". One that prints a
     total and ends 0 whatever it is waits for `TOTAL 14`: a fee that is still charged twice was raised from
@@ -193,7 +202,19 @@ def _unsettled(finding: dict, before: list, after: list, ledger: list) -> str:
         return "it has shown the defect and not shown it on one commit, so it may be quiet by chance"
     if {r["result"] for r in before} != {SHOWN} or {r["result"] for r in after} != {GONE}:
         return "its runs did not all end the same way"
-    return ""
+    return _stopped_waiting(before, after)
+
+
+def _stopped_waiting(before: list, after: list) -> str:
+    """Why a script on Node that ended with 0 at HEAD may never have got to its answer, or "": what it said there it
+    had said where the defect is, too, on its way to it."""
+    if after[0].get("exit") != 0 or not node_reading.own_script(str(after[0].get("command") or "")):
+        return ""
+    whole = all(len(row.get("output_tail") or "") < TAIL for row in before)
+    if not node_reading.nothing_new([_said(row) for row in before], [_said(row) for row in after], whole):
+        return ""
+    return ("at HEAD it said nothing that it had not said where the defect is, and ended with 0, as Node also does when "
+            "what a script waits for never comes: print what was measured, right or wrong")
 
 
 def _changed_first(repo: Path, todo: list, was: str | None, now: str, tree) -> list:

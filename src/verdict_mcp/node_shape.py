@@ -44,6 +44,7 @@ _CODE = ("-e", "--eval", "-p", "--print", "-pe")
 _REFUSED = re.compile(r"-i|--interactive|--run|--watch(?:All|-path|-kill-signal)?|--inspect(?:-brk|-wait)?|--ui"
                       r"|--build-(?:sea|snapshot(?:-config)?)|--experimental-sea-config|--prof-process")
 _REFUSED_FIRST = {"vitest": ("watch", "dev"), "tsx": ("watch",)}
+_WAITS = ("--watch", "--watchAll", "--ui")             # of a runner; `-w` is Jest's word for its workers
 _INSTALL = re.compile(r"\s*((?:npm|pnpm|yarn|bun)\s+(?:ci|clean-install|install|i)"
                       r"(?:\s+(?:--?[\w-]+(?:=[^\s;&|<>]+)?|\d?>(?:&\d|\s?/dev/null)))*)\s*&&\s*")
 # A program's place in a command, for a shell as well: the first word, after what the command sets for it.
@@ -134,7 +135,9 @@ def unattended(words: list, cwd: Path, roots) -> tuple[list | None, str]:
     if words[1:2] and words[1] in _REFUSED_FIRST.get(first, ()):
         return None, f"`{words[1]}` waits for a change and never ends"
     if first in RUNNERS:
-        odd = next((word for word in words[1:] if word in ("--watch", "--watchAll", "--ui")), "")
+        asks = (*_WAITS, *(() if first == "jest" else ("-w",)))
+        odd = next((word for word, then in zip(words[1:], [*words[2:], ""])
+                    if word.partition("=")[0] in asks and not word.endswith("=false") and then != "false"), "")
         return (None, f"`{odd}` waits for a change and never ends") if odd else (words, "")
     kind, value = program(words)
     if kind is None:
