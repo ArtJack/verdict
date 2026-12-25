@@ -239,6 +239,7 @@ What counts as the project's code: every command the harness starts from it.
 
 Where macOS's `/usr/bin/sandbox-exec` exists, that code runs with these limits:
 - no network but loopback (none at all for a model-written repro), and no DNS;
+- a unix socket only in the run's private temp dir, where a program makes one for its own children (`tsx`, Python's `multiprocessing.Manager`); one that stands elsewhere, such as Docker's or the ssh agent's, stays out of reach, through a link too;
 - writes only to the checkout it runs in, a private temp dir and uv cache, and what `sandbox_write:` adds;
 - never a write to a checkout's `.git`, `.claude` or `.mcp.json`, or to the QA root, because git and Claude Code run those later, outside any box;
 - no reads of the owner's credential stores (`~/.ssh`, `~/.aws`, `~/.config/op-agent`, plaintext `.env` files under `~/.config`, and the others in `CREDENTIAL_PATHS`), of the Claude login the caller runs under, or of other projects' QA records. The credential stores are denied again after every read-back, so a writable path cannot reopen one;

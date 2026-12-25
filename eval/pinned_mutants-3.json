@@ -3862,5 +3862,29 @@
   "path": "src/verdict_mcp/repro_shape.py",
   "old": "    if \"\\0\" in command:\n",
   "new": "    if False:\n"
+ },
+ {
+  "label": "sockets 1: boxed code reaches every unix socket of the machine",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "        for at in (f\"(subpath {_quote(_real(folder))})\" for folder in sockets):\n",
+  "new": "        for at in ('(subpath \"/\")' for folder in sockets):\n"
+ },
+ {
+  "label": "sockets 2: a program cannot talk to its own children over one",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                       sockets=[tmp] if loopback else [])\n",
+  "new": "                       sockets=[])\n"
+ },
+ {
+  "label": "sockets 3: a run with no loopback has a line of its own",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                       sockets=[tmp] if loopback else [])\n",
+  "new": "                       sockets=[tmp])\n"
+ },
+ {
+  "label": "sockets 4: whatever a run may write, it may listen in",
+  "path": "src/verdict_mcp/sandbox.py",
+  "old": "                       sockets=[tmp] if loopback else [])\n",
+  "new": "                       sockets=where if loopback else [])\n"
  }
 ]

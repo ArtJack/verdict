@@ -22,7 +22,7 @@ project goes through `src/verdict_mcp/sandbox.py`:
 On macOS it runs inside `sandbox-exec`:
 - nothing a rule does not allow, and no line to launchd: it cannot start a job, open an
   application or a URL, send an Apple Event, or signal a process outside the box;
-- no network but loopback, and no DNS;
+- no network but loopback, no DNS, and a unix socket only in its private temp dir;
 - writes only to its checkout and a private temp dir, never to the checkout's `.git`,
   `.claude` or `.mcp.json` or to the QA root;
 - no reads of the owner's credential stores or other projects' QA records;

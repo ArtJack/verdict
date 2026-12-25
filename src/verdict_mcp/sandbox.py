@@ -24,7 +24,8 @@ The box, where the machine has one (macOS `/usr/bin/sandbox-exec`):
     Boxed code can neither ask launchd for a job nor LaunchServices to open anything, either of
     which would run outside the box.
   * **No network except loopback, and no DNS.** A name would carry a secret out inside the
-    query.
+    query. A unix socket works in the run's own temp dir alone: anywhere else it is a line to
+    a program outside the box, such as Docker's daemon.
   * **Writes only under the paths the caller names, minus what runs later outside the box.**
     The checkout's `.git` (a hook, `core.fsmonitor`), its `.claude` and `.mcp.json` (what a
     Claude Code session loads) and the QA root stay read-only. A review measured a boxed gate
@@ -355,14 +356,15 @@ def secret_paths(home=None, source=None, *, records: bool = True) -> list[str]:
 
 
 def profile(writable, *, network: bool = False, loopback: bool = True, read_back=(),
-            guarded=(), no_write=(), home=None, source=None) -> str:
+            guarded=(), no_write=(), home=None, source=None, sockets=()) -> str:
     """The SBPL text for one run. Later rules win, so each allowance is followed by what it
     must not reopen.
 
     `writable` may be written; inside each of `guarded` (the checkouts), `.git`, `.claude` and
     `.mcp.json` may not; nothing under `no_write` (the QA root) may be. The credential stores
     are denied, `read_back` and the writable paths read back in, and the credential stores
-    denied once more. Nothing else is allowed (`sandbox_base.RULES`)."""
+    denied once more. `sockets`: the folders in which a unix socket may be made and reached.
+    Nothing else is allowed (`sandbox_base.RULES`)."""
     rules = ["(version 1)", *sandbox_base.RULES]
     if network:
         rules.append("(allow network*)")
@@ -375,6 +377,12 @@ def profile(writable, *, network: bool = False, loopback: bool = True, read_back
             rules += ['(allow network-outbound (remote ip "localhost:*"))',
                       '(allow network-bind (local ip "localhost:*"))',
                       '(allow network-inbound (local ip "localhost:*"))']
+        # `tsx` and `multiprocessing.Manager` make one in the temp dir for their own children. The
+        # kernel follows a link before it asks, and the box refuses a hard link (2026-12-25).
+        for at in (f"(subpath {_quote(_real(folder))})" for folder in sockets):
+            rules += [f"(allow network-bind (local unix-socket {at}))",
+                      f"(allow network-inbound (local unix-socket {at}))",
+                      f"(allow network-outbound (remote unix-socket {at}))"]
     rules.append('(deny file-write* (subpath "/"))')
     allowed = " ".join(f"(subpath {_quote(_real(p))})" for p in writable if p)
     devices = " ".join(f"(literal {_quote(d)})" for d in DEVICES)
@@ -572,7 +580,7 @@ def run(cmd, *, cwd, shell: bool = False, writable=(), guarded=None, extra_env: 
       * `base_env`: the environment to filter in place of the caller's. A caller with a
         stricter allowlist of its own passes it, and keeps it under `sandbox: off` too.
       * `force_box`: the code is a model's. It runs boxed or not at all, whatever the policy.
-      * `loopback=False`: not even loopback.
+      * `loopback=False`: not even loopback, nor a unix socket of its own.
 
     The result carries `.sandbox`, a word on what ran: `sandbox-exec`, `outer`, `env-only`,
     `off` or `refused`. A refusal is exit 126 with the reason on stderr, which the harness
@@ -622,7 +630,8 @@ def run(cmd, *, cwd, shell: bool = False, writable=(), guarded=None, extra_env: 
         checkouts = _checkouts(where) if guarded is None else list(guarded)
         back = [p for p in (pol.qa_root, *read_back) if p]
         sbpl = profile(where, network=network, loopback=loopback, read_back=back,
-                       guarded=checkouts, no_write=[pol.qa_root] if pol.qa_root else [])
+                       guarded=checkouts, no_write=[pol.qa_root] if pol.qa_root else [],
+                       sockets=[tmp] if loopback else [])
         target = (["/bin/sh", "-c", cmd] if shell
                   else [cmd] if isinstance(cmd, str) else list(cmd))
         proc = _call([SANDBOX_EXEC, "-p", sbpl, *target], cwd=cwd, env=env, shell=False,
