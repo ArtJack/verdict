@@ -46,46 +46,61 @@ try:
     from .project_key import derive_key
     from .questions import facts_view as questions_view
     from .dupes import describe as describe_related, load_related
-    from .replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
-    from .state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
-                    load_accepted,
-                    load_chain_anchor, load_runs, load_state, missing_durable,
-                    norm_status, order_findings,
-                    parse_timestamp, repo_for_root, resolve_root,
-                    verify_chain)
+    from .replay import (LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, repro_of, same_repro,
+                         wants_replay)
+    from .state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
+                        known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
+                        missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
+                        resolve_root, verify_chain)
     from .tree_state import notes as tree_notes
-    from . import clock, gate_outcome
+    from . import clock, gate_outcome, record_folder
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import gate_outcome
+    import record_folder
     from project_key import derive_key
     from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
-    from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
-    from state import (code_drift, fix_claims, fold_accepted, harness_signals, is_open, is_path_like,
-                   load_accepted,
-                   load_chain_anchor, load_runs, load_state, missing_durable,
-                   norm_status, order_findings,
-                   parse_timestamp, repo_for_root, resolve_root,
-                   verify_chain)
+    from replay import (LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, repro_of, same_repro,
+                        wants_replay)
+    from state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
+                       known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
+                       missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
+                       resolve_root, verify_chain)
 
 MARKER = "<!-- verdict-gate -->"
 
 
 def _resolve_project(arg):
-    if arg:
-        if is_path_like(arg) and resolve_root(arg) is None:
-            # `verdict-gate .` in solo mode: a path with no state under it
-            # names the checkout, not a key — the same trap the runner had.
-            key, source = derive_key(arg)
-            return key, f"solo key {key!r} (from {source}, for path {arg!r})"
+    if arg and not is_path_like(arg):
         return arg, arg
-    if resolve_root(".") is not None:
-        return ".", "team-mode .qa/ in the working directory"
-    key, source = derive_key(".")
-    return key, f"solo key {key!r} (from {source})"
+    if not arg and (given := record_folder.told(".")):
+        return str(given), f"the record of the verdict-run that started this session, {given}"
+    # `verdict-gate .` in solo mode: a path with no state under it names the
+    # checkout, not a key — the same trap the runner had, and the same reading.
+    _, project, folder = record_folder.named(arg or ".")
+    if is_path_like(project):
+        # As it was typed, where that finds it: the answer is posted in a pull request, and a full
+        # path is somebody's machine.
+        there = Path(arg or ".").expanduser().resolve()
+        return (arg or "." if folder in (there, there / ".qa") else project,
+                arg or "team-mode .qa/ in the working directory")
+    key, source = derive_key(arg or ".")
+    source = source if key == project else "a profile that names this repository"
+    return project, f"solo key {project!r} (from {source}" + (f", for path {arg!r})" if arg else ")")
+
+
+def _of_another(arg, project) -> dict | None:
+    """The answer for a checkout whose folder name is the key of another project, or None: that one's verdict
+    says nothing about this code."""
+    if is_path_like(project) or (arg and not is_path_like(arg)) \
+            or not record_folder.anothers(arg or ".", home() / project):
+        return None
+    return {"exit_code": 4, "verdict": None, "project": project, "known_projects": known_projects(),
+            "reason": f"no Verdict state found for this project: `{project}` is the record of another one, whose "
+                      "folder has the same name"}
 
 
 # What a person can act on. A standing verdict is not news, however bad: Sales stood at `fail`
@@ -182,7 +197,8 @@ def evaluate(project, fail_on, max_age_hours, min_run_number, now=None,
     """Pure gate decision → a dict with exit_code, reason, and the state facts."""
     state, err = load_state(project)
     if err:
-        return {"exit_code": 4, "verdict": None, "reason": err["error"],
+        older = record_folder.older(record_folder.named(project)[2]) if is_path_like(project) else None
+        return {"exit_code": 4, "verdict": None, "reason": ". ".join(filter(None, (err["error"], older))),
                 "known_projects": err.get("known_projects", []), "project": project}
     verdict = state.get("verdict")
     last = state.get("last_run") or {}
@@ -353,6 +369,15 @@ _REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT repro
                 "could not run": "? could not run"}
 
 
+def _of_its_proof(row, finding: dict) -> bool:
+    """Whether a reading is of the proof the finding has now. An id outlives its proof: a correction may file
+    another finding under it (2026-12-25). A row from before 0.97.0 does not say what it asked."""
+    asked = repro_of(finding)
+    return bool(row and asked) and ("repro" not in row or same_repro(
+        {"command": asked["command"], "expect": asked.get("expect")},
+        {"command": row["repro"], "expect": row.get("expect")}))
+
+
 def _elsewhere(replay, gated: str) -> bool:
     """Whether this reading was taken on a commit other than the one the verdict is about."""
     sha = (replay.get("checkout") or replay.get("head_sha")) if isinstance(replay, dict) else None
@@ -372,6 +397,7 @@ def _replay_overlay(out, qa_root, gated: str = "") -> None:
     rows = []
     for f in out["findings_open"]:
         r = latest.get(str(f.get("id")))
+        r = r if _of_its_proof(r, f) else None
         if r and _elsewhere(r, gated):
             f = dict(f, replay={"result": None, "at": r.get("at"), "checkout": r["checkout"],
                                 "elsewhere": True})
@@ -698,9 +724,9 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     project, how = _resolve_project(args.project)
-    result = evaluate(project, args.fail_on, args.max_age_hours, args.min_run_number,
-                      max_commits_behind=args.max_commits_behind,
-                      require_harness=args.require_harness)
+    result = _of_another(args.project, project) or evaluate(
+        project, args.fail_on, args.max_age_hours, args.min_run_number,
+        max_commits_behind=args.max_commits_behind, require_harness=args.require_harness)
     result["resolved_via"] = how
 
     if args.format == "json":

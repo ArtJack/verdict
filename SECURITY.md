@@ -22,7 +22,7 @@ project goes through `src/verdict_mcp/sandbox.py`:
 On macOS it runs inside `sandbox-exec`:
 - nothing a rule does not allow, and no line to launchd: it cannot start a job, open an
   application or a URL, send an Apple Event, or signal a process outside the box;
-- no network but loopback, and no DNS;
+- no network but loopback, no DNS, and a unix socket only in its private temp dir;
 - writes only to its checkout and a private temp dir, never to the checkout's `.git`,
   `.claude` or `.mcp.json` or to the QA root;
 - no reads of the owner's credential stores or other projects' QA records;
@@ -31,7 +31,12 @@ On macOS it runs inside `sandbox-exec`:
   it, as on the narrower list a model-written repro gets, because the box has no line to
   the service that looks the user up and `getpass.getuser()` reads these two names first.
 
-Elsewhere only the environment half applies, and `facts.json` says so. `verdict-run` puts the
+Elsewhere only the environment half applies, and `facts.json` says so. There, and under
+`sandbox: off`, a JavaScript proof can also write into your own `node_modules`: the packages it
+runs with are links to the ones installed in your checkout, and only the box keeps those
+read-only.
+
+`verdict-run` puts the
 tester's own Bash in Claude Code's sandbox:
 - no network: the allowlist is strict, because in bypass mode an unlisted host otherwise goes
   through;

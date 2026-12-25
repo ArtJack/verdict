@@ -35,7 +35,8 @@ module", "the nightly branch") belongs inside the report, not in the key.
 | Not a git repository | directory basename, lowercased | stated explicitly in the report |
 | Submodule | the submodule's own directory name | `git worktree list` runs in the submodule's repo — it is its own project |
 | Repo renamed after a baseline exists | the **old** key | recorded key is authoritative (below) |
-| `$VERDICT_HOME` set | root = `$VERDICT_HOME/<key>` | agent and MCP server honor the same variable |
+| `$VERDICT_HOME` set | root = `$VERDICT_HOME/<key>` | agent and MCP server honor the same variable; empty counts as unset, and `~` is the home folder |
+| A project in a folder of its checkout, with `.qa/` at the top | team mode, `<top>/.qa/` | the record belongs to the checkout |
 
 ## The recorded key is authoritative
 
@@ -45,6 +46,15 @@ Once a QA root exists, derivation only *finds* it — it never overrides it:
 - If the derived key has no root, but some existing root's `profile.md` names this repo in
   its `Repo-Path:` or `Repo-Remote:` header, that root is used and the mismatch is reported
   (the repo was renamed or moved). The agent never mints a second root for the same repo.
+  The commands go by the remote only when the folder in `Repo-Path:` is gone and one root alone
+  names that remote: a second clone beside the first is not the project, and a gate on it would
+  be saved over the project's own runs. `Repo-Path:` counts when it is a whole path: `.` would be
+  whatever folder a command is typed in.
+- Two projects may have folders of one name, and so one derived key. The root belongs to the one
+  its `profile.md` names; the other gets a folder under another name, made once by hand, and is
+  known by its own `Repo-Path:` from then on. The commands that would write in the first one's root
+  refuse, and name the folder to make; `verdict-gate` and the session's opening line do not give the
+  first one's verdict as the second one's.
 - Renaming a key is a human decision. The agent surfaces it under "Needs human decision";
   the migration runbook below is the human's procedure.
 
@@ -58,6 +68,41 @@ For this to work, every `profile.md` starts with a machine-checkable header:
 **Repo-Remote:** `<git remote get-url origin, or "none">`
 ```
 
+## One folder for a run
+
+`verdict-run`, `verdict-facts`, `verdict-local`, `verdict-gate` and the session hooks work the
+folder out in one place (`record_folder.py`), by the rules above and by what is typed:
+
+| Typed | What is tested | Where the record is |
+|---|---|---|
+| nothing | `--repo`, else the current folder | by the rules above |
+| a name, `verdict-run shop` | `--repo`, else the current folder | `$VERDICT_HOME/shop` |
+| a path to a checkout, `verdict-run ~/Projects/shop` | `--repo`, else that checkout | by the rules above |
+| a path to a record's folder | `--repo`, else the checkout its `.qa/` is in, else the current folder | that folder |
+
+`verdict-run` prints the folder in its first line and names it to every session it starts:
+`VERDICT_QA_ROOT` is the record and `VERDICT_REPO` the checkout, both as whole paths. In such a
+session `verdict-facts` without `--qa-root` uses that folder, and `verdict-facts` (exit 2) and
+`verdict-finalize` (exit 1) refuse any other for the repository under test, write nothing, and print
+the right one. Until 0.97.0 the runner went by the name and the tester by the checkout: with
+`verdict-run webshop --repo …/repo` they were two folders, the run was saved in the one the runner
+did not read, and the whole check was started again. Another repository is measured wherever a tester
+likes, and another worktree of this one may have a scratch folder, for a comparison.
+
+`verdict-run` and `verdict-local` refuse a record that is not this run's to write, before anything is
+measured or paid for (exit 2):
+
+- it is about another project on this disk: a `.qa/` is about the checkout it is in, any other record
+  about the one its `profile.md` names. A worktree is the same project, and so is a clone or a fork:
+  one with the same origin, or with a commit in common. `verdict-facts` refuses this too;
+- there is no such folder, and the project has a record with a run in it under another name. Leave the
+  name out, or make the folder first when a second record is what you want;
+- for a run that starts Claude: it is neither under `$VERDICT_HOME` nor a checkout's `.qa/`, where the
+  tester's guards let it write.
+
+`facts.json` says in `project_key_source` where the name came from: `git` or `directory` (derived),
+`profile` or `state` (recorded), `folder` (a first run in a folder that was named on purpose).
+
 ## Team mode and worktrees
 
 In team mode the QA root is `<repo>/.qa/`, committed with the code. A committed `.qa/`
@@ -65,6 +110,11 @@ appears in every worktree of the branch that carries it — state follows the br
 the intended semantics (the baseline travels with the code under review), not a bug. Solo
 mode is per-repo, not per-branch, by design: the main-worktree key gives all worktrees of a
 repo one shared memory.
+
+A `.qa/` is the record from the moment it is there, before its first run too. When the project has a
+record under `$VERDICT_HOME` as well, `verdict-run`, `verdict-local`, `verdict-gate` (still exit 4: the
+run it waits for is not there) and the session's opening line name that one, with its last verdict,
+until a run is saved in `.qa/`. To go on with it, copy its files into `.qa/` before that.
 
 ## Migration runbook (renaming a key)
 

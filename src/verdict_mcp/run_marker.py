@@ -66,6 +66,16 @@ def _me() -> dict:
     return {**_session_identity(), **({"launch": launch} if launch else {})}
 
 
+def mine(marker) -> bool:
+    """Whether `marker` names the run this process belongs to, or neither says which run it is."""
+    return _identity(marker or {}) == _identity(_me())
+
+
+def staked_by_me(marker) -> bool:
+    """Whether the run this process belongs to staked `marker`. Not when nothing says which run that is."""
+    return bool(_identity(_me())) and mine(marker)
+
+
 def own_retry(marker: dict | None, sha, now=None, engine: str | None = None) -> bool:
     """Whether the marker a run found is its own earlier attempt at this commit: the same
     `verdict-run` or session (or, on both sides, none that says so), or the same engine. Two
@@ -75,7 +85,7 @@ def own_retry(marker: dict | None, sha, now=None, engine: str | None = None) -> 
     return bool(marker) and marker.get("git_sha") == sha and sha is not None \
         and age is not None and age <= RETRY_WINDOW_HOURS \
         and marker.get("engine") == engine \
-        and (engine is not None or _identity(marker) == _identity(_me()))
+        and (engine is not None or mine(marker))
 
 
 def _worktree(folder=None) -> str | None:

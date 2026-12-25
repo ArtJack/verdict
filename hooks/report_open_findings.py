@@ -142,22 +142,22 @@ def main() -> int:
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "verdict_mcp"))
         from state import (code_drift, fold_accepted, is_open, load_accepted, names_finding,
-                           norm_status, order_findings, resolve_root)
+                           norm_status, order_findings)
         from state import home as state_home
-        from project_key import derive_key
+        from record_folder import anothers, named, older, replaced, told
         from gate_outcome import failing
     except Exception:
         return _silent()
 
     try:
-        root = resolve_root(cwd)
-        key = None
-        if root is None:
-            key, _ = derive_key(Path(cwd))
-            candidate = state_home() / key
-            root = candidate if (candidate / "state.json").is_file() else None
-        if root is None:
-            hint = _first_run_hint(event, cwd, state_home(), key)
+        # A session `verdict-run` started has the folder it was given, whatever the checkout is called.
+        root = told(cwd) or named(cwd)[2]
+        if note := older(root):              # a `.qa/` nobody has saved a run in yet hides no verdict
+            root = replaced(root)
+        elif anothers(cwd, root) and not told(cwd):
+            return _silent()                 # two projects with one folder name: not this one's findings
+        if not (root / "state.json").is_file():
+            hint = _first_run_hint(event, cwd, state_home(), root.name)
             if hint is None:
                 return _silent()
             return _say_json({"systemMessage": hint[0],
@@ -196,6 +196,8 @@ def main() -> int:
 
         lines = [f"Verdict remembers {project}: run {state.get('run_number')} "
                  f"({state.get('run_type')}), {when} — verdict **{verdict}**."]
+        if note:
+            lines.append(f"{note}.")
         # A verdict ages by commits, not only by hours. "today" reads as current
         # even when every finding below it was fixed and merged this morning, so
         # the qualification goes first — before anything it qualifies.

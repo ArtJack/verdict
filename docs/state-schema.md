@@ -239,6 +239,7 @@ What counts as the project's code: every command the harness starts from it.
 
 Where macOS's `/usr/bin/sandbox-exec` exists, that code runs with these limits:
 - no network but loopback (none at all for a model-written repro), and no DNS;
+- a unix socket only in the run's private temp dir, where a program makes one for its own children (`tsx`, Python's `multiprocessing.Manager`); one that stands elsewhere, such as Docker's or the ssh agent's, stays out of reach, through a link too;
 - writes only to the checkout it runs in, a private temp dir and uv cache, and what `sandbox_write:` adds;
 - never a write to a checkout's `.git`, `.claude` or `.mcp.json`, or to the QA root, because git and Claude Code run those later, outside any box;
 - no reads of the owner's credential stores (`~/.ssh`, `~/.aws`, `~/.config/op-agent`, plaintext `.env` files under `~/.config`, and the others in `CREDENTIAL_PATHS`), of the Claude login the caller runs under, or of other projects' QA records. The credential stores are denied again after every read-back, so a writable path cannot reopen one;
@@ -256,7 +257,7 @@ Before 0.94.0 these commands ran with the caller's whole environment (under `ver
 - `required` runs nothing where none exists. The gate is `unavailable` and says why. Use it on a stranger's repository.
 - `off` restores the pre-0.94.0 behaviour for a suite that needs the network or the owner's files.
 
-A value it cannot read keeps `auto` and says so. `sandbox_network:` names the gates that may use the network, such as an `npm ci` gate; they keep everything else. `sandbox_write:` adds writable paths; one that reaches a credential store, such as `~` itself, is ignored with a note.
+A value it cannot read keeps `auto` and says so. `sandbox_network:` names the gates that may use the network, such as an `npm ci` gate; they keep everything else, and may also reach any unix socket on the machine. `sandbox_write:` adds writable paths; one that reaches a credential store, such as `~` itself, is ignored with a note.
 
 Each run gets a uv cache and an npm cache of its own, so a malicious suite cannot plant a package that other projects later install. An `npm ci` gate then downloads what it installs: give it `sandbox_network:`. A gate that runs `uvx --offline` needs uv's shared cache and tool folder instead: `sandbox_write: ~/.cache/uv, ~/.local/share/uv/tools`; `sandbox_write: ~/.npm` opens npm's. uv keeps an empty `.git` file in its cache; the box reads only a `.git` directory, or a file that starts with `gitdir: `, as a checkout to keep read-only (0.94.0).
 
@@ -322,15 +323,49 @@ and the signing `model` when it was measured. Appended by `verdict-finalize`; co
 predates the file. The INDEX stays — for humans and git diffs — but it is a render;
 this file is the record. Readers skip a torn trailing line (a crash mid-append).
 
-Duplicate run numbers resolve by `revision`, not by file order. They are rarer than they
-look — `validate` refuses a second finalize at a run number that did not advance, so a
-retry means restoring `state.json` from `state.json.prev` and re-running. That rolls back
-every file except this one, because append-only is the point: the superseded row stays on
-disk forever. `revision` is the correction generation, absent on generation zero and one
-higher on each correction; the highest generation for a run number wins, and equal
-generations fall back to the last write, which is what every row written before the field
-existed relies on. Nothing is ever rewritten to mark it stale — the correction is appended,
-and it is the correction that carries the marker.
+Duplicate run numbers resolve by `revision`, not by file order. A run that is corrected (the next
+section) has a row for each version of it, and so has one finalized again after `state.json` was
+restored from `state.json.prev`. Every other file is folded again; this one is not, because
+append-only is the point: the superseded row stays on disk forever. `revision` is the correction
+generation, absent on generation zero and one higher on each correction; the highest generation
+for a run number wins, and equal generations fall back to the last write, which is what every row
+written before the field existed relies on. Nothing is ever rewritten to mark it stale — the
+correction is appended, and it is the correction that carries the marker.
+
+## A saved run, corrected — `facts.json` → `before_run`, `last_run.corrected`
+
+A tester who reads its own report and finds something to mend edits the finding files or
+`judgment.json` and types the same `verdict-finalize` again. That replaces the run it wrote: the same
+run number, the same report file and INDEX row, and the deltas, the outcomes, the questions and the
+junk ledger folded again from where the run found them. Until this there was no way but another run,
+and two of five checks on 2026-12-24 went on record as three runs each.
+
+- The first save keeps what it is about to fold over in `facts.json`, as `before_run`: which
+  `state.json` came before the run, and `outcomes.json`, `questions.json` and `hygiene-ledger.json` as
+  they were. The next run's `verdict-facts` writes a new `facts.json`, and with it the chance is gone.
+- A finding that was saved is filed again, or withdrawn with the reason (`resolved`, when it had been
+  filed as one that came back). Leaving it out is refused. The ids the hygiene scan's findings and the
+  questions were given stay theirs: somebody may have read them, or answered. A question that was
+  answered stays on the ledger with its answer, also when the correction asks it no more.
+- `last_run.corrected` lists the versions this one replaces, oldest first: `revision`, `verdict`,
+  `open_by_severity`, and `changed`, the findings that were something else in that version, as it had
+  them (`id`, `severity`, `title`, `status`). An id outlives what is filed under it, and this is where a
+  Critical that became a typo can still be read. The report says the same under Scope, the worst ten by
+  name, and each version keeps its line in `runs.jsonl`. When nothing of all this differs, the report
+  says that the run was saved again, and not that it was corrected.
+- A proof that the correction changed is read again. `verdict-gate` shows a reading of
+  `replays.jsonl` only beside the proof it is of.
+- Only the run that measured may do it, within a day, while HEAD is the commit it measured and the
+  checkout is still there. After that somebody may have acted on what the record said:
+  `verdict-finalize` says which of these it is, writes nothing, and names `verdict-facts`, which starts
+  the next run. The run that measured is a Claude Code session, or the `verdict-run` that started it: a
+  command typed in a terminal outside the session is another one. Two testers of one session are not
+  told apart, and what the second one changes stands in `changed`.
+- `verdict-facts --reuse-if-fresh` after a save hands back the same measurement and says how to correct
+  the run; without the flag the code is measured again, and the next run starts.
+- A save that was cut short is finished by the next one, as if the run had been saved once.
+- A sweep and `verdict-local` correct nothing. Nobody reads what they wrote and thinks again, so a
+  second finalize of theirs is refused: its run number did not advance.
 
 ## Where to read first — `facts.json` → `read_first` (0.91.0)
 
@@ -488,7 +523,7 @@ about a finding, not a run, and does not touch `state.json`:
  "exit": 1, "checks": ["exit 1", "stderr_contains found: 'AssertionError: 100'"], "output_tail": "…"}
 ```
 
-**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured. `verdict-facts` replays at most twelve open findings, Major+ first and, among equals, those that name a file which changed (0.97.0). The ids it did not get to are printed, and the report's `not_tested` names them.
+**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, or [Node and the runners on it](#which-packages-a-javascript-proof-runs-with), optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured. `verdict-facts` replays at most twelve open findings, Major+ first and, among equals, those that name a file which changed (0.97.0). The ids it did not get to are printed, and the report's `not_tested` names them.
 
 Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither. A row whose `id` ends in ` (refiled)` is of a [new repro](#a-repro-that-is-out-of-date) that came with a resolution.
 
@@ -620,10 +655,87 @@ says at which commit a new one has to fail.
 A finding filed again as open keeps the old repro too, when the new one does not show the defect at HEAD and the
 old one still does. `verdict-finalize` says so.
 
+### Whose Python a proof runs on
+
+The fresh tree holds what git holds, and that is no virtualenv. So a proof runs on the project's own Python,
+taken from the checkout the tree came from (`project_python.py`). Nothing is copied or linked into the tree.
+
+- **A command that names a tool of that environment gets it:** `{repo}/.venv/bin/python x.py`,
+  `.venv/bin/pytest`, `./.venv/bin/python` from the folder it runs in. Only a file inside an environment is
+  taken from there. What the project built, such as `{repo}/dist/`, is looked for in the fresh tree alone.
+- **A bare `python`, `python3` or `pytest` is the environment's,** as in a shell where it is active. An
+  environment beside a package below the project's folder is that package's. Then comes the one the profile's
+  commands name by path, the suite's first, then `.venv`, `venv` or `env`, and Poetry, Pipenv or Hatch is asked
+  where it keeps one. With none of these the program is the one on PATH, and a proof that lacks a package
+  says that the project has no environment of its own here.
+- **An environment that lacks the tool is passed over.** `uv run --with pytest pytest` puts pytest beside the
+  environment and not in it. A bare `pytest`, or `python -m pytest`, runs on PATH then, as it does where the
+  suite is a bare `pytest` and a leftover `.venv` has none, and the check says so. A Python that says `No module
+  named pytest` of the command's own `-m` ends with 1, as a failing test does; that is `could not run`.
+- **A command that sets `PATH` itself keeps it,** and a Python named in full stays the one it names.
+- **`-I` and `-E` are left out** of a command the harness runs by itself. Python would read no variable then, and
+  the variables are what makes it run the fresh tree. The harness sets all of them.
+- **A package of the repository's own runs from the tree** (`copied_packages.py`). `core = { path = "libs/core" }` is
+  installed as a copy unless the project says `editable`, and the copy is from the day it was installed. The
+  installer notes where it came from, and that folder of the tree, or its `src/`, `lib/` or `python/`, comes first.
+  Where the code is in none of them, a proof that imports the package is `could not run`, whatever it made of that,
+  and the check says why. One that never imports it is not concerned.
+
+`ran_on` in the replay's row names the interpreter, from the project's folder or from `~`, when it is one of the
+project's environment. A path that is filled in for `{repo}`, `{qa_root}` or `{tmp}` is one word whatever it
+holds, so a folder with a space in its name needs no quotes.
+
+### Which packages a JavaScript proof runs with
+
+A proof in JavaScript or TypeScript is one program and its words as well (`node_shape.py`): `node` on a script in
+the QA root or the fresh tree, on a string of code (`-e`, `-p`), `node --test`, or the project's own `vitest`,
+`jest`, `mocha`, `tsx` or `ts-node`, with or without `npx`, `pnpm exec` or `yarn` before it. What waits for a
+change (`--watch`, `-w`, `--ui`), opens a debugger or runs a script of `package.json` (`npm run`, `npm test`) is refused, with
+the reason.
+
+The fresh tree has no `node_modules`. So while the proof runs, the packages installed in the checkout that the tree
+came from stand in it (`project_node.py`): beside each `package.json` a folder with one link for each package.
+
+- **Nothing is fetched and nothing is installed.** `npx vitest` is the vitest that the project installed, or none.
+  An `npm ci &&` before the proof is left out, which `left_out` says, and where nothing is installed the proof
+  could not run.
+- **A package of the repository's own is the tree's.** A workspace links `packages/tax` into `node_modules`. In the
+  tree that link leads to the tree's `packages/tax`, so the proof runs the code of the commit, and a package that
+  the commit does not hold is not there.
+- **What the project builds is not lent.** Last week's `dist/` says nothing about this commit.
+- **The packages are the ones installed now,** also for a commit that asked for another version of one.
+
+`packages` in the replay's row names the folders. Node looks for a package in the folders above the script that asks
+for it, so a script in the QA root finds none by its name; `createRequire(process.argv[2] + '/package.json')`, from
+`node:module`, gives it a `require` that does. vitest looks for tests below the folder it runs in:
+`vitest run --dir {qa_root}/scratch a.test.ts` adds the QA root's.
+
+What such a proof says is read in the words of its runner (`node_reading.py`):
+
+- **A file is no test.** `node --test` counts each file as one. A file in which no test has the name that was asked
+  for has "passed", exit 0, and would read as a fixed defect; one that cannot load has "failed", as the defect
+  does. Neither is among the `tests` of the row, nor in the `pass 1` or `fail 1` that an `expect` names.
+- **A run in which no test passed or failed shows nothing,** whatever its exit code: `could not run`. The name of
+  a test that was skipped is no word of the program's either.
+- **A hook that throws counts as a failed test,** as Node and the runners count it: a proof whose `beforeEach`
+  breaks shows the defect when `expect` is an exit code alone. Name the text of the assertion.
+- **A line of source that is shown again is not what the program said:** the one Node repeats above an error, and
+  the ones a runner prints around the place.
+- **An error it ended on** shows the defect only when `expect` names a text, also one that the script caught and
+  printed with its stack before it ended with 1 or 2.
+- **Exit code 0 of a script is no answer.** Node ends with 0 when nothing is left to wait for, so a script that
+  waits for an event that never comes ends as one that found nothing wrong. A script that shows the defect with
+  exit 0 names a text in `expect`. One that ended with 0 at HEAD closes no finding by itself, whatever it printed: a
+  tester who looked says RESOLVED, or the proof is a test of the project's, whose runner counts it (`node --test
+  tests/price.test.mjs`). Let it print what it measured, right or wrong, for whoever looks. A compiler or a linter of
+  the project's has done its work when it ends with 0.
+
+Colour is no part of the text in any language, unless `expect` itself holds an escape.
+
 ### Whose code a replay ran
 
 `isolated` is false when the output cites a path into the original checkout other than its
-hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
+hidden directories, a venv and its `node_modules` — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
 comes first on `PYTHONPATH`, and a `sitecustomize` the command inherits disarms, after
 site-packages and before the command, an editable install of the original checkout — a `.pth`
@@ -633,7 +745,16 @@ original that was on the path becomes the same folder of the fresh tree, so a pa
 `backend/` is imported from there, and so does one that the finder of an editable install names
 (setuptools, editables). A project may be a folder of its repository: commands run in that folder,
 and what it imports from beside it comes from the fresh tree too. A cited test at the previous
-commit runs the same way (2026-12-22). `{repo}` and
+commit runs the same way (2026-12-22).
+
+For Node a script that is given to it first does the same (`node_guard.py`, in `NODE_OPTIONS`): in team mode a proof
+in `.qa/scratch` that imports `../../src/price.mjs`, or the package by its name, gets the file of the fresh tree, and
+so does an installed plugin that asks for a package of the repository's own. It needs `module.registerHooks` (Node
+22.15 and 23.5) and does nothing on an older one. vitest and jest load the project's code themselves, so a test file
+in the QA root names it through `process.cwd()` and not by its own place. A script that reads a file of the project
+names it so too, and not with `new URL('../../…', import.meta.url)`.
+
+`{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty
 directory of the repro's own, made beside the fresh tree and removed with it: what a repro
 needs a folder for, without `d=$(mktemp -d) && …`, which is a shell the harness does not run
@@ -867,7 +988,8 @@ accounts and money, and with no network they reach neither.
 
 ## What a run cost — `<qa-root>/usage.jsonl`, and who started it
 
-One JSON line per finalized run, appended by `verdict-finalize` (0.89.0): `run_number`,
+One JSON line per finalized run, written by `verdict-finalize` (0.89.0; a run that is corrected keeps
+one line, counted from its start): `run_number`,
 `run_type`, `timestamp_utc`, `model` (what the state says signed the run), `entrypoint`
 and `effort` when the CLI exports them, and `usage` — `requests`, the four token counts
 (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`),
@@ -955,8 +1077,8 @@ From that:
   true proof about code nobody has committed holds. When that version is nowhere any more, the
   reading is `unavailable` and says why.
 - A cited line is anchored as the tester read it: from the commit when its file was edited since.
-- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when a
-  run has already been written from the measurement.
+- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when
+  somebody else's run has already been written from the measurement. One's own can be corrected (above).
 - Uncommitted work beside a fix is not the fix. What mends a finding is asked of the bare commit too,
   three times, by the test as the checkout has it: an older test of that name may ask less. A fix that
   is in the commit counts whatever else the checkout holds.
@@ -1516,7 +1638,9 @@ text, case and whitespace aside) is not minted twice. `answers.json` is **the
 maintainer's**, written by `verdict-answer <project> <Q-id> --answer "…"` or
 `--dismiss --reason "…"`; the scope guards refuse it to the tester, as they refuse
 `accepted.json`, and a judgment cannot write an answer. finalize folds each answer into
-the question it answers and marks it `acknowledged_at_run` the first time a run reads it.
+the question it answers and marks it `acknowledged_at_run` the first time a run reads it:
+the run whose `verdict-facts` showed it. An answer typed later, while the tester works or
+between a save and its correction, is news for the next run.
 A finalize the validator refuses writes none of this: the ledger is saved only after the
 state is.
 

@@ -428,7 +428,7 @@ def test_a_counterfactual_proves_a_claim_against_the_rule_the_readme_states(tmp_
 
 
 def test_a_value_that_follows_the_line_without_a_stated_rule_is_not_proven(tmp_path):
-    """VERDICT-F-89, run 24 of Verdict's own record: `_qa_root_for(project, repo)` returns one
+    """VERDICT-F-89, run 24 of Verdict's own record: a `_qa_root_for(project, repo)` returned one
     root for every repo, the model called that a defect, the line was changed to append
     `repo`, the value moved, and a Major was filed as proven. Nothing in the file says the
     root depends on the repo. A line that matters is not yet a line that is wrong."""

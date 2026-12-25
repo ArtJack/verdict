@@ -209,7 +209,7 @@ def damaged_record(qa_root) -> str | None:
 
 
 def home() -> Path:
-    return Path(os.environ.get("VERDICT_HOME", str(Path.home() / ".claude" / "verdict")))
+    return Path(os.environ.get("VERDICT_HOME") or "~/.claude/verdict").expanduser()
 
 
 def known_projects() -> list[str]:
@@ -474,6 +474,11 @@ def load_outcomes(qa_root) -> dict:
         data = json.loads((Path(qa_root) / OUTCOMES_FILE).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError):
         return {}
+    return outcomes_in(data)
+
+
+def outcomes_in(data) -> dict:
+    """The rows of an outcome ledger already read; what is no ledger has none."""
     rows = data.get("findings") if isinstance(data, dict) else data
     if not isinstance(rows, dict):
         return {}
@@ -942,10 +947,9 @@ def next_revision(qa_root, run_number) -> int:
 
     Zero when the ledger has no row for that run yet — the ordinary case. When
     rows already exist the next generation is one past the highest, so a
-    correction outranks what it corrects without touching it. That happens more
-    easily than it looks: `validate` refuses a second finalize at the same run
-    number, so the way to retry a bad run is to restore `state.json` from
-    `state.json.prev` and re-run — which rolls back every file except this one,
+    correction outranks what it corrects without touching it. A run is corrected
+    by finalizing it again (`correction.py`), or by restoring `state.json` from
+    `state.json.prev` and re-running. Both roll back every file except this one,
     because append-only is the point. The stale row stays; this says which row
     won.
     """
@@ -955,7 +959,7 @@ def next_revision(qa_root, run_number) -> int:
     if not path.is_file():
         return 0
     highest = -1
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
         try:
@@ -981,7 +985,7 @@ def load_runs(qa_root) -> tuple[list[dict], int]:
         return [], 0
     rows: dict = {}
     skipped = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if not line.strip():
             continue
         try:
