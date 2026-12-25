@@ -1033,7 +1033,6 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
         print(f"verdict-finalize: {line}", file=sys.stderr)
     state = merge(facts, judgment, previous, ledger=before.outcomes,
                   accepted=load_accepted(qa_root), qa_root=qa_root, minted=before.minted())
-    before.mark(state)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
     if unnamed := unmentioned_line(state, judgment):
         print(f"verdict-finalize: {unnamed}", file=sys.stderr)
@@ -1125,7 +1124,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # Folded in memory; the ledger is saved only once the state is accepted (questions.fold).
     asked, qnotes, qledger = questions.fold(
         qa_root, questions.id_prefix(state["findings"], state["project"]),
-        judgment.get("questions"), state["run_number"], run_date(facts), before.questions)
+        judgment.get("questions"), state["run_number"], run_date(facts), before.questions, facts.get("questions"))
     if asked["parked"] or asked["answered_since_last_run"]:
         state["questions"] = asked
     else:
@@ -1133,6 +1132,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     for note in qnotes:
         print(f"verdict-finalize: {note}", file=sys.stderr)
 
+    before.mark(state)
     # Render the report before validating: the validator requires the file to
     # exist, and writing it here is what makes "the report went missing"
     # impossible rather than merely forbidden. A refusal takes it back (below).
@@ -1193,7 +1193,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               "value instead of measuring it. File it as a finding against verdict:\n  "
               + "\n  ".join(disagreements), file=sys.stderr)
     run = state["run_number"]
-    print("verdict-finalize: " + (f"corrected run {run}: " if before.saved else "")
+    print("verdict-finalize: " + (f"{correction.done(state)}: " if before.saved else "")
           + f"wrote {qa_root / 'state.json'} and {report_path} "
           f"(run {run}, {state['run_type']}, verdict {state['verdict']!r}), "
           + ("replaced its INDEX row" if before.saved else "appended the INDEX row, cleared the run marker")

@@ -46,7 +46,8 @@ try:
     from .project_key import derive_key
     from .questions import facts_view as questions_view
     from .dupes import describe as describe_related, load_related
-    from .replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
+    from .replay import (LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, repro_of, same_repro,
+                         wants_replay)
     from .state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
                         known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
                         missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
@@ -62,7 +63,8 @@ except ImportError:  # executed as a bare script (GitHub Action gate mode)
     from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
     from dupes import describe as describe_related, load_related
-    from replay import LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, wants_replay
+    from replay import (LOOKS_FIXED, STILL_BROKEN, load_backfill, load_replays, repro_of, same_repro,
+                        wants_replay)
     from state import (code_drift, fix_claims, fold_accepted, harness_signals, home, is_open, is_path_like,
                        known_projects, load_accepted, load_chain_anchor, load_runs, load_state,
                        missing_durable, norm_status, order_findings, parse_timestamp, repo_for_root,
@@ -367,6 +369,15 @@ _REPLAY_MARK = {"reproduced": "✓ reproduced", "not reproduced": "✗ NOT repro
                 "could not run": "? could not run"}
 
 
+def _of_its_proof(row, finding: dict) -> bool:
+    """Whether a reading is of the proof the finding has now. An id outlives its proof: a correction may file
+    another finding under it (2026-12-25). A row from before 0.97.0 does not say what it asked."""
+    asked = repro_of(finding)
+    return bool(row and asked) and ("repro" not in row or same_repro(
+        {"command": asked["command"], "expect": asked.get("expect")},
+        {"command": row["repro"], "expect": row.get("expect")}))
+
+
 def _elsewhere(replay, gated: str) -> bool:
     """Whether this reading was taken on a commit other than the one the verdict is about."""
     sha = (replay.get("checkout") or replay.get("head_sha")) if isinstance(replay, dict) else None
@@ -386,6 +397,7 @@ def _replay_overlay(out, qa_root, gated: str = "") -> None:
     rows = []
     for f in out["findings_open"]:
         r = latest.get(str(f.get("id")))
+        r = r if _of_its_proof(r, f) else None
         if r and _elsewhere(r, gated):
             f = dict(f, replay={"result": None, "at": r.get("at"), "checkout": r["checkout"],
                                 "elsewhere": True})

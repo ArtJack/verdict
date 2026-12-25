@@ -1346,7 +1346,7 @@
  {
   "label": "two runs 6: a second session on one commit takes the first one's findings",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        and (engine is not None or _identity(marker) == _identity(_me()))\n",
+  "old": "        and (engine is not None or mine(marker))\n",
   "new": "        and True\n"
  },
  {
@@ -1634,8 +1634,8 @@
  {
   "label": "whose 7: the free checker's own dead attempt is a lost night",
   "path": "src/verdict_mcp/run_marker.py",
-  "old": "        and (engine is not None or _identity(marker)",
-  "new": "        and (_identity(marker)"
+  "old": "        and (engine is not None or mine(marker)",
+  "new": "        and (mine(marker)"
  },
  {
   "label": "whose 8: taking a measurement over tells only the marker",

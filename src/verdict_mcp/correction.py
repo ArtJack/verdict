@@ -9,7 +9,8 @@ version replaces the one on record as if the run had been saved once.
 
 What it may not do is hide that there was another version. A finding that was on record is filed
 again or withdrawn with a reason, the version it replaces keeps its line in `runs.jsonl`, and the
-report says so (`last_run.corrected`).
+report says so, with what that version had said of the findings that are otherwise now
+(`last_run.corrected`).
 """
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ try:
     from .finalize_ids import next_finding_id
     from .harness_common import HYGIENE_LEDGER_FILE, _atomic_write, _git, _read_json
     from .hygiene import is_hygiene
-    from .state import OUTCOMES_FILE, RUNS_FILE, load_outcomes, load_runs, outcomes_in, sev_rank
+    from .state import (OUTCOMES_FILE, RUNS_FILE, history_row, load_outcomes, load_runs, norm_status, outcomes_in,
+                        sev_rank)
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import questions
@@ -31,13 +33,16 @@ except ImportError:  # executed as a bare script
     from finalize_ids import next_finding_id
     from harness_common import HYGIENE_LEDGER_FILE, _atomic_write, _git, _read_json
     from hygiene import is_hygiene
-    from state import OUTCOMES_FILE, RUNS_FILE, load_outcomes, load_runs, outcomes_in, sev_rank
+    from state import (OUTCOMES_FILE, RUNS_FILE, history_row, load_outcomes, load_runs, norm_status, outcomes_in,
+                       sev_rank)
 
 #: Where `facts.json` keeps what a correction starts from: which record came before the run, and the
 #: files a save folds the run into, as they were. Here, because a file of its own would lie untracked
 #: in every team's repository.
 KEPT = "before_run"
 _LEDGERS = (OUTCOMES_FILE, questions.QUESTIONS_FILE, HYGIENE_LEDGER_FILE)
+#: How many of the findings that were something else the report names. The record names them all.
+NAMED = 10
 
 
 @dataclass
@@ -75,17 +80,27 @@ class Before:
                 bad.append(f"{fid} is the hygiene scan's own finding in the run you are correcting ({title}): "
                            f"yours takes the next free id, {free}")
             elif not is_hygiene(f) and fid not in filed:
-                way = ("`status: resolved` if it has not come back after all" if fid in known
+                way = ("`status: resolved` if it has not come back after all"
+                       if known & {fid, str(f.get("earlier_id"))}
                        else "`status: withdrawn` and the reason in its evidence if it is no defect")
                 bad.append(f"{fid} ({f.get('severity')}: {title}) is in the run you are correcting, and nothing "
                            f"says what became of it. File it again: as it is, or with {way}")
         return bad
 
     def mark(self, state: dict) -> None:
-        """A correction keeps the name of the report it replaces, and says that it replaces one."""
-        if self.saved is not None:
-            state["last_run"]["report"] = self.saved["last_run"].get("report") or ""
-            state["last_run"]["corrected"] = self.versions
+        """A correction keeps the name of the report it replaces, and says that it replaces one: each
+        version with the findings that were something else in it. Their titles would be in no file, and
+        a Critical could become a typo under the same id."""
+        if self.saved is None:
+            return
+        last, now = self.saved["last_run"], _as_said(state)
+        said = {v.get("revision"): v.get("changed") or [] for v in last.get("corrected") or [] if isinstance(v, dict)}
+        said[self.versions[-1]["revision"]] = list(_as_said(self.saved).values())
+        for version in self.versions:
+            if changed := [f for f in said.get(version["revision"], []) if f != now.get(f["id"])]:
+                version["changed"] = changed
+        state["last_run"]["report"] = last.get("report") or ""
+        state["last_run"]["corrected"] = self.versions
 
     def remember(self, qa_root: Path) -> None:
         """Before the first byte of the record changes. A run is worth saving without it."""
@@ -131,6 +146,13 @@ def _ids(findings) -> set:
     return {str(f["id"]) for f in findings or [] if isinstance(f, dict) and f.get("id")}
 
 
+def _as_said(state: dict) -> dict:
+    """What a version says of each finding: enough to know which one it was, and how bad."""
+    return {str(f["id"]): {"id": str(f["id"]), "severity": f.get("severity"), "title": f.get("title"),
+                           "status": norm_status(f.get("status")) or "open"}
+            for f in state.get("findings") or [] if isinstance(f, dict) and f.get("id")}
+
+
 def _which(state) -> dict | None:
     """Which save a state is: its run, when that was measured, and its line of history."""
     if not isinstance(state, dict):
@@ -147,16 +169,22 @@ def _written_from(state, facts: dict) -> bool:
 
 
 def _past(root: Path, facts: dict, kept) -> str | None:
-    """Why the run saved from `facts` is history by now, or None. Once the code has moved on, somebody
-    may have acted on what the record said."""
-    last = facts.get("last_run") or {}
+    """Why the run saved from `facts` is not this one's to correct, or history by now, or None. Once the
+    code has moved on, somebody may have acted on what the record said."""
+    last, whose = facts.get("last_run") or {}, facts.get("staked") or {}
+    if not run_marker.mine(whose):               # the other way round, `run_marker.another_run` has refused it
+        return (f"it was measured in {'a verdict-run' if whose.get('launch') else 'a Claude Code session'}, and this "
+                "command was typed outside one")
     if not isinstance(kept, dict):
         return "the save kept nothing to correct it from"
     hours = run_marker.age_hours({"started_utc": last.get("timestamp_utc")})
     if hours is not None and hours > run_marker.AT_WORK_HOURS:
         return f"it was measured {hours:.0f} hours ago"
     sha, repo = last.get("git_sha"), facts.get("repo")
-    head = _git(["rev-parse", "HEAD"], repo) if sha and repo else None
+    there = not repo or Path(repo).is_dir()
+    head = _git(["rev-parse", "HEAD"], repo) if sha and repo and there else None
+    if not there or (sha and repo and not head):     # its cited lines could not be found again
+        return f"the checkout it measured is gone, or git cannot read it: {repo}"
     if head and head != sha:
         return f"HEAD has moved since, from {sha[:7]} to {head[:7]}"
     if kept.get("previous") and _which(_read_json(root / "state.json.prev")) != kept["previous"]:
@@ -193,16 +221,40 @@ def _versions(root: Path, facts: dict) -> list[dict]:
     return out
 
 
-def report_lines(last_run: dict) -> list[str]:
-    """The report's line about the versions this one replaces, or []."""
-    was = []
-    for v in last_run.get("corrected") or []:
-        counts = sorted((v.get("open_by_severity") or {}).items(), key=lambda c: sev_rank(c[0]))
-        was.append(f"`{v.get('verdict')}` ({', '.join(f'{n} {sev}' for sev, n in counts) or 'nothing'} open)")
-    if not was:
+def _the_same(state: dict) -> bool:
+    """Whether every version this one replaces had its verdict and its findings: the command was only
+    typed again, or an evidence line mended."""
+    row = history_row(state)
+    now = {"verdict": row["verdict"], "open_by_severity": row["findings"]["open_by_severity"]}
+    return all({k: v for k, v in was.items() if k != "revision"} == now for was in state["last_run"]["corrected"])
+
+
+def done(state: dict) -> str:
+    """What a save that replaces another one has done."""
+    run = state.get("run_number")
+    return f"saved run {run} again" if _the_same(state) else f"corrected run {run}"
+
+
+def report_lines(state: dict) -> list[str]:
+    """The report's lines about the versions this one replaces, or []."""
+    versions = (state.get("last_run") or {}).get("corrected") or []
+    if not versions:
         return []
-    return ["- **Corrected.** " + (f"Saved before as {was[0]}; this version replaces it." if len(was) == 1 else
-                                   f"Saved {len(was)} times before: {', then '.join(was)}; this version replaces them.")]
+    n = len(versions)
+    if _the_same(state):
+        return ["- **Saved again.** The " + ("version before it" if n == 1 else f"{n} versions before it")
+                + " had the same verdict and the same findings."]
+    was = []
+    for v in versions:
+        counts = sorted((v.get("open_by_severity") or {}).items(), key=lambda c: sev_rank(c[0]))
+        was.append(f"`{v.get('verdict')}` ({', '.join(f'{k} {sev}' for sev, k in counts) or 'nothing'} open)")
+    said = list(dict.fromkeys(
+        f"  - {f['id']} was {f.get('severity')}{'' if f.get('status') == 'open' else ', ' + str(f.get('status'))}: "
+        f"{' '.join(str(f.get('title')).split())}"
+        for f in sorted((f for v in versions for f in v.get("changed") or []), key=lambda f: sev_rank(f.get("severity")))))
+    return ["- **Corrected.** " + (f"Saved before as {was[0]}; this version replaces it." if n == 1 else
+                                   f"Saved {n} times before: {', then '.join(was)}; this version replaces them."),
+            *said[:NAMED], *([f"  - and {len(said) - NAMED} more, all in `last_run.corrected`"] if said[NAMED:] else [])]
 
 
 def how(run, command: str) -> str:

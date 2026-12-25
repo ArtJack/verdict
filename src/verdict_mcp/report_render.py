@@ -86,7 +86,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
             f"- Range: `{last.get('sha_range') or last.get('git_sha') or 'n/a'}`"
             + (f" · {last['diff_stat']}" if last.get("diff_stat") else ""),
             f"- Branch: `{last.get('git_branch') or 'n/a'}` · measured {last.get('timestamp_utc')}"]
-    out += corrected_lines(last)
+    out += corrected_lines(state)
     out += [f"- **{note[0].upper()}{note[1:]}.**" for note in tree_notes(last)]
     harness = last.get("harness") or {}
     if harness.get("path"):

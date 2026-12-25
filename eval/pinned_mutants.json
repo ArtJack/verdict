@@ -1283,8 +1283,8 @@
  {
   "label": "0.84.0 M13 questions: an answer is never acknowledged, so every run re-reads it as new",
   "path": "src/verdict_mcp/questions.py",
-  "old": "    for row in out[\"answered_since_last_run\"]:\n        ledger[\"questions\"][row[\"id\"]][\"acknowledged_at_run\"] = run_number\n",
-  "new": "    for row in out[\"answered_since_last_run\"]:\n        pass\n"
+  "old": "        if row[\"id\"] in read:\n            ledger[\"questions\"][row[\"id\"]][\"acknowledged_at_run\"] = run_number\n",
+  "new": "        pass\n"
  },
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",

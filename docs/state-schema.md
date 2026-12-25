@@ -345,13 +345,22 @@ and two of five checks on 2026-12-24 went on record as three runs each.
   they were. The next run's `verdict-facts` writes a new `facts.json`, and with it the chance is gone.
 - A finding that was saved is filed again, or withdrawn with the reason (`resolved`, when it had been
   filed as one that came back). Leaving it out is refused. The ids the hygiene scan's findings and the
-  questions were given stay theirs: somebody may have read them, or answered.
+  questions were given stay theirs: somebody may have read them, or answered. A question that was
+  answered stays on the ledger with its answer, also when the correction asks it no more.
 - `last_run.corrected` lists the versions this one replaces, oldest first: `revision`, `verdict`,
-  `open_by_severity`. The report says the same under Scope, and each version keeps its line in
-  `runs.jsonl`.
-- Only the run that measured may do it, within a day, while HEAD is the commit it measured. After that
-  somebody may have acted on what the record said: `verdict-finalize` says which of these it is, writes
-  nothing, and names `verdict-facts`, which starts the next run.
+  `open_by_severity`, and `changed`, the findings that were something else in that version, as it had
+  them (`id`, `severity`, `title`, `status`). An id outlives what is filed under it, and this is where a
+  Critical that became a typo can still be read. The report says the same under Scope, the worst ten by
+  name, and each version keeps its line in `runs.jsonl`. When nothing of all this differs, the report
+  says that the run was saved again, and not that it was corrected.
+- A proof that the correction changed is read again. `verdict-gate` shows a reading of
+  `replays.jsonl` only beside the proof it is of.
+- Only the run that measured may do it, within a day, while HEAD is the commit it measured and the
+  checkout is still there. After that somebody may have acted on what the record said:
+  `verdict-finalize` says which of these it is, writes nothing, and names `verdict-facts`, which starts
+  the next run. The run that measured is a Claude Code session, or the `verdict-run` that started it: a
+  command typed in a terminal outside the session is another one. Two testers of one session are not
+  told apart, and what the second one changes stands in `changed`.
 - `verdict-facts --reuse-if-fresh` after a save hands back the same measurement and says how to correct
   the run; without the flag the code is measured again, and the next run starts.
 - A save that was cut short is finished by the next one, as if the run had been saved once.
@@ -1599,7 +1608,9 @@ text, case and whitespace aside) is not minted twice. `answers.json` is **the
 maintainer's**, written by `verdict-answer <project> <Q-id> --answer "…"` or
 `--dismiss --reason "…"`; the scope guards refuse it to the tester, as they refuse
 `accepted.json`, and a judgment cannot write an answer. finalize folds each answer into
-the question it answers and marks it `acknowledged_at_run` the first time a run reads it.
+the question it answers and marks it `acknowledged_at_run` the first time a run reads it:
+the run whose `verdict-facts` showed it. An answer typed later, while the tester works or
+between a save and its correction, is news for the next run.
 A finalize the validator refuses writes none of this: the ledger is saved only after the
 state is.
 

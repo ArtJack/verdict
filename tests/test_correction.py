@@ -281,11 +281,12 @@ def test_a_question_keeps_its_id_and_an_answer_is_never_anothers(repo, root, cap
 
     def ledger():
         return {k: q["question"] for k, q in read(root, "questions.json")["questions"].items()}
-    assert ledger() == {"W-Q-2": b["question"], "W-Q-3": c["question"]}, "A was taken back, and W-Q-1 was A"
+    kept = {"W-Q-1": a["question"]}
+    assert ledger() == {**kept, "W-Q-2": b["question"], "W-Q-3": c["question"]}, "A was taken back, and is answered"
     assert save(root, questions=[d]) == 0
-    assert ledger() == {"W-Q-4": d["question"]}, "an answer to A is no answer to D"
+    assert ledger() == {**kept, "W-Q-4": d["question"]}, "an answer to A is no answer to D"
     assert save(root) == 0
-    assert ledger() == {} and "questions" not in read(root, "state.json"), "and nobody is asked D any more"
+    assert ledger() == kept and not read(root, "state.json")["questions"]["parked"], "and nobody is asked D any more"
 
 
 def test_the_record_and_the_report_say_that_it_was_corrected(repo, root):
@@ -297,7 +298,8 @@ def test_the_record_and_the_report_say_that_it_was_corrected(repo, root):
     assert save(root) == 0
     state = read(root, "state.json")
     assert state["last_run"]["corrected"] == [
-        {"revision": 0, "verdict": "fail", "open_by_severity": {"Critical": 1, "Major": 1}}]
+        {"revision": 0, "verdict": "fail", "open_by_severity": {"Critical": 1, "Major": 1},
+         "changed": [{"id": "W-F-1", "severity": "Critical", "title": finding()["title"], "status": "open"}]}]
     report = (root / state["last_run"]["report"]).read_text(encoding="utf-8")
     assert "- **Corrected.** Saved before as `fail` (1 Critical, 1 Major open); this version replaces it." in report
     assert save(root, verdict="fail", release_blockers=["W-F-1: f() is broken"]) == 0
