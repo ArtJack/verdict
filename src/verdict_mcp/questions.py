@@ -54,6 +54,11 @@ def load_questions(qa_root) -> dict:
         data = json.loads((Path(qa_root) / QUESTIONS_FILE).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError):
         return {"schema_version": 1, "questions": {}}
+    return questions_in(data)
+
+
+def questions_in(data) -> dict:
+    """A question ledger already read; what is no ledger reads as an empty one."""
     if not isinstance(data, dict) or not isinstance(data.get("questions"), dict):
         return {"schema_version": 1, "questions": {}}
     data["questions"] = {str(k): v for k, v in data["questions"].items() if isinstance(v, dict)}

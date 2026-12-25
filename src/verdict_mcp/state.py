@@ -474,6 +474,11 @@ def load_outcomes(qa_root) -> dict:
         data = json.loads((Path(qa_root) / OUTCOMES_FILE).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError):
         return {}
+    return outcomes_in(data)
+
+
+def outcomes_in(data) -> dict:
+    """The rows of an outcome ledger already read; what is no ledger has none."""
     rows = data.get("findings") if isinstance(data, dict) else data
     if not isinstance(rows, dict):
         return {}
