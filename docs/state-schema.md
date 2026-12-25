@@ -678,7 +678,8 @@ taken from the checkout the tree came from (`project_python.py`). Nothing is cop
 - **A package of the repository's own runs from the tree** (`copied_packages.py`). `core = { path = "libs/core" }` is
   installed as a copy unless the project says `editable`, and the copy is from the day it was installed. The
   installer notes where it came from, and that folder of the tree, or its `src/`, `lib/` or `python/`, comes first.
-  Where the code is in none of them, a proof that imports the package stops there and says why: `could not run`.
+  Where the code is in none of them, a proof that imports the package is `could not run`, whatever it made of that,
+  and the check says why. One that never imports it is not concerned.
 
 `ran_on` in the replay's row names the interpreter, from the project's folder or from `~`, when it is one of the
 project's environment. A path that is filled in for `{repo}`, `{qa_root}` or `{tmp}` is one word whatever it
@@ -724,10 +725,10 @@ What such a proof says is read in the words of its runner (`node_reading.py`):
   printed with its stack before it ended with 1 or 2.
 - **Exit code 0 of a script is no answer.** Node ends with 0 when nothing is left to wait for, so a script that
   waits for an event that never comes ends as one that found nothing wrong. A script that shows the defect with
-  exit 0 names a text in `expect`. One that ended with 0 at HEAD closes a finding only if it said something there
-  that it had not said where the defect is: let it print what it measured, right or wrong. A word that is another
-  one on each run, such as a temporary folder, a port or the hour, is nothing new. A compiler or a linter of the
-  project's has done its work when it ends with 0.
+  exit 0 names a text in `expect`. One that ended with 0 at HEAD closes no finding by itself, whatever it printed: a
+  tester who looked says RESOLVED, or the proof is a test of the project's, whose runner counts it (`node --test
+  tests/price.test.mjs`). Let it print what it measured, right or wrong, for whoever looks. A compiler or a linter of
+  the project's has done its work when it ends with 0.
 
 Colour is no part of the text in any language, unless `expect` itself holds an escape.
 
@@ -750,8 +751,8 @@ For Node a script that is given to it first does the same (`node_guard.py`, in `
 in `.qa/scratch` that imports `../../src/price.mjs`, or the package by its name, gets the file of the fresh tree, and
 so does an installed plugin that asks for a package of the repository's own. It needs `module.registerHooks` (Node
 22.15 and 23.5) and does nothing on an older one. vitest and jest load the project's code themselves, so a test file
-in the QA root names it through `process.cwd()` and not by its own place. One that does not, and a script that reads
-a file of the project with `new URL('../../…', import.meta.url)`, ran on the checkout: `isolated` is false then.
+in the QA root names it through `process.cwd()` and not by its own place. A script that reads a file of the project
+names it so too, and not with `new URL('../../…', import.meta.url)`.
 
 `{repo}` and
 `{qa_root}` in the command are the fresh tree and the QA root, and `{tmp}` is an empty

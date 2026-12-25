@@ -6,13 +6,14 @@ the defect mended still showed it. The installer writes down where a copy came f
 folder it came from is looked up in the fresh tree, and stands before the environment on the path.
 
 Where the code is in no usual place of that folder, or the commit has no such folder, nobody can say that the copy is
-the commit's. A proof that imports it stops there, with the reason; one that never does has nothing to do with it.
+the commit's. A proof that imports it shows nothing, and the check says why; one that never does has nothing to do with
+it. The import leaves a mark beside the guard: an error alone is caught, by the proof or by pytest, and reads as a defect.
 """
 from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
@@ -20,6 +21,7 @@ from urllib.request import url2pathname
 _BASES = ("src", ".", "lib", "python")
 
 
+MARK = "copied"
 REFUSES = """
 
 class _Copies:
@@ -31,10 +33,10 @@ class _Copies:
             return None
         found = (f.find_spec(name, path, target) for f in _sys.meta_path if f is not self and hasattr(f, "find_spec"))
         spec = next((one for one in found if one), None)
-        at = [spec.origin, *(spec.submodule_search_locations or ())] if spec else []
-        if any(p and p.startswith(_sys.prefix + _os.sep) for p in at):
-            raise RuntimeError("`%%s` is installed in the project's environment as a copy, and its code is in no usual "
-                               "place of the fresh tree: the copy is not the commit's" %% name)
+        if spec and spec.origin and spec.origin.startswith(_sys.prefix + _os.sep):
+            with open(_os.path.join(_os.path.dirname(__file__), %r), "a", encoding="utf-8") as mark:
+                mark.write(name + "\\n")
+            raise ImportError("the installed copy of `%%s` is not the commit's" %% name)
         return spec
 
 _sys.meta_path.insert(0, _Copies())
@@ -42,10 +44,21 @@ _sys.meta_path.insert(0, _Copies())
 
 
 def refuse(guard: Path, names: list[str]) -> None:
-    """Have the guard at `guard` stop a proof that imports one of the copies `names`."""
+    """Have the guard in the folder `guard` stop a proof that imports one of the copies `names`, and leave a mark."""
+    (guard / MARK).unlink(missing_ok=True)                       # of the run before this one
     if names:
-        with guard.open("a", encoding="utf-8") as text:
-            text.write(REFUSES % (tuple(names),))
+        with (guard / "sitecustomize.py").open("a", encoding="utf-8") as text:
+            text.write(REFUSES % (tuple(names), MARK))
+
+
+def stopped_at(guard: Path) -> str:
+    """Why a proof shows nothing that asked for a copy which is not the commit's, or ""."""
+    try:
+        name = (guard / MARK).read_text(encoding="utf-8").partition("\n")[0]
+    except OSError:
+        return ""
+    return (f"`{name}` is installed in the project's environment as a copy, and its code is in no usual place of the "
+            "fresh tree: the copy is not the commit's")
 
 
 def _from(info: Path, whole: Path) -> Path | None:
@@ -61,14 +74,18 @@ def _from(info: Path, whole: Path) -> Path | None:
 
 
 def _imports(info: Path) -> set[str]:
-    """The names a package is imported by: what it put at the top of the environment, which is nothing for one of
-    scripts or of stubs alone, or its own name when it kept no list of that."""
+    """The names a package is imported by, each the first that is its own below a namespace it may share with others
+    (`acme.new`). None for one of scripts or of stubs alone; its own name when it kept no list of its files."""
     try:
         lines = (info / "RECORD").read_text(encoding="utf-8").splitlines()
     except (OSError, ValueError):
         return {info.name.partition("-")[0]}
-    tops = {line.split(",")[0].split("/")[0].removesuffix(".py") for line in lines}
-    return {top for top in tops if top.isidentifier() and top != "__pycache__"}
+    files = {PurePosixPath(name) for line in lines if (name := line.split(",")[0]).endswith(".py")}
+    names = set()
+    for parts in (file.with_suffix("").parts for file in files):
+        own = next((n for n in range(1, len(parts)) if PurePosixPath(*parts[:n], "__init__.py") in files), len(parts))
+        names |= {".".join(parts[:own])} if all(part.isidentifier() for part in parts[:own]) else set()
+    return names
 
 
 def found(python: Path | None, whole: Path, fresh: Path) -> tuple[list[Path], list[str]]:
@@ -79,11 +96,12 @@ def found(python: Path | None, whole: Path, fresh: Path) -> tuple[list[Path], li
     for site in (*env.glob("lib/python*/site-packages"), *env.glob("Lib/site-packages")) if env else ():
         for said in sorted(site.glob("*.dist-info/direct_url.json")):
             folder = _from(said.parent, whole)
-            for top in sorted(_imports(said.parent)) if folder is not None else ():
-                here = next((base for name in _BASES if ((base := Path(fresh) / folder / name) / top).is_dir()
-                             or (base / f"{top}.py").is_file()), None)
+            for own in sorted(_imports(said.parent)) if folder is not None else ():
+                at = own.replace(".", "/")
+                here = next((base for name in _BASES if ((base := Path(fresh) / folder / name) / at).is_dir()
+                             or (base / f"{at}.py").is_file()), None)
                 if here is None:
-                    lost.append(top)
+                    lost.append(own)
                 elif here not in places:
                     places.append(here)
     return places, lost

@@ -121,50 +121,6 @@ def test_what_the_shell_sets_for_node_holds_where_there_is_no_box(team, monkeypa
     assert policy.mode == "auto" and "till total 6" in said["off"] and "till" not in said["auto"], said
 
 
-@pytest.mark.parametrize("text, named", [
-    ("import { readFileSync } from 'node:fs';\n"
-     "console.log(readFileSync(new URL('../../src/price.mjs', import.meta.url), 'utf8'));\n", "../../src/price.mjs"),
-    ("const data = new URL(\"../../package.json\", import.meta.url);\n", "../../package.json"),
-    # Node is asked where these are, and the guard answers.
-    ("const { total } = await import(new URL('../../src/price.mjs', import.meta.url));\n" + SHOWS, ""),
-    ("const at = new URL('../../src/price.mjs', import.meta.url);\nconst { total } = await import(at);\n" + SHOWS, ""),
-    # The proof's own.
-    ("const data = new URL('./data.json', import.meta.url);\n", ""),
-])
-def test_a_file_of_the_checkout_that_the_guard_does_not_see_is_not_vouched_for(team, text, named):
-    """A proof that read it, or a test that Vitest loaded, said what the checkout does, as the commit's word."""
-    repo, qa = team
-    (qa / "scratch" / "p.mjs").write_text(text, encoding="utf-8")
-    row = _replay(repo, qa, "node {qa_root}/scratch/p.mjs", expect=TEAM)
-    assert row["isolated"] is not bool(named), row
-    assert (f"the proof names `{named}`, a file of the checkout" in " ".join(row["checks"])) is bool(named), row
-
-
-@pytest.mark.parametrize("line, named", [
-    ("vitest run --dir {qa}/scratch a.test.ts", "../../src/price"), ("npx vitest run --dir={qa}/scratch a.test.ts",
-                                                                      "../../src/price"),
-    ("jest {qa}/scratch/a.test.ts", "../../src/price"),
-    ("node --test {qa}/scratch/a.test.ts", ""),            # Node asks, and the guard answers
-    ("vitest run --dir {qa}/scratch b.test.ts", ""), ("vitest run 'a", ""), ("vitest run", ""),
-])
-def test_a_test_that_a_runner_loads_itself_is_named_too(team, line, named):
-    repo, qa = team
-    (qa / "scratch" / "a.test.ts").write_text("import { total } from '../../src/price';\n", encoding="utf-8")
-    (qa / "scratch" / "b.test.ts").write_text("import { say } from './help';\nimport x from 'vitest';\n"
-                                              "import y from '../../node_modules/houserules/index.js';\n",
-                                              encoding="utf-8")
-    assert node_guard.named_beside(line.replace("{qa}", qa.as_posix()), repo, repo) == named
-
-
-def test_it_is_the_place_that_counts_and_not_where_the_proof_stands(team, tmp_path):
-    repo, _ = team
-    (tmp_path / "qa" / "far.test.ts").write_text("import { total } from '../shop/src/price';\n", encoding="utf-8")
-    assert node_guard.named_beside(["vitest", "run", "far.test.ts"], tmp_path / "qa", repo) == "../shop/src/price"
-    (tmp_path / "tree").mkdir()
-    (tmp_path / "tree" / "a.test.ts").write_text("import { total } from '../src/price';\n", encoding="utf-8")
-    assert node_guard.named_beside(["vitest", "run", "a.test.ts"], tmp_path / "tree", repo) == ""
-
-
 def test_the_guard_does_nothing_where_node_has_no_hooks(tmp_path):
     """Node 20 has none, and a proof runs there as it did."""
     said = node_guard.options(tmp_path, ("SHOP_FROM", "SHOP_TREE"), "--title=till")

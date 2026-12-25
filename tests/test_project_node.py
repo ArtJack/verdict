@@ -149,7 +149,7 @@ def test_a_package_of_the_repository_is_the_trees_and_not_the_checkouts(shop):
 
 @pytest.mark.parametrize("place", ["", "examples/basic"])
 def test_a_link_to_the_top_of_the_repository_is_the_trees_too(shop, place):
-    """`"shop": "link:../.."` in an example: a public project's layout. The top is the repository's own as much as a folder of it
+    """`"shop": "link:../.."` in an example of a monorepo. The top is the repository's own as much as a folder of it
     is, and its link brought the checkout's uncommitted fix (an independent review, 2026-12-25)."""
     repo, qa = shop
     said = {"name": "shop", "type": "module", "exports": "./src/price.mjs"}

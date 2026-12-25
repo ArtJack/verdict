@@ -509,7 +509,7 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     copies, lost = copied_packages.found(python, *tops)
     extra.update(guard_env(scratch.parent, repo, project,
                            [project / "src", project, *copies, *([own_path] if own_path else [])]))
-    copied_packages.refuse(scratch.parent / "site" / "sitecustomize.py", lost)
+    copied_packages.refuse(scratch.parent / "site", lost)
     if on_node := node_reading.of_node(argv):
         passed = not wrap and (box.current().mode == "off" or "NODE_OPTIONS" in box.current().env_names)
         extra["NODE_OPTIONS"] = node_guard.options(
@@ -550,6 +550,10 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
         return row
     except OSError as exc:
         row.update(result="could not run", exit=None, checks=[str(exc)[:200]], output_tail="")
+        return row
+    if copy := copied_packages.stopped_at(scratch.parent / "site"):
+        row.update(result="could not run", exit=proc.returncode, checks=[copy], not_imported=copy,
+                   output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
     lacks = no_module(argv, proc.returncode, proc.stderr)
     if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr or lacks:
@@ -598,10 +602,6 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     isolated = not _names_original(out + err, tops[0], python and python.parent.parent)
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
-    if beside := on_node and node_guard.named_beside(argv, cwd, tops[0]):
-        isolated = False
-        checks.append(f"the proof names `{beside}`, a file of the checkout and not of the fresh tree, and Node's guard "
-                      "does not see it: name it from `process.cwd()`")
     if passed_over:
         checks.append(passed_over)
     if node.left_out:

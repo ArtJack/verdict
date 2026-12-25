@@ -214,6 +214,15 @@ def test_the_name_of_a_test_that_did_not_run_is_no_word_of_it(argv, said):
     assert "charges once" in node_reading.own_words(["node", "--test", "a"], ran, "")[0]
 
 
+def test_the_wrong_side_of_mochas_diff_is_no_skipped_test():
+    said = ("\n  shop\n    - refunds\n    1) charges once\n\n  0 passing (4ms)\n  1 pending\n  1 failing\n\n"
+            "  1) shop\n       charges once:\n\n      + expected - actual\n\n       {\n      -  \"total\": 6\n"
+            "      +  \"total\": 4\n       }\n")
+    own = node_reading.own_words(["mocha", "a.js"], said, "")[0]
+    assert '-  "total": 6' in own and "refunds" not in own
+    assert node_reading.own_words(["mocha", "a.js"], "    - refunds\n", "")[0] == "    - refunds\n", "no totals"
+
+
 def test_a_list_of_the_programs_own_is_no_skipped_test():
     said = "  - charges once\n"
     assert node_reading.own_words(["vitest", "run"], said, "")[0] == said

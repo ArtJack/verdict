@@ -18,8 +18,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-from collections import Counter
-from itertools import zip_longest
 from pathlib import Path
 
 try:
@@ -60,8 +58,8 @@ _GROUP = re.compile(r"(?m)^▶ (.+?)(?: \([\d.]+ms\))?[ \t]*$")
 _A_SCRIPT = re.compile(r"\.[cm]?[jt]sx?\s*$")                 # what `node --test` runs, and `package.json` is not
 # A test that did not run, by its name: `﹣ adds (0.1ms) # SKIP`, `ok 1 - adds # SKIP`, `↓ a.test.ts > adds`.
 _NOT_RUN = re.compile(r"(?m)^([ \t]*(?:[﹣↓]|○ skipped|ok \d+ -(?=[^\n]* # SKIP))) [^\n]*")
-_CLOCK = re.compile(r"\S*(?<!\d)\d{1,2}:\d\d(?!\d)\S*")      # `2026-12-25T03:10:07Z`, `3:10`
-_PENDING = re.compile(r"(?m)^[ \t]+- [^\n]*")                # Mocha's: `    - charges once`
+_PENDING = re.compile(r"(?m)^[ \t]+- [^\n]*")                # Mocha's: `    - charges once`, and below its totals
+_PASSING = re.compile(r"(?m)^[ \t]*\d+ passing\b")          # the wrong side of a diff: `      -  "total": 6`
 # What a runner prints below its totals.
 _BELOW = re.compile(r"\s*(?:(?:Start at|Duration|Snapshots:|Time:|Ran all test suites)[^\n]*\s*)*"
                     r"(?:✖ failing tests:[\s\S]*|1\) [\s\S]*)?\Z")
@@ -97,13 +95,13 @@ def _runner_of(words: list) -> str:
     return next((name for name in _started_by(words) if name in NAMES), "")
 
 
-def own_script(command) -> bool:
+def own_script(command, anywhere: bool = False) -> bool:
     """Whether a command ends with a script of the proof's own on Node, whose exit code 0 says nothing, and not with
-    a tool the project installs: a compiler that ends with 0 has done its work."""
-    words = [str(word) for word in command] if not isinstance(command, str) else (
-        re.split(r"[;&|()\n]+", _IN_QUOTES.sub("''", command).strip(" \t\n;"))[-1].split())
-    name, package = _started_by(words)
-    return name in ON_NODE and package in ("", *ON_NODE)
+    a tool the project installs: a compiler that ends with 0 has done its work. `anywhere`: in any step of a line."""
+    steps = [[str(word) for word in command]] if not isinstance(command, str) else [
+        step.split() for step in re.split(r"[;&|()\n]+", _IN_QUOTES.sub("''", command).strip(" \t\n;"))]
+    return any(name in ON_NODE and package in ("", *ON_NODE)
+               for name, package in map(_started_by, steps if anywhere else steps[-1:]))
 
 
 def _files_counted(said: str, cwd) -> tuple[int, int]:
@@ -167,8 +165,8 @@ def own_words(argv, out: str, err: str, cwd=None) -> tuple[str, str]:
     if name or closing_runner(out, err):
         out, err = (_NOT_RUN.sub(lambda m: m[1] + (" # SKIP" if " # SKIP" in m[0] else ""), text)
                     for text in (out, err))
-    if name == "mocha":
-        out = _PENDING.sub("", out)
+    if name == "mocha" and (totals := _PASSING.search(out)):
+        out = _PENDING.sub("", out[:totals.start()]) + out[totals.start():]
     if name:
         out, err = _AROUND.sub("", out), _AROUND.sub("", err)
     return out, _ECHOED.sub("", err)
@@ -220,27 +218,6 @@ def exit_alone(argv, returncode: int, out: str, err: str) -> str:
 def silent(out: str, err: str) -> bool:
     """Whether a program said nothing at all."""
     return not (out.strip() or _WARNING.sub("", err).strip())
-
-
-def steady(runs: list) -> list[str]:
-    """What a script says on each of its runs, line by line, with a mark for each word that is another one each time:
-    a temporary folder, a port. The hour is one also where three runs fit into one second."""
-    lines = [[line.split() for line in _CLOCK.sub("…", _WARNING.sub("", text)).splitlines() if line.strip()]
-             for text in runs]
-    if len({len(run) for run in lines}) > 1:                       # no telling which line stands for which
-        return [" ".join(line) for line in lines[0] if all(line in run for run in lines)]
-    return [" ".join(words[0] if len(set(words)) == 1 else "…" for words in zip_longest(*same)) for same in zip(*lines)]
-
-
-def nothing_new(was: list, now: list, whole: bool) -> bool:
-    """Whether a script that ended with 0 had said the same where the defect is, on its way to it: it may have stopped
-    before its answer. `was` and `now`: what each run said. As many lines as before, with one of them said more often,
-    are an answer: `ok`, `WRONG` became `ok`, `ok`. `whole`: the runs of `was` are there from their first word; the
-    end alone is compared otherwise."""
-    had, said = steady(was), steady(now)
-    if not whole:
-        return set(said[-1:]) <= set(had)
-    return set(said) <= set(had) and not (len(said) == len(had) and Counter(said) - Counter(had))
 
 
 def last_word(err: str) -> str:

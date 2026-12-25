@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 from conftest import git
-from verdict_mcp import node_reading, replay, replay_measure
+from verdict_mcp import finalize_carry, node_reading, replay, replay_measure
 from verdict_mcp.replay_reading import unfinished
 
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node")
@@ -41,7 +41,8 @@ def shop(tmp_path):
     return repo, qa
 
 
-def _measured(shop, code: str, said="", right="", expect=None, proof=PROOF) -> dict:
+def _measured(shop, code: str, said="", right="", expect=None, proof=PROOF,
+              command="node {qa_root}/scratch/p.mjs {repo}") -> dict:
     """What the harness measures of the finding when HEAD has `code`."""
     repo, qa = shop
     (qa / "scratch" / "p.mjs").write_text(proof.replace("SAID", said).replace("RIGHT", right), encoding="utf-8")
@@ -49,7 +50,7 @@ def _measured(shop, code: str, said="", right="", expect=None, proof=PROOF) -> d
     (repo / "shop.mjs").write_text(code, encoding="utf-8")
     git(["commit", "-qam", "changes the shop"], repo)
     finding = {"id": "SHOP-F-1", "status": "open", "severity": "Critical", "evidence": ["shop.mjs:3 `n * 3`"],
-               "repro": {"command": "node {qa_root}/scratch/p.mjs {repo}", "expect": expect or SHOWN}}
+               "repro": {"command": command, "expect": expect or SHOWN}}
     records, _ = replay_measure.measure_findings(repo, [finding], was, qa, "2026-12-25T00:00:00Z")
     assert records["SHOP-F-1"]["at_previous"] == "reproduced", records
     return records["SHOP-F-1"]
@@ -67,29 +68,57 @@ def test_a_script_that_waits_for_what_never_comes_closes_nothing(shop):
 
 
 @needs_node
-def test_neither_does_one_that_says_how_far_it_got(shop):
-    """What it said before it waited, it said where the defect is as well. That is no answer."""
-    rec = _measured(shop, RENAMED, said="console.log('paying');")
-    assert not rec.get("shows_fix") and "said nothing that it had not said" in str(rec), rec
-
-
-@needs_node
-@pytest.mark.parametrize("said", ["", "console.log('paying');"])
-def test_one_that_says_what_it_measured_does(shop, said):
-    rec = _measured(shop, FIXED, said=said, right="console.log('charged', total);")
-    assert rec.get("shows_fix") is True, rec
-
-
-@needs_node
-@pytest.mark.parametrize("line", [
-    "console.log('store in', (await import('node:fs')).mkdtempSync((await import('node:os')).tmpdir() + '/shop-'));",
-    "console.log('pid', process.pid);", "console.log(new Date().toISOString(), 'paying');",
+@pytest.mark.parametrize("said, expect", [
+    ("console.log('paying');", SHOWN),
+    # Each of these closed a live Critical while its words were read for an answer.
+    ("console.log('pid', process.pid);", SHOWN),
+    ("console.log('shop', shop.constructor.name + pay.toString().length);", SHOWN),
+    ("console.log('is a card charged 6 for 4?');", SHOWN),
+    ("for (const n of pay.toString().match(/ \\(/g) ?? []) console.log('waiting');", SHOWN),
+    ("console.log('paying');", {"exit": 1}),
 ])
-def test_a_word_that_is_another_one_each_time_is_no_answer(shop, line):
-    """A temporary folder that was printed before the wait closed a live Critical as a verified fix (the second
-    review, 2026-12-25)."""
-    rec = _measured(shop, RENAMED, said=line)
-    assert not rec.get("shows_fix") and "said nothing that it had not said" in str(rec), rec
+def test_neither_does_one_that_says_something_on_its_way(shop, said, expect):
+    rec = _measured(shop, RENAMED, said=said, expect=expect)
+    assert rec["at_head"] == "not reproduced" and not rec.get("shows_fix"), rec
+    assert "a script alone closes nothing" in rec["unsettled"], rec
+
+
+@needs_node
+def test_what_a_script_measured_is_there_for_the_tester_who_looks(shop):
+    """A true fix: the harness does not close it, and does not stand in the way of a tester who says so."""
+    rec = _measured(shop, FIXED, right="console.log('charged', total);")
+    assert rec["at_head"] == "not reproduced" and "a script alone closes nothing" in rec["unsettled"], rec
+    before = {"id": "SHOP-F-1", "status": "open", "severity": "Critical", "repro": {
+        "command": rec["command"], "expect": rec["expect"]}}
+    for delta, status in (("STILL_OPEN", "open"), ("RESOLVED", "resolved")):
+        entry = {**before, "delta": delta, "status": status}
+        finalize_carry._apply_replay(entry, before, {"SHOP-F-1": rec}, "2026-12-25T00:00:00Z")
+        assert (entry["status"], entry.get("fix_verified")) == (status, None), entry
+
+
+@needs_node
+def test_an_exit_code_of_its_own_at_head_is_a_word(shop):
+    """3 where 0 shows the defect: no script ends so that stopped waiting."""
+    rec = _measured(shop, FIXED, proof=PROOF.replace("process.exit(1)", "process.exit(0)"), right="process.exit(3);",
+                    expect={"exit": 0, "stdout_contains": "charged 6"})
+    assert rec.get("shows_fix") is True and "unsettled" not in rec, rec
+
+
+TEST = ("import { once } from 'node:events';\nimport test from 'node:test';\nimport assert from 'node:assert';\n"
+        "import { shop, pay } from './shop.mjs';\ntest('charges once', async () => {\n  pay(2);\n"
+        "  assert.equal((await once(shop, 'paid'))[0], 4);\n});\n")
+
+
+@needs_node
+@pytest.mark.parametrize("code, closes", [(FIXED, True), (RENAMED, None)], ids=["fixed", "its event never comes"])
+def test_a_test_of_the_projects_closes_what_is_fixed(shop, code, closes):
+    """Its runner counts it, and says so of a test that never ends."""
+    repo, _ = shop
+    (repo / "shop.test.mjs").write_text(TEST, encoding="utf-8")
+    git(["add", "-A"], repo)
+    git(["commit", "-qm", "a test that fails"], repo)
+    rec = _measured(shop, code, command="node --test shop.test.mjs", expect={"exit": 1})
+    assert rec.get("shows_fix") is closes, rec
 
 
 @needs_node
@@ -164,6 +193,9 @@ def test_which_command_ends_with_a_script_of_the_proofs_own():
     for other in (["node", "--test", "a.mjs"], ["vitest", "run"], ["node", "node_modules/typescript/bin/tsc"],
                   "node p.mjs && python3 check.py", "node p.mjs | grep twice", ["python", "p.py"], []):
         assert not node_reading.own_script(other), other
+    for line in ("node p.mjs || exit 3", "node p.mjs | cat", "(cd web; node p.mjs); echo done"):
+        assert node_reading.own_script(line, anywhere=True) and not node_reading.own_script(line), line
+    assert not node_reading.own_script("npx tsc -p . && node --test a.mjs", anywhere=True)
 
 
 def test_the_error_a_program_ended_on():
@@ -171,38 +203,6 @@ def test_the_error_a_program_ended_on():
     assert node_reading.crashed(3, "", CRASH) == "", "nothing but the program ends with 3: that is an answer"
     assert node_reading.crashed(0, CRASH, "") == ""
     assert node_reading.crashed(1, "", "look at the shop:\n    at noon\n") == ""
-
-
-@pytest.mark.parametrize("was, now, whole, nothing", [
-    ("paying\ncharged 6\n", "paying\n", True, True),
-    ("paying\ncharged 6\n", "paying\ncharged 4\n", True, False),
-    ("charged 6\n", "", True, True),
-    # The end of a long output alone: its first lines may have been said before the end began.
-    ("line 8\nline 9\ncharged 6\n", "line 1\nline 9\n", False, True),
-    ("line 8\nline 9\ncharged 6\n", "line 1\ncharged 4\n", False, False),
-    ("charged 6\n", "(node:77) Warning: old\n", True, True),
-    # As many lines, and one of them more often: the last case is right now.
-    ("ok\nWRONG\n", "ok\nok\n", True, False),
-    ("ok\nWRONG\n", "ok\n", True, True),
-    # It asked twice more and gave up.
-    ("waiting\ncharged 6\n", "waiting\nwaiting\nwaiting\n", True, True),
-    # Three runs fit into one second.
-    ("at 3:10:07\ncharged 6\n", "at 3:10:09\n", True, True),
-    ("2026-12-25T03:10:07Z paying\ncharged 6\n", "2026-12-25T03:10:09Z paying\n", True, True),
-])
-def test_what_a_script_said_that_it_had_not_said_before(was, now, whole, nothing):
-    assert node_reading.nothing_new([was] * 3, [now] * 3, whole) is nothing
-
-
-@pytest.mark.parametrize("runs, said", [
-    (["store in /tmp/a\npaying\n", "store in /tmp/b\npaying\n"], ["store in …", "paying"]),
-    (["on 4001\n", "on 4002 again\n"], ["on … …"]),
-    # Not as many lines each time: those that every run has.
-    (["paying\ntry 1\n", "paying\n"], ["paying"]),
-    (["", ""], []),
-])
-def test_what_a_script_says_every_time(runs, said):
-    assert node_reading.steady(runs) == said
 
 
 def test_an_exit_code_of_its_own_is_an_answer_without_a_word():

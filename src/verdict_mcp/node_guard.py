@@ -10,23 +10,11 @@ What stays the original's: `node_modules`, where the packages are, and hidden fo
 A script given to Node before the program, in `NODE_OPTIONS`, which the programs it starts read as well. It needs
 `module.registerHooks` (Node 22.15 and 23.5) and does nothing on an older one. Vitest and Jest load the project's code
 themselves and do not ask Node, so a test file of the QA root that names the code by its own place still gets the
-checkout's there, and so does a script that reads one with `new URL('../../…', import.meta.url)`: such a run is not
-`isolated` (`named_beside`). `{repo}` in the command is the tree everywhere.
+checkout's there; `{repo}` in the command is the tree everywhere.
 """
 from __future__ import annotations
 
-import os
-import re
 from pathlib import Path
-
-try:
-    from .node_reading import runner
-    from .repro_shape import _split
-except ImportError:  # executed as a bare script
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from node_reading import runner
-    from repro_shape import _split
 
 NAME = "fresh_tree.cjs"
 GUARD = """// written by verdict-replay: the fresh tree is what runs
@@ -70,35 +58,6 @@ function resolve(asked, context, next) {
 
 if (registerHooks && tree && originals.length) registerHooks({ resolve });
 """
-
-
-# What Node's own resolution never sees: a file that a script reads by its own place (it is not asked where that is; a
-# module, which is nearly always imported, counts only where it is read), and the code that Vitest and Jest load for a test.
-_BY_PLACE = re.compile(r"""(?:\breadFile(?:Sync)?\(\s*new URL\(\s*['"](?P<read>\.\.?/[^'"\n]+)"""
-                       r"""|(?<!import\()new URL\(\s*['"](?P<data>\.\.?/[^'"\n]+\.(?![cm]?[jt]sx?['"])\w+)['"])""")
-_IMPORTED = re.compile(r"""(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](\.\.?/[^'"\n]+)""")
-
-
-def named_beside(argv, cwd: Path, whole: Path) -> str:
-    """The file of the checkout at `whole` that a proof names by its own place where the guard does not see it, as the
-    proof writes it, or ""."""
-    try:
-        words = _split(argv) if isinstance(argv, str) else [str(word) for word in argv]
-    except ValueError:                                 # a quote that nobody closed
-        return ""
-    whole, words = Path(os.path.realpath(whole)), [part for word in words for part in {word, word.partition("=")[2]}]
-    at = [Path(cwd), *(Path(cwd) / word for word in words if word and os.path.isdir(Path(cwd) / word))]
-    loads = runner(argv) in ("vitest", "jest")
-    for proof in dict.fromkeys(os.path.realpath(folder / word) for folder in at for word in words
-                               if word and os.path.isfile(folder / word)):
-        text = Path(proof).read_text(encoding="utf-8", errors="replace")
-        for named in (*(m["read"] or m["data"] for m in _BY_PLACE.finditer(text)),
-                      *(_IMPORTED.findall(text) if loads else ())):
-            there = Path(os.path.normpath(os.path.join(os.path.dirname(proof), named)))
-            inside = there.relative_to(whole).parts if whole in there.parents else (".",)
-            if not inside[0].startswith(".") and "node_modules" not in inside:
-                return named
-    return ""
 
 
 def options(site: Path, names: tuple[str, str], given: str = "") -> str:
