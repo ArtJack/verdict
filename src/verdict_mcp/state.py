@@ -209,7 +209,7 @@ def damaged_record(qa_root) -> str | None:
 
 
 def home() -> Path:
-    return Path(os.environ.get("VERDICT_HOME", str(Path.home() / ".claude" / "verdict")))
+    return Path(os.environ.get("VERDICT_HOME") or "~/.claude/verdict").expanduser()
 
 
 def known_projects() -> list[str]:

@@ -19,8 +19,8 @@ import pytest
 HOOK = Path(__file__).resolve().parent.parent / "hooks" / "enforce_run_contract.py"
 
 
-def fire(event, home=None):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}
+def fire(event, home=None, **given):
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}, **given}
     if home:
         env["VERDICT_HOME"] = str(home)
     return subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event),
@@ -375,3 +375,27 @@ def test_a_marker_it_cannot_write_keeps_the_old_rule(tmp_path, repo):
         assert told.returncode == 2 and "never did" in told.stderr
     finally:
         marker.chmod(0o644)
+
+
+# ── the folder of the run, when it is not the one the checkout is named for (2026-12-24) ──
+
+def test_a_session_verdict_run_started_is_asked_about_its_own_folder(tmp_path, repo):
+    """`verdict-run myname` measures in `home/myname`. The hook looked in `home/widget`, found
+    nothing there, and let a run that never finalized end without a word."""
+    home = tmp_path / "home"
+    _marker(home / "myname")
+    given = {"VERDICT_REPO": str(repo), "VERDICT_QA_ROOT": str(home / "myname")}
+    assert fire(_tester_stops(repo), home=home).returncode == 0
+    proc = fire(_tester_stops(repo), home=home, **given)
+    assert proc.returncode == 2 and str(home / "myname") in proc.stderr, proc.stderr
+    elsewhere = {**given, "VERDICT_REPO": str(tmp_path)}
+    _marker(home / "widget")
+    proc = fire(_tester_stops(repo), home=home, **elsewhere)
+    assert proc.returncode == 2 and str(home / "widget") in proc.stderr, "a run about another project"
+
+
+def test_a_renamed_projects_unfinished_run_is_found_by_its_profile(tmp_path, repo):
+    root = tmp_path / "home" / "shop"
+    _marker(root)
+    (root / "profile.md").write_text(f"**Repo-Path:** `{repo}`\n", encoding="utf-8")
+    assert fire(_tester_stops(repo), home=root.parent).returncode == 2

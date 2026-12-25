@@ -54,11 +54,12 @@ try:
                     parse_timestamp, repo_for_root, resolve_root,
                     verify_chain)
     from .tree_state import notes as tree_notes
-    from . import clock, gate_outcome
+    from . import clock, gate_outcome, record_folder
 except ImportError:  # executed as a bare script (GitHub Action gate mode)
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import gate_outcome
+    import record_folder
     from project_key import derive_key
     from tree_state import notes as tree_notes
     from questions import facts_view as questions_view
@@ -75,17 +76,22 @@ MARKER = "<!-- verdict-gate -->"
 
 
 def _resolve_project(arg):
-    if arg:
-        if is_path_like(arg) and resolve_root(arg) is None:
-            # `verdict-gate .` in solo mode: a path with no state under it
-            # names the checkout, not a key — the same trap the runner had.
-            key, source = derive_key(arg)
-            return key, f"solo key {key!r} (from {source}, for path {arg!r})"
+    if arg and not is_path_like(arg):
         return arg, arg
-    if resolve_root(".") is not None:
-        return ".", "team-mode .qa/ in the working directory"
-    key, source = derive_key(".")
-    return key, f"solo key {key!r} (from {source})"
+    if not arg and (given := record_folder.told(".")):
+        return str(given), f"the record of the verdict-run that started this session, {given}"
+    # `verdict-gate .` in solo mode: a path with no state under it names the
+    # checkout, not a key — the same trap the runner had, and the same reading.
+    _, project, folder = record_folder.named(arg or ".")
+    if is_path_like(project):
+        # As it was typed, where that finds it: the answer is posted in a pull request, and a full
+        # path is somebody's machine.
+        there = Path(arg or ".").expanduser().resolve()
+        return (arg or "." if folder in (there, there / ".qa") else project,
+                arg or "team-mode .qa/ in the working directory")
+    key, source = derive_key(arg or ".")
+    source = source if key == project else "a profile that names this repository"
+    return project, f"solo key {project!r} (from {source}" + (f", for path {arg!r})" if arg else ")")
 
 
 # What a person can act on. A standing verdict is not news, however bad: Sales stood at `fail`

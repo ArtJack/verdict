@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import correction, gate_outcome, known_failures, questions, tree_state
+    from . import correction, gate_outcome, known_failures, questions, record_folder, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
@@ -82,6 +82,7 @@ except ImportError:  # bare-script execution
     import gate_outcome
     import known_failures
     import questions
+    import record_folder
     import tree_state
     from anchors import carry_line, evidence_drift
     from census import code_census
@@ -327,8 +328,11 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
         key, key_source = recorded, "profile"
     else:
         prior = _read_json(Path(qa_root) / "state.json") if qa_root else None
-        if isinstance(prior, dict) and prior.get("project") and prior["project"] != key:
-            key, key_source = str(prior["project"]), "state"
+        if isinstance(prior, dict) and prior.get("project"):
+            if prior["project"] != key:
+                key, key_source = str(prior["project"]), "state"
+        elif not recorded and (named := record_folder.key(qa_root)) and named != key:
+            key, key_source = named, "folder"
     sha = _git(["rev-parse", "HEAD"], repo)
     branch = _git(["rev-parse", "--abbrev-ref", "HEAD"], repo)
     prev_sha = ((previous or {}).get("last_run") or {}).get("git_sha")
@@ -668,7 +672,7 @@ def facts_main(argv=None) -> int:
     # Before the root is created, and before the marker, the ledger or the facts
     # are written: a root among the code, or a link in it, is a write somewhere
     # else (state.misplaced_root, state.planted_links).
-    refusal = root_refusal(qa_root, "verdict-facts", repo)
+    refusal = record_folder.refusal("verdict-facts", qa_root, repo) or root_refusal(qa_root, "verdict-facts", repo)
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
@@ -905,6 +909,11 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     sandbox.configure(sandbox.from_profile(qa_root))
     facts = _read_json(args.facts or (qa_root / "facts.json"))
     judgment = _read_json(args.judgment)
+    # Said before "facts.json missing": a tester that took another folder for the run's finds none in it.
+    measured = facts.get("repo") if isinstance(facts, dict) else None
+    if refusal := record_folder.refusal("verdict-finalize", qa_root, measured or Path.cwd()):
+        print(refusal, file=sys.stderr)
+        return 1
     if args.sweep and isinstance(facts, dict):
         facts["run_type"] = "sweep"
         facts["run_type_reason"] = ("model-free sweep: HEAD moved, nothing any finding cites "

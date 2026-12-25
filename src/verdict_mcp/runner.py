@@ -59,24 +59,20 @@ from pathlib import Path
 
 try:
     from .gate import evaluate, news_line
-    from .project_key import derive_key
     from .run_marker import LAUNCH_ENV
-    from .state import home as state_home
-    from .state import is_path_like, resolve_root
     from . import clock
     from . import escalate
+    from . import record_folder
     from . import tmp_scratch
     from .gitenv import git_env
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
     import escalate
+    import record_folder
     import tmp_scratch
     from gate import evaluate, news_line
-    from project_key import derive_key
     from run_marker import LAUNCH_ENV
-    from state import home as state_home
-    from state import is_path_like, resolve_root
     from gitenv import git_env
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from runner.
@@ -177,35 +173,6 @@ def _read_run_number(qa_root: Path) -> int:
             (qa_root / "state.json").read_text(encoding="utf-8")).get("run_number") or 0)
     except (OSError, ValueError, TypeError):
         return 0
-
-
-def _resolve(args):
-    repo = Path(args.repo).expanduser().resolve() if args.repo else Path.cwd()
-    if args.project:
-        if is_path_like(args.project) and resolve_root(args.project) is None:
-            # `verdict-run .` in a checkout with no `.qa/`: the argument names
-            # the repository, not a solo key. Taken literally it became the key
-            # `.`, so the runner read run_number from `~/.claude/verdict/./`,
-            # declared an 18-minute completed run "wrote no state", ran it
-            # again, and exited 4 over two valid runs on disk — the first thing
-            # a stranger hit. Derive the key the agent will derive (§0).
-            target = Path(args.project).expanduser().resolve()
-            if not args.repo and target.is_dir():
-                repo = target
-            key, _ = derive_key(target)
-            return repo, key
-        return repo, args.project
-    if resolve_root(str(repo)) is not None:
-        return repo, str(repo)          # team mode: .qa/ inside the repo
-    key, _ = derive_key(repo)
-    return repo, key
-
-
-def _qa_root_for(project, repo) -> Path:
-    root = resolve_root(project)
-    if root is not None:
-        return root
-    return state_home() / project       # first run: the agent will create it
 
 
 def main(argv=None) -> int:
@@ -352,8 +319,7 @@ def main(argv=None) -> int:
                   "fall through to a Claude run nobody asked for.", file=sys.stderr)
             return 2
 
-    repo, project = _resolve(args)
-    qa_root = _qa_root_for(project, repo)
+    repo, project, qa_root = record_folder.named(args.project, args.repo)
     if refused_up_front(args, qa_root, repo, spends_claude):
         return 2
     before = _read_run_number(qa_root)
@@ -363,7 +329,7 @@ def main(argv=None) -> int:
     judge = (f"model {args.model}" if args.on_drift == "model"
              else f"on drift: local model {args.local_model}" if args.on_drift == "local"
              else "on drift: no model")
-    print(f"verdict-run: project {project!r} · repo {repo} · {judge} · "
+    print(f"verdict-run: project {project!r} · repo {repo} · record {qa_root} · {judge} · "
           f"run_number before: {before}", file=sys.stderr)
 
     if args.skip_unchanged or args.skip_unless_drift:
@@ -512,6 +478,7 @@ def main(argv=None) -> int:
     box = tester_sandbox(repo, qa_root, env, box_mode)
 
     env[LAUNCH_ENV] = launch
+    record_folder.tell(env, repo, qa_root)
     packet = ""
     # Every session this invocation launches, by the id it was given: the bill is read from
     # their transcripts once they are over, because verdict-finalize, inside the tester's
@@ -520,7 +487,8 @@ def main(argv=None) -> int:
 
     def launch(tester, named=True):
         text = tester_prompt(prompt, told, tester, packet,
-                             budget_line(cap, args.calls or (escalate.CALLS_DEFAULT if args.lite else None)))
+                             budget_line(cap, args.calls or (escalate.CALLS_DEFAULT if args.lite else None)),
+                             record_folder.line(repo, qa_root))
         return [args.claude_cmd, "-p", text, "--model", args.model, *tester,
                 *session_flags(passthrough, sessions, named),
                 "--setting-sources", "project,local", *strict, *mcp, *box, *budget, *passthrough]

@@ -58,26 +58,23 @@ try:
     from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
-    from .project_key import derive_key
-    from .state import home as state_home
-    from .state import load_accepted, norm_status, resolve_root, root_refusal
+    from .state import load_accepted, norm_status, root_refusal
     from .validate import known_tests, validate_finding
-    from . import browser, clock, known_failures, languages
+    from . import browser, clock, known_failures, languages, record_folder
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import browser
     import clock
     import known_failures
     import languages
+    import record_folder
     from harness import finalize_main, finding_hash, is_test_file
     from harness_common import NO_CHANGE, empty_range, range_problem
     from run_marker import overtaken
     from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
     from profile import load as load_profile
-    from project_key import derive_key
-    from state import home as state_home
-    from state import load_accepted, norm_status, resolve_root, root_refusal
+    from state import load_accepted, norm_status, root_refusal
     from validate import known_tests, validate_finding
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from small.
@@ -839,8 +836,10 @@ def main(argv=None) -> int:
         qa_root = Path(args.qa_root).expanduser().resolve()
         project = args.project or str(qa_root)
     else:
-        project = args.project or (str(repo) if resolve_root(str(repo)) else derive_key(repo)[0])
-        qa_root = resolve_root(project) or (state_home() / project)
+        repo, project, qa_root = record_folder.named(args.project, args.repo)
+        if why := record_folder.wrong(repo, qa_root):
+            print(f"verdict-local: {why}. Nothing was measured.", file=sys.stderr)
+            return 2
 
     ranged = bool(sha_range)
     model = Model(args.model, base_url, token,

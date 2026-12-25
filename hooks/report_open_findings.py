@@ -142,22 +142,18 @@ def main() -> int:
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "verdict_mcp"))
         from state import (code_drift, fold_accepted, is_open, load_accepted, names_finding,
-                           norm_status, order_findings, resolve_root)
+                           norm_status, order_findings)
         from state import home as state_home
-        from project_key import derive_key
+        from record_folder import named, told
         from gate_outcome import failing
     except Exception:
         return _silent()
 
     try:
-        root = resolve_root(cwd)
-        key = None
-        if root is None:
-            key, _ = derive_key(Path(cwd))
-            candidate = state_home() / key
-            root = candidate if (candidate / "state.json").is_file() else None
-        if root is None:
-            hint = _first_run_hint(event, cwd, state_home(), key)
+        # A session `verdict-run` started has the folder it was given, whatever the checkout is called.
+        root = told(cwd) or named(cwd)[2]
+        if not (root / "state.json").is_file():
+            hint = _first_run_hint(event, cwd, state_home(), root.name)
             if hint is None:
                 return _silent()
             return _say_json({"systemMessage": hint[0],

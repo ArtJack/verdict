@@ -200,8 +200,8 @@
  {
   "label": "0.90.3 links e: verdict-facts writes a root that holds a link",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n",
-  "new": "    refusal = None\n"
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo)\n",
+  "new": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo)\n"
  },
  {
   "label": "0.90.3 links f: verdict-finalize writes a root that holds a link",
@@ -332,8 +332,8 @@
  {
   "label": "0.90.3 links z3: a refused root is created first",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n",
-  "new": "    qa_root.mkdir(parents=True, exist_ok=True)\n    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n"
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo)\n",
+  "new": "    qa_root.mkdir(parents=True, exist_ok=True)\n    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo)\n"
  },
  {
   "label": "0.90.3 links z4: VERDICT_HOME names the code under test a solo root",
@@ -1024,15 +1024,15 @@
  },
  {
   "label": "0.80.1 E1 runner: a path argument is taken as a literal solo key (the stranger's double run)",
-  "path": "src/verdict_mcp/runner.py",
-  "old": "        if is_path_like(args.project) and resolve_root(args.project) is None:\n",
-  "new": "        if False:\n"
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    if project and not is_path_like(project):\n",
+  "new": "    if project:\n"
  },
  {
   "label": "0.80.1 E2 gate: a path argument is taken as a literal solo key (exit 4 over valid state)",
   "path": "src/verdict_mcp/gate.py",
-  "old": "        if is_path_like(arg) and resolve_root(arg) is None:\n",
-  "new": "        if False:\n"
+  "old": "    if arg and not is_path_like(arg):\n",
+  "new": "    if arg:\n"
  },
  {
   "label": "0.80.2 G1 F-26: a single prose-cited test is still run, and may still refuse",
@@ -4385,8 +4385,8 @@
  {
   "label": "0.96.3 runner 1: a local night names opus as its model",
   "path": "src/verdict_mcp/runner.py",
-  "old": "    print(f\"verdict-run: project {project!r} · repo {repo} · {judge} · \"\n",
-  "new": "    print(f\"verdict-run: project {project!r} · repo {repo} · model {args.model} · \"\n"
+  "old": "    print(f\"verdict-run: project {project!r} · repo {repo} · record {qa_root} · {judge} · \"\n",
+  "new": "    print(f\"verdict-run: project {project!r} · repo {repo} · record {qa_root} · model {args.model} · \"\n"
  },
  {
   "label": "0.96.3 carry 1: a moved finding is not offered for still_open",

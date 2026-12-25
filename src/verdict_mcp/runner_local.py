@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 try:
+    from . import record_folder
     from .harness_common import range_problem
     from .runner_env import hidden_names, read_env_file
     from .runner_provision import shipped_config_allowed
@@ -21,6 +22,7 @@ try:
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import record_folder
     from harness_common import range_problem
     from runner_env import hidden_names, read_env_file
     from runner_provision import shipped_config_allowed
@@ -41,13 +43,15 @@ except ImportError:  # executed as a bare script
 
 def refused_up_front(args, qa_root: Path, repo: Path, spends_claude: bool) -> bool:
     """Say why this run cannot be one, before anything is measured or paid for → whether it
-    cannot. A damaged record and a range git cannot read are what `verdict-facts` refuses as
-    well; asked only there, the first measurement was refused and the tester was started all the
-    same, to be refused in its turn."""
+    cannot. A record that is another project's is nobody's word but the command line's. A damaged
+    record and a range git cannot read are what `verdict-facts` refuses as well; asked only there,
+    the first measurement was refused and the tester was started all the same, to be refused in
+    its turn."""
     if spends_claude and shutil.which(args.claude_cmd) is None and not Path(args.claude_cmd).exists():
         why = f"{args.claude_cmd!r} not found on PATH"
     else:
-        why = damaged_record(qa_root) or (args.sha_range and range_problem(args.sha_range, repo))
+        why = record_folder.wrong(repo, qa_root, tester=spends_claude) or damaged_record(qa_root) \
+            or (args.sha_range and range_problem(args.sha_range, repo))
     if why:
         print(f"verdict-run: {why.rstrip('.')}. Nothing ran.", file=sys.stderr)
     return bool(why)
