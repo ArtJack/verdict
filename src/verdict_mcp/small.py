@@ -122,10 +122,10 @@ try:
     from .local_budget import Budget, MAX_FUNCTIONS
     from .local_findings import (PriorIndex, file_findings, focus_names, regressed_finding,
                                  ordered_chunks as ordered_chunks)
-    from .local_env import (ENGINE, REUSE_MAX_AGE_MIN, interpreter_of, measure,
-                            plaintext_env_files, probes_off, read_json, read_reference,
-                            touches_findings, _RUNNER_PYTHON as _RUNNER_PYTHON,
-                            _gate_tokens as _gate_tokens)
+    from .local_env import (ENGINE, REUSE_MAX_AGE_MIN, measure, plaintext_env_files, probes_off,
+                            read_json, read_reference, touches_findings)
+    from .gate_python import (interpreter_of, _RUNNER_PYTHON as _RUNNER_PYTHON,
+                              _gate_tokens as _gate_tokens)
     from .local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                 resolve_range, set_aside_text, written_verdict)
     from .local_refuted import Refuter
@@ -178,9 +178,10 @@ except ImportError:  # executed as a bare script
     from local_budget import Budget, MAX_FUNCTIONS
     from local_findings import (PriorIndex, file_findings, focus_names, regressed_finding,
                                 ordered_chunks as ordered_chunks)
-    from local_env import (ENGINE, REUSE_MAX_AGE_MIN, interpreter_of, measure, plaintext_env_files,
-                           probes_off, read_json, read_reference, touches_findings,
-                           _RUNNER_PYTHON as _RUNNER_PYTHON, _gate_tokens as _gate_tokens)
+    from local_env import (ENGINE, REUSE_MAX_AGE_MIN, measure, plaintext_env_files, probes_off,
+                           read_json, read_reference, touches_findings)
+    from gate_python import (interpreter_of, _RUNNER_PYTHON as _RUNNER_PYTHON,
+                             _gate_tokens as _gate_tokens)
     from local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                resolve_range, set_aside_text, written_verdict)
     from local_refuted import Refuter
