@@ -59,11 +59,12 @@ def _outside_quotes(command: str) -> str:
     return "".join(out)
 
 
-def _split(command: str) -> list[str]:
-    if os.name != "nt":
+def _split(command: str, windows: bool | None = None) -> list[str]:
+    if not (os.name == "nt" if windows is None else windows):
         return shlex.split(command)
-    words = shlex.split(command, posix=False)          # a Windows path's backslashes stay
-    return [w[1:-1] if len(w) >= 2 and w[0] == w[-1] and w[0] in "'\"" else w for w in words]
+    words = shlex.shlex(command, posix=True)           # quotes hold inside a word too: `--test-name-pattern='a b'`
+    words.whitespace_split, words.commenters, words.escape = True, "", ""      # a Windows path's backslashes stay
+    return list(words)
 
 
 def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
@@ -183,7 +184,7 @@ _WORD = re.compile(r"(?:\"[^\"]*\"|'[^']*'|[^\s'\"])+")
 def quoted(path: str, windows: bool | None = None) -> str:
     """A path as one word of a command."""
     if os.name == "nt" if windows is None else windows:
-        return f'"{path}"' if re.search(r"[\s&()^;,]", path) else path
+        return f'"{path}"' if re.search(r"[\s&()^;,']", path) else path
     return shlex.quote(path)
 
 
@@ -196,7 +197,7 @@ def fill(command: str, place, windows: bool | None = None) -> str:
     def path(m) -> str:
         return str(place(m[1], re.sub("['\"]", "", _REST.match(m.string, m.end())[0])))
 
-    def word(m) -> str:                                # `cmd` and `_split` know quotes around a whole word alone
+    def word(m) -> str:                                # `cmd` starts a program with quotes around its whole word alone
         said = _PLACE.sub(path, m[0])
         return said if said == m[0] or re.search("['\"]", m[0]) else quoted(said, windows)
 

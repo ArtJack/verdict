@@ -182,12 +182,15 @@ def active(python: Path, path: str) -> dict:
             **({"VIRTUAL_ENV": str(folder)} if (folder / "pyvenv.cfg").is_file() else {})}
 
 
-def found(argv: list[str], python: Path, path: str) -> list[str]:
-    """The argv with a bare program found where a shell with the environment active finds it. Windows would look
-    beside Verdict's own interpreter first."""
-    if os.path.dirname(argv[0]):
+def found(argv: list[str], python: Path | None, path: str, windows: bool | None = None) -> list[str]:
+    """The argv with a bare program found where a shell finds it, with the environment of `python` active if there is
+    one. Windows would look beside Verdict's own interpreter before it looks at PATH: a bare `python` was that one, with
+    none of the packages of PATH's. A `.cmd` there would hand the words to a shell, so it is not looked for."""
+    windows = os.name == "nt" if windows is None else windows
+    if os.path.dirname(argv[0]) or not (python or windows):
         return argv
-    own = str(python) if tool_name(argv[0]) in ("python", "python3") else shutil.which(argv[0], path=path)
+    name = argv[0] + (".exe" if windows and not argv[0].lower().endswith(".exe") else "")
+    own = str(python) if python and tool_name(argv[0]) in ("python", "python3") else shutil.which(name, path=path)
     return [own or argv[0], *argv[1:]]
 
 

@@ -108,9 +108,10 @@ def test_what_a_proof_sets_for_node_itself_still_holds(team):
 def test_what_the_shell_sets_for_node_holds_where_there_is_no_box(team, monkeypatch):
     """With the box off a proof has the whole environment of the person who asks, and that is part of it."""
     repo, qa = team
-    monkeypatch.setenv("NODE_OPTIONS", "--title=till")
-    (qa / "scratch" / "p.mjs").write_text(
-        "import { total } from '../../src/price.mjs';\nconsole.log(process.title, 'total', total(2));\n", encoding="utf-8")
+    monkeypatch.setenv("NODE_OPTIONS", "--stack-trace-limit=77")      # a title stays with a window of Windows
+    (qa / "scratch" / "p.mjs").write_text("import { total } from '../../src/price.mjs';\n"
+                                          "console.log('limit', Error.stackTraceLimit, 'total', total(2));\n",
+                                          encoding="utf-8")
     said = {}
     for mode in ("off", "auto"):
         policy = sandbox.configure(sandbox.Policy(mode))
@@ -118,7 +119,7 @@ def test_what_the_shell_sets_for_node_holds_where_there_is_no_box(team, monkeypa
             said[mode] = _replay(repo, qa, "node {qa_root}/scratch/p.mjs", expect=TEAM)["output_tail"]
         finally:
             sandbox.configure(None)
-    assert policy.mode == "auto" and "till total 6" in said["off"] and "till" not in said["auto"], said
+    assert policy.mode == "auto" and "limit 77 total 6" in said["off"] and "limit 10 total 6" in said["auto"], said
 
 
 def test_the_guard_does_nothing_where_node_has_no_hooks(tmp_path):

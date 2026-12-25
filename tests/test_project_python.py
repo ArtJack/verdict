@@ -17,7 +17,7 @@ import pytest
 from conftest import git
 from verdict_mcp import gate_python, project_python, replay
 from verdict_mcp.replay_reading import no_module
-from verdict_mcp.repro_shape import fill, shape_note
+from verdict_mcp.repro_shape import _split, fill, shape_note
 
 PY = sys.executable
 BIN = "Scripts" if os.name == "nt" else "bin"
@@ -294,7 +294,7 @@ def test_a_space_in_a_path_ends_no_word(tmp_path, unattended):
     repo, qa = _project(tmp_path / "my work & more")
     row = _replay(repo, qa, "python {qa_root}/scratch/probe.py {repo} {tmp}", unattended)
     assert row["result"] == "reproduced", row
-    row = _replay(repo, qa, f"{{repo}}/.venv/{BIN}/{EXE} -c \"print('{{qa_root}}')\"", unattended,
+    row = _replay(repo, qa, f"{{repo}}/.venv/{BIN}/{EXE} -c \"print(r'{{qa_root}}')\"", unattended,
                   expect={"stdout_contains": "my work & more"})
     assert row["result"] == "reproduced", row
     finding = {"id": "SHOP-F-1", "repro": {"command": "python {qa_root}/scratch/probe.py {repo}"}}
@@ -309,6 +309,37 @@ def test_a_path_is_quoted_only_where_a_shell_would_split_it():
     assert filled("python {qa_root}/x.py {repo}/src {tmp}") == "python /q/x.py '/a b/shop'/src /t"
     assert filled("python -c \"open('{repo}/x')\"") == "python -c \"open('/a b/shop/x')\"", "it is quoted already"
     assert filled("python {repo}/x.py {qa_root}", windows=True) == 'python "/a b/shop/x.py" /q'
+    places["repo"] = r"C:\Users\O'Hara\shop"
+    said = filled("python {repo}/x.py --at={repo}", windows=True)
+    assert _split(said, windows=True) == ["python", r"C:\Users\O'Hara\shop/x.py", r"--at=C:\Users\O'Hara\shop"]
+
+
+@pytest.mark.parametrize("command, words", [
+    ("node --test --test-name-pattern='charges once' a.mjs", ["node", "--test", "--test-name-pattern=charges once", "a.mjs"]),
+    (r"""'C:\my work\python.exe' -c "print(r'C:\q')" """, [r"C:\my work\python.exe", "-c", r"print(r'C:\q')"]),
+    (r"python \\server\x.py a#b ''", ["python", r"\\server\x.py", "a#b", ""]),
+    ("python -c 'print(\"a b\")'", ["python", "-c", 'print("a b")']),
+])
+def test_a_command_on_windows_comes_apart_where_a_person_reads_it(command, words):
+    """Quotes inside a word held nothing together there, and a backslash is a path's."""
+    assert _split(command, windows=True) == words
+
+
+def test_a_bare_program_is_paths_on_windows_too(tmp_path):
+    """Windows looks beside Verdict's own interpreter before it looks at PATH, and in `cmd` files after it."""
+    first, second = tmp_path / "first", tmp_path / "second"
+    for folder, name in ((first, "python.cmd"), (first, "pytest.cmd"), (second, "python.exe"), (second, "pytest.exe")):
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text("", encoding="utf-8")
+        (folder / name).chmod(0o755)
+    path = os.pathsep.join(map(str, (first, second)))
+
+    def on(program, python=None, windows=True):
+        return [Path(word).as_posix() for word in project_python.found([program, "-q"], python, path, windows)[:1]][0]
+    assert on("python") == on("python.exe") == (second / "python.exe").as_posix()
+    assert on("pytest", Path("/e/python.exe")) == (second / "pytest.exe").as_posix()
+    assert on("python", Path("/e/python.exe")) == "/e/python.exe" and on("gone") == "gone"
+    assert on("C:/x/python.exe") == "C:/x/python.exe" and on("python", windows=False) == "python"
 
 
 def test_a_relative_tool_after_a_cd_is_left_to_the_shell(tmp_path):

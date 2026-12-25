@@ -5044,5 +5044,35 @@
   "path": "src/verdict_mcp/node_shape.py",
   "old": "(?:-[\\w-]+(?:=[^\\s;&|<>]+)?|\\d?>",
   "new": "(?:--?[\\w-]+(?:=[^\\s;&|<>]+)?|\\d?>"
+ },
+ {
+  "label": "proof review 88: on Windows a quote inside a word holds nothing together",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "words = shlex.shlex(command, posix=True)",
+  "new": "words = shlex.shlex(command, posix=False)"
+ },
+ {
+  "label": "proof review 89: on Windows a backslash of a path is taken for an escape",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "words.escape = True, \"\", \"\"",
+  "new": "words.escape = True, \"\", \"\\\\\""
+ },
+ {
+  "label": "proof review 90: on Windows a path with an apostrophe opens a quote",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "[\\s&()^;,']",
+  "new": "[\\s&()^;,]"
+ },
+ {
+  "label": "proof review 91: on Windows a bare program is looked for beside Verdict's own interpreter first",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "if os.path.dirname(argv[0]) or not (python or windows):",
+  "new": "if os.path.dirname(argv[0]) or not python:"
+ },
+ {
+  "label": "proof review 92: on Windows a bare program may be a file of `cmd`, which hands the words to a shell",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "(\".exe\" if windows and not argv[0]",
+  "new": "(\".cmd\" if windows and not argv[0]"
  }
 ]

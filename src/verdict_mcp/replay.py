@@ -500,7 +500,9 @@ def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Pa
     extra = dict(own_env)
     if python and "PATH" not in own_env:
         extra.update(project_python.active(python, os.environ.get("PATH", "")))
-        argv = project_python.found(argv, python, extra["PATH"]) if unattended else argv
+    if unattended:
+        argv = project_python.found(argv, None if "PATH" in own_env else python,
+                                    extra.get("PATH") or os.environ.get("PATH", ""))
     if unattended and (own := project_python.ran_on(argv[0], python, tops[0])):
         python, row["ran_on"] = own, project_python.shown(own, repo)
     if node.laid and not unattended:
