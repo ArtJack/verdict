@@ -42,14 +42,26 @@ def derive_key(cwd: str | Path = ".") -> tuple[str, str]:
     worktrees) or "directory" (fallback outside any repository).
     """
     path = Path(cwd).resolve()
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(path), "worktree", "list", "--porcelain"],
-            capture_output=True, text=True, timeout=10, env=git_env())
-    except (OSError, subprocess.TimeoutExpired):
-        proc = None
-    if proc and proc.returncode == 0 and proc.stdout.startswith("worktree "):
-        main = proc.stdout.splitlines()[0][len("worktree "):].strip()
-        if main:
-            return sanitize(Path(main).name), "git"
+    main = main_worktree(path)
+    if main:
+        return sanitize(Path(main).name), "git"
     return sanitize(path.name), "directory"
+
+
+def main_worktree(path) -> str | None:
+    """The folder of a repository's main worktree, which git lists first from any linked one, or
+    None outside a repository."""
+    listed = git_says(path, "worktree", "list", "--porcelain") or ""
+    if not listed.startswith("worktree "):
+        return None
+    return listed.splitlines()[0][len("worktree "):].strip() or None
+
+
+def git_says(path, *args) -> str | None:
+    """What git prints about `path`, or None: no git, no repository, no answer in ten seconds."""
+    try:
+        proc = subprocess.run(["git", "-C", str(path), *args],
+                              capture_output=True, text=True, timeout=10, env=git_env())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return proc.stdout if proc.returncode == 0 else None
