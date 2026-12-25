@@ -323,15 +323,40 @@ and the signing `model` when it was measured. Appended by `verdict-finalize`; co
 predates the file. The INDEX stays — for humans and git diffs — but it is a render;
 this file is the record. Readers skip a torn trailing line (a crash mid-append).
 
-Duplicate run numbers resolve by `revision`, not by file order. They are rarer than they
-look — `validate` refuses a second finalize at a run number that did not advance, so a
-retry means restoring `state.json` from `state.json.prev` and re-running. That rolls back
-every file except this one, because append-only is the point: the superseded row stays on
-disk forever. `revision` is the correction generation, absent on generation zero and one
-higher on each correction; the highest generation for a run number wins, and equal
-generations fall back to the last write, which is what every row written before the field
-existed relies on. Nothing is ever rewritten to mark it stale — the correction is appended,
-and it is the correction that carries the marker.
+Duplicate run numbers resolve by `revision`, not by file order. A run that is corrected (the next
+section) has a row for each version of it, and so has one finalized again after `state.json` was
+restored from `state.json.prev`. Every other file is folded again; this one is not, because
+append-only is the point: the superseded row stays on disk forever. `revision` is the correction
+generation, absent on generation zero and one higher on each correction; the highest generation
+for a run number wins, and equal generations fall back to the last write, which is what every row
+written before the field existed relies on. Nothing is ever rewritten to mark it stale — the
+correction is appended, and it is the correction that carries the marker.
+
+## A saved run, corrected — `facts.json` → `before_run`, `last_run.corrected`
+
+A tester who reads its own report and finds something to mend edits the finding files or
+`judgment.json` and types the same `verdict-finalize` again. That replaces the run it wrote: the same
+run number, the same report file and INDEX row, and the deltas, the outcomes, the questions and the
+junk ledger folded again from where the run found them. Until this there was no way but another run,
+and two of five checks on 2026-12-24 went on record as three runs each.
+
+- The first save keeps what it is about to fold over in `facts.json`, as `before_run`: which
+  `state.json` came before the run, and `outcomes.json`, `questions.json` and `hygiene-ledger.json` as
+  they were. The next run's `verdict-facts` writes a new `facts.json`, and with it the chance is gone.
+- A finding that was saved is filed again, or withdrawn with the reason (`resolved`, when it had been
+  filed as one that came back). Leaving it out is refused. The ids the hygiene scan's findings and the
+  questions were given stay theirs: somebody may have read them, or answered.
+- `last_run.corrected` lists the versions this one replaces, oldest first: `revision`, `verdict`,
+  `open_by_severity`. The report says the same under Scope, and each version keeps its line in
+  `runs.jsonl`.
+- Only the run that measured may do it, within a day, while HEAD is the commit it measured. After that
+  somebody may have acted on what the record said: `verdict-finalize` says which of these it is, writes
+  nothing, and names `verdict-facts`, which starts the next run.
+- `verdict-facts --reuse-if-fresh` after a save hands back the same measurement and says how to correct
+  the run; without the flag the code is measured again, and the next run starts.
+- A save that was cut short is finished by the next one, as if the run had been saved once.
+- A sweep and `verdict-local` correct nothing. Nobody reads what they wrote and thinks again, so a
+  second finalize of theirs is refused: its run number did not advance.
 
 ## Where to read first — `facts.json` → `read_first` (0.91.0)
 
@@ -924,7 +949,8 @@ accounts and money, and with no network they reach neither.
 
 ## What a run cost — `<qa-root>/usage.jsonl`, and who started it
 
-One JSON line per finalized run, appended by `verdict-finalize` (0.89.0): `run_number`,
+One JSON line per finalized run, written by `verdict-finalize` (0.89.0; a run that is corrected keeps
+one line, counted from its start): `run_number`,
 `run_type`, `timestamp_utc`, `model` (what the state says signed the run), `entrypoint`
 and `effort` when the CLI exports them, and `usage` — `requests`, the four token counts
 (`input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`),
@@ -1012,8 +1038,8 @@ From that:
   true proof about code nobody has committed holds. When that version is nowhere any more, the
   reading is `unavailable` and says why.
 - A cited line is anchored as the tester read it: from the commit when its file was edited since.
-- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when a
-  run has already been written from the measurement.
+- `--reuse-if-fresh` measures again when a file has changed, not only when HEAD has moved, and when
+  somebody else's run has already been written from the measurement. One's own can be corrected (above).
 - Uncommitted work beside a fix is not the fix. What mends a finding is asked of the bare commit too,
   three times, by the test as the checkout has it: an older test of that name may ask less. A fix that
   is in the commit counts whatever else the checkout holds.

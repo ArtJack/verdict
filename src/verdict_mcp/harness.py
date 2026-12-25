@@ -51,7 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
-    from . import gate_outcome, known_failures, questions, tree_state
+    from . import correction, gate_outcome, known_failures, questions, tree_state
     from .anchors import carry_line, evidence_drift
     from .census import code_census
     from .hygiene import hygiene_census, is_hygiene
@@ -78,6 +78,7 @@ try:
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import correction
     import gate_outcome
     import known_failures
     import questions
@@ -614,9 +615,9 @@ def collect(repo: Path, qa_root: Path, gates: list[tuple[str, str]],
 
 
 def _shown(facts: dict) -> str:
-    """The facts as the tester reads them. The fingerprints of the uncommitted files stay in
-    facts.json: they are finalize's to compare, and nothing to read."""
-    return json.dumps({k: v for k, v in facts.items() if k != "tree"}, indent=2)
+    """The facts as the tester reads them. The fingerprints of the uncommitted files and the ledgers
+    a correction starts from stay in facts.json: they are finalize's, and nothing to read."""
+    return json.dumps({k: v for k, v in facts.items() if k not in ("tree", correction.KEPT)}, indent=2)
 
 
 def facts_main(argv=None) -> int:
@@ -645,7 +646,8 @@ def facts_main(argv=None) -> int:
                          "run). Recorded as last_run.sha_range")
     ap.add_argument("--reuse-if-fresh", action="store_true",
                     help="reuse an existing facts.json when it describes this same HEAD "
-                         "and is recent — a retry should not re-run the suite")
+                         "and is recent — a retry should not re-run the suite, and nor should "
+                         "correcting your own run after it was saved")
     ap.add_argument("--reuse-max-age-min", type=float, default=90.0)
     ap.add_argument("--no-profile", action="store_true",
                     help="ignore the profile's front-matter block (explicit --gate only)")
@@ -749,13 +751,14 @@ def facts_main(argv=None) -> int:
                     tzinfo=timezone.utc)).total_seconds() / 60
         except (ValueError, TypeError):
             age = 1e9
-        # Facts a run has already been written from are that run's: finalized again, they would be
-        # the same run number twice.
-        used = existing.get("run_number") and existing["run_number"] <= (
-            (_read_json(qa_root / "state.json") or {}).get("run_number") or 0)
-        same_head = (existing.get("last_run") or {}).get("git_sha") == head and not used
         same_range = (existing.get("last_run") or {}).get("sha_range") == (args.sha_range or None) \
             or not args.sha_range
+        # Facts a run has already been written from are that run's: another one finalized from them
+        # would be the same run number twice. The run itself may be corrected.
+        own = args.reuse_if_fresh and same_range and correction.saved_by_me(qa_root, existing)
+        used = not own and existing.get("run_number") and existing["run_number"] <= (
+            (_read_json(qa_root / "state.json") or {}).get("run_number") or 0)
+        same_head = (existing.get("last_run") or {}).get("git_sha") == head and not used
         adopt = premeasured and premeasured == head and age <= PREMEASURED_MAX_AGE_MIN and same_range
         fresh = same_head and args.reuse_if_fresh and age <= args.reuse_max_age_min
         # The commit alone does not say it is the same code: an uncommitted edit keeps it.
@@ -764,6 +767,14 @@ def facts_main(argv=None) -> int:
         if since:
             print(f"verdict-facts: the code changed since those facts were measured ({', '.join(since[:5])}); "
                   "measuring again", file=sys.stderr)
+        elif own and same_head and (adopt or fresh):
+            run = existing["run_number"]
+            print(_shown({**existing, "next_finding_id": (fid := correction.next_id(qa_root, existing))}))
+            print(f"verdict-facts: run {run} is saved already, from these facts ({round(age, 1)} min old). "
+                  f"{correction.how(run, 'verdict-finalize')}. One finding = one file, {qa_root / FINDINGS_DIR}/"
+                  f"<ID>.json; next id {fid}. verdict-facts without --reuse-if-fresh measures the code again and "
+                  f"starts run {run + 1}", file=sys.stderr)
+            return 0
         elif same_head and (adopt or fresh):
             restake(qa_root, existing, claim=bool(adopt))    # this run's now, whoever measured it
             existing["reused"] = {"measured_at": existing.get("measured_at"),
@@ -873,7 +884,8 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     command line has no such flags."""
     ap = argparse.ArgumentParser(
         prog="verdict-finalize",
-        description="Merge measured facts with the agent's judgment into state.json.")
+        description="Merge measured facts with the agent's judgment into state.json. Typed again after an edit "
+                    "to the finding files or judgment.json, it corrects the run it wrote: the same run, replaced.")
     ap.add_argument("--qa-root", required=True)
     ap.add_argument("--facts", type=Path, default=None, help="default: <qa-root>/facts.json")
     ap.add_argument("--judgment", type=Path, required=True)
@@ -919,7 +931,15 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               file=sys.stderr)
         return 1
 
-    previous = _read_json(qa_root / "state.json")
+    # The record without this run in it: what the ledgers below are folded from, whether the run is
+    # saved for the first time or corrected (`correction.py`).
+    own = gateway is None and not args.sweep and (
+        args.facts is None or args.facts.expanduser().resolve() == qa_root / "facts.json")
+    before = correction.before(qa_root, facts, own)
+    if before.refused:
+        print(f"verdict-finalize: {before.refused}", file=sys.stderr)
+        return 1
+    previous = before.previous
 
     # The bill, and with it the model that actually answered — measured while the run
     # marker still says when this run began. An operator's own label wins: `opus` from
@@ -971,7 +991,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
                          f"run: {conflict}"),
             "finding": fid})
     verb_problems = taken_places(judgment.get("findings"), previous) \
-        + _re_report(judgment, previous, facts)
+        + _re_report(judgment, previous, facts) + before.left_out(judgment.get("findings"), facts.get("project"))
     if verb_problems:
         print(f"verdict-finalize: {len(verb_problems)} problem(s) with the ids you used — "
               "fix the judgment, not the check:\n  " + "\n  ".join(verb_problems),
@@ -1001,8 +1021,9 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               "verdict", file=sys.stderr)
     for line in measure_refiled(facts, judgment, previous, qa_root):
         print(f"verdict-finalize: {line}", file=sys.stderr)
-    state = merge(facts, judgment, previous, ledger=load_outcomes(qa_root),
-                  accepted=load_accepted(qa_root), qa_root=qa_root)
+    state = merge(facts, judgment, previous, ledger=before.outcomes,
+                  accepted=load_accepted(qa_root), qa_root=qa_root, minted=before.minted())
+    before.mark(state)
     state.pop("verdict_rule", None)              # this run's rule or none, never the last one's
     if unnamed := unmentioned_line(state, judgment):
         print(f"verdict-finalize: {unnamed}", file=sys.stderr)
@@ -1026,7 +1047,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     for note in profile_notes + gate_policy(state, bill, risk_class, in_change, judgment=judgment,
                                             contract_rule=contract_rule_from(profile_config,
                                                                              profile_notes),
-                                            previous=previous, rows=load_runs(qa_root)[0]):
+                                            previous=previous, rows=before.rows):
         if note.startswith(("verdict ", "risk_class", "profile not read", "contract dispute",
                             "release blocker")):
             print(f"verdict-finalize: {note}", file=sys.stderr)
@@ -1094,7 +1115,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     # Folded in memory; the ledger is saved only once the state is accepted (questions.fold).
     asked, qnotes, qledger = questions.fold(
         qa_root, questions.id_prefix(state["findings"], state["project"]),
-        judgment.get("questions"), state["run_number"], run_date(facts))
+        judgment.get("questions"), state["run_number"], run_date(facts), before.questions)
     if asked["parked"] or asked["answered_since_last_run"]:
         state["questions"] = asked
     else:
@@ -1134,7 +1155,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     displaced = report_path.read_bytes() if report_path.is_file() else None
     report_path.write_text(render_report(state, judgment.get("prose")), encoding="utf-8")
 
-    problems = write_state(qa_root, state)
+    problems = write_state(qa_root, state, before)
     if problems:
         # Not left as an orphan: removed if this call created it, its bytes put back if
         # it replaced a file (a judgment may name an earlier run's report). Left behind, it
@@ -1151,7 +1172,7 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
     questions.save(qa_root, qledger)
     marker = qa_root / MARKER
     marker.unlink(missing_ok=True)
-    _record_bill(qa_root, state, bill, gateway_host)
+    _record_bill(qa_root, state, bill, gateway_host, again=before.written)
     disagreements = check_artifacts(qa_root, state)
     if disagreements:
         # Loud, on the stream the agent reads, and not a refusal: the run is
@@ -1161,9 +1182,12 @@ def finalize_main(argv=None, *, gateway: str | None = None, run_id: str | None =
               f"other ({len(disagreements)}); where they disagree the harness composed a "
               "value instead of measuring it. File it as a finding against verdict:\n  "
               + "\n  ".join(disagreements), file=sys.stderr)
-    print(f"verdict-finalize: wrote {qa_root / 'state.json'} and {report_path} "
-          f"(run {state['run_number']}, {state['run_type']}, verdict {state['verdict']!r}), "
-          f"appended the INDEX row, cleared the run marker")
+    run = state["run_number"]
+    print("verdict-finalize: " + (f"corrected run {run}: " if before.saved else "")
+          + f"wrote {qa_root / 'state.json'} and {report_path} "
+          f"(run {run}, {state['run_type']}, verdict {state['verdict']!r}), "
+          + ("replaced its INDEX row" if before.saved else "appended the INDEX row, cleared the run marker")
+          + (f". {correction.how(run, 'this command')}" if own else ""))
     return 0
 
 

@@ -3886,5 +3886,203 @@
   "path": "src/verdict_mcp/sandbox.py",
   "old": "                       sockets=[tmp] if loopback else [])\n",
   "new": "                       sockets=where if loopback else [])\n"
+ },
+ {
+  "label": "correction 1: a corrected run is folded on top of its own first save",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        found.previous = _with_rows(was if kept.get(\"previous\") else None, kept.get(HYGIENE_LEDGER_FILE))\n",
+  "new": "        found.previous = state\n"
+ },
+ {
+  "label": "correction 2: a corrected run's outcomes start from what its first save wrote",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        found.outcomes = outcomes_in(kept.get(OUTCOMES_FILE))\n",
+  "new": ""
+ },
+ {
+  "label": "correction 3: a corrected run's questions start from what its first save wrote",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        found.questions = questions.questions_in(kept.get(questions.QUESTIONS_FILE))\n",
+  "new": ""
+ },
+ {
+  "label": "correction 4: a corrected run reads the junk ledger its first save wrote",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        found.previous = _with_rows(was if kept.get(\"previous\") else None, kept.get(HYGIENE_LEDGER_FILE))\n",
+  "new": "        found.previous = was if kept.get(\"previous\") else None\n"
+ },
+ {
+  "label": "correction 5: a saved finding is dropped by a correction without a word",
+  "path": "src/verdict_mcp/harness.py",
+  "old": " + before.left_out(judgment.get(\"findings\"), facts.get(\"project\"))\n",
+  "new": "\n"
+ },
+ {
+  "label": "correction 6: a new finding takes the id the scan's own finding was saved under",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "            if is_hygiene(f) and fid in filed:\n",
+  "new": "            if False:\n"
+ },
+ {
+  "label": "correction 7: the scan's findings get other ids in a corrected run",
+  "path": "src/verdict_mcp/harness.py",
+  "old": ", minted=before.minted())\n",
+  "new": ")\n"
+ },
+ {
+  "label": "correction 8: a run is corrected after HEAD has moved",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    if head and head != sha:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "correction 9: a run is corrected days after it was measured",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    if hours is not None and hours > run_marker.AT_WORK_HOURS:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "correction 10: a corrected run starts from a state.json.prev that is another record",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    if kept.get(\"previous\") and _which(_read_json(root / \"state.json.prev\")) != kept[\"previous\"]:\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "correction 11: a run whose save kept nothing is corrected all the same",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        return \"the save kept nothing to correct it from\"\n",
+  "new": "        kept = {}\n"
+ },
+ {
+  "label": "correction 12: a corrected run does not say that it was",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "            state[\"last_run\"][\"corrected\"] = self.versions\n",
+  "new": ""
+ },
+ {
+  "label": "correction 13: a corrected run leaves its first report beside a second one",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "            state[\"last_run\"][\"report\"] = self.saved[\"last_run\"].get(\"report\") or \"\"\n",
+  "new": ""
+ },
+ {
+  "label": "correction 14: a verdict answers to the first save of its own run",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    rows = [r for r in load_runs(root)[0] if not isinstance(run, int) or r[\"run_number\"] < run]\n",
+  "new": "    rows = load_runs(root)[0]\n"
+ },
+ {
+  "label": "correction 15: a sweep and the local checker correct their runs",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    if not own:\n        return found\n",
+  "new": ""
+ },
+ {
+  "label": "correction 16: a corrected run becomes the record before itself",
+  "path": "src/verdict_mcp/finalize_write.py",
+  "old": " and not (before and before.written) else None\n",
+  "new": " else None\n"
+ },
+ {
+  "label": "correction 17: a corrected run has two rows in the index",
+  "path": "src/verdict_mcp/finalize_write.py",
+  "old": "    if before and before.written and len(links) >",
+  "new": "    if False and len(links) >"
+ },
+ {
+  "label": "correction 18: a corrected run is billed twice",
+  "path": "src/verdict_mcp/finalize_bill.py",
+  "old": " if again and path.is_file() else []\n",
+  "new": " if False else []\n"
+ },
+ {
+  "label": "correction 19: an unreadable bill replaces the one that was read",
+  "path": "src/verdict_mcp/finalize_bill.py",
+  "old": "            if row[\"usage\"] is not None or not any(was.get(\"usage\") for _, was in mine):\n",
+  "new": "            if True:\n"
+ },
+ {
+  "label": "correction 20: --reuse-if-fresh after a save starts another run",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        own = args.reuse_if_fresh and same_range and correction.saved_by_me(qa_root, existing)\n",
+  "new": "        own = False\n"
+ },
+ {
+  "label": "correction 21: anybody is told to correct a saved run",
+  "path": "src/verdict_mcp/correction.py",
+  "old": " and run_marker.staked_by_me(facts.get(\"staked\")) \\\n",
+  "new": " \\\n"
+ },
+ {
+  "label": "correction 22: a run at work in the root is told to correct the one before it",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        and not (root / run_marker.MARKER).exists() \\\n",
+  "new": ""
+ },
+ {
+  "label": "correction 23: the first save keeps nothing to correct the run from",
+  "path": "src/verdict_mcp/finalize_write.py",
+  "old": "    if before is not None:\n        before.remember(qa_root)\n",
+  "new": ""
+ },
+ {
+  "label": "correction 24: the tester is handed the ledgers a correction starts from",
+  "path": "src/verdict_mcp/harness.py",
+  "old": " if k not in (\"tree\", correction.KEPT)}",
+  "new": " if k != \"tree\"}"
+ },
+ {
+  "label": "correction 25: a question asked again in a corrected run gets another id",
+  "path": "src/verdict_mcp/questions.py",
+  "old": "        qid = given.get(key) or next_qid(",
+  "new": "        qid = next_qid("
+ },
+ {
+  "label": "correction 26: a new question takes the id of one that was answered",
+  "path": "src/verdict_mcp/questions.py",
+  "old": "next_qid(prefix, {\"questions\": {**spent, **ledger[\"questions\"]}})\n",
+  "new": "next_qid(prefix, ledger)\n"
+ },
+ {
+  "label": "correction 27: a question taken back stays on the ledger",
+  "path": "src/verdict_mcp/questions.py",
+  "old": "    if ledger[\"questions\"] or (Path(qa_root) / QUESTIONS_FILE).is_file():\n",
+  "new": "    if ledger[\"questions\"]:\n"
+ },
+ {
+  "label": "correction 28: two terminals that name no session are one run",
+  "path": "src/verdict_mcp/run_marker.py",
+  "old": "    return bool(me) and me == _identity(marker or {})\n",
+  "new": "    return me == _identity(marker or {})\n"
+ },
+ {
+  "label": "correction 29: a corrected run is billed from nowhere",
+  "path": "src/verdict_mcp/finalize_bill.py",
+  "old": " or facts.get(\"staked\") or {}\n",
+  "new": " or {}\n"
+ },
+ {
+  "label": "correction 30: a correction that is refused is written",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "    if before.refused:\n        print(f\"verdict-finalize: {before.refused}\", file=sys.stderr)\n        return 1\n",
+  "new": ""
+ },
+ {
+  "label": "correction 31: a save that was cut short counts as a version of the run",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "        found.saved = state if found.versions else None\n",
+  "new": "        found.saved = state if found.written else None\n"
+ },
+ {
+  "label": "correction 32: the ledgers half written by a save that was cut short are the run's own past",
+  "path": "src/verdict_mcp/correction.py",
+  "old": "    elif not found.written and not (isinstance(kept, dict) and kept.get(\"previous\") == _which(state)):\n",
+  "new": "    elif not found.written:\n"
+ },
+ {
+  "label": "correction 33: a run over another range is taken for a correction of the last one",
+  "path": "src/verdict_mcp/harness.py",
+  "old": "        own = args.reuse_if_fresh and same_range and correction",
+  "new": "        own = args.reuse_if_fresh and correction"
  }
 ]

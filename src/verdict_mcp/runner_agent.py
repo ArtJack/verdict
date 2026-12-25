@@ -110,7 +110,7 @@ def print_bill(args, qa_root, before=0, capped=False) -> None:
 
 def bill_line(qa_root, before=0) -> str | None:
     """The bill of every run this invocation wrote (run_number above `before`), summed from
-    usage.jsonl and priced when the model is one of OPUS_PRICED: a session that finalized twice spent twice."""
+    usage.jsonl and priced when the model is one of OPUS_PRICED: a session that wrote two runs spent twice."""
     try:
         rows = [json.loads(line) for line in
                 (Path(qa_root) / "usage.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]

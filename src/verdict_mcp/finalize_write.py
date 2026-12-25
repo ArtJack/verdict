@@ -56,12 +56,15 @@ INDEX_HEADER = ("| Date | Project | Run type | Verdict | Tests (pass/skip/fail) 
                 "| Findings (B/C/M/m) | Report |\n|---|---|---|---|---|---|---|---|")
 
 
-def write_state(qa_root: Path, state: dict) -> list[str]:
+def write_state(qa_root: Path, state: dict, before=None) -> list[str]:
     """Validate, then write: state.json.prev, state.json, and the INDEX row.
 
     Validation happens here because the PostToolUse hook matches Write/Edit and
     would never see a file a shell command wrote. An invalid state is not
     written at all — prevention beats notification.
+
+    `before` is the record this run is folded into (`correction.Before`), which is not the one on
+    disk when the run was saved already; without it, it is.
     """
     # The ledger `merge` folded travels on the state under a private key —
     # taken off before anything serialises it, because reusing that result is
@@ -69,20 +72,22 @@ def write_state(qa_root: Path, state: dict) -> list[str]:
     # describing the same run, and a leading underscore is not a licence to
     # write internals into the artifact.
     ledger = state.pop("_ledger", None)
-    problems = validate(state, qa_root, _read_json(qa_root / "state.json"))
+    problems = validate(state, qa_root, _read_json(qa_root / "state.json") if before is None else before.previous)
     if problems:
         return problems
     if ledger is None:
         decided_on = str((state.get("last_run") or {}).get("timestamp_utc") or "")[:10] or None
         ledger = merge_outcomes(load_outcomes(qa_root), state.get("findings", []), decided_on)
 
+    if before is not None:
+        before.remember(qa_root)
     # Atomic replace, not a bare write. A crash between truncate and flush
     # leaves the file the whole system pivots on half-written, and §6 already
     # carries a rule for recovering from a corrupt state — cheaper to make it
     # near-impossible than to handle it well.
     _atomic_write(qa_root / "state.json.prev",
                   (qa_root / "state.json").read_text(encoding="utf-8")) \
-        if (qa_root / "state.json").is_file() else None
+        if (qa_root / "state.json").is_file() and not (before and before.written) else None
     # The chain link is computed before the state is written, because the state
     # records it: a state that names a link the history does not carry is how a
     # copied literal used to pass. history_row() does not read last_run.chain,
@@ -127,8 +132,18 @@ def write_state(qa_root: Path, state: dict) -> list[str]:
         body = index.read_text(encoding="utf-8").rstrip("\n")
     else:
         body = f"# QA run index — {state['project']}\n\n{INDEX_HEADER}"
-    _atomic_write(index, body + "\n" + index_row(state) + "\n")
+    _atomic_write(index, "\n".join(_with_row(body.split("\n"), state, before)) + "\n")
     return []
+
+
+def _with_row(lines: list[str], state: dict, before) -> list[str]:
+    """The index with this run's row: in place of the one it has already, else as the last line. The
+    rows of the runs before it are theirs, whatever report they name."""
+    report = str((state.get("last_run") or {}).get("report") or "")
+    links = [i for i, line in enumerate(lines) if line.startswith("| ") and line.rstrip().endswith(f"]({report}) |")]
+    if before and before.written and len(links) > sum(r.get("report") == report for r in before.rows):
+        return [*lines[:links[-1]], index_row(state), *lines[links[-1] + 1:]]
+    return [*lines, index_row(state)]
 
 
 def _ignored_hygiene_ids(judgment: dict, previous: dict | None) -> list[str]:

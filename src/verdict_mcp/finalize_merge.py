@@ -71,7 +71,7 @@ def _date_outgrown(entry: dict, prior: dict | None, run_number) -> None:
 
 
 def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None = None,
-          ledger: dict | None = None, accepted: dict | None = None, qa_root=None) -> dict:
+          ledger: dict | None = None, accepted: dict | None = None, qa_root=None, minted=()) -> dict:
     """Facts + judgment → a state file, with identity and deltas computed.
 
     `ledger` is the permanent outcome ledger (`outcomes.json`); passing it in
@@ -80,7 +80,8 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     `accepted` is the maintainer's ledger (`accepted.json`), applied after the
     tester's statuses and before outcomes: the one status a judgment cannot
     write. `qa_root` is where the hygiene side file sits (default: the one
-    facts.json names).
+    facts.json names). `minted` holds the ids this run gave the scan's new findings when it
+    was saved before (`correction.Before`), in that order: the scan is the same, so they are too.
     """
     today = today or run_date(facts)
     # finalize runs from the QA root; facts says where the code is. An older
@@ -237,8 +238,10 @@ def merge(facts: dict, judgment: dict, previous: dict | None, today: date | None
     taken = [{"id": f.get("id")} for f in findings] + [
         {"id": f.get("id")} for f in ((previous or {}).get("findings") or []) if isinstance(f, dict)]
 
+    again = list(minted)
+
     def _mint() -> str:
-        fid = next_finding_id(facts["project"], {"findings": taken}, ledger)
+        fid = again.pop(0) if again else next_finding_id(facts["project"], {"findings": taken}, ledger)
         taken.append({"id": fid})
         return fid
 

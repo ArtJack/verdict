@@ -1412,8 +1412,8 @@
  {
   "label": "identity 6: a new finding takes the place of an open one with its title",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    verb_problems = taken_places(judgment.get(\"findings\"), previous) \\\n        + _re_report(judgment, previous, facts)\n",
-  "new": "    verb_problems = _re_report(judgment, previous, facts)\n"
+  "old": "    verb_problems = taken_places(judgment.get(\"findings\"), previous) \\\n        + _re_report(judgment, previous, facts) + before.left_out(",
+  "new": "    verb_problems = _re_report(judgment, previous, facts) + before.left_out("
  },
  {
   "label": "identity 7: a risk that got worse than what was accepted is not news",
@@ -1748,8 +1748,8 @@
  {
   "label": "tree 17: the tester is handed a list of fingerprints",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    return json.dumps({k: v for k, v in facts.items() if k != \"tree\"}, indent=2)\n",
-  "new": "    return json.dumps(facts, indent=2)\n"
+  "old": "    return json.dumps({k: v for k, v in facts.items() if k not in (\"tree\", correction.KEPT)}, indent=2)\n",
+  "new": "    return json.dumps({k: v for k, v in facts.items() if k != correction.KEPT}, indent=2)\n"
  },
  {
   "label": "tree 18: an uncommitted fix is asked for in the commit, which has none",

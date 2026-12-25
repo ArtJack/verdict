@@ -947,10 +947,9 @@ def next_revision(qa_root, run_number) -> int:
 
     Zero when the ledger has no row for that run yet — the ordinary case. When
     rows already exist the next generation is one past the highest, so a
-    correction outranks what it corrects without touching it. That happens more
-    easily than it looks: `validate` refuses a second finalize at the same run
-    number, so the way to retry a bad run is to restore `state.json` from
-    `state.json.prev` and re-run — which rolls back every file except this one,
+    correction outranks what it corrects without touching it. A run is corrected
+    by finalizing it again (`correction.py`), or by restoring `state.json` from
+    `state.json.prev` and re-running. Both roll back every file except this one,
     because append-only is the point. The stale row stays; this says which row
     won.
     """

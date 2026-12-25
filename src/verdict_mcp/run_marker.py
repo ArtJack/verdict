@@ -66,6 +66,12 @@ def _me() -> dict:
     return {**_session_identity(), **({"launch": launch} if launch else {})}
 
 
+def staked_by_me(marker) -> bool:
+    """Whether the run this process belongs to staked `marker`. Not when nothing says which run that is."""
+    me = _identity(_me())
+    return bool(me) and me == _identity(marker or {})
+
+
 def own_retry(marker: dict | None, sha, now=None, engine: str | None = None) -> bool:
     """Whether the marker a run found is its own earlier attempt at this commit: the same
     `verdict-run` or session (or, on both sides, none that says so), or the same engine. Two
