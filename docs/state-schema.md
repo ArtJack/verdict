@@ -488,7 +488,7 @@ about a finding, not a run, and does not touch `state.json`:
  "exit": 1, "checks": ["exit 1", "stderr_contains found: 'AssertionError: 100'"], "output_tail": "…"}
 ```
 
-**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured. `verdict-facts` replays at most twelve open findings, Major+ first and, among equals, those that name a file which changed (0.97.0). The ids it did not get to are printed, and the report's `not_tested` names them.
+**Unattended, the harness runs one shape only** (0.91.0): `verdict-facts` and `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the tester's own commands, so they run it as argv, never through a shell, and only when it is an interpreter (`python…`, `pypy…`) on a script inside the QA root or the fresh tree, `-c <code>`, `-m pytest|unittest|doctest`, or `pytest`, or [Node and the runners on it](#which-packages-a-javascript-proof-runs-with), optionally after `NAME=value` assignments, with or without a leading `env` (0.92.0; `env` with an option such as `-i` is refused, as are `LD_*`/`DYLD_*`) — no `; & | < > ` $(` or newline outside quotes. Anything else is `could not run` with the reason; `verdict-replay`, typed by a person who can read the command first (`--show`), runs any shape. A run's replays stop at a 600 s budget and say which findings went unmeasured. `verdict-facts` replays at most twelve open findings, Major+ first and, among equals, those that name a file which changed (0.97.0). The ids it did not get to are printed, and the report's `not_tested` names them.
 
 Rows written by the harness carry `source: facts` (the previous record's open findings: one row at the previous commit, then one at HEAD) or `source: finalize` (findings filed this run, at HEAD) and `ref`; rows from the command carry neither. A row whose `id` ends in ` (refiled)` is of a [new repro](#a-repro-that-is-out-of-date) that came with a resolution.
 
@@ -639,10 +639,47 @@ taken from the checkout the tree came from (`project_python.py`). Nothing is cop
 project's environment. A path that is filled in for `{repo}`, `{qa_root}` or `{tmp}` is one word whatever it
 holds, so a folder with a space in its name needs no quotes.
 
+### Which packages a JavaScript proof runs with
+
+A proof in JavaScript or TypeScript is one program and its words as well (`node_shape.py`): `node` on a script in
+the QA root or the fresh tree, on a string of code (`-e`, `-p`), `node --test`, or the project's own `vitest`,
+`jest`, `mocha`, `tsx` or `ts-node`, with or without `npx`, `pnpm exec` or `yarn` before it. What waits for a
+change (`--watch`), opens a debugger or runs a script of `package.json` (`npm run`, `npm test`) is refused, with
+the reason.
+
+The fresh tree has no `node_modules`. So while the proof runs, the packages installed in the checkout that the tree
+came from stand in it (`project_node.py`): beside each `package.json` a folder with one link for each package.
+
+- **Nothing is fetched and nothing is installed.** `npx vitest` is the vitest that the project installed, or none.
+  An `npm ci &&` before the proof is left out, which `left_out` says, and where nothing is installed the proof
+  could not run.
+- **A package of the repository's own is the tree's.** A workspace links `packages/tax` into `node_modules`. In the
+  tree that link leads to the tree's `packages/tax`, so the proof runs the code of the commit, and a package that
+  the commit does not hold is not there.
+- **What the project builds is not lent.** Last week's `dist/` says nothing about this commit.
+- **The packages are the ones installed now,** also for a commit that asked for another version of one.
+
+`packages` in the replay's row names the folders. Node looks for a package in the folders above the script that asks
+for it, so a script in the QA root finds none by its name; `createRequire(process.argv[2] + '/package.json')`, from
+`node:module`, gives it a `require` that does. vitest looks for tests below the folder it runs in:
+`vitest run --dir {qa_root}/scratch a.test.ts` adds the QA root's.
+
+What such a proof says is read in the words of its runner (`node_reading.py`):
+
+- **A file is no test.** `node --test` counts each file as one. A file in which no test has the name that was asked
+  for has "passed", exit 0, and would read as a fixed defect; one that cannot load has "failed", as the defect
+  does. Neither is among the `tests` of the row, nor in the `pass 1` or `fail 1` that an `expect` names.
+- **A run in which no test passed or failed shows nothing,** whatever its exit code: `could not run`.
+- **A line of source that is shown again is not what the program said:** the one Node repeats above an error, and
+  the ones a runner prints around the place.
+- **An error that nobody caught** shows the defect only when `expect` names a text.
+
+Colour is no part of the text in any language, unless `expect` itself holds an escape.
+
 ### Whose code a replay ran
 
 `isolated` is false when the output cites a path into the original checkout other than its
-hidden directories and a venv — an import, a traceback frame — and the gate says `NOT
+hidden directories, a venv and its `node_modules` — an import, a traceback frame — and the gate says `NOT
 isolated`: the fresh tree may not be what ran. Two things make the fresh tree what runs: it
 comes first on `PYTHONPATH`, and a `sitecustomize` the command inherits disarms, after
 site-packages and before the command, an editable install of the original checkout — a `.pth`

@@ -100,10 +100,10 @@ def test_the_note_reaches_the_tester_under_the_system_python(tmp_path):
     assert proc.returncode == 0 and "will not be replayed unattended" in _context(proc)
 
 
-def test_a_program_that_is_not_python_is_named(tmp_path):
+def test_a_program_the_harness_does_not_know_is_named(tmp_path):
     _, qa, repo = _root(tmp_path)
-    note = shape_note(_finding("WEB-F-1", {"command": "node --test tests/a.test.js"}), qa, repo)
-    assert "`node` is not python or pytest" in note, note
+    note = shape_note(_finding("WEB-F-1", {"command": "ruby tests/a_test.rb"}), qa, repo)
+    assert "`ruby` is not python, pytest or node" in note, note
 
 
 def test_with_no_checkout_known_a_scripts_place_is_not_judged(tmp_path):

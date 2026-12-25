@@ -34,25 +34,29 @@ import tempfile
 from pathlib import Path
 
 try:
-    from . import clock, project_python, tree_state
+    from . import clock, node_reading, project_node, project_python, tree_state
     from . import sandbox as box
+    from .facts_suite import _ANSI
     from .state import is_open, load_state, repo_for_root
     from .fresh_tree import check_out, drop
     from .gitenv import git_env
     from .harness_common import folder_of, in_checkout
-    from .replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
+    from .replay_reading import TRACEBACK, errors_alone, nothing_ran, said_on_stderr, test_run, unfinished
     from .repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import clock
+    import node_reading
+    import project_node
     import project_python
     import sandbox as box
     import tree_state
+    from facts_suite import _ANSI
     from state import is_open, load_state, repo_for_root
     from fresh_tree import check_out, drop
     from gitenv import git_env
     from harness_common import folder_of, in_checkout
-    from replay_reading import TRACEBACK, errors_alone, said_on_stderr, test_run, unfinished
+    from replay_reading import TRACEBACK, errors_alone, nothing_ran, said_on_stderr, test_run, unfinished
     from repro_shape import TMP, fill, unattended_argv, _outside_quotes as _outside_quotes
 
 REPLAYS_FILE = "replays.jsonl"
@@ -363,19 +367,21 @@ def guard_env(base: Path, repo: Path, tree: Path, paths) -> dict:
 
 def _names_original(text: str, repo: Path, lent=None) -> bool:
     """The output cites a path into the original checkout — an import, a traceback frame —
-    other than its hidden directories (`.venv`, `.git`, `.qa`), a venv by any usual name and the
-    environment it ran on (`lent`)."""
+    other than its hidden directories (`.venv`, `.git`, `.qa`), a venv by any usual name, the packages
+    installed in any folder of it and the environment it ran on (`lent`)."""
     plain = text.replace("\\", "/")
     for tool in {str(lent), str(Path(lent).resolve())} if lent else ():
         plain = re.sub(re.escape(tool.replace("\\", "/")) + r"(?![\w.-])", "", plain)
     for root in {str(repo.resolve()), str(repo)}:
-        if re.search(re.escape(root.replace("\\", "/")) + r"/(?!\.|venv/|env/|node_modules/)", plain):
+        if re.search(re.escape(root.replace("\\", "/")) + r"/(?!\.|venv/|env/|(?:[^\s:'\"()]*/)?node_modules/)", plain):
             return True
     return False
 
 
-def _verdict(expect: dict, returncode: int, out: str, err: str) -> tuple[str, list[str]]:
-    """What the result says against `expect`. With no expectation at all, exit 0 is the bar."""
+def _verdict(expect: dict, returncode: int, out: str, err: str, own=None) -> tuple[str, list[str]]:
+    """What the result says against `expect`. With no expectation at all, exit 0 is the bar. `own`: the words on
+    stdout and stderr that are the program's, where they are not all."""
+    own = dict(zip(("stdout_contains", "stderr_contains"), own or (out, err)))
     checks = []
     if not isinstance(expect, dict) or not expect:
         expect = {"exit": 0}
@@ -388,10 +394,12 @@ def _verdict(expect: dict, returncode: int, out: str, err: str) -> tuple[str, li
     for key, text in (("stdout_contains", out), ("stderr_contains", err)):
         if key in expect:
             want = str(expect[key])
-            hit = want in text and (key == "stdout_contains" or said_on_stderr(want, err))
+            hit = want in own[key] and (key == "stdout_contains" or said_on_stderr(want, own[key]))
             ok &= hit
-            checks.append(f"{key} {'found' if hit else 'MISSING'}: {want[:60]!r}"
-                          + (" (only in a line of code the traceback repeats)" if want in text and not hit else ""))
+            elsewhere = "" if hit or want not in text else (
+                " (only in a line of code the traceback repeats)" if want in own[key] else
+                " (only in a line of code that is shown again, or in the count of a file with no test in it)")
+            checks.append(f"{key} {'found' if hit else 'MISSING'}: {want[:60]!r}{elsewhere}")
     return ("reproduced" if ok else "not reproduced"), checks
 
 
@@ -431,8 +439,17 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         return {"id": str(finding.get("id")), "command": "", "cwd": "", "expect": {},
                 "result": "could not run", "exit": None, "output_tail": "",
                 "checks": ["no structured repro (`repro.command`) on the finding"]}
+    # Unattended shape and the sandbox, whoever asked, for one that a model wrote.
+    alone = unattended or model_written(r)
+    with project_node.packages(str(r["command"]), *_tops(repo, in_checkout(repo, scratch)), alone) as node:
+        return _replay(finding, r, node, repo, scratch, qa_root, timeout, alone, sandbox)
+
+
+def _replay(finding: dict, r: dict, node, repo: Path, scratch: Path, qa_root: Path, timeout: int,
+            unattended: bool, sandbox) -> dict:
+    """`replay_one` for a finding with a repro `r`, on a tree that holds the packages it runs with (`node`)."""
     project = in_checkout(repo, scratch)
-    command = _rewrite_paths(str(r["command"]), repo, project)
+    command = _rewrite_paths(node.command, repo, project)
     places = {"qa_root": qa_root}
     if TMP in command:
         # Beside the fresh tree, so it goes when the checkout does; one per repro.
@@ -448,11 +465,13 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
     row = {"id": str(finding.get("id")), "command": command, "cwd": str(cwd),
            "repro": str(r["command"]),      # as the finding writes it: the same in every tree
            "expect": r.get("expect") if isinstance(r.get("expect"), dict) else {"exit": 0}}
+    if node.laid:
+        row["packages"] = project_node.shown(node.laid, tops[1])
+    if node.left_out:
+        row["left_out"] = node.left_out
     argv, own_env = command, {}
     wrap = None
     if model_written(r):
-        # Unattended shape and the sandbox, whoever asked: a model chose this code.
-        unattended = True
         wrap = sandbox(scratch.parent) if sandbox else None
         if not wrap:
             row.update(result="could not run", exit=None, output_tail="",
@@ -460,12 +479,17 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                                "and no writes outside its checkout, and this machine has none"])
             return row
     if unattended:
-        argv, own_env, refusal = unattended_argv(command, scratch, qa_root, cwd)
+        argv, own_env, refusal = (None, {}, node.refusal) if node.refusal else \
+            unattended_argv(command, scratch, qa_root, cwd)
         if argv is None:
             row.update(result="could not run", exit=None, output_tail="",
-                       checks=[f"not run unattended: {refusal}. The harness runs an interpreter "
-                               "on a script in the QA root or the fresh tree, a `-c` string, or "
-                               "pytest; `verdict-replay` runs any command when a person asks"])
+                       checks=[f"not run unattended: {refusal}. The harness runs python or node "
+                               "on a script in the QA root or the fresh tree or on a string of code, and a "
+                               "test runner; `verdict-replay` runs any command when a person asks"])
+            return row
+        argv, missing = project_node.started(argv, cwd, project, tops[1])
+        if argv is None:
+            row.update(result="could not run", exit=None, output_tail="", checks=[missing])
             return row
     extra = dict(own_env)
     if python and "PATH" not in own_env:
@@ -473,11 +497,14 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
         argv = project_python.found(argv, python, extra["PATH"]) if unattended else argv
     if unattended and (own := project_python.ran_on(argv[0], python, tops[0])):
         python, row["ran_on"] = own, project_python.shown(own, repo)
+    if node.laid and not unattended:
+        extra["PATH"] = project_node.on_path(cwd, project, tops[1], extra.get("PATH") or os.environ.get("PATH", ""))
     own_path = extra.pop("PYTHONPATH", "")
     extra.update(guard_env(scratch.parent, repo, project,
                            [project / "src", project, *([own_path] if own_path else [])]))
     extra["PYTHONDONTWRITEBYTECODE"] = "1"
     extra["GIT_NO_LAZY_FETCH"] = "1"
+    speaks = {"encoding": "utf-8"} if (on_node := node_reading.of_node(argv)) else {}     # whatever the locale's is
     try:
         if wrap:
             # A scrubbed environment as well: nothing the caller's shell holds (a token, a
@@ -493,7 +520,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             env.update(TMPDIR=str(tmp), HOME=str(tmp))
             # Its own session, killed whole on return, under the file-size ceiling (`sandbox._call`).
             proc = box._call([*wrap, *argv], shell=not unattended, cwd=str(cwd), env=env,
-                             text=True, errors="replace", timeout=timeout)
+                             text=True, errors="replace", timeout=timeout, **speaks)
             failed = box.exec_failure(proc, argv[0])   # could not start: never its own exit
             if failed:
                 raise failed
@@ -501,7 +528,7 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
             # A tester's repro runs the project's code: the box every target run gets
             # (`sandbox.py`). Its fresh tree's parent holds the checkout, the guard and tmp.
             proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],
-                           extra_env=extra, errors="replace", timeout=timeout)
+                           extra_env=extra, errors="replace", timeout=timeout, **speaks)
     except subprocess.TimeoutExpired:
         row.update(result="could not run", exit=None, checks=[f"timed out after {timeout}s"],
                    output_tail="")
@@ -514,37 +541,52 @@ def replay_one(finding: dict, repo: Path, scratch: Path, qa_root: Path, timeout:
                    checks=[f"the command could not start (exit {proc.returncode})"],
                    output_tail=(proc.stdout + proc.stderr)[-TAIL:])
         return row
-    result, checks = _verdict(row["expect"], proc.returncode, proc.stdout, proc.stderr)
-    if counts := test_run(argv, proc.returncode, proc.stdout, proc.stderr)[1]:
+    out, err = proc.stdout, proc.stderr
+    if not any("\x1b" in str(want) for want in row["expect"].values()):
+        out, err = _ANSI.sub("", out), _ANSI.sub("", err)        # vitest colours what it writes to a file too
+    result, checks = _verdict(row["expect"], proc.returncode, out, err, node_reading.own_words(argv, out, err, cwd))
+    runner, counts = test_run(argv, proc.returncode, out, err, cwd)
+    if counts:
         row["tests"] = counts
+    if result == "reproduced" and nothing_ran(row["expect"], runner, counts):
+        result = "could not run"
+        checks.append(f"{runner}: {node_reading.summary(counts)}, and an exit code alone cannot tell that from the "
+                      "defect")
     if result == "reproduced" and errors_alone(row["expect"], counts):
         result = "could not run"
         checks.append("the tests ended in errors and none failed — an exit code alone cannot tell "
                       "a broken fixture from the defect")
-    if result == "reproduced" and TRACEBACK in proc.stderr and "stderr_contains" not in row["expect"]:
+    if result == "reproduced" and TRACEBACK in err and "stderr_contains" not in row["expect"]:
         # An exit code alone cannot tell the defect from a crash on the way to it.
         result = "could not run"
         checks.append("crashed with a traceback, and `expect` names no stderr text — an exit "
                       "code alone cannot tell a crash from the defect")
-    if result == "not reproduced" and (failure := _import_failure(proc.stderr)):
+    if result == "reproduced" and on_node and not runner and (error := node_reading.stopped_on(err)) \
+            and not {"stdout_contains", "stderr_contains"} & set(row["expect"]):
+        result = "could not run"
+        checks.append(f"stopped on an error nobody caught ({error[:140]}), and `expect` names no text — an exit code "
+                      "alone cannot tell a crash from the defect")
+    if result == "not reproduced" and (failure := _import_failure(err) or node_reading.unloaded(
+            argv, counts, out, err)):
         # The command never reached the defect: the fresh tree could not be imported.
         result = "could not run"
-        row["not_imported"] = failure
-        checks.append(f"the fresh tree could not be imported ({failure}) — "
-                      + ("" if python else "the project has no environment of its own here, so the "
-                         "packages are those of the Python on PATH; ")
-                      + "a package with compiled extensions needs its build step in `repro.command`")
-    elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode,
-                                                           proc.stdout, proc.stderr)):
+        row["not_imported"] = failure[:160]
+        checks.append(f"the fresh tree could not be imported ({failure[:160]}) — "
+                      + (project_node.why_not_loaded(node, failure, qa_root) if on_node else
+                         ("" if python else "the project has no environment of its own here, so the "
+                          "packages are those of the Python on PATH; ")
+                         + "a package with compiled extensions needs its build step in `repro.command`"))
+    elif result == "not reproduced" and (why := unfinished(argv, row["expect"], proc.returncode, out, err, cwd)):
         # It ended before the place that tells the defect from its absence.
         result = "could not run"
         row["stopped_early"] = why
         checks.append(why)
-    isolated = not _names_original(proc.stdout + proc.stderr, tops[0], python and python.parent.parent)
+    isolated = not _names_original(out + err, tops[0], python and python.parent.parent)
     if not isolated:
         checks.append("the output names the original checkout: the fresh tree may not be what ran")
-    row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated,
-               output_tail=(proc.stdout + proc.stderr)[-TAIL:])
+    if node.left_out:
+        checks.append("its install step was left out: it ran with the packages installed in the project's checkout")
+    row.update(result=result, exit=proc.returncode, checks=checks, isolated=isolated, output_tail=(out + err)[-TAIL:])
     return row
 
 

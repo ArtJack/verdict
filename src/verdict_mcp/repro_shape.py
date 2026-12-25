@@ -10,11 +10,19 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
+
+try:
+    from . import node_shape
+except ImportError:  # executed as a bare script, by the finding hook
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import node_shape
 
 
 # What the harness runs without a person: an interpreter on a script in the QA root or the
-# fresh tree, a `-c` string, or pytest — argv, never a shell. `verdict-facts` and
+# fresh tree, a `-c` string, or pytest, and Node the same way (`node_shape.py`) — argv, never a
+# shell. `verdict-facts` and
 # `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the
 # tester's own commands, so a pipeline, a redirection or an arbitrary program is not theirs
 # to run; `verdict-replay`, typed by a person who can read it first (`--show`), runs anything.
@@ -66,6 +74,8 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         if op in bare:
             shown = "a newline" if op == "\n" else f"`{op}`"
             return None, {}, f"the command uses {shown}, a shell operator"
+    if "\0" in command:
+        return None, {}, "the command holds a NUL character, which no program can be given"
     try:
         words = _split(command)
     except ValueError as exc:
@@ -84,8 +94,11 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         return None, {}, "the command names no program"
     prog = Path(words[0]).name.lower()
     prog = prog[:-4] if prog.endswith(".exe") else prog
+    if node_shape.is_node(node_shape.named(words[0])):
+        words, problem = node_shape.unattended(words, cwd, (qa_root, scratch))
+        return words, {} if problem else env, problem
     if not _INTERPRETER.match(prog):
-        return None, {}, f"`{Path(words[0]).name}` is not python or pytest"
+        return None, {}, f"`{Path(words[0]).name}` is not python, pytest or node"
     if prog == "pytest":
         return words, env, ""
     kind, value = _program(words)
@@ -171,7 +184,10 @@ def fill(command: str, place, windows: bool | None = None) -> str:
 
 
 _SHAPES = ("one interpreter call: `python -c \"…\"`, `python` on a script in the QA root or "
-           "the checkout, or `pytest`, with no shell, so no `&&`, `;`, `|`, `>` or `$(…)`")
+           "the checkout, or `pytest`; for JavaScript `node -e \"…\"`, `node` on a script, `node --test`, "
+           "or the project's own vitest, jest, mocha or tsx; with no shell, so no `&&`, `;`, `|`, `>` or `$(…)`. "
+           "The environment and the `node_modules` installed in the project's checkout are there: a repro "
+           "installs nothing")
 
 
 def shape_note(finding, qa_root, repo=None) -> str:
@@ -191,7 +207,10 @@ def shape_note(finding, qa_root, repo=None) -> str:
     command = fill(repro["command"], lambda name, rest: places[name])
     where = str(repro.get("cwd") or "repo")
     cwd = qa_root if where == "qa_root" else (tree if where == "repo" else tree / where)
+    command, install = node_shape.without_install(command)
     argv, _, why = unattended_argv(command, tree, qa_root, cwd)
+    if install and argv and repo and not any((folder / "node_modules").is_dir() for folder in (cwd, tree)):
+        argv, why = None, node_shape.NOT_INSTALLED
     if argv is not None or (not repo and why.startswith("the script")):
         return ""
     return (f"{finding.get('id') or 'this finding'}'s repro will not be replayed unattended "

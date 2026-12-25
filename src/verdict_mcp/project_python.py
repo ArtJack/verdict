@@ -42,7 +42,7 @@ _PATH_TO_PROGRAM = re.compile(r"[^\s'\"`;&|<>()$*?#]*[\\/][^\s'\"`;&|<>()$*?#]*(
 
 def _runs(python: Path) -> bool:
     """Whether a file is a program here. The link an uninstalled Python left behind is none."""
-    return python.is_file() and os.access(python, os.X_OK)
+    return os.path.isfile(python) and os.access(python, os.X_OK)
 
 
 def environment_of(path: Path, top: Path) -> Path | None:
@@ -53,10 +53,12 @@ def environment_of(path: Path, top: Path) -> Path | None:
 
 def lender(rest: str, tree: Path, original: Path) -> Path:
     """The checkout `{repo}` means before `rest`: the fresh one, or the one it was taken from when only that one has
-    the file and it lies in an environment."""
+    the file and it lies in an environment. `os.path.exists` here and below, because `Path.exists` raises over a word
+    that is too long to be a file name."""
     inside = rest.lstrip("/\\")
     there = Path(original) / inside
-    lent = inside and not (Path(tree) / inside).exists() and there.exists() and environment_of(there, original)
+    lent = inside and not os.path.exists(Path(tree) / inside) and os.path.exists(there) \
+        and environment_of(there, original)
     return Path(original) if lent else Path(tree)
 
 
@@ -65,10 +67,10 @@ def with_lent_tools(command: str, cwd: Path, start: Path, top: Path) -> str:
     folder it runs in: `.venv/bin/python x.py`. `start` is that folder in the original checkout. The first program
     alone: after a `cd`, nobody here knows what a relative path means."""
     said = _PATH_TO_PROGRAM.match(command, _BEFORE.match(command).end())
-    if not said or os.path.isabs(said[0]) or (Path(cwd) / said[0]).exists():
+    if not said or os.path.isabs(said[0]) or os.path.exists(Path(cwd) / said[0]):
         return command
     there = Path(os.path.normpath(Path(start) / said[0]))
-    if not there.exists() or not environment_of(there, top):
+    if not os.path.exists(there) or not environment_of(there, top):
         return command
     return command[:said.start()] + quoted(str(there)) + command[said.end():]
 

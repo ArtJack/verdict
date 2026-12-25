@@ -885,6 +885,7 @@ def test_repro_rule_on_refuses_a_proven_major_without_a_block_and_off_only_names
     ("env -i {py} {qa}/scratch/probe.py", False),
     ('env LD_PRELOAD=/tmp/x.so {py} -c "pass"', False),
     ("env", False),
+    ("{py} {qa}/scratch/pro\0be.py", False),
 ])
 def test_only_an_interpreter_on_a_script_a_c_string_or_pytest_runs_unattended(tmp_path, command, ok):
     qa = tmp_path / "qa"

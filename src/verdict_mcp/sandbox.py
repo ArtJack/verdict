@@ -447,7 +447,7 @@ def _killpg(pid: int) -> None:
         pass
 
 
-def _call(argv, *, cwd, env, shell: bool, timeout, text=True, errors="replace",
+def _call(argv, *, cwd, env, shell: bool, timeout, text=True, errors="replace", encoding=None,
           **kwargs) -> subprocess.CompletedProcess:
     """`subprocess.run` with two differences. The run is in a session of its own, and every
     process in it is killed when the run returns. Its output goes to files, not pipes.
@@ -482,8 +482,8 @@ def _call(argv, *, cwd, env, shell: bool, timeout, text=True, errors="replace",
     if text:
         # What `text=True` did: the locale's encoding (cp1252 on a Windows runner, where a child
         # prints an em dash as 0x97) and universal newlines (a `stdout_contains "[]\nFalse"`
-        # expectation must match `[]\r\nFalse`).
-        encoding = locale.getpreferredencoding(False)
+        # expectation must match `[]\r\nFalse`). Node writes UTF-8 whatever the locale is.
+        encoding = encoding or locale.getpreferredencoding(False)
         stdout, stderr = (s.decode(encoding, errors=errors).replace("\r\n", "\n").replace("\r", "\n")
                           for s in (stdout, stderr))
     if timed_out:

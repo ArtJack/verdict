@@ -2441,14 +2441,14 @@
  {
   "label": "0.90.12 replay 1: a missed expectation still counts as reproduced",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            hit = want in text and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
+  "old": "            hit = want in own[key] and (key == \"stdout_contains\" or said_on_stderr(want, own[key]))\n",
   "new": "            hit = True\n"
  },
  {
   "label": "0.90.12 replay 2: the command runs in the tester's own checkout, not the fresh one",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, project)\n",
-  "new": "    command = str(r[\"command\"])\n"
+  "old": "    command = _rewrite_paths(node.command, repo, project)\n",
+  "new": "    command = node.command\n"
  },
  {
   "label": "0.90.12 replay 3: the fresh worktree is left behind",
@@ -2489,14 +2489,14 @@
  {
   "label": "0.90.12 replay 9: a crash is a reproduction whenever the exit code matches",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if result == \"reproduced\" and TRACEBACK in proc.stderr and \"stderr_contains\" not in row[\"expect\"]:\n",
+  "old": "    if result == \"reproduced\" and TRACEBACK in err and \"stderr_contains\" not in row[\"expect\"]:\n",
   "new": "    if False:\n"
  },
  {
   "label": "0.90.12 replay 10: output from the original checkout passes as isolated",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        if re.search(re.escape(root.replace(\"\\\\\", \"/\")) + r\"/(?!\\.|venv/|env/|node_modules/)\", plain):\n            return True\n",
-  "new": "        if re.search(re.escape(root.replace(\"\\\\\", \"/\")) + r\"/(?!\\.|venv/|env/|node_modules/)\", plain):\n            return False\n"
+  "old": "node_modules/)\", plain):\n            return True\n",
+  "new": "node_modules/)\", plain):\n            return False\n"
  },
  {
   "label": "0.90.12 replay 11: the guard that disarms an editable install is not on the path",
@@ -2507,7 +2507,7 @@
  {
   "label": "0.90.12 replay 12: a fresh tree that cannot be imported counts as a refutation",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if result == \"not reproduced\" and (failure := _import_failure(proc.stderr)):\n",
+  "old": "    if result == \"not reproduced\" and (failure := _import_failure(err) or node_reading.unloaded(\n            argv, counts, out, err)):\n",
   "new": "    if False:\n"
  },
  {
@@ -3221,7 +3221,7 @@
  {
   "label": "0.94.0 call site 4: a tester's repro gets the caller's environment",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],\n                           extra_env=extra, errors=\"replace\", timeout=timeout)\n",
+  "old": "            proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],\n                           extra_env=extra, errors=\"replace\", timeout=timeout, **speaks)\n",
   "new": "            proc = subprocess.run(argv, shell=not unattended, cwd=str(cwd),\n                                  env={**os.environ, **extra}, capture_output=True, text=True,\n                                  errors=\"replace\", timeout=timeout)\n"
  },
  {

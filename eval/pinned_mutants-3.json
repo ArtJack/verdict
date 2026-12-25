@@ -536,14 +536,14 @@
  {
   "label": "echo 5: a repro's text is looked for in what the traceback repeats",
   "path": "src/verdict_mcp/replay.py",
-  "old": " and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
+  "old": " and (key == \"stdout_contains\" or said_on_stderr(want, own[key]))\n",
   "new": "\n"
  },
  {
   "label": "echo 6: nobody is told that only the source says it",
   "path": "src/verdict_mcp/replay.py",
-  "old": " if want in text and not hit else \"\"))\n",
-  "new": " if False else \"\"))\n"
+  "old": "            elsewhere = \"\" if hit or want not in text else (\n",
+  "new": "            elsewhere = \"\" if True else (\n"
  },
  {
   "label": "range 11: main's later work the other way round is the branch's change, in facts",
@@ -3626,8 +3626,8 @@
  {
   "label": "own python 2: what the project built last week is lent as a tool",
   "path": "src/verdict_mcp/project_python.py",
-  "old": " and there.exists() and environment_of(there, original)\n",
-  "new": " and there.exists()\n"
+  "old": " and os.path.exists(there) \\\n        and environment_of(there, original)\n",
+  "new": " and os.path.exists(there)\n"
  },
  {
   "label": "own python 3: a tool named from the folder it runs in is no file in the fresh tree",
@@ -3674,7 +3674,7 @@
  {
   "label": "own python 10: the link an uninstalled Python left behind is an environment",
   "path": "src/verdict_mcp/project_python.py",
-  "old": "    return python.is_file() and os.access(python, os.X_OK)\n",
+  "old": "    return os.path.isfile(python) and os.access(python, os.X_OK)\n",
   "new": "    return os.path.lexists(python)\n"
  },
  {
@@ -3704,7 +3704,163 @@
  {
   "label": "own python 15: a proof that lacks a package is not told that the project's environment was not found",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                      + (\"\" if python else \"the project has no",
-  "new": "                      + (\"\" if True else \"the project has no"
+  "old": "                         (\"\" if python else \"the project has no",
+  "new": "                         (\"\" if True else \"the project has no"
+ },
+ {
+  "label": "node proof 1: the word of an option is taken for the script, and any file may follow it",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "        i += 2 if name in _TAKES_A_WORD and not given else 1\n",
+  "new": "        i += 1\n"
+ },
+ {
+  "label": "node proof 2: a script from anywhere on the machine runs by itself",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "    if kind == \"script\" and not _of_the_project(value, cwd, roots):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "node proof 3: `npx` goes and fetches the tool",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "        words, first = rest, named(rest[0])\n",
+  "new": "        first = named(rest[0])\n"
+ },
+ {
+  "label": "node proof 4: a step that installs a package by its name is left out unseen",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "(?:--?[\\w-]+(?:=[^\\s;&|<>]+)?|",
+  "new": "(?:[^\\s;&|<>]+|"
+ },
+ {
+  "label": "node proof 5: a proof that waits for a change is started",
+  "path": "src/verdict_mcp/node_shape.py",
+  "old": "        if _REFUSED.fullmatch(name):\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "node proof 6: a workspace's own package is the checkout's and not the tree's",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "            real = fresh / real.relative_to(home)          # the repository's own: as the tree has it, or not at all\n",
+  "new": "            pass\n"
+ },
+ {
+  "label": "node proof 7: a runner reads and writes the caches of the project's checkout",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "        if entry.name in LEFT_OUT:\n",
+  "new": "        if False:\n"
+ },
+ {
+  "label": "node proof 8: a person's `npm ci` runs over links to the project's packages",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "(alone or not _INSTALLS.search(command))",
+  "new": "True"
+ },
+ {
+  "label": "node proof 9: the packages stay in the tree for the next proof",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "    finally:\n        _take_away(laid)\n",
+  "new": "    finally:\n        pass\n"
+ },
+ {
+  "label": "node proof 10: a tool that nobody installed is taken from PATH",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "    if tool not in TOOLS or os.path.dirname(argv[0])",
+  "new": "    if True or os.path.dirname(argv[0])"
+ },
+ {
+  "label": "node proof 11: packages behind a link bring the code of another checkout",
+  "path": "src/verdict_mcp/project_node.py",
+  "old": "    return real.parents[len(inside) - 1] if real.parts[-len(inside):] == inside else real.parent\n",
+  "new": "    return Path(os.path.realpath(source.parents[len(inside) - 1]))\n"
+ },
+ {
+  "label": "node proof 12: a file with no test in it counts as a test that passed",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "        passed, failed, errors = passed - good, failed - bad, errors + bad\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "node proof 13: a test that is named after a file is taken for the file",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "             if _A_SCRIPT.search(name) and os.path.isfile(",
+  "new": "             if os.path.isfile("
+ },
+ {
+  "label": "node proof 14: the line of source that Node repeats is what the program said",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    return out, _ECHOED.sub(\"\", err)\n",
+  "new": "    return out, err\n"
+ },
+ {
+  "label": "node proof 15: the lines of source that a runner shows are what the program said",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "        out, err = _AROUND.sub(\"\", out), _AROUND.sub(\"\", err)\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "node proof 16: `pass 1` is met by a file with no test in it",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "        for word, files in ((\"tests\", good + bad), (\"pass\", good), (\"fail\", bad)):\n",
+  "new": "        for word, files in ():\n"
+ },
+ {
+  "label": "node proof 17: a run of no test shows the defect by its exit code",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if result == \"reproduced\" and nothing_ran(row[\"expect\"], runner, counts):\n",
+  "new": "    if False:\n"
+ },
+ {
+  "label": "node proof 18: an error nobody caught shows the defect by its exit code",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "    if result == \"reproduced\" and on_node and not runner and (error := node_reading.stopped_on(err)) \\\n",
+  "new": "    if False and (error := node_reading.stopped_on(err)) \\\n"
+ },
+ {
+  "label": "node proof 19: a program that could not load its code is not said to be so",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    return not_loaded(stopped_on(err))\n",
+  "new": "    return \"\"\n"
+ },
+ {
+  "label": "node proof 20: a promise nobody settled is an exit code of the program's own",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "    if returncode == 13 or not 0 < returncode < 126:\n",
+  "new": "    if not 0 < returncode < 126:\n"
+ },
+ {
+  "label": "node proof 21: a program that speaks after its tests is read by their totals",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "            if whose in _OWN_TOTALS and _BELOW.match(said, at + len(words)):\n",
+  "new": "            if whose in _OWN_TOTALS:\n"
+ },
+ {
+  "label": "node proof 22: colour hides what a program said",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "        out, err = _ANSI.sub(\"\", out), _ANSI.sub(\"\", err)        # vitest colours what it writes to a file too\n",
+  "new": "        pass\n"
+ },
+ {
+  "label": "node proof 23: an installed package that is named counts as the project's code",
+  "path": "src/verdict_mcp/replay.py",
+  "old": "|(?:[^\\s:'\\\"()]*/)?node_modules/)",
+  "new": "|node_modules/)"
+ },
+ {
+  "label": "node proof 24: a file that did not load is a failed test",
+  "path": "src/verdict_mcp/node_reading.py",
+  "old": "(0 if failed else row.get(NOT_LOADED, 0))",
+  "new": "0"
+ },
+ {
+  "label": "own python 16: a word of a proof that is too long for a file name stops the run",
+  "path": "src/verdict_mcp/project_python.py",
+  "old": "    lent = inside and not os.path.exists(Path(tree) / inside) and",
+  "new": "    lent = inside and not (Path(tree) / inside).exists() and"
+ },
+ {
+  "label": "own python 17: a NUL character in a proof stops the run",
+  "path": "src/verdict_mcp/repro_shape.py",
+  "old": "    if \"\\0\" in command:\n",
+  "new": "    if False:\n"
  }
 ]
