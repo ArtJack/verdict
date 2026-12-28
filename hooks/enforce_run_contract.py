@@ -206,7 +206,8 @@ def main() -> int:
 
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src" / "verdict_mcp"))
-        from state import harness_signals, missing_durable, resolve_root
+        from record_folder import named, told
+        from state import harness_signals, missing_durable
         from state import home as state_home
     except Exception:
         return _silent()  # not installed the way we expect; say nothing
@@ -219,16 +220,10 @@ def main() -> int:
     if not cwd or not isinstance(cwd, str):
         return _silent()
     try:
-        root = resolve_root(str(cwd))
-        if root is None:
-            from project_key import derive_key
-            key, _ = derive_key(Path(cwd))
-            # A first run that never finalized has a marker and no state at all.
-            for candidate in (state_home() / key, Path(cwd) / ".qa"):
-                if (candidate / "state.json").is_file() or (candidate / MARKER).is_file():
-                    root = candidate
-                    break
-        if root is None:
+        # A session `verdict-run` started has the folder it was given, whatever the checkout is called.
+        root = told(cwd) or named(cwd)[2]
+        # A first run that never finalized has a marker and no state at all.
+        if not any((root / name).is_file() for name in ("state.json", MARKER)):
             return _silent()
         home = state_home()
         told_path = _told_path(event, Path(root), home)

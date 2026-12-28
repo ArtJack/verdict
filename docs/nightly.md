@@ -49,8 +49,9 @@ with the census's whole budget — and passes the commit it measured as
 `VERDICT_FACTS_PREMEASURED`; the tester's own `verdict-facts` adopts those facts for the same
 HEAD and range (and claims the run marker for its session, which the stop hook and the bill
 read). Every session it starts carries the run's own name (`VERDICT_LAUNCH`), so a second attempt
-keeps the finding files of the first. A measurement that fails is said, and the tester measures as
-before. `--no-premeasure`
+keeps the finding files of the first, and the folder its record is in (`VERDICT_QA_ROOT`), so the
+tester saves where the runner looks ([project-key.md](project-key.md#one-folder-for-a-run)). A
+measurement that fails is said, and the tester measures as before. `--no-premeasure`
 restores the old order. An asked run also gets the census by default
 (`VERDICT_ASSERTION_GAPS=on`) unless the profile says `assertion_gaps: off`.
 

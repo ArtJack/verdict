@@ -22,8 +22,8 @@ import pytest
 HOOK = Path(__file__).resolve().parent.parent / "hooks" / "report_open_findings.py"
 
 
-def fire(cwd, home=None):
-    env = {k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}
+def fire(cwd, home=None, **given):
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("VERDICT_")}, **given}
     if home:
         env["VERDICT_HOME"] = str(home)
     return subprocess.run([sys.executable, str(HOOK)],
@@ -286,3 +286,35 @@ def test_a_repository_with_state_still_gets_the_banner_not_the_hint(tmp_path):
     plant(tmp_path)                       # state for "widget" under tmp_path/home
     out = fire_as(repo, tmp_path / "home").stdout
     assert out.startswith("Verdict remembers widget") and "systemMessage" not in out
+
+
+def test_a_session_verdict_run_started_is_shown_the_record_it_was_given(tmp_path, repo):
+    """The tester of `verdict-run myname` was shown `home/widget`, or nothing: the banner went by
+    the checkout's name, and the run by the name it was given."""
+    home = plant(tmp_path)
+    given = {"VERDICT_REPO": str(repo), "VERDICT_QA_ROOT": str(home / "myname")}
+    assert "run 4" in fire(repo, home).stdout
+    assert fire(repo, home, **given).stdout == "", "a first run: the other record is not its own"
+    (home / "widget").rename(home / "myname")
+    assert "run 4" in fire(repo, home, **given).stdout
+    assert "run 4" not in fire(repo, home).stdout
+
+
+def test_a_session_in_a_folder_of_a_team_mode_checkout_is_told(tmp_path, repo):
+    home = plant(tmp_path)
+    (home / "widget").rename(repo / ".qa")
+    (repo / "lib").mkdir()
+    assert "run 4" in fire(repo / "lib", home).stdout
+
+
+def test_a_state_json_of_the_projects_own_hides_no_record(tmp_path, repo):
+    home = plant(tmp_path)
+    (repo / "state.json").write_text('{"cart": []}', encoding="utf-8")
+    assert "run 4" in fire(repo, home).stdout
+
+
+def test_a_renamed_project_is_still_remembered(tmp_path, repo):
+    home = plant(tmp_path)
+    (home / "widget").rename(home / "shop")
+    (home / "shop" / "profile.md").write_text(f"**Repo-Path:** `{repo}`\n", encoding="utf-8")
+    assert "run 4" in fire(repo, home).stdout

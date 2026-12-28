@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 try:
-    from . import tree_state
+    from . import node_reading, tree_state
     from .changed_places import files_named, unmended
     from .gate_failures import _clean
     from .gitenv import git_env
@@ -36,6 +36,7 @@ try:
     from .suite_summary import ran_tests
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import node_reading
     import tree_state
     from changed_places import files_named, unmended
     from gate_failures import _clean
@@ -193,7 +194,17 @@ def _unsettled(finding: dict, before: list, after: list, ledger: list) -> str:
         return "it has shown the defect and not shown it on one commit, so it may be quiet by chance"
     if {r["result"] for r in before} != {SHOWN} or {r["result"] for r in after} != {GONE}:
         return "its runs did not all end the same way"
-    return ""
+    return _a_script_ended(after[0])
+
+
+def _a_script_ended(after: dict) -> str:
+    """Why a script on Node that ended with 0 at HEAD confirms nobody, or "". Whether it had got to its answer was read
+    in its words, in four ways, and each closed a live Critical in review: a line that is another one, one line more
+    or a title with the words of the finding is said before the wait as well (2026-12-25)."""
+    if after.get("exit") != 0 or after.get("tests") or not node_reading.own_script(str(after.get("command") or ""), True):
+        return ""
+    return ("at HEAD it ended with 0, and Node ends so too when what a script waits for never comes: a script alone "
+            "closes nothing. A test of the project's does, and so does a tester who looked")
 
 
 def _changed_first(repo: Path, todo: list, was: str | None, now: str, tree) -> list:

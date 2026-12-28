@@ -3,7 +3,7 @@
 [CI](https://github.com/ArtJack/verdict/actions/workflows/ci.yml) ·
 [verdict on itself](https://github.com/ArtJack/verdict/blob/main/.qa/reports/INDEX.md) ·
 [eval: 61/62 answer-key rows, 8 fixtures (2026-12-23)](https://github.com/ArtJack/verdict/blob/main/eval/README.md#published-results) ·
-[pinned rules: 1785, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
+[pinned rules: 2028, each killed when pinned](https://github.com/ArtJack/verdict/blob/main/eval/README.md#the-other-mutation-question-is-a-rule-we-fixed-actually-pinned) ·
 [PyPI: verdict-qa-mcp](https://pypi.org/project/verdict-qa-mcp/) ·
 [OpenSSF Best Practices: passing](https://www.bestpractices.dev/projects/16149) ·
 [MIT license](https://github.com/ArtJack/verdict/blob/main/LICENSE)
@@ -696,7 +696,7 @@ From 0.94.0 that OS boundary is in place in two places.
   macOS it gets:
   - nothing a rule does not allow, and no line to launchd: no job started and no
     application or URL opened outside the box;
-  - no network but loopback;
+  - no network but loopback, and a unix socket only in its private temp dir;
   - writes only to its checkout and a private temp dir, never to the checkout's `.git` or
     `.claude`;
   - no reads of the owner's credential stores;

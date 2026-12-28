@@ -18,12 +18,13 @@ def _no_ambient_session(monkeypatch):
     (2026-10-14). A test that needs a session sets its own.
 
     Nor inside a run: `verdict-run` exports the gate's range, its premeasured head, its own
-    name, the assertion-gap default and the strict guards, and a tester that ran this suite from its
-    own shell went red on the range alone (VERDICT-F-93). `VERDICT_HOME` stays: a run points
+    name, its record's folder, the assertion-gap default and the strict guards, and a tester that
+    ran this suite from its own shell went red on the range alone (VERDICT-F-93). `VERDICT_HOME` stays: a run points
     it at a scratch root, and a test that forgot its own would otherwise reach the record."""
     for name in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "VERDICT_MODEL",
                  "VERDICT_LOCAL_MODEL", "VERDICT_SANDBOX", "VERDICT_OUTER_BOX",
                  "VERDICT_RANGE", "VERDICT_FACTS_PREMEASURED", "VERDICT_LAUNCH",
+                 "VERDICT_REPO", "VERDICT_QA_ROOT",
                  "VERDICT_ASSERTION_GAPS", "VERDICT_STRICT"):
         monkeypatch.delenv(name, raising=False)
 

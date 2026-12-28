@@ -13,14 +13,12 @@ import sys
 from pathlib import Path
 
 try:
-    from .project_key import derive_key
-    from .state import home as state_home
+    from . import record_folder
     from .usage import ENTRYPOINT_ENV, SESSION_ENV
     from .gitenv import git_env
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from project_key import derive_key
-    from state import home as state_home
+    import record_folder
     from usage import ENTRYPOINT_ENV, SESSION_ENV
     from gitenv import git_env
 
@@ -137,11 +135,7 @@ def _read_json(path: Path):
 def _resolve_root(repo: Path, explicit: str | None) -> Path:
     if explicit:
         return Path(explicit).expanduser().resolve()
-    team = repo / ".qa"
-    if team.is_dir():
-        return team
-    home = state_home()  # one spelling of the default, in state.py
-    return home / derive_key(repo)[0]
+    return record_folder.told(repo) or record_folder.own(repo)
 
 
 # The tier-2 rows of this run's hygiene scan, beside facts.json rather than in it.

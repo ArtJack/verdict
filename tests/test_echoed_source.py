@@ -87,3 +87,22 @@ def test_the_probe_a_tester_is_taught_still_shows_its_defect(text, repo, qa_root
     commit(repo, {"shop.py": FIX})
     (f,) = run(repo, qa_root, findings=[])[1]["findings"]
     assert f["status"] == "resolved" and f["fix_verified"] is True
+
+
+@pytest.mark.parametrize("expect", [{"exit": 1, "stderr_contains": "AssertionError: one short"},
+                                    {"exit": 1, "stderr_contains": "one short", "stdout_contains": "total 4"}])
+def test_colour_is_no_part_of_what_a_program_says(expect, repo, qa_root):
+    """Python 3.13 colours a traceback where `FORCE_COLOR` is set, and vitest 4 what it writes to a file too."""
+    commit(repo, {"shop.py": BUG})
+    say = "print('\\x1b[31mtotal\\x1b[39m 4')"
+    filed(repo, qa_root, {"command": f"FORCE_COLOR=1 {PY} -c \"import shop; {say}; "
+                                     "assert shop.total([2, 3]) == 5, 'one short'\"", "expect": expect})
+    commit(repo, {"shop.py": FIX})
+    (f,) = run(repo, qa_root, findings=[])[1]["findings"]
+    assert f["status"] == "resolved" and f["fix_verified"] is True
+
+
+def test_a_proof_about_an_escape_finds_it(repo, qa_root):
+    commit(repo, {"shop.py": BUG})
+    filed(repo, qa_root, {"command": f"{PY} -c \"print('a' + chr(27) + '[2Jb')\"",
+                          "expect": {"stdout_contains": "a\x1b[2Jb"}})

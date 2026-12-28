@@ -54,6 +54,11 @@ def load_questions(qa_root) -> dict:
         data = json.loads((Path(qa_root) / QUESTIONS_FILE).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, TypeError):
         return {"schema_version": 1, "questions": {}}
+    return questions_in(data)
+
+
+def questions_in(data) -> dict:
+    """A question ledger already read; what is no ledger reads as an empty one."""
     if not isinstance(data, dict) or not isinstance(data.get("questions"), dict):
         return {"schema_version": 1, "questions": {}}
     data["questions"] = {str(k): v for k, v in data["questions"].items() if isinstance(v, dict)}
@@ -158,10 +163,20 @@ def facts_view(qa_root, today: date) -> dict | None:
     return out
 
 
-def fold(qa_root, prefix: str, asked, run_number, today: date) -> tuple[dict, list[str], dict]:
+def fold(qa_root, prefix: str, asked, run_number, today: date,
+         ledger: dict | None = None, told: dict | None = None) -> tuple[dict, list[str], dict]:
     """finalize's step: mint this run's questions, fold the answers, acknowledge
     them → (view for the state, notes, the ledger for `save`). `prefix` is the
     project's finding-id prefix (see `id_prefix`).
+
+    `ledger` is the one this run found, when it is not the one on disk: a run that is
+    corrected has written its questions there already. A question it asks again keeps the
+    id it was given, and no other one gets that id: somebody may have answered it. One it
+    asks no more leaves the ledger, unless somebody has.
+
+    `told` is what `verdict-facts` showed this run (`facts_view`). Only an answer that is in
+    it has been read: one typed while the tester worked, or between a save and its
+    correction, was marked as read by a run that never saw it (2026-12-25).
 
     Nothing is written here. Finalize saves the ledger once the validator has
     accepted the state, because a refused run is not a run — and a ledger written
@@ -169,9 +184,11 @@ def fold(qa_root, prefix: str, asked, run_number, today: date) -> tuple[dict, li
     root, 2026-09-18, SALES-Q-17 was parked at a run number no state or runs.jsonl
     ever held, the next recorded run was told it was already asked, and an answer
     acknowledged there would never have reached a run that counted."""
-    ledger = load_questions(qa_root)
+    on_disk, answers = load_questions(qa_root), load_answers(qa_root)
+    ledger = on_disk if ledger is None else ledger
+    given = {normalize(q.get("question")): qid for qid, q in on_disk["questions"].items()}
+    spent = {**on_disk["questions"], **answers}
     notes = []
-    _fold_answers(ledger, load_answers(qa_root))
     existing = {normalize(q.get("question")): qid for qid, q in ledger["questions"].items()}
     for item in asked or []:
         if not isinstance(item, dict):
@@ -183,7 +200,7 @@ def fold(qa_root, prefix: str, asked, run_number, today: date) -> tuple[dict, li
         if key in existing:
             notes.append(f"question already on the ledger as {existing[key]} — not re-asked")
             continue
-        qid = next_qid(prefix, ledger)
+        qid = given.get(key) or next_qid(prefix, {"questions": {**spent, **ledger["questions"]}})
         entry = {"question": text, "status": "parked", "asked_on": today.isoformat(),
                  "asked_at_run": run_number}
         for k in ("context", "finding", "options"):
@@ -191,15 +208,21 @@ def fold(qa_root, prefix: str, asked, run_number, today: date) -> tuple[dict, li
                 entry[k] = item[k]
         ledger["questions"][qid] = entry
         existing[key] = qid
-    out = view(ledger, today)
+    for qid in answers:
+        if qid in on_disk["questions"]:
+            ledger["questions"].setdefault(qid, on_disk["questions"][qid])
+    _fold_answers(ledger, answers)
+    out, read = view(ledger, today), {row.get("id") for row in (told or {}).get("answered_since_last_run") or []}
     for row in out["answered_since_last_run"]:
-        ledger["questions"][row["id"]]["acknowledged_at_run"] = run_number
+        if row["id"] in read:
+            ledger["questions"][row["id"]]["acknowledged_at_run"] = run_number
     return out, notes, ledger
 
 
 def save(qa_root, ledger: dict) -> None:
-    """Write the ledger `fold` returned; a project that never asked has no file."""
-    if ledger["questions"]:
+    """Write the ledger `fold` returned; a project that never asked has no file. One that is there
+    is written when nothing is left in it too: a correction may take back the only question."""
+    if ledger["questions"] or (Path(qa_root) / QUESTIONS_FILE).is_file():
         _write(qa_root, ledger)
 
 

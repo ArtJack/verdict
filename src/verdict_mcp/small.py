@@ -58,26 +58,23 @@ try:
     from .filed import FINDINGS_DIR, write_filed
     from .profile import ProfileError, gates_from
     from .profile import load as load_profile
-    from .project_key import derive_key
-    from .state import home as state_home
-    from .state import load_accepted, norm_status, resolve_root, root_refusal
+    from .state import load_accepted, norm_status, root_refusal
     from .validate import known_tests, validate_finding
-    from . import browser, clock, known_failures, languages
+    from . import browser, clock, known_failures, languages, record_folder
 except ImportError:  # bare-script execution
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import browser
     import clock
     import known_failures
     import languages
+    import record_folder
     from harness import finalize_main, finding_hash, is_test_file
     from harness_common import NO_CHANGE, empty_range, range_problem
     from run_marker import overtaken
     from filed import FINDINGS_DIR, write_filed
     from profile import ProfileError, gates_from
     from profile import load as load_profile
-    from project_key import derive_key
-    from state import home as state_home
-    from state import load_accepted, norm_status, resolve_root, root_refusal
+    from state import load_accepted, norm_status, root_refusal
     from validate import known_tests, validate_finding
 # Split out of this file by the structure pass (2026-11-15), and imported back for the code
 # below and for callers that import these names from small.
@@ -122,10 +119,10 @@ try:
     from .local_budget import Budget, MAX_FUNCTIONS
     from .local_findings import (PriorIndex, file_findings, focus_names, regressed_finding,
                                  ordered_chunks as ordered_chunks)
-    from .local_env import (ENGINE, REUSE_MAX_AGE_MIN, interpreter_of, measure,
-                            plaintext_env_files, probes_off, read_json, read_reference,
-                            touches_findings, _RUNNER_PYTHON as _RUNNER_PYTHON,
-                            _gate_tokens as _gate_tokens)
+    from .local_env import (ENGINE, REUSE_MAX_AGE_MIN, measure, plaintext_env_files, probes_off,
+                            read_json, read_reference, touches_findings)
+    from .gate_python import (interpreter_of, _RUNNER_PYTHON as _RUNNER_PYTHON,
+                              _gate_tokens as _gate_tokens)
     from .local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                 resolve_range, set_aside_text, written_verdict)
     from .local_refuted import Refuter
@@ -178,9 +175,10 @@ except ImportError:  # executed as a bare script
     from local_budget import Budget, MAX_FUNCTIONS
     from local_findings import (PriorIndex, file_findings, focus_names, regressed_finding,
                                 ordered_chunks as ordered_chunks)
-    from local_env import (ENGINE, REUSE_MAX_AGE_MIN, interpreter_of, measure, plaintext_env_files,
-                           probes_off, read_json, read_reference, touches_findings,
-                           _RUNNER_PYTHON as _RUNNER_PYTHON, _gate_tokens as _gate_tokens)
+    from local_env import (ENGINE, REUSE_MAX_AGE_MIN, measure, plaintext_env_files, probes_off,
+                           read_json, read_reference, touches_findings)
+    from gate_python import (interpreter_of, _RUNNER_PYTHON as _RUNNER_PYTHON,
+                             _gate_tokens as _gate_tokens)
     from local_summary import (leads_text, not_tested_lines, print_summary, read_env_file,
                                resolve_range, set_aside_text, written_verdict)
     from local_refuted import Refuter
@@ -838,8 +836,12 @@ def main(argv=None) -> int:
         qa_root = Path(args.qa_root).expanduser().resolve()
         project = args.project or str(qa_root)
     else:
-        project = args.project or (str(repo) if resolve_root(str(repo)) else derive_key(repo)[0])
-        qa_root = resolve_root(project) or (state_home() / project)
+        repo, project, qa_root = record_folder.named(args.project, args.repo)
+        if why := record_folder.wrong(repo, qa_root):
+            print(f"verdict-local: {why}. Nothing was measured.", file=sys.stderr)
+            return 2
+        if note := record_folder.older(qa_root):
+            print(f"verdict-local: {note}", file=sys.stderr)
 
     ranged = bool(sha_range)
     model = Model(args.model, base_url, token,

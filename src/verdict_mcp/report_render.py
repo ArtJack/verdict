@@ -14,6 +14,7 @@ try:
     from .finalize_carry import NOT_REREAD
     from .gate_failures import failure_lines
     from .state import is_open, norm_status, order_findings
+    from .correction import report_lines as corrected_lines
     from .harness_common import _chosen
     from .judgment_lists import render_attacks, render_basis
     from .report_rule import rule_lines
@@ -28,6 +29,7 @@ except ImportError:  # executed as a bare script
     from finalize_carry import NOT_REREAD
     from gate_failures import failure_lines
     from state import is_open, norm_status, order_findings
+    from correction import report_lines as corrected_lines
     from harness_common import _chosen
     from judgment_lists import render_attacks, render_basis
     from report_rule import rule_lines
@@ -84,6 +86,7 @@ def render_report(state: dict, prose: dict | None = None) -> str:
             f"- Range: `{last.get('sha_range') or last.get('git_sha') or 'n/a'}`"
             + (f" · {last['diff_stat']}" if last.get("diff_stat") else ""),
             f"- Branch: `{last.get('git_branch') or 'n/a'}` · measured {last.get('timestamp_utc')}"]
+    out += corrected_lines(state)
     out += [f"- **{note[0].upper()}{note[1:]}.**" for note in tree_notes(last)]
     harness = last.get("harness") or {}
     if harness.get("path"):

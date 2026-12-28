@@ -14,11 +14,11 @@ from pathlib import Path
 
 try:
     from .usage import ENTRYPOINT_ENV, SESSION_ENV, run_usage, FIELDS as USAGE_FIELDS
-    from .harness_common import _read_json
+    from .harness_common import _atomic_write, _read_json
 except ImportError:  # executed as a bare script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from usage import ENTRYPOINT_ENV, SESSION_ENV, run_usage, FIELDS as USAGE_FIELDS
-    from harness_common import _read_json
+    from harness_common import _atomic_write, _read_json
 
 
 USAGE_FILE = "usage.jsonl"
@@ -47,7 +47,8 @@ def _measure_bill(qa_root: Path, facts: dict) -> dict | None:
     # blocked the same way. The engine's own calls and tokens are in `last_run.local`.
     if _judged_locally(facts):
         return None
-    marker = _read_json(qa_root / "run-in-progress.json") or {}
+    # Saved once, a run has no marker any more, and its measurement says the same (`run_marker.sign`).
+    marker = _read_json(qa_root / "run-in-progress.json") or facts.get("staked") or {}
     session = marker.get("session_id") or os.environ.get(SESSION_ENV)
     if not session:
         return None
@@ -71,8 +72,18 @@ def _gateway_host(value) -> str | None:
         return None
 
 
+def _billed(line: str, row: dict) -> dict | None:
+    """The bill on this line of `usage.jsonl`, when it is of the run that `row` bills."""
+    try:
+        was = json.loads(line)
+    except ValueError:
+        return None
+    same = isinstance(was, dict) and all(was.get(k) == row[k] for k in ("run_number", "timestamp_utc"))
+    return was if same else None
+
+
 def _record_bill(qa_root: Path, state: dict, bill: dict | None,
-                 gateway_host: str | None = None) -> None:
+                 gateway_host: str | None = None, again: bool = False) -> None:
     """One line per run in `usage.jsonl`, beside the state and outside the signed row.
 
     Outside, because a bill is telemetry: signing it would make every state written
@@ -82,6 +93,8 @@ def _record_bill(qa_root: Path, state: dict, bill: dict | None,
     `gateway_host` is the host a local run called, which the state no longer carries
     (`finalize_main`): the bill is the paying machine's own telemetry, not the record a
     team commits, so it may name it.
+    `again` says that the run was saved before. Its bill starts where the run did, so the new line
+    holds what the old one did and takes its place, unless only the old one could be read.
     Never raises, and never changes the exit code: the state is already on disk."""
     try:
         last = state.get("last_run") or {}
@@ -117,7 +130,14 @@ def _record_bill(qa_root: Path, state: dict, bill: dict | None,
             row["usage"] = None
             row["note"] = ("no transcript could be read for this run — outside Claude Code, "
                            "another machine, or a cleaned home. Unknown, not zero")
-        with (qa_root / USAGE_FILE).open("a", encoding="utf-8") as handle:
+        path = qa_root / USAGE_FILE
+        lines = path.read_text(encoding="utf-8").splitlines() if again and path.is_file() else []
+        if mine := [(line, was) for line in lines if (was := _billed(line, row))]:
+            if row["usage"] is not None or not any(was.get("usage") for _, was in mine):
+                kept = [line for line in lines if line not in [old for old, _ in mine]]
+                _atomic_write(path, "\n".join([*kept, json.dumps(row, sort_keys=True)]) + "\n")
+            return
+        with path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(row, sort_keys=True) + "\n")
     except Exception as exc:        # noqa: BLE001 — see the docstring
         print(f"verdict-finalize: the run's bill was not recorded ({exc}); the state is "

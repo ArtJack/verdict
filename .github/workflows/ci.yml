@@ -50,8 +50,9 @@ jobs:
       - name: Run the box tests
         run: >-
           uv run --group dev python -m pytest tests/test_sandbox.py tests/test_sandbox_launchd.py
-          tests/test_small_probes.py tests/test_backfill.py tests/test_replay.py
-          tests/test_verification.py
+          tests/test_sandbox_sockets.py tests/test_fresh_tree.py tests/test_small_probes.py
+          tests/test_backfill.py tests/test_replay.py tests/test_verification.py
+          tests/test_project_python.py tests/test_project_node.py
 
   browser:
     # The browser pass (src/verdict_mcp/browser.py) drives a real Chrome. The matrix above has

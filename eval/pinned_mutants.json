@@ -200,8 +200,8 @@
  {
   "label": "0.90.3 links e: verdict-facts writes a root that holds a link",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n",
-  "new": "    refusal = None\n"
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n",
+  "new": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n"
  },
  {
   "label": "0.90.3 links f: verdict-finalize writes a root that holds a link",
@@ -332,8 +332,8 @@
  {
   "label": "0.90.3 links z3: a refused root is created first",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n",
-  "new": "    qa_root.mkdir(parents=True, exist_ok=True)\n    refusal = root_refusal(qa_root, \"verdict-facts\", repo)\n"
+  "old": "    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n",
+  "new": "    qa_root.mkdir(parents=True, exist_ok=True)\n    refusal = record_folder.refusal(\"verdict-facts\", qa_root, repo) or root_refusal(qa_root, \"verdict-facts\", repo) \\\n        or record_folder.taken(\"verdict-facts\", qa_root, repo)\n"
  },
  {
   "label": "0.90.3 links z4: VERDICT_HOME names the code under test a solo root",
@@ -1024,15 +1024,15 @@
  },
  {
   "label": "0.80.1 E1 runner: a path argument is taken as a literal solo key (the stranger's double run)",
-  "path": "src/verdict_mcp/runner.py",
-  "old": "        if is_path_like(args.project) and resolve_root(args.project) is None:\n",
-  "new": "        if False:\n"
+  "path": "src/verdict_mcp/record_folder.py",
+  "old": "    if project and not is_path_like(project):\n",
+  "new": "    if project:\n"
  },
  {
   "label": "0.80.1 E2 gate: a path argument is taken as a literal solo key (exit 4 over valid state)",
   "path": "src/verdict_mcp/gate.py",
-  "old": "        if is_path_like(arg) and resolve_root(arg) is None:\n",
-  "new": "        if False:\n"
+  "old": "    if arg and not is_path_like(arg):\n",
+  "new": "    if arg:\n"
  },
  {
   "label": "0.80.2 G1 F-26: a single prose-cited test is still run, and may still refuse",
@@ -1283,8 +1283,8 @@
  {
   "label": "0.84.0 M13 questions: an answer is never acknowledged, so every run re-reads it as new",
   "path": "src/verdict_mcp/questions.py",
-  "old": "    for row in out[\"answered_since_last_run\"]:\n        ledger[\"questions\"][row[\"id\"]][\"acknowledged_at_run\"] = run_number\n",
-  "new": "    for row in out[\"answered_since_last_run\"]:\n        pass\n"
+  "old": "        if row[\"id\"] in read:\n            ledger[\"questions\"][row[\"id\"]][\"acknowledged_at_run\"] = run_number\n",
+  "new": "        pass\n"
  },
  {
   "label": "0.84.0 M14 finalize: a carried finding keeps last run's verb",
@@ -1799,8 +1799,8 @@
  {
   "label": "0.90.2 P44 finalize: the questions ledger is saved before the state is judged, so a refused run parks what it asked (Sales' SALES-Q-17)",
   "path": "src/verdict_mcp/harness.py",
-  "old": "    problems = write_state(qa_root, state)\n",
-  "new": "    questions.save(qa_root, qledger)\n    problems = write_state(qa_root, state)\n"
+  "old": "    problems = write_state(qa_root, state, before)\n",
+  "new": "    questions.save(qa_root, qledger)\n    problems = write_state(qa_root, state, before)\n"
  },
  {
   "label": "0.91.0 H1 hygiene: secrets in test files count, so a redaction test files a Critical",
@@ -2129,8 +2129,8 @@
  {
   "label": "local bill 1: a local run reads the launching session's bill",
   "path": "src/verdict_mcp/finalize_bill.py",
-  "old": "    if _judged_locally(facts):\n        return None\n    marker = _read_json(qa_root / \"run-in-progress.json\") or {}\n",
-  "new": "    marker = _read_json(qa_root / \"run-in-progress.json\") or {}\n"
+  "old": "    if _judged_locally(facts):\n        return None\n    # Saved once, a run has no marker any more, and its measurement says the same (`run_marker.sign`).\n    marker = _read_json(qa_root / \"run-in-progress.json\") or facts.get(\"staked\") or {}\n",
+  "new": "    marker = _read_json(qa_root / \"run-in-progress.json\") or facts.get(\"staked\") or {}\n"
  },
  {
   "label": "directory branch 1: the tests ship to the directory",
@@ -2441,14 +2441,14 @@
  {
   "label": "0.90.12 replay 1: a missed expectation still counts as reproduced",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            hit = want in text and (key == \"stdout_contains\" or said_on_stderr(want, err))\n",
+  "old": "            hit = want in own[key] and (key == \"stdout_contains\" or said_on_stderr(want, own[key]))\n",
   "new": "            hit = True\n"
  },
  {
   "label": "0.90.12 replay 2: the command runs in the tester's own checkout, not the fresh one",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    command = _rewrite_paths(str(r[\"command\"]), repo, project)\n",
-  "new": "    command = str(r[\"command\"])\n"
+  "old": "    command = _rewrite_paths(node.command, repo, project)\n",
+  "new": "    command = node.command\n"
  },
  {
   "label": "0.90.12 replay 3: the fresh worktree is left behind",
@@ -2459,14 +2459,14 @@
  {
   "label": "0.90.12 replay 4: a command that never started reads as a result",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr:\n",
+  "old": "    if proc.returncode in CANNOT_START or NOT_RECOGNIZED in proc.stderr or lacks:\n",
   "new": "    if False:\n"
  },
  {
   "label": "0.90.12 replay 5: the fresh tree is not on the import path",
   "path": "src/verdict_mcp/replay.py",
-  "old": "                           [project / \"src\", project, *([own_path] if own_path else [])]))\n",
-  "new": "                           [*([own_path] if own_path else [])]))\n"
+  "old": "                           [project / \"src\", project, *copies, *([own_path] if own_path else [])]))\n",
+  "new": "                           [*copies, *([own_path] if own_path else [])]))\n"
  },
  {
   "label": "0.90.12 replay 6: the gate shows no replay",
@@ -2489,14 +2489,14 @@
  {
   "label": "0.90.12 replay 9: a crash is a reproduction whenever the exit code matches",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if result == \"reproduced\" and TRACEBACK in proc.stderr and \"stderr_contains\" not in row[\"expect\"]:\n",
+  "old": "    if result == \"reproduced\" and TRACEBACK in err and \"stderr_contains\" not in row[\"expect\"]:\n",
   "new": "    if False:\n"
  },
  {
   "label": "0.90.12 replay 10: output from the original checkout passes as isolated",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        if re.search(re.escape(root.replace(\"\\\\\", \"/\")) + r\"/(?!\\.|venv/|env/|node_modules/)\", plain):\n            return True\n",
-  "new": "        if re.search(re.escape(root.replace(\"\\\\\", \"/\")) + r\"/(?!\\.|venv/|env/|node_modules/)\", plain):\n            return False\n"
+  "old": "node_modules/)\", plain):\n            return True\n",
+  "new": "node_modules/)\", plain):\n            return False\n"
  },
  {
   "label": "0.90.12 replay 11: the guard that disarms an editable install is not on the path",
@@ -2507,7 +2507,7 @@
  {
   "label": "0.90.12 replay 12: a fresh tree that cannot be imported counts as a refutation",
   "path": "src/verdict_mcp/replay.py",
-  "old": "    if result == \"not reproduced\" and (failure := _import_failure(proc.stderr)):\n",
+  "old": "    if result == \"not reproduced\" and (failure := _import_failure(err) or node_reading.unloaded(\n            argv, counts, out, err)):\n",
   "new": "    if False:\n"
  },
  {
@@ -3221,7 +3221,7 @@
  {
   "label": "0.94.0 call site 4: a tester's repro gets the caller's environment",
   "path": "src/verdict_mcp/replay.py",
-  "old": "            proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],\n                           extra_env=extra, errors=\"replace\", timeout=timeout)\n",
+  "old": "            proc = box.run(argv, shell=not unattended, cwd=str(cwd), writable=[scratch.parent],\n                           extra_env=extra, errors=\"replace\", timeout=timeout, **speaks)\n",
   "new": "            proc = subprocess.run(argv, shell=not unattended, cwd=str(cwd),\n                                  env={**os.environ, **extra}, capture_output=True, text=True,\n                                  errors=\"replace\", timeout=timeout)\n"
  },
  {
@@ -3383,8 +3383,8 @@
  {
   "label": "repro shape 1: {tmp} is not filled in, so a repro gets no folder of its own",
   "path": "src/verdict_mcp/replay.py",
-  "old": "        command = command.replace(TMP, tempfile.mkdtemp(prefix=\"repro-\", dir=scratch.parent))\n",
-  "new": "        command = command\n"
+  "old": "        places[\"tmp\"] = tempfile.mkdtemp(prefix=\"repro-\", dir=scratch.parent)\n",
+  "new": "        places[\"tmp\"] = TMP\n"
  },
  {
   "label": "repro shape 2: the finding hook says nothing of a repro the harness will not run",
@@ -4385,8 +4385,8 @@
  {
   "label": "0.96.3 runner 1: a local night names opus as its model",
   "path": "src/verdict_mcp/runner.py",
-  "old": "    print(f\"verdict-run: project {project!r} · repo {repo} · {judge} · \"\n",
-  "new": "    print(f\"verdict-run: project {project!r} · repo {repo} · model {args.model} · \"\n"
+  "old": "        f\"project {project!r} · repo {repo} · record {qa_root} · {judge} · run_number before: {before}\",\n",
+  "new": "        f\"project {project!r} · repo {repo} · record {qa_root} · model {args.model} · run_number before: {before}\",\n"
  },
  {
   "label": "0.96.3 carry 1: a moved finding is not offered for still_open",

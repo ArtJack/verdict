@@ -10,11 +10,19 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
+
+try:
+    from . import node_shape
+except ImportError:  # executed as a bare script, by the finding hook
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import node_shape
 
 
 # What the harness runs without a person: an interpreter on a script in the QA root or the
-# fresh tree, a `-c` string, or pytest — argv, never a shell. `verdict-facts` and
+# fresh tree, a `-c` string, or pytest, and Node the same way (`node_shape.py`) — argv, never a
+# shell. `verdict-facts` and
 # `verdict-finalize` run a command the tester wrote, outside the Bash guard that watches the
 # tester's own commands, so a pipeline, a redirection or an arbitrary program is not theirs
 # to run; `verdict-replay`, typed by a person who can read it first (`--show`), runs anything.
@@ -51,11 +59,12 @@ def _outside_quotes(command: str) -> str:
     return "".join(out)
 
 
-def _split(command: str) -> list[str]:
-    if os.name != "nt":
+def _split(command: str, windows: bool | None = None) -> list[str]:
+    if not (os.name == "nt" if windows is None else windows):
         return shlex.split(command)
-    words = shlex.split(command, posix=False)          # a Windows path's backslashes stay
-    return [w[1:-1] if len(w) >= 2 and w[0] == w[-1] and w[0] in "'\"" else w for w in words]
+    words = shlex.shlex(command, posix=True)           # quotes hold inside a word too: `--test-name-pattern='a b'`
+    words.whitespace_split, words.commenters, words.escape = True, "", ""      # a Windows path's backslashes stay
+    return list(words)
 
 
 def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
@@ -66,6 +75,8 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         if op in bare:
             shown = "a newline" if op == "\n" else f"`{op}`"
             return None, {}, f"the command uses {shown}, a shell operator"
+    if "\0" in command:
+        return None, {}, "the command holds a NUL character, which no program can be given"
     try:
         words = _split(command)
     except ValueError as exc:
@@ -84,10 +95,14 @@ def unattended_argv(command: str, scratch: Path, qa_root: Path, cwd: Path):
         return None, {}, "the command names no program"
     prog = Path(words[0]).name.lower()
     prog = prog[:-4] if prog.endswith(".exe") else prog
+    if node_shape.is_node(node_shape.named(words[0])):
+        words, problem = node_shape.unattended(words, cwd, (qa_root, scratch))
+        return words, {} if problem else env, problem
     if not _INTERPRETER.match(prog):
-        return None, {}, f"`{Path(words[0]).name}` is not python or pytest"
+        return None, {}, f"`{Path(words[0]).name}` is not python, pytest or node"
     if prog == "pytest":
         return words, env, ""
+    words = _listening(words)
     kind, value = _program(words)
     if kind is None:
         return None, {}, "python with no script, `-c` or `-m` reads its program from stdin"
@@ -135,13 +150,68 @@ def _program(words: list[str]) -> tuple[str | None, str]:
     return None, ""
 
 
+def _listening(words: list[str]) -> list[str]:
+    """Python's words without `-I` and `-E`. Under those it reads no variable, and the variables are what makes it run
+    the fresh tree and not the checkout that is installed in its environment. The harness sets them all."""
+    out, i = words[:1], 1
+    while i < len(words) and words[i].startswith("-") and words[i] != "-":
+        word = words[i]
+        if word.startswith("--"):
+            out += words[i:i + 2] if word == "--check-hash-based-pycs" else [word]
+            i += 2 if word == "--check-hash-based-pycs" else 1
+            continue
+        at = next((j for j in range(1, len(word)) if word[j] in "cmWX"), len(word))
+        kept = "-" + word[1:at].replace("I", "").replace("E", "") + word[at:]
+        out += [kept] if kept != "-" else []
+        i += 1
+        if at == len(word) - 1:                        # its value is the next word
+            out += words[i:i + 1]
+            i += 1
+        if at < len(word) and word[at] in "cm":
+            break
+    return out + words[i:]
+
+
 # An empty directory of the repro's own, filled in when the repro runs: what `d=$(mktemp -d) &&
 # …` gave a repro, without the shell the harness does not run unattended. An asked run on a
 # PDF (2026-11-17) wrote two of its three repros around `mktemp -d`, and neither ran.
 TMP = "{tmp}"
+_PLACE = re.compile(r"\{(repo|qa_root|tmp)\}")
+_REST = re.compile(r"[^\s`;&|<>():,]*")                  # what follows a place in its word, quotes and all
+_WORD = re.compile(r"(?:\"[^\"]*\"|'[^']*'|[^\s'\"])+")
+
+
+def quoted(path: str, windows: bool | None = None) -> str:
+    """A path as one word of a command."""
+    if os.name == "nt" if windows is None else windows:
+        return f'"{path}"' if re.search(r"[\s&()^;,']", path) else path
+    return shlex.quote(path)
+
+
+def fill(command: str, place, windows: bool | None = None) -> str:
+    """The command with `{repo}`, `{qa_root}` and `{tmp}` filled in: `place(name, rest)` is the path of one, where
+    `rest` is what follows it in its word. The path is quoted where it stands in no quotes already, so a space in
+    it ends no word: no repro of a project under `My Work/` had ever run (2026-12-24)."""
+    windows = os.name == "nt" if windows is None else windows
+
+    def path(m) -> str:
+        return str(place(m[1], re.sub("['\"]", "", _REST.match(m.string, m.end())[0])))
+
+    def word(m) -> str:                                # `cmd` starts a program with quotes around its whole word alone
+        said = _PLACE.sub(path, m[0])
+        return said if said == m[0] or re.search("['\"]", m[0]) else quoted(said, windows)
+
+    if windows:
+        return _WORD.sub(word, command)
+    bare = _outside_quotes(command)
+    return _PLACE.sub(lambda m: quoted(path(m), windows) if bare[m.start()] == "{" else path(m), command)
+
 
 _SHAPES = ("one interpreter call: `python -c \"…\"`, `python` on a script in the QA root or "
-           "the checkout, or `pytest`, with no shell, so no `&&`, `;`, `|`, `>` or `$(…)`")
+           "the checkout, or `pytest`; for JavaScript `node -e \"…\"`, `node` on a script, `node --test`, "
+           "or the project's own vitest, jest, mocha or tsx; with no shell, so no `&&`, `;`, `|`, `>` or `$(…)`. "
+           "The environment and the `node_modules` installed in the project's checkout are there: a repro "
+           "installs nothing")
 
 
 def shape_note(finding, qa_root, repo=None) -> str:
@@ -157,11 +227,14 @@ def shape_note(finding, qa_root, repo=None) -> str:
         return ""
     qa_root = Path(qa_root)
     tree = Path(repo) if repo else qa_root
-    command = (repro["command"].replace("{repo}", str(tree))
-               .replace("{qa_root}", str(qa_root)).replace(TMP, str(qa_root / "tmp")))
+    places = {"repo": tree, "qa_root": qa_root, "tmp": qa_root / "tmp"}
+    command = fill(repro["command"], lambda name, rest: places[name])
     where = str(repro.get("cwd") or "repo")
     cwd = qa_root if where == "qa_root" else (tree if where == "repo" else tree / where)
+    command, install = node_shape.without_install(command)
     argv, _, why = unattended_argv(command, tree, qa_root, cwd)
+    if install and argv and repo and not any((folder / "node_modules").is_dir() for folder in (cwd, tree)):
+        argv, why = None, node_shape.NOT_INSTALLED
     if argv is not None or (not repo and why.startswith("the script")):
         return ""
     return (f"{finding.get('id') or 'this finding'}'s repro will not be replayed unattended "

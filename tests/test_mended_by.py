@@ -363,7 +363,7 @@ def test_a_repro_that_runs_tests_is_quiet_because_the_code_changed(command, befo
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 @pytest.mark.parametrize("change, why", [
-    ({"test/shop.test.js": JS.replace("test('total', ", "test('total', {skip: true}, ")}, SAME),
+    ({"test/shop.test.js": JS.replace("'- 1'", "'- 2'")}, SAME),
     ({"shop.py": FIX}, "")])
 def test_a_runner_started_through_python(change, why, repo, qa_root):
     rec = asked(repo, qa_root, NODE, {"test/shop.test.js": JS}, change)

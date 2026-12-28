@@ -89,14 +89,16 @@ def budget_line(cap, calls) -> str:
     return f"{aim}The run stops at ${cap:g}: keep enough of it to finalize."
 
 
-def tester_prompt(prompt, told, tester, packet, budget="") -> str:
+def tester_prompt(prompt, told, tester, packet, budget="", where="") -> str:
     """The words the session is launched with: the operator's, else the agent's or the
-    delegating prompt, then an escalation run's packet or a capped run's budget line."""
+    delegating prompt, then where the record is when the tester would look elsewhere
+    (`record_folder.line`), then an escalation run's packet or a capped run's budget line."""
     text = prompt if told else (AGENT_PROMPT if tester else DEFAULT_PROMPT)
+    # These join on the same line: a `.cmd` shim on Windows (an npm-installed `claude`)
+    # ends an argument at its first newline, and every flag after the prompt would be lost.
+    text = f"{text} {where}" if where else text
     if packet:
         return f"{text}\n\n{packet}"
-    # The budget joins on the same line: a `.cmd` shim on Windows (an npm-installed `claude`)
-    # ends an argument at its first newline, and every flag after the prompt would be lost.
     return f"{text} {budget}" if budget else text
 
 
@@ -110,7 +112,7 @@ def print_bill(args, qa_root, before=0, capped=False) -> None:
 
 def bill_line(qa_root, before=0) -> str | None:
     """The bill of every run this invocation wrote (run_number above `before`), summed from
-    usage.jsonl and priced when the model is one of OPUS_PRICED: a session that finalized twice spent twice."""
+    usage.jsonl and priced when the model is one of OPUS_PRICED: a session that wrote two runs spent twice."""
     try:
         rows = [json.loads(line) for line in
                 (Path(qa_root) / "usage.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
